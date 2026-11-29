@@ -100,6 +100,11 @@ function authorizePinUser(
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
+  secret:
+    process.env.AUTH_SECRET ||
+    process.env.NEXTAUTH_SECRET ||
+    "tableos-dev-secret-change-in-production-9f4c2a8e1b7d3e6f",
+  trustHost: true,
   providers: [
     Credentials({
       name: "Credentials",

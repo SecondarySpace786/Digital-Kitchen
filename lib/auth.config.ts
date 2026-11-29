@@ -2,10 +2,18 @@ import type { NextAuthConfig } from "next-auth";
 import type { UserRole } from "@prisma/client";
 import { isPinAuthMode, type AuthMode } from "@/lib/auth-mode";
 
+const DEFAULT_AUTH_SECRET =
+  "tableos-dev-secret-change-in-production-9f4c2a8e1b7d3e6f";
+
 /**
  * Edge-compatible Auth.js configuration used by proxy/middleware and shared with lib/auth.ts.
  */
 export const authConfig = {
+  secret:
+    process.env.AUTH_SECRET ||
+    process.env.NEXTAUTH_SECRET ||
+    DEFAULT_AUTH_SECRET,
+  trustHost: true,
   pages: {
     signIn: "/login",
     error: "/login",

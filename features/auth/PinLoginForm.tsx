@@ -79,7 +79,14 @@ export function PinLoginForm({ defaultPinLength = 4 }: PinLoginFormProps) {
 
       if (!result || result.error) {
         setPin("");
-        triggerError("Incorrect PIN. Please check your PIN and try again.");
+        console.error("[PIN_LOGIN_RESULT]", result);
+        if (result?.error === "CredentialsSignin") {
+          triggerError("Incorrect PIN. Please check your PIN and try again.");
+        } else {
+          triggerError(
+            `Unable to sign in (${result?.error || "network error"}). Please check configuration.`
+          );
+        }
         return;
       }
 
@@ -90,7 +97,8 @@ export function PinLoginForm({ defaultPinLength = 4 }: PinLoginFormProps) {
       });
       router.replace("/dashboard");
       router.refresh();
-    } catch {
+    } catch (err) {
+      console.error("[PIN_LOGIN_EXCEPTION]", err);
       triggerError("Unable to verify PIN right now. Please try again.");
     } finally {
       setIsSubmitting(false);
