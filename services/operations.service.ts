@@ -1,7 +1,26 @@
-import { OrderStatus, PaymentMethod, ServiceRequestStatus } from "@prisma/client";
+import { OrderStatus, PaymentMethod, Prisma, ServiceRequestStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { AppError, NotFoundError } from "@/lib/errors";
 import { recordStaffActivitySafe } from "@/lib/activity";
+import { PIN_DEV_USER_ID } from "@/lib/auth-mode";
+
+/**
+ * Resolves a valid database user ID for foreign key columns (like approvedById or handledById).
+ * Returns null for development/PIN users or nonexistent IDs to prevent FK constraint failures.
+ */
+async function resolveStaffUserId(
+  client: Prisma.TransactionClient | typeof prisma,
+  userId: string | undefined | null
+): Promise<string | null> {
+  if (!userId || userId === PIN_DEV_USER_ID) {
+    return null;
+  }
+  const user = await client.user.findUnique({
+    where: { id: userId },
+    select: { id: true },
+  });
+  return user?.id ?? null;
+}
 
 export async function listRestaurantOrders(restaurantId: string) {
   const orders = await prisma.order.findMany({
@@ -64,14 +83,24 @@ export async function updateOrderStatus(
     throw new NotFoundError("Order not found.");
   }
 
+  // Idempotent duplicate check: if already in the target status, return existing order safely
+  if (existing.status === nextStatus) {
+    return {
+      id: existing.id,
+      status: existing.status,
+    };
+  }
+
   const now = new Date();
+  const validStaffId = await resolveStaffUserId(prisma, userId);
+
   const updated = await prisma.$transaction(async (tx) => {
     const order = await tx.order.update({
       where: { id: orderId },
       data: {
         status: nextStatus,
         ...(nextStatus === "APPROVED"
-          ? { approvedById: userId, approvedAt: now }
+          ? { approvedById: validStaffId, approvedAt: now }
           : {}),
         ...(nextStatus === "READY" ? { readyAt: now } : {}),
         ...(nextStatus === "SERVED" ? { servedAt: now } : {}),
@@ -122,7 +151,7 @@ export async function updateOrderStatus(
     });
 
     return order;
-  });
+  }, { timeout: 15000, maxWait: 10000 });
 
   return {
     id: updated.id,
@@ -208,11 +237,21 @@ export async function updateServiceRequestStatus(
     throw new NotFoundError("Service request not found.");
   }
 
+  // Idempotent guard: if already at the target status, avoid redundant DB writes
+  if (existing.status === status) {
+    return {
+      id: existing.id,
+      status: existing.status,
+    };
+  }
+
+  const validStaffId = await resolveStaffUserId(prisma, userId);
+
   const updated = await prisma.serviceRequest.update({
     where: { id: requestId },
     data: {
       status,
-      handledById: userId,
+      handledById: validStaffId,
       ...(status === "RESOLVED" ? { resolvedAt: new Date() } : {}),
     },
   });

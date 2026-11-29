@@ -1,74 +1,93 @@
-Update the existing Smart Restaurant OS authentication system.
+# Bug Fix & Production Deployment – Smart Restaurant OS
 
-I want to temporarily skip the complete registration and traditional authentication system. Replace it with a simple, clean and professional PIN-based login system.
+I am facing some issues in my Smart Restaurant OS application. Please investigate and fix all the following bugs carefully.
 
-### 1. Remove Traditional Authentication (Temporarily)
-- Disable restaurant registration.
-- Disable email and password login.
-- Remove registration requirements from the user flow.
-- Do not require email verification, OTP, or password reset.
-- Do not delete existing authentication code, database models, or business data. Keep them available for future restoration.
+## 1. Login Issue – Localhost vs Netlify
 
-### 2. Implement Simple PIN Login
-Create a dedicated PIN login screen.
+**Problem:**
+- When I run the application locally at `http://localhost:3000`, I can log in successfully using my default PIN: `1234`.
+- However, when I open the deployed Netlify URL, login does not work and shows an error.
 
-Requirements:
-- Display a professional PIN entry interface.
-- Allow users to enter a 4-digit or 6-digit PIN.
-- Provide a numeric keypad (0–9).
-- Show entered digits as dots instead of visible numbers.
-- Include backspace and clear functionality.
-- Add a Login button.
-- Display a friendly error for an incorrect PIN.
-- Allow login using a configurable development PIN.
+**Tasks:**
+- Investigate why authentication works locally but fails in production.
+- Check environment variables and production authentication configuration.
+- Check whether the database connection is properly configured on Netlify.
+- Verify that the default PIN and user records are available in the production database.
+- Check API routes, session handling, cookies, and authentication logic.
+- Ensure that login works correctly after deployment.
 
-For initial development, use:
-PIN: 1234
+## 2. Live Floor Map – Button Functionality & Alignment
 
-Keep the PIN configurable through environment variables rather than hardcoding it throughout the application.
+**Problem:**
+The following buttons are not working:
+- On Way
+- Done
 
-### 3. Session Management
-- After successful PIN verification, create a secure authenticated session.
-- Keep the user logged in when navigating between pages.
-- Refreshing the browser should not log the user out.
-- Protect dashboard and internal application routes.
-- Redirect unauthenticated users to the PIN login screen.
-- Add a Logout option.
+**Tasks:**
+- Fix the On Way button functionality.
+- Fix the Done button functionality.
+- Ensure that clicking On Way updates the table assistance request status.
+- Ensure that clicking Done marks the assistance request as completed.
+- Make sure the status updates are saved in the database and reflected in real time.
+- Fix the alignment of both buttons.
+- Properly center the text and icons inside the buttons.
+- Ensure consistent button height, width, padding, spacing, and alignment.
+- Make the buttons responsive on desktop, tablet, and mobile.
 
-### 4. UI / UX Design
-Design the PIN login page to match the existing Smart Restaurant OS visual identity.
+## 3. Orders – 1-Tap Approve Error
 
-Requirements:
-- Premium restaurant management software aesthetic.
-- Clean, modern and minimal interface.
-- Beautiful PIN input indicators.
-- Elegant numeric keypad.
-- Smooth transitions and subtle animations.
-- Fully responsive for desktop, tablet and mobile.
-- Maintain the existing application's design language.
+**Problem:**
 
-### 5. Database and Backend
-Important:
-- Do not make PostgreSQL a requirement for PIN login.
-- The temporary PIN authentication must work without requiring restaurant registration.
-- Avoid unnecessary database queries during login.
-- Do not break existing Prisma models or services.
-- Do not introduce fake database records.
+When I click the **1-Tap Approve** button, I get this error:
 
-### 6. Future Compatibility
-This is a temporary authentication mode for development.
+`Update failed`
 
-Keep the architecture modular so that traditional authentication, restaurant registration, owner accounts, staff accounts and role-based permissions can be restored later without rebuilding the application.
+`An unexpected server error occurred. Please try again.`
 
-### 7. Important Instructions
-- First inspect the existing project structure and authentication implementation.
-- Identify all middleware, proxy, session and protected route dependencies.
-- Implement the changes throughout the application, not just the login UI.
-- Fix all TypeScript and build errors.
-- Ensure the dashboard and existing restaurant management features continue working.
-- Do not redesign unrelated pages or remove existing functionality.
+**Tasks:**
+- Investigate the complete approval workflow.
+- Check the frontend button action and backend API endpoint.
+- Inspect server logs to identify the actual error.
+- Check database update queries and order status validation.
+- Verify that the order approval process works correctly.
+- Ensure approved orders are successfully sent to the Kitchen Dashboard.
+- Prevent duplicate approvals when the button is clicked multiple times.
+- Display proper success and error messages.
+- Do not hide the actual server error during development.
 
-### Expected Result
-When I open the application, I should see a PIN login screen. Entering 1234 should authenticate me and take me directly to the existing dashboard.
+## 4. Production & Database Compatibility
 
-The application should work without requiring restaurant registration or a running PostgreSQL database for this temporary PIN login flow.
+Very important: My application works locally, but some functionality fails after deployment on Netlify.
+
+Please:
+- Check all API endpoints for production compatibility.
+- Verify Prisma configuration and production database connectivity.
+- Check environment variables used in Netlify.
+- Check database migrations and production schema.
+- Ensure that all required database records exist in production.
+- Check whether any API routes depend on localhost or local-only configurations.
+- Verify that frontend and backend are communicating correctly in production.
+
+## 5. Important Development Instructions
+
+1. First inspect the existing project structure and understand the current implementation.
+2. Identify the root cause of every issue before making changes.
+3. Do not redesign the entire application.
+4. Do not remove or disable any existing features.
+5. Do not replace the existing authentication system unnecessarily.
+6. Keep the current UI design and branding.
+7. Reuse existing components and functions wherever possible.
+8. Fix the actual backend and database issues instead of applying temporary frontend workarounds.
+9. Test all affected functionality locally and in the production environment.
+10. Ensure TypeScript, Prisma, and build checks pass.
+
+## Final Expected Result
+
+- Login using PIN `1234` should work in the intended production setup.
+- Live Floor Map's On Way and Done buttons should work correctly.
+- Both buttons should have proper alignment.
+- Orders' 1-Tap Approve button should work without server errors.
+- Approved orders should appear correctly in the Kitchen Dashboard.
+- All changes should work on both localhost and the deployed Netlify application.
+
+**Important:** Do not just make the errors disappear. Find and fix their actual root causes. Preserve all existing application functionality.

@@ -445,9 +445,10 @@ export async function placeGuestOrder(
   const totalAmount = Number((subtotal + taxAmount + serviceCharge).toFixed(2));
   const orderNumber = `ORD-${Date.now().toString(36).toUpperCase().slice(-6)}`;
 
-  const result = await prisma.$transaction(async (tx) => {
-    let customerId: string | null = null;
-    let loyaltyPoints: number | null = null;
+  const result = await prisma.$transaction(
+    async (tx) => {
+      let customerId: string | null = null;
+      let loyaltyPoints: number | null = null;
 
     if (input.guestEmail) {
       const customer = await tx.customer.upsert({
@@ -517,11 +518,13 @@ export async function placeGuestOrder(
       });
     }
 
-    return {
-      order: serializeOrder(order),
-      loyaltyPoints,
-    };
-  });
+      return {
+        order: serializeOrder(order),
+        loyaltyPoints,
+      };
+    },
+    { timeout: 15000, maxWait: 10000 }
+  );
 
   return result;
 }
@@ -582,9 +585,10 @@ export async function submitGuestReview(
     .filter(Boolean)
     .join(" ");
 
-  const result = await prisma.$transaction(async (tx) => {
-    let customerId: string | null = null;
-    let loyaltyPoints: number | null = null;
+  const result = await prisma.$transaction(
+    async (tx) => {
+      let customerId: string | null = null;
+      let loyaltyPoints: number | null = null;
 
     if (input.guestEmail) {
       const customer = await tx.customer.upsert({

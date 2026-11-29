@@ -118,12 +118,36 @@ export function handleApiError(error: unknown) {
     );
   }
 
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2003"
+  ) {
+    console.error("[DATABASE_FOREIGN_KEY_VIOLATION]", error);
+    return NextResponse.json(
+      {
+        error: {
+          code: "FOREIGN_KEY_VIOLATION",
+          message:
+            process.env.NODE_ENV === "development"
+              ? `Foreign key constraint failed on field: ${String(error.meta?.field_name || "unknown")}`
+              : "Referenced database record does not exist.",
+        },
+      },
+      { status: 400 }
+    );
+  }
+
   console.error("[API_ERROR]", error);
+  const debugMessage =
+    error instanceof Error ? error.message : "An unexpected server error occurred.";
   return NextResponse.json(
     {
       error: {
         code: "INTERNAL_ERROR",
-        message: "An unexpected server error occurred. Please try again.",
+        message:
+          process.env.NODE_ENV === "development"
+            ? debugMessage
+            : "An unexpected server error occurred. Please try again.",
       },
     },
     { status: 500 }

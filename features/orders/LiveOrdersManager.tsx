@@ -100,6 +100,7 @@ export function LiveOrdersManager({
   }, []);
 
   const changeStatus = async (orderId: string, status: string) => {
+    if (updatingId) return;
     setUpdatingId(orderId);
     try {
       const res = await fetch(`/api/orders/${orderId}`, {
@@ -108,18 +109,31 @@ export function LiveOrdersManager({
         body: JSON.stringify({ status }),
       });
       if (!res.ok) {
-        const err = await res.json();
+        const err = await res.json().catch(() => null);
+        const detailedError =
+          err?.error?.message ||
+          (err?.error?.details ? JSON.stringify(err.error.details) : null) ||
+          "Could not update order.";
         toast({
           variant: "error",
           title: "Update failed",
-          description: err?.error?.message ?? "Could not update order.",
+          description: detailedError,
         });
         return;
       }
       await refreshOrders();
       toast({
         variant: "success",
-        title: `Order marked ${status.replaceAll("_", " ")}`,
+        title:
+          status === "APPROVED"
+            ? "Order approved & sent to Kitchen"
+            : `Order marked ${status.replaceAll("_", " ")}`,
+      });
+    } catch {
+      toast({
+        variant: "error",
+        title: "Connection error",
+        description: "Failed to communicate with order service.",
       });
     } finally {
       setUpdatingId(null);
@@ -285,6 +299,7 @@ export function LiveOrdersManager({
                         <Button
                           size="sm"
                           isLoading={updatingId === order.id}
+                          disabled={updatingId !== null}
                           onClick={() => void changeStatus(order.id, "APPROVED")}
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
@@ -294,6 +309,7 @@ export function LiveOrdersManager({
                           size="sm"
                           variant="outline"
                           isLoading={updatingId === order.id}
+                          disabled={updatingId !== null}
                           onClick={() =>
                             void changeStatus(order.id, "CANCELLED")
                           }
@@ -307,6 +323,7 @@ export function LiveOrdersManager({
                       <Button
                         size="sm"
                         isLoading={updatingId === order.id}
+                        disabled={updatingId !== null}
                         onClick={() => void changeStatus(order.id, "PREPARING")}
                       >
                         <ChefHat className="h-3.5 w-3.5" />
@@ -317,6 +334,7 @@ export function LiveOrdersManager({
                       <Button
                         size="sm"
                         isLoading={updatingId === order.id}
+                        disabled={updatingId !== null}
                         onClick={() => void changeStatus(order.id, "READY")}
                       >
                         Mark Ready
@@ -326,6 +344,7 @@ export function LiveOrdersManager({
                       <Button
                         size="sm"
                         isLoading={updatingId === order.id}
+                        disabled={updatingId !== null}
                         onClick={() => void changeStatus(order.id, "SERVED")}
                       >
                         Mark Served
@@ -336,6 +355,7 @@ export function LiveOrdersManager({
                         size="sm"
                         variant="outline"
                         isLoading={updatingId === order.id}
+                        disabled={updatingId !== null}
                         onClick={() => void changeStatus(order.id, "COMPLETED")}
                       >
                         Complete Order

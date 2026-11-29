@@ -2,6 +2,7 @@ import React, { Suspense } from "react";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
 import { requireTenantPageSession } from "@/lib/tenant";
 import { listKitchenStations } from "@/services/kitchen.service";
+import { listRestaurantOrders } from "@/services/operations.service";
 import { KitchenStationsManager } from "@/features/kitchen/KitchenStationsManager";
 
 async function KitchenStationsContent() {
@@ -13,11 +14,17 @@ async function KitchenStationsContent() {
   const canManage = session.role === "OWNER" || session.role === "MANAGER";
 
   let stations: Awaited<ReturnType<typeof listKitchenStations>> | null = null;
+  let orders: Awaited<ReturnType<typeof listRestaurantOrders>> = [];
   let dbFailed = false;
 
   if (session.restaurantId) {
     try {
-      stations = await listKitchenStations(session.restaurantId);
+      const [stationsData, ordersData] = await Promise.all([
+        listKitchenStations(session.restaurantId),
+        listRestaurantOrders(session.restaurantId),
+      ]);
+      stations = stationsData;
+      orders = ordersData;
     } catch (error) {
       console.warn("[KITCHEN_PAGE_FALLBACK]", error);
       dbFailed = true;
@@ -35,7 +42,11 @@ async function KitchenStationsContent() {
         ) : (
           <WorkspaceNoticeBanner />
         )}
-        <KitchenStationsManager initialStations={[]} canManage={canManage} />
+        <KitchenStationsManager
+          initialStations={[]}
+          initialOrders={[]}
+          canManage={canManage}
+        />
       </>
     );
   }
@@ -43,6 +54,7 @@ async function KitchenStationsContent() {
   return (
     <KitchenStationsManager
       initialStations={stations}
+      initialOrders={orders}
       canManage={canManage}
     />
   );

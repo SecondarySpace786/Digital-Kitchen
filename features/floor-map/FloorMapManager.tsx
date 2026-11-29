@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { BellRing, Check, RefreshCw, Users } from "lucide-react";
+import { BellRing, Check, Navigation, RefreshCw, Users } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -89,16 +89,31 @@ export function FloorMapManager({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
       });
-      if (res.ok) {
-        await refreshFloor();
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
         toast({
-          variant: "success",
-          title:
-            status === "ACKNOWLEDGED"
-              ? "Alert acknowledged"
-              : "Service request resolved",
+          variant: "error",
+          title: "Update failed",
+          description:
+            err?.error?.message ??
+            "Could not update assistance request. Please try again.",
         });
+        return;
       }
+      await refreshFloor();
+      toast({
+        variant: "success",
+        title:
+          status === "ACKNOWLEDGED"
+            ? "Staff dispatched (On Way)"
+            : "Service request marked Done",
+      });
+    } catch {
+      toast({
+        variant: "error",
+        title: "Connection error",
+        description: "Failed to connect to the server. Please try again.",
+      });
     } finally {
       setUpdatingReqId(null);
     }
@@ -138,42 +153,51 @@ export function FloorMapManager({
             {requests.map((req) => (
               <div
                 key={req.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-white p-3 text-xs"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-rose-200 bg-white p-3.5 text-xs shadow-2xs"
               >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-zinc-900">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-zinc-900 text-sm">
                       Table {req.table.number}
                     </span>
                     <Badge variant="danger">
                       {req.type.replaceAll("_", " ")}
                     </Badge>
+                    {req.status === "ACKNOWLEDGED" && (
+                      <Badge variant="warning">Staff On Way</Badge>
+                    )}
                   </div>
                   {req.message && (
-                    <p className="mt-1 text-zinc-600">{req.message}</p>
+                    <p className="text-zinc-600 line-clamp-2">{req.message}</p>
                   )}
-                  <p className="mt-0.5 text-[10px] text-zinc-400">
+                  <p className="text-[10px] text-zinc-400">
                     {formatRelativeTime(req.createdAt)}
                   </p>
                 </div>
-                <div className="flex gap-1.5">
+                <div className="flex shrink-0 items-center justify-end gap-2 self-end sm:self-center">
                   {req.status === "OPEN" && (
                     <Button
                       size="sm"
                       variant="outline"
+                      className="h-8 min-w-[88px] px-2.5 inline-flex items-center justify-center gap-1.5 text-xs font-semibold"
                       isLoading={updatingReqId === req.id}
+                      disabled={updatingReqId !== null}
                       onClick={() => void handleRequest(req.id, "ACKNOWLEDGED")}
                     >
-                      On Way
+                      <Navigation className="h-3.5 w-3.5" />
+                      <span>On Way</span>
                     </Button>
                   )}
                   <Button
                     size="sm"
+                    variant="primary"
+                    className="h-8 min-w-[80px] px-2.5 inline-flex items-center justify-center gap-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
                     isLoading={updatingReqId === req.id}
+                    disabled={updatingReqId !== null}
                     onClick={() => void handleRequest(req.id, "RESOLVED")}
                   >
                     <Check className="h-3.5 w-3.5" />
-                    Done
+                    <span>Done</span>
                   </Button>
                 </div>
               </div>
