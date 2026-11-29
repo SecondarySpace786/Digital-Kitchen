@@ -26,6 +26,7 @@ export const guestOrderSchema = z.object({
     .optional()
     .or(z.literal("")),
   notes: z.string().trim().max(300).optional().or(z.literal("")),
+  redeemReward: z.boolean().optional().default(false),
 });
 
 export const guestServiceRequestSchema = z.object({
@@ -65,8 +66,37 @@ export const guestGameActionSchema = z.object({
   winnerLabel: z.string().trim().max(80).optional(),
 });
 
+export const guestLoyaltyQuerySchema = z.object({
+  email: z.string().trim().email("Enter a valid email address.").toLowerCase(),
+});
+
+export const guestPaymentSchema = z.object({
+  orderId: z.string().trim().min(1),
+  amount: z.coerce.number().positive("Payment amount must be greater than zero."),
+  tipAmount: z.coerce.number().min(0).default(0),
+  method: z.enum([
+    "CASH",
+    "BANK_TRANSFER",
+    "CARD",
+    "APPLE_PAY",
+    "GOOGLE_PAY",
+    "EASYPAISA",
+    "JAZZCASH",
+  ]),
+  splitLabel: z.string().trim().max(40).optional().or(z.literal("")),
+  payerEmail: z
+    .string()
+    .trim()
+    .email("Enter a valid email address.")
+    .toLowerCase()
+    .optional()
+    .or(z.literal("")),
+});
+
 export type GuestOrderInput = z.infer<typeof guestOrderSchema>;
 export type GuestServiceRequestInput = z.infer<typeof guestServiceRequestSchema>;
 export type GuestReviewInput = z.infer<typeof guestReviewSchema>;
 export type GuestGameCreateInput = z.infer<typeof guestGameCreateSchema>;
 export type GuestGameActionInput = z.infer<typeof guestGameActionSchema>;
+export type GuestLoyaltyQueryInput = z.infer<typeof guestLoyaltyQuerySchema>;
+export type GuestPaymentInput = z.infer<typeof guestPaymentSchema>;

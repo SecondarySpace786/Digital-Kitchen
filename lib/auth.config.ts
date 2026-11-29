@@ -59,12 +59,7 @@ export const authConfig = {
             new URL(isLoggedIn ? "/dashboard" : "/login", request.nextUrl)
           );
         }
-
-        if (pathname.startsWith("/register")) {
-          return Response.redirect(
-            new URL(isLoggedIn ? "/dashboard" : "/login", request.nextUrl)
-          );
-        }
+        return true;
       }
 
       if (pathname.startsWith("/dashboard") || pathname.startsWith("/kds")) {

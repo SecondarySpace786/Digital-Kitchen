@@ -5,7 +5,9 @@ import {
   BellRing,
   CheckCircle2,
   Clock,
+  CreditCard,
   Flame,
+  Gift,
   GlassWater,
   Minus,
   Plus,
@@ -21,6 +23,9 @@ import {
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
+  GuestCheckoutModal,
+} from "@/features/guest/GuestCheckoutModal";
+import {
   GuestGamesPanel,
   type GuestGameSessionItem,
 } from "@/features/guest/GuestGamesPanel";
@@ -28,6 +33,10 @@ import {
   GuestFeedbackPanel,
   type GuestReviewItem,
 } from "@/features/guest/GuestFeedbackPanel";
+import {
+  GuestRewardsPanel,
+  type GuestLoyaltyStatus,
+} from "@/features/guest/GuestRewardsPanel";
 import { cn, formatCurrency, formatRelativeTime } from "@/lib/utils";
 
 export interface GuestExperienceData {
@@ -108,7 +117,20 @@ export interface GuestExperienceData {
     subtotal: number;
     taxAmount: number;
     serviceCharge: number;
+    discountAmount: number;
+    tipAmount: number;
     totalAmount: number;
+    paidAmount: number;
+    remainingAmount: number;
+    payments?: Array<{
+      id: string;
+      amount: number;
+      tipAmount: number;
+      totalPaid: number;
+      method: string;
+      splitLabel: string | null;
+      createdAt: string;
+    }>;
     notes: string | null;
     createdAt: string;
     items: Array<{
@@ -192,7 +214,7 @@ export function GuestTableApp({
   const { toast } = useToast();
   const [data, setData] = useState<GuestExperienceData>(initialData);
   const [activeTab, setActiveTab] = useState<
-    "menu" | "orders" | "games" | "feedback" | "assist"
+    "menu" | "orders" | "rewards" | "games" | "feedback" | "assist"
   >("menu");
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [search, setSearch] = useState("");
@@ -216,6 +238,13 @@ export function GuestTableApp({
   const [guestEmail, setGuestEmail] = useState("");
   const [orderNotes, setOrderNotes] = useState("");
   const [submittingOrder, setSubmittingOrder] = useState(false);
+  const [loyaltyStatus, setLoyaltyStatus] = useState<GuestLoyaltyStatus | null>(
+    null
+  );
+  const [redeemReward, setRedeemReward] = useState(false);
+  const [checkoutOrder, setCheckoutOrder] = useState<
+    GuestExperienceData["activeOrders"][number] | null
+  >(null);
 
   // Wi-Fi & assistance state
   const [wifiOpen, setWifiOpen] = useState(false);
@@ -382,14 +411,81 @@ export function GuestTableApp({
     );
   };
 
+  const refreshLoyalty = useCallback(
+    async (email: string) => {
+      const cleaned = email.trim().toLowerCase();
+      if (!cleaned || !cleaned.includes("@")) return;
+      try {
+        const res = await fetch(
+          `/api/public/r/${slug}/t/${token}/loyalty?email=${encodeURIComponent(
+            cleaned
+          )}`
+        );
+        if (res.ok) {
+          const status = (await res.json()) as GuestLoyaltyStatus;
+          setLoyaltyStatus(status);
+        }
+      } catch {
+        // Ignore silent loyalty fetch errors
+      }
+    },
+    [slug, token]
+  );
+
+  useEffect(() => {
+    let active = true;
+    const loadSavedGuest = async () => {
+      try {
+        const savedEmail = window.localStorage.getItem("tableos_guest_email");
+        if (!savedEmail || !active) return;
+        const res = await fetch(
+          `/api/public/r/${slug}/t/${token}/loyalty?email=${encodeURIComponent(
+            savedEmail.trim().toLowerCase()
+          )}`
+        );
+        if (!active) return;
+        setGuestEmail(savedEmail);
+        if (res.ok) {
+          const status = (await res.json()) as GuestLoyaltyStatus;
+          if (active) setLoyaltyStatus(status);
+        }
+      } catch {
+        // Ignore storage or fetch errors
+      }
+    };
+    void loadSavedGuest();
+    return () => {
+      active = false;
+    };
+  }, [slug, token]);
+
+  const handleGuestEmailChange = useCallback(
+    (email: string) => {
+      setGuestEmail(email);
+      try {
+        if (email.trim()) {
+          window.localStorage.setItem("tableos_guest_email", email.trim());
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    []
+  );
+
   const cartSubtotal = cart.reduce(
     (sum, item) => sum + item.unitPrice * item.quantity,
     0
   );
-  const cartTax = (cartSubtotal * data.restaurant.taxRate) / 100;
+  const canApplyReward = Boolean(redeemReward && loyaltyStatus?.canRedeem);
+  const cartDiscount = canApplyReward
+    ? Number(((cartSubtotal * 15) / 100).toFixed(2))
+    : 0;
+  const discountedSubtotal = Math.max(0, cartSubtotal - cartDiscount);
+  const cartTax = (discountedSubtotal * data.restaurant.taxRate) / 100;
   const cartService =
-    (cartSubtotal * data.restaurant.serviceChargeRate) / 100;
-  const cartTotal = cartSubtotal + cartTax + cartService;
+    (discountedSubtotal * data.restaurant.serviceChargeRate) / 100;
+  const cartTotal = discountedSubtotal + cartTax + cartService;
   const totalCartItems = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   const handlePlaceOrder = async (e: React.FormEvent) => {
@@ -413,6 +509,7 @@ export function GuestTableApp({
           guestName: guestName.trim(),
           guestEmail: guestEmail.trim(),
           notes: orderNotes.trim(),
+          redeemReward: canApplyReward,
         }),
       });
 
@@ -427,8 +524,13 @@ export function GuestTableApp({
         return;
       }
 
+      if (guestEmail.trim()) {
+        handleGuestEmailChange(guestEmail.trim());
+        void refreshLoyalty(guestEmail.trim());
+      }
       setCart([]);
       setOrderNotes("");
+      setRedeemReward(false);
       setCartOpen(false);
       setActiveTab("orders");
       await refreshLiveStatus();
@@ -542,7 +644,7 @@ export function GuestTableApp({
         </div>
 
         {/* Navigation Tabs */}
-        <div className="mx-auto grid max-w-3xl grid-cols-5 border-t border-zinc-100 px-1">
+        <div className="mx-auto grid max-w-3xl grid-cols-6 border-t border-zinc-100 px-1">
           <button
             type="button"
             onClick={() => setActiveTab("menu")}
@@ -566,6 +668,18 @@ export function GuestTableApp({
             )}
           >
             Orders ({data.activeOrders.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("rewards")}
+            className={cn(
+              "py-2.5 text-[11px] sm:text-xs font-semibold transition-colors border-b-2",
+              activeTab === "rewards"
+                ? "border-amber-600 text-amber-700"
+                : "border-transparent text-zinc-500 hover:text-zinc-800"
+            )}
+          >
+            Rewards
           </button>
           <button
             type="button"
@@ -918,15 +1032,63 @@ export function GuestTableApp({
                       ))}
                     </div>
 
-                    <div className="mt-2 flex items-center justify-between border-t border-zinc-100 pt-2 text-xs font-bold text-zinc-900">
-                      <span>Total</span>
-                      <span>{formatCurrency(order.totalAmount, currency)}</span>
+                    <div className="mt-2 space-y-1 border-t border-zinc-100 pt-2 text-xs">
+                      {order.discountAmount > 0 && (
+                        <div className="flex items-center justify-between text-emerald-700">
+                          <span>Loyalty Reward Discount</span>
+                          <span>
+                            -{formatCurrency(order.discountAmount, currency)}
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between font-bold text-zinc-900">
+                        <span>Total</span>
+                        <span>{formatCurrency(order.totalAmount, currency)}</span>
+                      </div>
+                      {order.paidAmount > 0 && (
+                        <div className="flex items-center justify-between text-emerald-700">
+                          <span>Paid so far</span>
+                          <span>{formatCurrency(order.paidAmount, currency)}</span>
+                        </div>
+                      )}
                     </div>
+
+                    {order.remainingAmount > 0.01 && (
+                      <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-amber-50/70 px-3 py-2">
+                        <span className="text-xs font-semibold text-amber-900">
+                          Due: {formatCurrency(order.remainingAmount, currency)}
+                        </span>
+                        <Button
+                          size="sm"
+                          onClick={() => setCheckoutOrder(order)}
+                          className="h-8 gap-1.5"
+                        >
+                          <CreditCard className="h-3.5 w-3.5" />
+                          Pay &amp; Split Bill
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 );
               })
             )}
           </div>
+        )}
+
+        {activeTab === "rewards" && (
+          <GuestRewardsPanel
+            slug={slug}
+            token={token}
+            guestEmail={guestEmail}
+            onEmailChange={handleGuestEmailChange}
+            loyaltyStatus={loyaltyStatus}
+            onStatusLoaded={setLoyaltyStatus}
+            onApplyRewardToCart={() => {
+              setRedeemReward(true);
+              setActiveTab("menu");
+              setCartOpen(true);
+            }}
+          />
         )}
 
         {activeTab === "games" && (
@@ -1294,11 +1456,32 @@ export function GuestTableApp({
                 <input
                   type="email"
                   value={guestEmail}
-                  onChange={(e) => setGuestEmail(e.target.value)}
+                  onChange={(e) => {
+                    handleGuestEmailChange(e.target.value);
+                  }}
+                  onBlur={() => {
+                    if (guestEmail.trim()) {
+                      void refreshLoyalty(guestEmail.trim());
+                    }
+                  }}
                   placeholder="Email for 10 loyalty pts (optional)"
                   className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-amber-500"
                 />
               </div>
+              {loyaltyStatus?.canRedeem && (
+                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs">
+                  <span className="flex items-center gap-1.5 font-semibold text-emerald-900">
+                    <Gift className="h-3.5 w-3.5 text-emerald-600" />
+                    Redeem 50 pts for 15% off ({loyaltyStatus.loyaltyPoints} pts available)
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={redeemReward}
+                    onChange={(e) => setRedeemReward(e.target.checked)}
+                    className="h-4 w-4 accent-emerald-600"
+                  />
+                </label>
+              )}
               <input
                 type="text"
                 value={orderNotes}
@@ -1313,6 +1496,12 @@ export function GuestTableApp({
                 <span>Subtotal</span>
                 <span>{formatCurrency(cartSubtotal, currency)}</span>
               </div>
+              {cartDiscount > 0 && (
+                <div className="flex justify-between font-semibold text-emerald-700">
+                  <span>Loyalty Reward (15% off · -50 pts)</span>
+                  <span>-{formatCurrency(cartDiscount, currency)}</span>
+                </div>
+              )}
               {cartTax > 0 && (
                 <div className="flex justify-between text-zinc-600">
                   <span>Tax ({data.restaurant.taxRate}%)</span>
@@ -1343,6 +1532,20 @@ export function GuestTableApp({
             </Button>
           </form>
         </div>
+      )}
+
+      {/* Guest Bill Split & Self-Checkout Modal */}
+      {checkoutOrder && (
+        <GuestCheckoutModal
+          slug={slug}
+          token={token}
+          currency={currency}
+          defaultEmail={guestEmail}
+          order={checkoutOrder}
+          onClose={() => setCheckoutOrder(null)}
+          onSuccess={refreshLiveStatus}
+          onLeaveReview={() => setActiveTab("feedback")}
+        />
       )}
 
       {/* Wi-Fi Modal */}

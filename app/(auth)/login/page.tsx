@@ -1,7 +1,7 @@
 import React, { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { Utensils } from "lucide-react";
+import { ArrowRight, Sparkles, Utensils } from "lucide-react";
 import { getDevPinLength, isPinAuthMode } from "@/lib/auth-mode";
 import { LoginForm } from "@/features/auth/LoginForm";
 import { PinLoginForm } from "@/features/auth/PinLoginForm";
@@ -26,6 +26,19 @@ async function LoginCardContent() {
           </p>
         </div>
         <PinLoginForm defaultPinLength={defaultPinLength} />
+        <div className="mt-5 border-t border-zinc-200 pt-4">
+          <Link
+            href="/dashboard"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-900 transition-colors hover:bg-amber-100"
+          >
+            <Sparkles className="h-4 w-4 text-amber-600" />
+            Continue as Guest (Full Access)
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+          <p className="mt-2 text-center text-[11px] text-zinc-500">
+            Access Floor Map, Orders, Kitchen, Menu &amp; Tables without signing in.
+          </p>
+        </div>
       </>
     );
   }

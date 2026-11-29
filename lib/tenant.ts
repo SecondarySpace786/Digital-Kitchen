@@ -2,7 +2,7 @@ import net from "node:net";
 import { redirect } from "next/navigation";
 import type { UserRole } from "@prisma/client";
 import { auth } from "@/lib/auth";
-import { isPinAuthMode } from "@/lib/auth-mode";
+import { isPinAuthMode, PIN_DEV_USER_ID } from "@/lib/auth-mode";
 import { AppError, ForbiddenError, UnauthorizedError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import type { TenantSession } from "@/types";
@@ -73,12 +73,29 @@ export async function resolveOptionalDatabaseWorkspace(): Promise<OptionalDataba
   }
 }
 
+function getOpenAccessSession(): TenantSession {
+  return {
+    userId: PIN_DEV_USER_ID,
+    email: "guest@tableos.local",
+    name: "Guest Mode",
+    role: "OWNER",
+    authMode: "pin",
+    restaurantId: null,
+    restaurantSlug: null,
+    restaurantName: "Smart Restaurant OS",
+  };
+}
+
 /**
  * Retrieves the authenticated session for Server Components and redirects to /login if unauthenticated.
+ * When open-access (non-traditional) mode is active, returns a default owner session without requiring login.
  */
 export async function requireSessionForPage(): Promise<TenantSession> {
   const session = await auth();
   if (!session?.user?.id) {
+    if (isPinAuthMode()) {
+      return getOpenAccessSession();
+    }
     redirect("/login");
   }
 
@@ -148,19 +165,43 @@ export async function requireTenantApiSession(
   allowedRoles?: UserRole[]
 ): Promise<TenantSession & { restaurantId: string }> {
   const session = await auth();
-  if (!session?.user?.id) {
+  const pinMode = isPinAuthMode();
+
+  if (!session?.user?.id && !pinMode) {
     throw new UnauthorizedError();
   }
 
-  if (allowedRoles && !allowedRoles.includes(session.user.role)) {
+  const effectiveUser = session?.user?.id
+    ? {
+        id: session.user.id,
+        email: session.user.email ?? "",
+        name: session.user.name ?? "",
+        role: session.user.role,
+        authMode: session.user.authMode ?? "traditional",
+        restaurantId: session.user.restaurantId ?? null,
+        restaurantSlug: session.user.restaurantSlug ?? null,
+        restaurantName: session.user.restaurantName ?? null,
+      }
+    : {
+        id: PIN_DEV_USER_ID,
+        email: "guest@tableos.local",
+        name: "Guest Mode",
+        role: "OWNER" as UserRole,
+        authMode: "pin" as const,
+        restaurantId: null,
+        restaurantSlug: null,
+        restaurantName: "Smart Restaurant OS",
+      };
+
+  if (allowedRoles && !allowedRoles.includes(effectiveUser.role)) {
     throw new ForbiddenError();
   }
 
-  let restaurantId = session.user.restaurantId ?? null;
-  let restaurantSlug = session.user.restaurantSlug ?? null;
-  let restaurantName = session.user.restaurantName ?? null;
+  let restaurantId = effectiveUser.restaurantId;
+  let restaurantSlug = effectiveUser.restaurantSlug;
+  let restaurantName = effectiveUser.restaurantName;
 
-  if (!restaurantId && isPinAuthMode()) {
+  if (!restaurantId && pinMode) {
     const workspace = await resolveOptionalDatabaseWorkspace();
     if (!workspace) {
       throw new AppError(
@@ -181,11 +222,11 @@ export async function requireTenantApiSession(
   }
 
   return {
-    userId: session.user.id,
-    email: session.user.email ?? "",
-    name: session.user.name ?? "",
-    role: session.user.role,
-    authMode: session.user.authMode ?? "traditional",
+    userId: effectiveUser.id,
+    email: effectiveUser.email,
+    name: effectiveUser.name,
+    role: effectiveUser.role,
+    authMode: effectiveUser.authMode,
     restaurantId,
     restaurantSlug,
     restaurantName,

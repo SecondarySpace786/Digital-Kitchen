@@ -5,9 +5,13 @@ import type {
   GuestGameActionInput,
   GuestGameCreateInput,
   GuestOrderInput,
+  GuestPaymentInput,
   GuestReviewInput,
   GuestServiceRequestInput,
 } from "@/lib/validations/guest";
+
+export const LOYALTY_REWARD_THRESHOLD = 50;
+export const LOYALTY_DISCOUNT_PERCENT = 15;
 
 async function resolveActiveTableByToken(slug: string, qrToken: string) {
   const restaurant = await prisma.restaurant.findFirst({
@@ -71,9 +75,20 @@ function serializeOrder(order: {
   subtotal: Prisma.Decimal;
   taxAmount: Prisma.Decimal;
   serviceCharge: Prisma.Decimal;
+  discountAmount?: Prisma.Decimal;
+  tipAmount?: Prisma.Decimal;
   totalAmount: Prisma.Decimal;
   notes: string | null;
   createdAt: Date;
+  payments?: Array<{
+    id: string;
+    amount: Prisma.Decimal;
+    tipAmount: Prisma.Decimal;
+    totalPaid: Prisma.Decimal;
+    method: string;
+    splitLabel: string | null;
+    createdAt: Date;
+  }>;
   items: Array<{
     id: string;
     nameSnapshot: string;
@@ -85,6 +100,14 @@ function serializeOrder(order: {
     status: string;
   }>;
 }) {
+  const totalAmount = Number(order.totalAmount);
+  const paidAmount = Number(
+    (order.payments ?? [])
+      .reduce((sum, p) => sum + Number(p.amount), 0)
+      .toFixed(2)
+  );
+  const remainingAmount = Number(Math.max(0, totalAmount - paidAmount).toFixed(2));
+
   return {
     id: order.id,
     orderNumber: order.orderNumber,
@@ -94,7 +117,20 @@ function serializeOrder(order: {
     subtotal: Number(order.subtotal),
     taxAmount: Number(order.taxAmount),
     serviceCharge: Number(order.serviceCharge),
-    totalAmount: Number(order.totalAmount),
+    discountAmount: Number(order.discountAmount ?? 0),
+    tipAmount: Number(order.tipAmount ?? 0),
+    totalAmount,
+    paidAmount,
+    remainingAmount,
+    payments: (order.payments ?? []).map((p) => ({
+      id: p.id,
+      amount: Number(p.amount),
+      tipAmount: Number(p.tipAmount),
+      totalPaid: Number(p.totalPaid),
+      method: p.method,
+      splitLabel: p.splitLabel,
+      createdAt: p.createdAt.toISOString(),
+    })),
     notes: order.notes,
     createdAt: order.createdAt.toISOString(),
     items: order.items.map((item) => ({
@@ -166,6 +202,10 @@ export async function getGuestTableExperience(slug: string, qrToken: string) {
         include: {
           items: {
             orderBy: { createdAt: "asc" },
+          },
+          payments: {
+            where: { status: "SUCCEEDED" },
+            orderBy: { createdAt: "desc" },
           },
         },
       }),
@@ -440,87 +480,133 @@ export async function placeGuestOrder(
 
   const taxRate = Number(restaurant.taxRate);
   const serviceChargeRate = Number(restaurant.serviceChargeRate);
-  const taxAmount = Number(((subtotal * taxRate) / 100).toFixed(2));
-  const serviceCharge = Number(((subtotal * serviceChargeRate) / 100).toFixed(2));
-  const totalAmount = Number((subtotal + taxAmount + serviceCharge).toFixed(2));
   const orderNumber = `ORD-${Date.now().toString(36).toUpperCase().slice(-6)}`;
 
   const result = await prisma.$transaction(
     async (tx) => {
       let customerId: string | null = null;
       let loyaltyPoints: number | null = null;
+      let discountAmount = 0;
+      let redeemedPoints = 0;
 
-    if (input.guestEmail) {
-      const customer = await tx.customer.upsert({
-        where: {
-          restaurantId_email: {
+      if (input.redeemReward) {
+        if (!input.guestEmail) {
+          throw new AppError(
+            "Enter your loyalty email to redeem 50 points.",
+            400,
+            "EMAIL_REQUIRED_FOR_REWARD"
+          );
+        }
+        const existingCustomer = await tx.customer.findUnique({
+          where: {
+            restaurantId_email: {
+              restaurantId: restaurant.id,
+              email: input.guestEmail,
+            },
+          },
+        });
+        if (!existingCustomer || existingCustomer.loyaltyPoints < LOYALTY_REWARD_THRESHOLD) {
+          throw new AppError(
+            `You need at least ${LOYALTY_REWARD_THRESHOLD} loyalty points to redeem a reward.`,
+            400,
+            "INSUFFICIENT_LOYALTY_POINTS"
+          );
+        }
+        discountAmount = Number(((subtotal * LOYALTY_DISCOUNT_PERCENT) / 100).toFixed(2));
+        redeemedPoints = LOYALTY_REWARD_THRESHOLD;
+      }
+
+      const discountedSubtotal = Math.max(0, Number((subtotal - discountAmount).toFixed(2)));
+      const taxAmount = Number(((discountedSubtotal * taxRate) / 100).toFixed(2));
+      const serviceCharge = Number(((discountedSubtotal * serviceChargeRate) / 100).toFixed(2));
+      const totalAmount = Number((discountedSubtotal + taxAmount + serviceCharge).toFixed(2));
+
+      if (input.guestEmail) {
+        const netPointsDelta = 10 - redeemedPoints;
+        const customer = await tx.customer.upsert({
+          where: {
+            restaurantId_email: {
+              restaurantId: restaurant.id,
+              email: input.guestEmail,
+            },
+          },
+          update: {
+            ...(input.guestName ? { name: input.guestName } : {}),
+            loyaltyPoints: { increment: netPointsDelta },
+            totalVisits: { increment: 1 },
+          },
+          create: {
             restaurantId: restaurant.id,
             email: input.guestEmail,
+            name: input.guestName || null,
+            loyaltyPoints: 10,
+            totalVisits: 1,
           },
-        },
-        update: {
-          ...(input.guestName ? { name: input.guestName } : {}),
-          loyaltyPoints: { increment: 10 },
-          totalVisits: { increment: 1 },
-        },
-        create: {
-          restaurantId: restaurant.id,
-          email: input.guestEmail,
-          name: input.guestName || null,
-          loyaltyPoints: 10,
-          totalVisits: 1,
-        },
-      });
-      customerId = customer.id;
-      loyaltyPoints = customer.loyaltyPoints;
-    }
+        });
+        customerId = customer.id;
+        loyaltyPoints = customer.loyaltyPoints;
+      }
 
-    const order = await tx.order.create({
-      data: {
-        restaurantId: restaurant.id,
-        tableId: table.id,
-        customerId,
-        orderNumber,
-        guestName: input.guestName || null,
-        guestEmail: input.guestEmail || null,
-        status: "PENDING_APPROVAL",
-        priority: "NORMAL",
-        subtotal: Number(subtotal.toFixed(2)),
-        taxAmount,
-        serviceCharge,
-        totalAmount,
-        notes: input.notes || null,
-        items: {
-          create: orderItemsData,
-        },
-      },
-      include: {
-        items: true,
-      },
-    });
-
-    if (customerId) {
-      await tx.loyaltyTransaction.create({
+      const order = await tx.order.create({
         data: {
           restaurantId: restaurant.id,
+          tableId: table.id,
           customerId,
-          orderId: order.id,
-          pointsDelta: 10,
-          reason: `Earned 10 pts for order ${order.orderNumber}`,
+          orderNumber,
+          guestName: input.guestName || null,
+          guestEmail: input.guestEmail || null,
+          status: "PENDING_APPROVAL",
+          priority: "NORMAL",
+          subtotal: Number(subtotal.toFixed(2)),
+          discountAmount,
+          taxAmount,
+          serviceCharge,
+          totalAmount,
+          notes: input.notes || null,
+          items: {
+            create: orderItemsData,
+          },
+        },
+        include: {
+          items: true,
         },
       });
-    }
 
-    if (table.status === "AVAILABLE") {
-      await tx.table.update({
-        where: { id: table.id },
-        data: { status: "OCCUPIED" },
-      });
-    }
+      if (customerId) {
+        if (redeemedPoints > 0) {
+          await tx.loyaltyTransaction.create({
+            data: {
+              restaurantId: restaurant.id,
+              customerId,
+              orderId: order.id,
+              pointsDelta: -redeemedPoints,
+              reason: `Redeemed ${redeemedPoints} pts for ${LOYALTY_DISCOUNT_PERCENT}% off on ${order.orderNumber}`,
+            },
+          });
+        }
+        await tx.loyaltyTransaction.create({
+          data: {
+            restaurantId: restaurant.id,
+            customerId,
+            orderId: order.id,
+            pointsDelta: 10,
+            reason: `Earned 10 pts for order ${order.orderNumber}`,
+          },
+        });
+      }
+
+      if (table.status === "AVAILABLE") {
+        await tx.table.update({
+          where: { id: table.id },
+          data: { status: "OCCUPIED" },
+        });
+      }
 
       return {
         order: serializeOrder(order),
         loyaltyPoints,
+        discountAmount,
+        redeemedPoints,
       };
     },
     { timeout: 15000, maxWait: 10000 }
@@ -834,4 +920,192 @@ export async function updateGuestGameSession(
     winnerLabel: updated.winnerLabel,
     updatedAt: updated.updatedAt.toISOString(),
   };
+}
+
+/**
+ * Fetches a guest's loyalty points balance, milestone progress (50 pts reward),
+ * and recent points transactions by email for the restaurant.
+ */
+export async function getGuestLoyaltyStatus(
+  slug: string,
+  qrToken: string,
+  email: string
+) {
+  const { restaurant } = await resolveActiveTableByToken(slug, qrToken);
+
+  const customer = await prisma.customer.findUnique({
+    where: {
+      restaurantId_email: {
+        restaurantId: restaurant.id,
+        email,
+      },
+    },
+    include: {
+      loyaltyTransactions: {
+        orderBy: { createdAt: "desc" },
+        take: 10,
+      },
+    },
+  });
+
+  if (!customer) {
+    return {
+      found: false,
+      email,
+      name: null,
+      loyaltyPoints: 0,
+      totalVisits: 0,
+      rewardThreshold: LOYALTY_REWARD_THRESHOLD,
+      rewardDiscountPercent: LOYALTY_DISCOUNT_PERCENT,
+      canRedeem: false,
+      transactions: [],
+    };
+  }
+
+  return {
+    found: true,
+    email: customer.email ?? email,
+    name: customer.name,
+    loyaltyPoints: customer.loyaltyPoints,
+    totalVisits: customer.totalVisits,
+    rewardThreshold: LOYALTY_REWARD_THRESHOLD,
+    rewardDiscountPercent: LOYALTY_DISCOUNT_PERCENT,
+    canRedeem: customer.loyaltyPoints >= LOYALTY_REWARD_THRESHOLD,
+    transactions: customer.loyaltyTransactions.map((tx) => ({
+      id: tx.id,
+      pointsDelta: tx.pointsDelta,
+      reason: tx.reason,
+      createdAt: tx.createdAt.toISOString(),
+    })),
+  };
+}
+
+/**
+ * Allows a guest at a table to pay (full or split) with optional tip
+ * across Cash, Card, Bank Transfer, Apple Pay, Google Pay, EasyPaisa, or JazzCash,
+ * generating a digital receipt immediately.
+ */
+export async function submitGuestPayment(
+  slug: string,
+  qrToken: string,
+  input: GuestPaymentInput
+) {
+  const { restaurant, table } = await resolveActiveTableByToken(slug, qrToken);
+
+  const order = await prisma.order.findFirst({
+    where: {
+      id: input.orderId,
+      restaurantId: restaurant.id,
+      tableId: table.id,
+    },
+    include: {
+      payments: { where: { status: "SUCCEEDED" } },
+    },
+  });
+
+  if (!order) {
+    throw new NotFoundError("Order not found for this table.");
+  }
+
+  if (order.status === "CANCELLED" || order.status === "COMPLETED") {
+    throw new AppError("This order is already settled or cancelled.", 400, "ORDER_SETTLED");
+  }
+
+  const alreadyPaid = order.payments.reduce((sum, p) => sum + Number(p.amount), 0);
+  const remainingBefore = Number(Math.max(0, Number(order.totalAmount) - alreadyPaid).toFixed(2));
+
+  if (remainingBefore <= 0.01) {
+    throw new AppError("This order has already been fully paid.", 400, "ALREADY_PAID");
+  }
+
+  const appliedAmount = Number(Math.min(input.amount, remainingBefore).toFixed(2));
+  const tipAmount = Number(input.tipAmount.toFixed(2));
+  const totalPaid = Number((appliedAmount + tipAmount).toFixed(2));
+  const receiptNumber = `RCP-${Date.now().toString(36).toUpperCase().slice(-7)}`;
+  const payerEmail = input.payerEmail || order.guestEmail || null;
+
+  const result = await prisma.$transaction(
+    async (tx) => {
+      const payment = await tx.payment.create({
+        data: {
+          restaurantId: restaurant.id,
+          orderId: order.id,
+          amount: appliedAmount,
+          tipAmount,
+          totalPaid,
+          method: input.method,
+          provider: "GUEST_SELF_PAY",
+          isTestMode: true,
+          status: "SUCCEEDED",
+          splitLabel: input.splitLabel || null,
+          payerEmail,
+          receiptSentAt: payerEmail ? new Date() : null,
+        },
+      });
+
+      const receipt = await tx.digitalReceipt.create({
+        data: {
+          restaurantId: restaurant.id,
+          orderId: order.id,
+          paymentId: payment.id,
+          receiptNumber,
+          recipientEmail: payerEmail,
+          emailedAt: payerEmail ? new Date() : null,
+          payload: {
+            restaurantName: restaurant.name,
+            tableNumber: table.tableNumber,
+            orderNumber: order.orderNumber,
+            amount: appliedAmount,
+            tipAmount,
+            totalPaid,
+            method: input.method,
+            splitLabel: input.splitLabel || null,
+          },
+        },
+      });
+
+      const newPaidTotal = alreadyPaid + appliedAmount;
+      const isFullyPaid = newPaidTotal >= Number(order.totalAmount) - 0.01;
+      const remainingAfter = Number(Math.max(0, Number(order.totalAmount) - newPaidTotal).toFixed(2));
+
+      if (isFullyPaid) {
+        await tx.order.update({
+          where: { id: order.id },
+          data: {
+            status: "COMPLETED",
+            tipAmount: { increment: tipAmount },
+            completedAt: new Date(),
+          },
+        });
+        await tx.table.update({
+          where: { id: table.id },
+          data: { status: "AVAILABLE" },
+        });
+      } else if (tipAmount > 0) {
+        await tx.order.update({
+          where: { id: order.id },
+          data: { tipAmount: { increment: tipAmount } },
+        });
+      }
+
+      return {
+        paymentId: payment.id,
+        receiptId: receipt.id,
+        receiptNumber,
+        orderNumber: order.orderNumber,
+        amount: appliedAmount,
+        tipAmount,
+        totalPaid,
+        method: input.method,
+        splitLabel: input.splitLabel || null,
+        payerEmail,
+        isFullyPaid,
+        remainingAmount: remainingAfter,
+        paidAt: payment.createdAt.toISOString(),
+      };
+    },
+    { timeout: 15000, maxWait: 10000 }
+  );
+
+  return result;
 }
