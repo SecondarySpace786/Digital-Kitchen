@@ -1,0 +1,389 @@
+import { OrderStatus, PaymentMethod, ServiceRequestStatus } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { AppError, NotFoundError } from "@/lib/errors";
+import { recordStaffActivitySafe } from "@/lib/activity";
+
+export async function listRestaurantOrders(restaurantId: string) {
+  const orders = await prisma.order.findMany({
+    where: { restaurantId },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    include: {
+      table: { select: { id: true, number: true, name: true, zone: true } },
+      items: {
+        orderBy: { createdAt: "asc" },
+        include: {
+          kitchenStation: { select: { id: true, name: true, code: true, color: true } },
+        },
+      },
+      payments: {
+        where: { status: "SUCCEEDED" },
+        select: { id: true, totalPaid: true, tipAmount: true, method: true },
+      },
+    },
+  });
+
+  return orders.map((order) => ({
+    id: order.id,
+    orderNumber: order.orderNumber,
+    status: order.status,
+    priority: order.priority,
+    guestName: order.guestName,
+    guestEmail: order.guestEmail,
+    subtotal: Number(order.subtotal),
+    taxAmount: Number(order.taxAmount),
+    serviceCharge: Number(order.serviceCharge),
+    tipAmount: Number(order.tipAmount),
+    totalAmount: Number(order.totalAmount),
+    notes: order.notes,
+    createdAt: order.createdAt.toISOString(),
+    table: order.table,
+    items: order.items.map((item) => ({
+      id: item.id,
+      nameSnapshot: item.nameSnapshot,
+      unitPrice: Number(item.unitPrice),
+      quantity: item.quantity,
+      notes: item.notes,
+      status: item.status,
+      kitchenStation: item.kitchenStation,
+    })),
+    paidTotal: order.payments.reduce((sum, p) => sum + Number(p.totalPaid), 0),
+  }));
+}
+
+export async function updateOrderStatus(
+  restaurantId: string,
+  userId: string,
+  orderId: string,
+  nextStatus: OrderStatus
+) {
+  const existing = await prisma.order.findFirst({
+    where: { id: orderId, restaurantId },
+  });
+  if (!existing) {
+    throw new NotFoundError("Order not found.");
+  }
+
+  const now = new Date();
+  const updated = await prisma.$transaction(async (tx) => {
+    const order = await tx.order.update({
+      where: { id: orderId },
+      data: {
+        status: nextStatus,
+        ...(nextStatus === "APPROVED"
+          ? { approvedById: userId, approvedAt: now }
+          : {}),
+        ...(nextStatus === "READY" ? { readyAt: now } : {}),
+        ...(nextStatus === "SERVED" ? { servedAt: now } : {}),
+        ...(nextStatus === "COMPLETED" ? { completedAt: now } : {}),
+      },
+    });
+
+    if (nextStatus === "PREPARING") {
+      await tx.orderItem.updateMany({
+        where: { orderId, status: "PENDING" },
+        data: { status: "PREPARING", startedAt: now },
+      });
+    } else if (nextStatus === "READY") {
+      await tx.orderItem.updateMany({
+        where: { orderId, status: { in: ["PENDING", "PREPARING"] } },
+        data: { status: "READY", readyAt: now },
+      });
+    } else if (nextStatus === "SERVED") {
+      await tx.orderItem.updateMany({
+        where: { orderId },
+        data: { status: "SERVED" },
+      });
+    }
+
+    if (nextStatus === "COMPLETED" || nextStatus === "CANCELLED") {
+      const otherActive = await tx.order.count({
+        where: {
+          restaurantId,
+          tableId: existing.tableId,
+          id: { not: orderId },
+          status: { notIn: ["COMPLETED", "CANCELLED"] },
+        },
+      });
+      if (otherActive === 0) {
+        await tx.table.update({
+          where: { id: existing.tableId },
+          data: { status: "AVAILABLE" },
+        });
+      }
+    }
+
+    await recordStaffActivitySafe(tx, {
+      restaurantId,
+      userId,
+      action: `Updated order ${existing.orderNumber} to ${nextStatus}`,
+      entityType: "Order",
+      entityId: orderId,
+    });
+
+    return order;
+  });
+
+  return {
+    id: updated.id,
+    status: updated.status,
+  };
+}
+
+export async function getFloorMapData(restaurantId: string) {
+  const [tables, serviceRequests] = await Promise.all([
+    prisma.table.findMany({
+      where: { restaurantId, isActive: true },
+      orderBy: [{ zone: "asc" }, { number: "asc" }],
+      include: {
+        assignedWaiter: { select: { id: true, name: true } },
+        orders: {
+          where: { status: { notIn: ["COMPLETED", "CANCELLED"] } },
+          select: {
+            id: true,
+            orderNumber: true,
+            status: true,
+            totalAmount: true,
+            createdAt: true,
+          },
+          orderBy: { createdAt: "desc" },
+        },
+        serviceRequests: {
+          where: { status: { in: ["OPEN", "ACKNOWLEDGED"] } },
+          orderBy: { createdAt: "desc" },
+        },
+      },
+    }),
+    prisma.serviceRequest.findMany({
+      where: {
+        restaurantId,
+        status: { in: ["OPEN", "ACKNOWLEDGED"] },
+      },
+      orderBy: { createdAt: "desc" },
+      include: {
+        table: { select: { id: true, number: true, name: true, zone: true } },
+      },
+    }),
+  ]);
+
+  return {
+    tables: tables.map((t) => ({
+      id: t.id,
+      number: t.number,
+      name: t.name,
+      capacity: t.capacity,
+      zone: t.zone,
+      status: t.status,
+      assignedWaiter: t.assignedWaiter,
+      activeOrders: t.orders.map((o) => ({
+        id: o.id,
+        orderNumber: o.orderNumber,
+        status: o.status,
+        totalAmount: Number(o.totalAmount),
+        createdAt: o.createdAt.toISOString(),
+      })),
+      openRequestsCount: t.serviceRequests.length,
+    })),
+    serviceRequests: serviceRequests.map((r) => ({
+      id: r.id,
+      type: r.type,
+      message: r.message,
+      status: r.status,
+      createdAt: r.createdAt.toISOString(),
+      table: r.table,
+    })),
+  };
+}
+
+export async function updateServiceRequestStatus(
+  restaurantId: string,
+  userId: string,
+  requestId: string,
+  status: ServiceRequestStatus
+) {
+  const existing = await prisma.serviceRequest.findFirst({
+    where: { id: requestId, restaurantId },
+  });
+  if (!existing) {
+    throw new NotFoundError("Service request not found.");
+  }
+
+  const updated = await prisma.serviceRequest.update({
+    where: { id: requestId },
+    data: {
+      status,
+      handledById: userId,
+      ...(status === "RESOLVED" ? { resolvedAt: new Date() } : {}),
+    },
+  });
+
+  return {
+    id: updated.id,
+    status: updated.status,
+  };
+}
+
+export async function listPaymentsAndBills(restaurantId: string) {
+  const [orders, payments] = await Promise.all([
+    prisma.order.findMany({
+      where: {
+        restaurantId,
+        status: { not: "CANCELLED" },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 40,
+      include: {
+        table: { select: { id: true, number: true, name: true } },
+        payments: {
+          where: { status: "SUCCEEDED" },
+        },
+      },
+    }),
+    prisma.payment.findMany({
+      where: { restaurantId },
+      orderBy: { createdAt: "desc" },
+      take: 30,
+      include: {
+        order: {
+          select: {
+            id: true,
+            orderNumber: true,
+            table: { select: { number: true } },
+          },
+        },
+      },
+    }),
+  ]);
+
+  return {
+    bills: orders.map((o) => {
+      const paidAmount = o.payments.reduce((sum, p) => sum + Number(p.amount), 0);
+      const totalAmount = Number(o.totalAmount);
+      return {
+        id: o.id,
+        orderNumber: o.orderNumber,
+        status: o.status,
+        guestName: o.guestName,
+        guestEmail: o.guestEmail,
+        tableNumber: o.table.number,
+        totalAmount,
+        paidAmount,
+        remainingAmount: Math.max(0, Number((totalAmount - paidAmount).toFixed(2))),
+        createdAt: o.createdAt.toISOString(),
+      };
+    }),
+    payments: payments.map((p) => ({
+      id: p.id,
+      orderNumber: p.order.orderNumber,
+      tableNumber: p.order.table.number,
+      amount: Number(p.amount),
+      tipAmount: Number(p.tipAmount),
+      totalPaid: Number(p.totalPaid),
+      method: p.method,
+      status: p.status,
+      splitLabel: p.splitLabel,
+      payerEmail: p.payerEmail,
+      createdAt: p.createdAt.toISOString(),
+    })),
+  };
+}
+
+export async function recordTablePayment(
+  restaurantId: string,
+  userId: string,
+  input: {
+    orderId: string;
+    amount: number;
+    tipAmount: number;
+    method: PaymentMethod;
+    splitLabel?: string;
+    payerEmail?: string;
+  }
+) {
+  const order = await prisma.order.findFirst({
+    where: { id: input.orderId, restaurantId },
+    include: {
+      payments: { where: { status: "SUCCEEDED" } },
+    },
+  });
+  if (!order) {
+    throw new NotFoundError("Order not found.");
+  }
+
+  if (input.amount <= 0) {
+    throw new AppError("Payment amount must be greater than zero.", 400, "INVALID_AMOUNT");
+  }
+
+  const alreadyPaid = order.payments.reduce((sum, p) => sum + Number(p.amount), 0);
+  const totalPaid = Number((input.amount + input.tipAmount).toFixed(2));
+  const receiptNumber = `RCP-${Date.now().toString(36).toUpperCase().slice(-7)}`;
+
+  const result = await prisma.$transaction(async (tx) => {
+    const payment = await tx.payment.create({
+      data: {
+        restaurantId,
+        orderId: order.id,
+        amount: input.amount,
+        tipAmount: input.tipAmount,
+        totalPaid,
+        method: input.method,
+        provider: "MANUAL",
+        isTestMode: true,
+        status: "SUCCEEDED",
+        splitLabel: input.splitLabel || null,
+        payerEmail: input.payerEmail || order.guestEmail || null,
+      },
+    });
+
+    await tx.digitalReceipt.create({
+      data: {
+        restaurantId,
+        orderId: order.id,
+        paymentId: payment.id,
+        receiptNumber,
+        recipientEmail: input.payerEmail || order.guestEmail || null,
+        payload: {
+          orderNumber: order.orderNumber,
+          amount: input.amount,
+          tipAmount: input.tipAmount,
+          totalPaid,
+          method: input.method,
+          splitLabel: input.splitLabel || null,
+        },
+      },
+    });
+
+    const newPaidTotal = alreadyPaid + input.amount;
+    if (newPaidTotal >= Number(order.totalAmount) - 0.01) {
+      await tx.order.update({
+        where: { id: order.id },
+        data: {
+          status: "COMPLETED",
+          tipAmount: { increment: input.tipAmount },
+          completedAt: new Date(),
+        },
+      });
+      await tx.table.update({
+        where: { id: order.tableId },
+        data: { status: "AVAILABLE" },
+      });
+    } else if (input.tipAmount > 0) {
+      await tx.order.update({
+        where: { id: order.id },
+        data: { tipAmount: { increment: input.tipAmount } },
+      });
+    }
+
+    await recordStaffActivitySafe(tx, {
+      restaurantId,
+      userId,
+      action: `Recorded ${input.method} payment for ${order.orderNumber} (${receiptNumber})`,
+      entityType: "Payment",
+      entityId: payment.id,
+    });
+
+    return { paymentId: payment.id, receiptNumber };
+  });
+
+  return result;
+}

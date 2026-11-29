@@ -1,0 +1,268 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { BellRing, Check, RefreshCw, Users } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { Badge } from "@/components/ui/Badge";
+import { useToast } from "@/components/ui/ToastProvider";
+import { cn, formatCurrency, formatRelativeTime } from "@/lib/utils";
+
+export interface FloorTableNode {
+  id: string;
+  number: string;
+  name: string | null;
+  capacity: number;
+  zone: string;
+  status: string;
+  assignedWaiter: { id: string; name: string } | null;
+  activeOrders: Array<{
+    id: string;
+    orderNumber: string;
+    status: string;
+    totalAmount: number;
+    createdAt: string;
+  }>;
+  openRequestsCount: number;
+}
+
+export interface FloorServiceRequest {
+  id: string;
+  type: string;
+  message: string | null;
+  status: string;
+  createdAt: string;
+  table: { id: string; number: string; name: string | null; zone: string };
+}
+
+const TABLE_STATUS_STYLES: Record<string, string> = {
+  AVAILABLE: "border-emerald-200 bg-emerald-50/50",
+  OCCUPIED: "border-amber-300 bg-amber-50/70",
+  RESERVED: "border-sky-200 bg-sky-50/60",
+  CLEANING: "border-zinc-300 bg-zinc-100/80",
+};
+
+export function FloorMapManager({
+  initialTables,
+  initialRequests,
+  currency,
+}: {
+  initialTables: FloorTableNode[];
+  initialRequests: FloorServiceRequest[];
+  currency: string;
+}) {
+  const { toast } = useToast();
+  const [tables, setTables] = useState<FloorTableNode[]>(initialTables);
+  const [requests, setRequests] =
+    useState<FloorServiceRequest[]>(initialRequests);
+  const [refreshing, setRefreshing] = useState(false);
+  const [updatingReqId, setUpdatingReqId] = useState<string | null>(null);
+
+  const refreshFloor = async () => {
+    setRefreshing(true);
+    try {
+      const res = await fetch("/api/floor-map", { cache: "no-store" });
+      if (res.ok) {
+        const json = await res.json();
+        setTables(json.tables ?? []);
+        setRequests(json.serviceRequests ?? []);
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      void refreshFloor();
+    }, 10000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const handleRequest = async (
+    requestId: string,
+    status: "ACKNOWLEDGED" | "RESOLVED"
+  ) => {
+    setUpdatingReqId(requestId);
+    try {
+      const res = await fetch(`/api/service-requests/${requestId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (res.ok) {
+        await refreshFloor();
+        toast({
+          variant: "success",
+          title:
+            status === "ACKNOWLEDGED"
+              ? "Alert acknowledged"
+              : "Service request resolved",
+        });
+      }
+    } finally {
+      setUpdatingReqId(null);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-zinc-900">
+            Live Restaurant Floor Map
+          </h1>
+          <p className="mt-1 text-sm text-zinc-600">
+            Real-time table occupancy, active orders, waiter assignments, and
+            live customer assistance alerts.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          isLoading={refreshing}
+          onClick={() => void refreshFloor()}
+        >
+          <RefreshCw className="h-4 w-4" />
+          Refresh Floor
+        </Button>
+      </div>
+
+      {/* Live Assistance Alerts */}
+      {requests.length > 0 && (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 shadow-xs">
+          <h2 className="flex items-center gap-2 text-sm font-bold text-rose-900">
+            <BellRing className="h-4 w-4 animate-bounce text-rose-600" />
+            Active Customer Assistance Alerts ({requests.length})
+          </h2>
+          <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+            {requests.map((req) => (
+              <div
+                key={req.id}
+                className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-white p-3 text-xs"
+              >
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-zinc-900">
+                      Table {req.table.number}
+                    </span>
+                    <Badge variant="danger">
+                      {req.type.replaceAll("_", " ")}
+                    </Badge>
+                  </div>
+                  {req.message && (
+                    <p className="mt-1 text-zinc-600">{req.message}</p>
+                  )}
+                  <p className="mt-0.5 text-[10px] text-zinc-400">
+                    {formatRelativeTime(req.createdAt)}
+                  </p>
+                </div>
+                <div className="flex gap-1.5">
+                  {req.status === "OPEN" && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      isLoading={updatingReqId === req.id}
+                      onClick={() => void handleRequest(req.id, "ACKNOWLEDGED")}
+                    >
+                      On Way
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    isLoading={updatingReqId === req.id}
+                    onClick={() => void handleRequest(req.id, "RESOLVED")}
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    Done
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Visual Floor Grid */}
+      {tables.length === 0 ? (
+        <div className="rounded-2xl border border-zinc-200 bg-white p-10 text-center shadow-xs">
+          <p className="text-sm font-semibold text-zinc-800">
+            No tables configured yet
+          </p>
+          <p className="mt-1 text-xs text-zinc-500">
+            Add tables in the Tables &amp; QR section to monitor them here.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {tables.map((t) => {
+            const activeBill = t.activeOrders.reduce(
+              (sum, o) => sum + o.totalAmount,
+              0
+            );
+            return (
+              <div
+                key={t.id}
+                className={cn(
+                  "rounded-2xl border p-4 shadow-xs transition-all",
+                  TABLE_STATUS_STYLES[t.status] ?? "border-zinc-200 bg-white",
+                  t.openRequestsCount > 0 && "ring-2 ring-rose-500"
+                )}
+              >
+                <div className="flex items-start justify-between">
+                  <div>
+                    <h3 className="text-base font-bold text-zinc-900">
+                      Table {t.number}
+                    </h3>
+                    <p className="text-xs text-zinc-500">
+                      {t.name || t.zone} ·{" "}
+                      <span className="inline-flex items-center gap-0.5">
+                        <Users className="h-3 w-3" /> {t.capacity}
+                      </span>
+                    </p>
+                  </div>
+                  <Badge
+                    variant={
+                      t.status === "AVAILABLE"
+                        ? "success"
+                        : t.status === "OCCUPIED"
+                        ? "warning"
+                        : "neutral"
+                    }
+                  >
+                    {t.status}
+                  </Badge>
+                </div>
+
+                <div className="mt-3 space-y-1 text-xs text-zinc-600">
+                  <p>
+                    Waiter:{" "}
+                    <span className="font-semibold text-zinc-800">
+                      {t.assignedWaiter?.name ?? "Unassigned"}
+                    </span>
+                  </p>
+                  <p>
+                    Active Orders:{" "}
+                    <span className="font-semibold text-zinc-800">
+                      {t.activeOrders.length}
+                    </span>
+                    {activeBill > 0 && (
+                      <span className="ml-1 font-bold text-amber-800">
+                        ({formatCurrency(activeBill, currency)})
+                      </span>
+                    )}
+                  </p>
+                </div>
+
+                {t.openRequestsCount > 0 && (
+                  <p className="mt-2 rounded-lg bg-rose-100 px-2 py-1 text-[11px] font-bold text-rose-800">
+                    {t.openRequestsCount} active assistance alert!
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,242 @@
+import crypto from "node:crypto";
+import { recordStaffActivitySafe } from "@/lib/activity";
+import { prisma } from "@/lib/prisma";
+import { AppError, ConflictError, NotFoundError } from "@/lib/errors";
+import type { TableInput } from "@/lib/validations/restaurant";
+
+function generateQrToken() {
+  return `tbl_${crypto.randomBytes(8).toString("hex")}`;
+}
+
+export async function listTables(restaurantId: string) {
+  return prisma.table.findMany({
+    where: { restaurantId, isActive: true },
+    orderBy: [{ zone: "asc" }, { number: "asc" }],
+    include: {
+      assignedWaiter: {
+        select: { id: true, name: true, role: true },
+      },
+    },
+  });
+}
+
+async function assertWaiterBelongsToTenant(
+  restaurantId: string,
+  waiterId?: string
+) {
+  if (!waiterId) return;
+  const waiter = await prisma.user.findFirst({
+    where: { id: waiterId, restaurantId, isActive: true },
+    select: { id: true },
+  });
+  if (!waiter) {
+    throw new NotFoundError("Selected waiter does not belong to this restaurant.");
+  }
+}
+
+export async function createTable(
+  restaurantId: string,
+  userId: string,
+  input: TableInput
+) {
+  const existing = await prisma.table.findUnique({
+    where: {
+      restaurantId_number: {
+        restaurantId,
+        number: input.number,
+      },
+    },
+  });
+
+  if (existing && existing.isActive) {
+    throw new ConflictError(`Table "${input.number}" already exists.`, {
+      number: ["This table number is already in use."],
+    });
+  }
+
+  await assertWaiterBelongsToTenant(
+    restaurantId,
+    input.assignedWaiterId || undefined
+  );
+
+  return prisma.$transaction(async (tx) => {
+    const table = existing
+      ? await tx.table.update({
+          where: { id: existing.id },
+          data: {
+            name: input.name || null,
+            capacity: input.capacity,
+            zone: input.zone,
+            status: input.status,
+            assignedWaiterId: input.assignedWaiterId || null,
+            isActive: true,
+            qrCodeToken: generateQrToken(),
+          },
+          include: {
+            assignedWaiter: { select: { id: true, name: true, role: true } },
+          },
+        })
+      : await tx.table.create({
+          data: {
+            restaurantId,
+            number: input.number,
+            name: input.name || null,
+            capacity: input.capacity,
+            zone: input.zone,
+            status: input.status,
+            assignedWaiterId: input.assignedWaiterId || null,
+            qrCodeToken: generateQrToken(),
+          },
+          include: {
+            assignedWaiter: { select: { id: true, name: true, role: true } },
+          },
+        });
+
+    await recordStaffActivitySafe(tx, {
+      restaurantId,
+      userId,
+      action: `Added table ${table.number} (${table.zone})`,
+      entityType: "Table",
+      entityId: table.id,
+    });
+
+    return table;
+  });
+}
+
+export async function updateTable(
+  restaurantId: string,
+  tableId: string,
+  userId: string,
+  input: TableInput
+) {
+  const existing = await prisma.table.findFirst({
+    where: { id: tableId, restaurantId, isActive: true },
+  });
+  if (!existing) {
+    throw new NotFoundError("Table not found.");
+  }
+
+  if (input.number !== existing.number) {
+    const conflict = await prisma.table.findUnique({
+      where: {
+        restaurantId_number: { restaurantId, number: input.number },
+      },
+    });
+    if (conflict && conflict.isActive) {
+      throw new ConflictError(`Table "${input.number}" already exists.`, {
+        number: ["This table number is already in use."],
+      });
+    }
+  }
+
+  await assertWaiterBelongsToTenant(
+    restaurantId,
+    input.assignedWaiterId || undefined
+  );
+
+  return prisma.$transaction(async (tx) => {
+    const table = await tx.table.update({
+      where: { id: tableId },
+      data: {
+        number: input.number,
+        name: input.name || null,
+        capacity: input.capacity,
+        zone: input.zone,
+        status: input.status,
+        assignedWaiterId: input.assignedWaiterId || null,
+      },
+      include: {
+        assignedWaiter: { select: { id: true, name: true, role: true } },
+      },
+    });
+
+    await recordStaffActivitySafe(tx, {
+      restaurantId,
+      userId,
+      action: `Updated table ${table.number}`,
+      entityType: "Table",
+      entityId: table.id,
+    });
+
+    return table;
+  });
+}
+
+export async function regenerateTableQr(
+  restaurantId: string,
+  tableId: string,
+  userId: string
+) {
+  const existing = await prisma.table.findFirst({
+    where: { id: tableId, restaurantId, isActive: true },
+  });
+  if (!existing) {
+    throw new NotFoundError("Table not found.");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const table = await tx.table.update({
+      where: { id: tableId },
+      data: { qrCodeToken: generateQrToken() },
+      include: {
+        assignedWaiter: { select: { id: true, name: true, role: true } },
+      },
+    });
+
+    await recordStaffActivitySafe(tx, {
+      restaurantId,
+      userId,
+      action: `Regenerated QR code for table ${table.number}`,
+      entityType: "Table",
+      entityId: table.id,
+    });
+
+    return table;
+  });
+}
+
+export async function deleteTable(
+  restaurantId: string,
+  tableId: string,
+  userId: string
+) {
+  const existing = await prisma.table.findFirst({
+    where: { id: tableId, restaurantId, isActive: true },
+    include: { _count: { select: { orders: true } } },
+  });
+  if (!existing) {
+    throw new NotFoundError("Table not found.");
+  }
+
+  await prisma.$transaction(async (tx) => {
+    if (existing._count.orders > 0) {
+      await tx.table.update({
+        where: { id: tableId },
+        data: { isActive: false },
+      });
+    } else {
+      await tx.table.delete({ where: { id: tableId } });
+    }
+
+    await recordStaffActivitySafe(tx, {
+      restaurantId,
+      userId,
+      action: `Removed table ${existing.number}`,
+      entityType: "Table",
+      entityId: tableId,
+    });
+  });
+
+  if (existing._count.orders > 0) {
+    return { archived: true };
+  }
+  return { deleted: true };
+}
+
+export function getTableQrPath(restaurantSlug: string, qrCodeToken: string) {
+  if (!restaurantSlug || !qrCodeToken) {
+    throw new AppError("Invalid restaurant slug or QR token.", 400);
+  }
+  return `/r/${restaurantSlug}/t/${qrCodeToken}`;
+}

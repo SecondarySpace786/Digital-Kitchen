@@ -1,69 +1,190 @@
-import Image from "next/image";
+import React, { Suspense } from "react";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
+import {
+  ArrowRight,
+  ChefHat,
+  CreditCard,
+  Map,
+  QrCode,
+  ShieldCheck,
+  Sparkles,
+  Utensils,
+} from "lucide-react";
+import { auth } from "@/lib/auth";
+import { isPinAuthMode } from "@/lib/auth-mode";
 
-export default function Home() {
+const PLATFORM_PILLARS = [
+  {
+    icon: QrCode,
+    title: "QR Table Ordering",
+    description:
+      "Unique per-table QR menus with allergens, spice levels, modifiers, Wi-Fi access, and one-tap waiter assistance.",
+  },
+  {
+    icon: Map,
+    title: "Live Staff Floor Map",
+    description:
+      "Monitor table occupancy, active service calls, waiter assignments, and approve incoming orders in one tap.",
+  },
+  {
+    icon: ChefHat,
+    title: "Kitchen Display System",
+    description:
+      "Dedicated station routing, live prep timers, priority badges, and real-time status sync with the dining floor.",
+  },
+  {
+    icon: CreditCard,
+    title: "Flexible Table Payments",
+    description:
+      "Split bills, custom tips, multi-provider support (Card, Apple/Google Pay, Easypaisa, JazzCash, Cash), and email receipts.",
+  },
+];
+
+async function HomeEntryResolver() {
+  await connection();
+  if (isPinAuthMode()) {
+    const session = await auth();
+    redirect(session?.user ? "/dashboard" : "/login");
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
+    <div className="min-h-screen bg-[#f8f7f4] text-zinc-900">
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-[#f8f7f4]/90 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+          <Link href="/" className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-900 text-amber-400">
+              <Utensils className="h-4.5 w-4.5" />
+            </div>
+            <div>
+              <span className="text-base font-bold tracking-tight">TableOS</span>
+              <span className="ml-2 hidden rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-800 sm:inline-block">
+                SaaS
+              </span>
+            </div>
+          </Link>
+
+          <div className="flex items-center gap-3">
+            <Link
+              href="/login"
+              className="rounded-xl px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-200/60 transition-colors"
+            >
+              Sign in
+            </Link>
+            <Link
+              href="/register"
+              className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-sm font-medium text-white shadow-xs hover:bg-zinc-800 transition-colors"
+            >
+              Register Restaurant
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {/* Hero Section */}
+      <main className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
+        <div className="max-w-3xl">
+          <div className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3.5 py-1 text-xs font-semibold text-amber-800">
+            <Sparkles className="h-3.5 w-3.5" />
+            Multi-Tenant Smart Restaurant Operating System
+          </div>
+
+          <h1 className="mt-5 text-4xl font-bold tracking-tight text-zinc-900 sm:text-5xl leading-[1.1]">
+            Every table connected.{" "}
+            <span className="text-amber-700">
+              One operating system for floor, kitchen, and guests.
+            </span>
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+
+          <p className="mt-5 text-base text-zinc-600 sm:text-lg leading-relaxed">
+            Provision an isolated restaurant workspace in seconds. Manage QR
+            tables, digital menus, live staff floor maps, kitchen display
+            stations, split-bill payments, and guest engagement from one unified
+            platform.
           </p>
+
+          <div className="mt-8 flex flex-wrap items-center gap-3.5">
+            <Link
+              href="/register"
+              className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-amber-700 transition-colors"
+            >
+              Launch Your Restaurant
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-2 rounded-xl border border-zinc-300 bg-white px-5 py-3 text-sm font-semibold text-zinc-800 hover:bg-zinc-50 transition-colors"
+            >
+              Staff &amp; Owner Sign In
+            </Link>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+
+        {/* Feature Grid */}
+        <section className="mt-16 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {PLATFORM_PILLARS.map((pillar) => {
+            const Icon = pillar.icon;
+            return (
+              <div
+                key={pillar.title}
+                className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs transition-all hover:border-zinc-300"
+              >
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-700 border border-amber-100">
+                  <Icon className="h-5 w-5" />
+                </div>
+                <h2 className="mt-4 text-base font-semibold text-zinc-900">
+                  {pillar.title}
+                </h2>
+                <p className="mt-2 text-sm text-zinc-600 leading-relaxed">
+                  {pillar.description}
+                </p>
+              </div>
+            );
+          })}
+        </section>
+
+        {/* Architecture Footer Card */}
+        <section className="mt-12 rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-4">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-emerald-400">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-semibold text-zinc-900">
+                Strict Multi-Tenant Data Isolation
+              </h3>
+              <p className="mt-1 text-sm text-zinc-600">
+                Each restaurant runs with isolated menus, tables, staff roles,
+                kitchen stations, orders, and analytics backed by PostgreSQL &amp;
+                Auth.js.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/register"
+            className="shrink-0 rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2.5 text-sm font-semibold text-zinc-900 hover:bg-zinc-100 transition-colors text-center"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+            Start Free Trial
+          </Link>
+        </section>
       </main>
     </div>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#f8f7f4]">
+          <div className="h-10 w-10 animate-pulse rounded-xl bg-zinc-200" />
+        </div>
+      }
+    >
+      <HomeEntryResolver />
+    </Suspense>
   );
 }

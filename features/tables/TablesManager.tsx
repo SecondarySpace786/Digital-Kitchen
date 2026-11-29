@@ -1,0 +1,568 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import QRCode from "qrcode";
+import {
+  Copy,
+  Download,
+  Edit3,
+  Plus,
+  Printer,
+  QrCode,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Modal } from "@/components/ui/Modal";
+import { TableCard } from "@/components/domain/TableCard";
+import { useToast } from "@/components/ui/ToastProvider";
+
+export interface TableRow {
+  id: string;
+  number: string;
+  name: string | null;
+  qrCodeToken: string;
+  capacity: number;
+  zone: string;
+  status: "AVAILABLE" | "OCCUPIED" | "RESERVED" | "NEEDS_CLEANING";
+  assignedWaiterId: string | null;
+  assignedWaiter: { id: string; name: string; role: string } | null;
+}
+
+interface WaiterOption {
+  id: string;
+  name: string;
+  role: string;
+}
+
+export function TablesManager({
+  restaurantName,
+  restaurantSlug,
+  initialTables,
+  waiters,
+  canManage,
+}: {
+  restaurantName: string;
+  restaurantSlug: string;
+  initialTables: TableRow[];
+  waiters: WaiterOption[];
+  canManage: boolean;
+}) {
+  const router = useRouter();
+  const { toast } = useToast();
+
+  const [tables, setTables] = useState(initialTables);
+  const [zoneFilter, setZoneFilter] = useState("ALL");
+
+  // Create/Edit modal
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingTable, setEditingTable] = useState<TableRow | null>(null);
+  const [number, setNumber] = useState("");
+  const [name, setName] = useState("");
+  const [capacity, setCapacity] = useState("4");
+  const [zone, setZone] = useState("Main Hall");
+  const [status, setStatus] = useState<TableRow["status"]>("AVAILABLE");
+  const [assignedWaiterId, setAssignedWaiterId] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+
+  // QR Modal
+  const [qrTable, setQrTable] = useState<TableRow | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string>("");
+  const [qrSvg, setQrSvg] = useState<string>("");
+  const [regenerating, setRegenerating] = useState(false);
+
+  const zones = Array.from(new Set(tables.map((t) => t.zone))).sort();
+
+  const qrUrl = qrTable
+    ? `${
+        typeof window !== "undefined" ? window.location.origin : ""
+      }/r/${restaurantSlug}/t/${qrTable.qrCodeToken}`
+    : "";
+
+  useEffect(() => {
+    if (!qrTable || !qrUrl) return;
+    let active = true;
+
+    Promise.all([
+      QRCode.toDataURL(qrUrl, { width: 512, margin: 2 }),
+      QRCode.toString(qrUrl, { type: "svg", margin: 2 }),
+    ])
+      .then(([dataUrl, svg]) => {
+        if (!active) return;
+        setQrDataUrl(dataUrl);
+        setQrSvg(svg);
+      })
+      .catch(() => {
+        if (!active) return;
+        setQrDataUrl("");
+        setQrSvg("");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [qrTable, qrUrl]);
+
+  function openCreateModal() {
+    setEditingTable(null);
+    setNumber(`T-${String(tables.length + 1).padStart(2, "0")}`);
+    setName("");
+    setCapacity("4");
+    setZone("Main Hall");
+    setStatus("AVAILABLE");
+    setAssignedWaiterId("");
+    setModalOpen(true);
+  }
+
+  function openEditModal(table: TableRow) {
+    setEditingTable(table);
+    setNumber(table.number);
+    setName(table.name ?? "");
+    setCapacity(String(table.capacity));
+    setZone(table.zone);
+    setStatus(table.status);
+    setAssignedWaiterId(table.assignedWaiterId ?? "");
+    setModalOpen(true);
+  }
+
+  async function handleSaveTable(event: React.FormEvent) {
+    event.preventDefault();
+    setIsSaving(true);
+    try {
+      const endpoint = editingTable
+        ? `/api/tables/${editingTable.id}`
+        : "/api/tables";
+
+      const res = await fetch(endpoint, {
+        method: editingTable ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          number,
+          name,
+          capacity: Number(capacity) || 4,
+          zone,
+          status,
+          assignedWaiterId,
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        toast({
+          variant: "error",
+          title: "Table save failed",
+          description: body?.error?.message ?? "Please verify table fields.",
+        });
+        return;
+      }
+
+      const saved = body.table as TableRow;
+      setTables((prev) =>
+        editingTable
+          ? prev.map((t) => (t.id === saved.id ? saved : t))
+          : [...prev, saved]
+      );
+      setModalOpen(false);
+      toast({
+        variant: "success",
+        title: editingTable ? "Table updated" : "Table created",
+        description: `Table ${saved.number} (${saved.zone})`,
+      });
+      router.refresh();
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function handleDeleteTable(table: TableRow) {
+    const res = await fetch(`/api/tables/${table.id}`, { method: "DELETE" });
+    if (!res.ok) {
+      toast({ variant: "error", title: "Could not remove table" });
+      return;
+    }
+    setTables((prev) => prev.filter((t) => t.id !== table.id));
+    toast({ variant: "info", title: `Removed table ${table.number}` });
+    router.refresh();
+  }
+
+  async function handleRegenerateQr() {
+    if (!qrTable) return;
+    setRegenerating(true);
+    try {
+      const res = await fetch(`/api/tables/${qrTable.id}/regenerate-qr`, {
+        method: "POST",
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        toast({ variant: "error", title: "Failed to regenerate QR token" });
+        return;
+      }
+      const updated = body.table as TableRow;
+      setTables((prev) =>
+        prev.map((t) => (t.id === updated.id ? updated : t))
+      );
+      setQrTable(updated);
+      toast({
+        variant: "success",
+        title: "QR code rotated",
+        description: `Generated fresh QR token for Table ${updated.number}.`,
+      });
+    } finally {
+      setRegenerating(false);
+    }
+  }
+
+  function downloadFile(content: string, filename: string, isDataUrl: boolean) {
+    const link = document.createElement("a");
+    link.href = isDataUrl
+      ? content
+      : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(content)}`;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  function handlePrintCard() {
+    if (!qrTable || !qrDataUrl) return;
+    const win = window.open("", "_blank", "width=460,height=640");
+    if (!win) return;
+    win.document.write(`
+      <!doctype html>
+      <html>
+        <head>
+          <title>Table ${qrTable.number} QR Card</title>
+          <style>
+            body { font-family: system-ui, sans-serif; display:flex; align-items:center; justify-content:center; min-height:100vh; margin:0; background:#f8f7f4; }
+            .card { background:#fff; border:2px solid #18181b; border-radius:20px; padding:32px; text-align:center; width:320px; }
+            h1 { margin:0 0 4px; font-size:22px; }
+            p { margin:0 0 16px; color:#52525b; font-size:13px; }
+            img { width:220px; height:220px; }
+            .table-badge { display:inline-block; margin-top:14px; padding:6px 14px; border-radius:999px; background:#18181b; color:#fbbf24; font-weight:700; font-size:14px; }
+            .hint { margin-top:12px; font-size:12px; color:#71717a; }
+          </style>
+        </head>
+        <body>
+          <div class="card">
+            <h1>${restaurantName}</h1>
+            <p>Scan to view menu, order & pay</p>
+            <img src="${qrDataUrl}" alt="QR Code" />
+            <div class="table-badge">Table ${qrTable.number} · ${qrTable.zone}</div>
+            <p class="hint">Instant ordering · Waiter call · Wi-Fi access</p>
+          </div>
+          <script>window.onload = () => { window.print(); }</script>
+        </body>
+      </html>
+    `);
+    win.document.close();
+  }
+
+  const visibleTables =
+    zoneFilter === "ALL"
+      ? tables
+      : tables.filter((t) => t.zone === zoneFilter);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
+        <div>
+          <h2 className="text-lg font-bold text-zinc-900">
+            Dining Tables & QR Codes
+          </h2>
+          <p className="mt-1 text-xs text-zinc-500">
+            Every table gets a unique QR code pointing to{" "}
+            <span className="font-mono text-zinc-800">
+              /r/{restaurantSlug}/t/[code]
+            </span>
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {zones.length > 0 && (
+            <select
+              value={zoneFilter}
+              onChange={(e) => setZoneFilter(e.target.value)}
+              className="h-10 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-800"
+            >
+              <option value="ALL">All Zones ({tables.length})</option>
+              {zones.map((z) => (
+                <option key={z} value={z}>
+                  {z}
+                </option>
+              ))}
+            </select>
+          )}
+          {canManage && (
+            <Button
+              variant="secondary"
+              leftIcon={<Plus className="h-4 w-4" />}
+              onClick={openCreateModal}
+            >
+              Add Table
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {visibleTables.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-12 text-center">
+          <QrCode className="mx-auto h-8 w-8 text-zinc-400" />
+          <p className="mt-3 text-sm font-semibold text-zinc-900">
+            No tables configured yet
+          </p>
+          <p className="mt-1 text-xs text-zinc-500">
+            Create your dining floor tables to generate printable QR codes.
+          </p>
+          {canManage && (
+            <Button
+              className="mt-4"
+              variant="secondary"
+              size="sm"
+              onClick={openCreateModal}
+            >
+              Create First Table
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {visibleTables.map((table) => (
+            <div key={table.id} className="flex flex-col">
+              <TableCard
+                number={table.number}
+                name={table.name}
+                capacity={table.capacity}
+                zone={table.zone}
+                status={table.status}
+                assignedWaiterName={table.assignedWaiter?.name ?? null}
+                onClick={() => setQrTable(table)}
+              />
+              <div className="mt-2 flex items-center justify-between rounded-xl border border-zinc-200 bg-white px-3 py-2">
+                <button
+                  type="button"
+                  onClick={() => setQrTable(table)}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 hover:text-amber-800 cursor-pointer"
+                >
+                  <QrCode className="h-3.5 w-3.5" />
+                  QR Code
+                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(table)}
+                    aria-label={`Edit table ${table.number}`}
+                    className="rounded-md p-1 text-zinc-500 hover:bg-zinc-100 cursor-pointer"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                  </button>
+                  {canManage && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteTable(table)}
+                      aria-label={`Delete table ${table.number}`}
+                      className="rounded-md p-1 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Create / Edit Table Modal */}
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editingTable ? `Edit Table ${editingTable.number}` : "Add Table"}
+      >
+        <form onSubmit={handleSaveTable} className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              label="Table Number"
+              placeholder="T-01"
+              value={number}
+              onChange={(e) => setNumber(e.target.value)}
+              required
+            />
+            <Input
+              label="Friendly Label (Optional)"
+              placeholder="Window Booth"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              label="Seating Capacity"
+              type="number"
+              min="1"
+              max="40"
+              value={capacity}
+              onChange={(e) => setCapacity(e.target.value)}
+              required
+            />
+            <Input
+              label="Floor Zone"
+              placeholder="Main Hall"
+              value={zone}
+              onChange={(e) => setZone(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-600">
+                Status
+              </label>
+              <select
+                value={status}
+                onChange={(e) =>
+                  setStatus(e.target.value as TableRow["status"])
+                }
+                className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm"
+              >
+                <option value="AVAILABLE">Available</option>
+                <option value="OCCUPIED">Occupied</option>
+                <option value="RESERVED">Reserved</option>
+                <option value="NEEDS_CLEANING">Needs Cleaning</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-600">
+                Assigned Waiter
+              </label>
+              <select
+                value={assignedWaiterId}
+                onChange={(e) => setAssignedWaiterId(e.target.value)}
+                className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm"
+              >
+                <option value="">Unassigned</option>
+                {waiters.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name} ({w.role})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" onClick={() => setModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="secondary" isLoading={isSaving}>
+              {editingTable ? "Save Table" : "Create Table"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* QR Code Preview & Download Modal */}
+      <Modal
+        open={Boolean(qrTable)}
+        onClose={() => setQrTable(null)}
+        title={qrTable ? `Table ${qrTable.number} QR Code` : "Table QR"}
+        description={
+          qrTable ? `${restaurantName} · ${qrTable.zone}` : undefined
+        }
+      >
+        {qrTable && (
+          <div className="space-y-4">
+            <div className="flex flex-col items-center rounded-2xl border border-zinc-200 bg-[#f8f7f4] p-6">
+              {qrDataUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={qrDataUrl}
+                  alt={`QR code for table ${qrTable.number}`}
+                  className="h-52 w-52 rounded-xl border border-zinc-200 bg-white p-2 shadow-xs"
+                />
+              ) : (
+                <div className="h-52 w-52 animate-pulse rounded-xl bg-zinc-200" />
+              )}
+              <p className="mt-3 break-all text-center font-mono text-[11px] text-zinc-600">
+                {qrUrl}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <Button
+                size="sm"
+                variant="outline"
+                leftIcon={<Copy className="h-3.5 w-3.5" />}
+                onClick={async () => {
+                  await navigator.clipboard.writeText(qrUrl);
+                  toast({ variant: "success", title: "QR link copied" });
+                }}
+              >
+                Copy Link
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!qrDataUrl}
+                leftIcon={<Download className="h-3.5 w-3.5" />}
+                onClick={() =>
+                  downloadFile(
+                    qrDataUrl,
+                    `${restaurantSlug}-table-${qrTable.number}.png`,
+                    true
+                  )
+                }
+              >
+                PNG
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!qrSvg}
+                leftIcon={<Download className="h-3.5 w-3.5" />}
+                onClick={() =>
+                  downloadFile(
+                    qrSvg,
+                    `${restaurantSlug}-table-${qrTable.number}.svg`,
+                    false
+                  )
+                }
+              >
+                SVG
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={!qrDataUrl}
+                leftIcon={<Printer className="h-3.5 w-3.5" />}
+                onClick={handlePrintCard}
+              >
+                Print Card
+              </Button>
+            </div>
+
+            {canManage && (
+              <div className="flex items-center justify-between border-t border-zinc-100 pt-3">
+                <span className="text-xs text-zinc-500">
+                  Lost or compromised table sticker?
+                </span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  isLoading={regenerating}
+                  leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+                  onClick={handleRegenerateQr}
+                >
+                  Regenerate QR
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}

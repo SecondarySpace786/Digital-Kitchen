@@ -1,0 +1,131 @@
+import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
+import { ZodError } from "zod";
+
+export class AppError extends Error {
+  public readonly statusCode: number;
+  public readonly code: string;
+  public readonly details?: unknown;
+
+  constructor(
+    message: string,
+    statusCode = 400,
+    code = "BAD_REQUEST",
+    details?: unknown
+  ) {
+    super(message);
+    this.name = "AppError";
+    this.statusCode = statusCode;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+export class UnauthorizedError extends AppError {
+  constructor(message = "Authentication required.") {
+    super(message, 401, "UNAUTHORIZED");
+  }
+}
+
+export class ForbiddenError extends AppError {
+  constructor(message = "You do not have permission to perform this action.") {
+    super(message, 403, "FORBIDDEN");
+  }
+}
+
+export class ConflictError extends AppError {
+  constructor(message = "Resource already exists.", details?: unknown) {
+    super(message, 409, "CONFLICT", details);
+  }
+}
+
+export class NotFoundError extends AppError {
+  constructor(message = "Resource not found.") {
+    super(message, 404, "NOT_FOUND");
+  }
+}
+
+/**
+ * Converts known errors into a consistent JSON API error response.
+ */
+export function handleApiError(error: unknown) {
+  if (
+    error &&
+    typeof error === "object" &&
+    "digest" in error &&
+    typeof (error as { digest?: unknown }).digest === "string" &&
+    (error as { digest: string }).digest.startsWith("NEXT_")
+  ) {
+    throw error;
+  }
+
+  if (error instanceof AppError) {
+    return NextResponse.json(
+      {
+        error: {
+          code: error.code,
+          message: error.message,
+          details: error.details ?? null,
+        },
+      },
+      { status: error.statusCode }
+    );
+  }
+
+  if (error instanceof ZodError) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Please check the highlighted form fields.",
+          details: error.flatten().fieldErrors,
+        },
+      },
+      { status: 422 }
+    );
+  }
+
+  if (
+    error instanceof Prisma.PrismaClientInitializationError ||
+    (error instanceof Prisma.PrismaClientKnownRequestError &&
+      (error.code === "P1001" || error.code === "P1002"))
+  ) {
+    console.error("[DATABASE_UNAVAILABLE]", error);
+    return NextResponse.json(
+      {
+        error: {
+          code: "DATABASE_UNAVAILABLE",
+          message:
+            'Database server is unreachable. Start PostgreSQL (or run "pnpm db:dev") and try again.',
+        },
+      },
+      { status: 503 }
+    );
+  }
+
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002"
+  ) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "CONFLICT",
+          message: "A record with this value already exists.",
+        },
+      },
+      { status: 409 }
+    );
+  }
+
+  console.error("[API_ERROR]", error);
+  return NextResponse.json(
+    {
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "An unexpected server error occurred. Please try again.",
+      },
+    },
+    { status: 500 }
+  );
+}
