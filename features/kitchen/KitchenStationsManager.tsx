@@ -303,8 +303,8 @@ export function KitchenStationsManager({
             variant="outline"
             isLoading={refreshingOrders}
             onClick={() => void refreshOrders()}
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
           >
-            <RefreshCw className="h-3.5 w-3.5" />
             Refresh Tickets
           </Button>
         ) : (
@@ -522,8 +522,8 @@ export function KitchenStationsManager({
                           onClick={() =>
                             void changeOrderStatus(order.id, "SERVED")
                           }
+                          leftIcon={<CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />}
                         >
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                           Mark Served
                         </Button>
                       )}

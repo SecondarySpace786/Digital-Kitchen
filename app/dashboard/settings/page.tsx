@@ -4,6 +4,7 @@ import { createEmptyRestaurantSettings } from "@/lib/dashboard-fallback";
 import { requireTenantPageSession } from "@/lib/tenant";
 import { getRestaurantSettings } from "@/services/restaurant.service";
 import { RestaurantSettingsForm } from "@/features/settings/RestaurantSettingsForm";
+import { DataBackupPanel } from "@/features/settings/DataBackupPanel";
 
 async function SettingsContent() {
   const session = await requireTenantPageSession(["OWNER", "MANAGER"]);
@@ -38,7 +39,12 @@ async function SettingsContent() {
     );
   }
 
-  return <RestaurantSettingsForm initialSettings={settings} />;
+  return (
+    <div className="mx-auto max-w-4xl space-y-6">
+      <RestaurantSettingsForm initialSettings={settings} />
+      <DataBackupPanel />
+    </div>
+  );
 }
 
 export default function SettingsPage() {

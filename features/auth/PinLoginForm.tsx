@@ -77,18 +77,28 @@ export function PinLoginForm({ defaultPinLength = 4 }: PinLoginFormProps) {
         redirect: false,
       });
 
-      if (!result || result.error) {
+
+      if (!result || !result.ok || result.error) {
         setPin("");
-        console.error("[PIN_LOGIN_RESULT]", result);
+
+        console.error("[PIN_LOGIN_RESULT]", {
+          result,
+          error: result?.error,
+          status: result?.status,
+          ok: result?.ok,
+        });
+
         if (result?.error === "CredentialsSignin") {
           triggerError("Incorrect PIN. Please check your PIN and try again.");
         } else {
           triggerError(
-            `Unable to sign in (${result?.error || "network error"}). Please check configuration.`
+            `Unable to sign in (${result?.error || "Invalid authentication response"}). Please check configuration.`
           );
         }
+
         return;
       }
+
 
       toast({
         variant: "success",
@@ -207,10 +217,10 @@ export function PinLoginForm({ defaultPinLength = 4 }: PinLoginFormProps) {
                 errorMessage
                   ? "border-rose-300 bg-rose-50/60"
                   : isFilled
-                  ? "border-zinc-900 bg-zinc-900/[0.04]"
-                  : isCurrent
-                  ? "border-zinc-400 bg-white ring-2 ring-amber-500/20"
-                  : "border-zinc-200 bg-[#f8f7f4]"
+                    ? "border-zinc-900 bg-zinc-900/[0.04]"
+                    : isCurrent
+                      ? "border-zinc-400 bg-white ring-2 ring-amber-500/20"
+                      : "border-zinc-200 bg-[#f8f7f4]"
               )}
             >
               {isFilled ? (

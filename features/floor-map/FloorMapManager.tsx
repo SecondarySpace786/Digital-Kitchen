@@ -136,8 +136,8 @@ export function FloorMapManager({
           size="sm"
           isLoading={refreshing}
           onClick={() => void refreshFloor()}
+          leftIcon={<RefreshCw className="h-4 w-4" />}
         >
-          <RefreshCw className="h-4 w-4" />
           Refresh Floor
         </Button>
       </div>
@@ -179,25 +179,25 @@ export function FloorMapManager({
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-8 min-w-[88px] px-2.5 inline-flex items-center justify-center gap-1.5 text-xs font-semibold"
+                      className="h-8 min-w-[88px] px-2.5 text-xs font-semibold"
                       isLoading={updatingReqId === req.id}
                       disabled={updatingReqId !== null}
                       onClick={() => void handleRequest(req.id, "ACKNOWLEDGED")}
+                      leftIcon={<Navigation className="h-3.5 w-3.5" />}
                     >
-                      <Navigation className="h-3.5 w-3.5" />
-                      <span>On Way</span>
+                      On Way
                     </Button>
                   )}
                   <Button
                     size="sm"
                     variant="primary"
-                    className="h-8 min-w-[80px] px-2.5 inline-flex items-center justify-center gap-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
+                    className="h-8 min-w-[80px] px-2.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
                     isLoading={updatingReqId === req.id}
                     disabled={updatingReqId !== null}
                     onClick={() => void handleRequest(req.id, "RESOLVED")}
+                    leftIcon={<Check className="h-3.5 w-3.5" />}
                   >
-                    <Check className="h-3.5 w-3.5" />
-                    <span>Done</span>
+                    Done
                   </Button>
                 </div>
               </div>
