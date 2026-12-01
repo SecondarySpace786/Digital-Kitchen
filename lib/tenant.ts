@@ -17,7 +17,7 @@ export interface OptionalDatabaseWorkspace {
  * Checks quickly whether PostgreSQL is reachable before issuing a query so
  * PIN-mode pages never stall or crash when no database server is running.
  */
-async function canReachDatabaseTcp(timeoutMs = 350): Promise<boolean> {
+async function canReachDatabaseTcp(timeoutMs = 2500): Promise<boolean> {
   const dbUrl = process.env.DATABASE_URL?.trim();
   if (!dbUrl) return false;
 

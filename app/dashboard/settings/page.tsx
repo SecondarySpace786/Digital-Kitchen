@@ -23,19 +23,18 @@ async function SettingsContent() {
 
   if (!settings) {
     return (
-      <>
-        <div className="mx-auto max-w-4xl">
-          {dbFailed ? (
-            <WorkspaceNoticeBanner
-              title="Temporary PIN Mode · Read-Only Preview"
-              description="PostgreSQL workspace data is unavailable right now. Start PostgreSQL with an active restaurant record to save settings changes."
-            />
-          ) : (
-            <WorkspaceNoticeBanner />
-          )}
-        </div>
+      <div className="mx-auto max-w-4xl space-y-6">
+        {dbFailed ? (
+          <WorkspaceNoticeBanner
+            title="Temporary PIN Mode · Read-Only Preview"
+            description="PostgreSQL workspace data is unavailable right now. Start PostgreSQL with an active restaurant record to save settings changes."
+          />
+        ) : (
+          <WorkspaceNoticeBanner />
+        )}
         <RestaurantSettingsForm initialSettings={createEmptyRestaurantSettings()} />
-      </>
+        <DataBackupPanel />
+      </div>
     );
   }
 
