@@ -98,6 +98,132 @@ const COMMON_ALLERGENS = [
   "Sesame",
 ];
 
+const SIZE_PRESETS = [
+  "Small",
+  "Regular",
+  "Medium",
+  "Large",
+  "Extra Large",
+  "Family Size",
+  "Personal",
+  "Half",
+  "Full",
+  "Jumbo",
+  "Kids",
+  "Sharing",
+] as const;
+
+const MODIFIER_GROUP_PRESETS = [
+  "Add-ons",
+  "Toppings",
+  "Sauces & Dips",
+  "Cheese",
+  "Spice Level",
+  "Protein",
+  "Sides",
+  "Drinks",
+  "Crust",
+  "Preferences",
+] as const;
+
+const MODIFIER_OPTION_PRESETS = [
+  "Extra Cheese",
+  "Double Cheese",
+  "Extra Sauce",
+  "Garlic Mayo",
+  "BBQ Sauce",
+  "Spicy Mayo",
+  "Ranch Dip",
+  "Jalapenos",
+  "Black Olives",
+  "Mushrooms",
+  "Sweet Corn",
+  "Caramelized Onions",
+  "Grilled Chicken",
+  "Extra Patty",
+  "Crispy Bacon",
+  "Fries",
+  "Coleslaw",
+  "Garlic Bread",
+  "Mild",
+  "Medium",
+  "Spicy",
+  "Extra Spicy",
+  "No Onions",
+  "No Mayo",
+] as const;
+
+function PresetSelectField({
+  value,
+  onChange,
+  presets,
+  placeholder,
+  customPlaceholder,
+  className = "flex-1",
+}: {
+  value: string;
+  onChange: (nextValue: string) => void;
+  presets: readonly string[];
+  placeholder: string;
+  customPlaceholder: string;
+  className?: string;
+}) {
+  const [isCustom, setIsCustom] = useState(
+    () => Boolean(value) && !presets.includes(value)
+  );
+
+  if (isCustom) {
+    return (
+      <div className={`flex items-center gap-1 ${className}`}>
+        <input
+          type="text"
+          placeholder={customPlaceholder}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="h-9 min-w-0 flex-1 rounded-xl border border-zinc-200 px-3 text-xs"
+        />
+        <button
+          type="button"
+          onClick={() => {
+            setIsCustom(false);
+            if (!presets.includes(value)) {
+              onChange("");
+            }
+          }}
+          title="Choose from presets"
+          className="h-9 shrink-0 rounded-xl border border-zinc-200 bg-zinc-50 px-2 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100 cursor-pointer"
+        >
+          List
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <select
+      value={presets.includes(value) ? value : ""}
+      onChange={(e) => {
+        const selected = e.target.value;
+        if (selected === "__custom__") {
+          setIsCustom(true);
+          onChange("");
+        } else {
+          onChange(selected);
+        }
+      }}
+      className={`h-9 rounded-xl border border-zinc-200 bg-white px-2.5 text-xs text-zinc-900 ${className}`}
+    >
+      <option value="">{placeholder}</option>
+      {presets.map((preset) => (
+        <option key={preset} value={preset}>
+          {preset}
+        </option>
+      ))}
+      <option value="__custom__">+ Custom...</option>
+    </select>
+  );
+}
+
 export function MenuManager({
   currency,
   initialCategories,
@@ -1156,14 +1282,19 @@ export function MenuManager({
                 size="sm"
                 variant="outline"
                 onClick={() =>
-                  setItemVariants((prev) => [
-                    ...prev,
-                    {
-                      name: prev.length === 0 ? "Regular" : "Large",
-                      priceDelta: prev.length === 0 ? "0" : "3.00",
-                      isDefault: prev.length === 0,
-                    },
-                  ])
+                  setItemVariants((prev) => {
+                    const used = new Set(prev.map((v) => v.name));
+                    const nextSize =
+                      SIZE_PRESETS.find((s) => !used.has(s)) ?? "Large";
+                    return [
+                      ...prev,
+                      {
+                        name: prev.length === 0 ? "Regular" : nextSize,
+                        priceDelta: prev.length === 0 ? "0" : "3.00",
+                        isDefault: prev.length === 0,
+                      },
+                    ];
+                  })
                 }
               >
                 + Add Size
@@ -1171,18 +1302,19 @@ export function MenuManager({
             </div>
             {itemVariants.map((variant, idx) => (
               <div key={idx} className="flex items-center gap-2">
-                <input
-                  type="text"
-                  placeholder="Size name (e.g. Large)"
+                <PresetSelectField
                   value={variant.name}
-                  onChange={(e) =>
+                  onChange={(nextName) =>
                     setItemVariants((prev) =>
                       prev.map((v, i) =>
-                        i === idx ? { ...v, name: e.target.value } : v
+                        i === idx ? { ...v, name: nextName } : v
                       )
                     )
                   }
-                  className="h-9 flex-1 rounded-xl border border-zinc-200 px-3 text-xs"
+                  presets={SIZE_PRESETS}
+                  placeholder="Select size..."
+                  customPlaceholder="Custom size (e.g. Half Plate)"
+                  className="flex-1 min-w-0"
                 />
                 <input
                   type="number"
@@ -1238,31 +1370,33 @@ export function MenuManager({
             </div>
             {itemModifiers.map((mod, idx) => (
               <div key={idx} className="flex flex-wrap items-center gap-2">
-                <input
-                  type="text"
-                  placeholder="Group (Toppings)"
+                <PresetSelectField
                   value={mod.groupName}
-                  onChange={(e) =>
+                  onChange={(nextGroup) =>
                     setItemModifiers((prev) =>
                       prev.map((m, i) =>
-                        i === idx ? { ...m, groupName: e.target.value } : m
+                        i === idx ? { ...m, groupName: nextGroup } : m
                       )
                     )
                   }
-                  className="h-9 w-32 rounded-xl border border-zinc-200 px-3 text-xs"
+                  presets={MODIFIER_GROUP_PRESETS}
+                  placeholder="Group..."
+                  customPlaceholder="Custom group (e.g. Crust)"
+                  className="w-36"
                 />
-                <input
-                  type="text"
-                  placeholder="Option (Extra Cheese)"
+                <PresetSelectField
                   value={mod.name}
-                  onChange={(e) =>
+                  onChange={(nextOption) =>
                     setItemModifiers((prev) =>
                       prev.map((m, i) =>
-                        i === idx ? { ...m, name: e.target.value } : m
+                        i === idx ? { ...m, name: nextOption } : m
                       )
                     )
                   }
-                  className="h-9 flex-1 rounded-xl border border-zinc-200 px-3 text-xs"
+                  presets={MODIFIER_OPTION_PRESETS}
+                  placeholder="Select add-on..."
+                  customPlaceholder="Custom add-on (e.g. Truffle Oil)"
+                  className="flex-1 min-w-[150px]"
                 />
                 <input
                   type="number"

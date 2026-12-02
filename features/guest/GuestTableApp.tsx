@@ -1449,8 +1449,9 @@ export function GuestTableApp({
                 <input
                   type="text"
                   value={guestName}
+                  required
                   onChange={(e) => setGuestName(e.target.value)}
-                  placeholder="Your name (optional)"
+                  placeholder="Your name"
                   className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-amber-500"
                 />
                 <input
