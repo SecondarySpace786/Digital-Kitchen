@@ -37,6 +37,23 @@ interface WaiterOption {
   role: string;
 }
 
+const DEFAULT_TABLE_NUMBERS = Array.from(
+  { length: 20 },
+  (_, i) => `T-${String(i + 1).padStart(2, "0")}`
+);
+
+const DEFAULT_FLOOR_ZONES = [
+  "Main Hall",
+  "Outdoor",
+  "Patio",
+  "VIP Lounge",
+  "Family Section",
+  "Rooftop",
+  "Window Side",
+  "Private Room",
+  "Bar Counter",
+];
+
 export function TablesManager({
   restaurantName,
   restaurantSlug,
@@ -67,6 +84,14 @@ export function TablesManager({
   const [assignedWaiterId, setAssignedWaiterId] = useState("");
   const [isSaving, setIsSaving] = useState(false);
 
+  // Custom dropdown options + quick-add popup
+  const [customTableNumbers, setCustomTableNumbers] = useState<string[]>([]);
+  const [customFloorZones, setCustomFloorZones] = useState<string[]>([]);
+  const [addOptionModal, setAddOptionModal] = useState<null | "number" | "zone">(
+    null
+  );
+  const [newOptionValue, setNewOptionValue] = useState("");
+
   // QR Modal
   const [qrTable, setQrTable] = useState<TableRow | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
@@ -74,6 +99,47 @@ export function TablesManager({
   const [regenerating, setRegenerating] = useState(false);
 
   const zones = Array.from(new Set(tables.map((t) => t.zone))).sort();
+  const tableNumberOptions = Array.from(
+    new Set([
+      ...DEFAULT_TABLE_NUMBERS,
+      ...tables.map((t) => t.number),
+      ...customTableNumbers,
+      ...(number ? [number] : []),
+    ])
+  );
+  const floorZoneOptions = Array.from(
+    new Set([
+      ...DEFAULT_FLOOR_ZONES,
+      ...tables.map((t) => t.zone),
+      ...customFloorZones,
+      ...(zone ? [zone] : []),
+    ])
+  );
+
+  function openAddOptionPopup(target: "number" | "zone") {
+    setNewOptionValue("");
+    setAddOptionModal(target);
+  }
+
+  function handleSaveNewOption(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = newOptionValue.trim();
+    if (!trimmed) return;
+
+    if (addOptionModal === "number") {
+      setCustomTableNumbers((prev) =>
+        prev.includes(trimmed) ? prev : [...prev, trimmed]
+      );
+      setNumber(trimmed);
+    } else if (addOptionModal === "zone") {
+      setCustomFloorZones((prev) =>
+        prev.includes(trimmed) ? prev : [...prev, trimmed]
+      );
+      setZone(trimmed);
+    }
+    setAddOptionModal(null);
+    setNewOptionValue("");
+  }
 
   const qrUrl = qrTable
     ? `${
@@ -376,18 +442,44 @@ export function TablesManager({
       {/* Create / Edit Table Modal */}
       <Modal
         open={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={() => {
+          if (!addOptionModal) setModalOpen(false);
+        }}
         title={editingTable ? `Edit Table ${editingTable.number}` : "Add Table"}
       >
         <form onSubmit={handleSaveTable} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input
-              label="Table Number"
-              placeholder="T-01"
-              value={number}
-              onChange={(e) => setNumber(e.target.value)}
-              required
-            />
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-600">
+                  Table Number
+                </label>
+                <button
+                  type="button"
+                  onClick={() => openAddOptionPopup("number")}
+                  title="Add new table number"
+                  aria-label="Add new table number"
+                  className="inline-flex h-5 w-5 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-700 transition-colors cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <select
+                value={number}
+                onChange={(e) => setNumber(e.target.value)}
+                required
+                className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-900"
+              >
+                <option value="" disabled>
+                  Select table number...
+                </option>
+                {tableNumberOptions.map((num) => (
+                  <option key={num} value={num}>
+                    {num}
+                  </option>
+                ))}
+              </select>
+            </div>
             <Input
               label="Friendly Label (Optional)"
               placeholder="Window Booth"
@@ -406,13 +498,37 @@ export function TablesManager({
               onChange={(e) => setCapacity(e.target.value)}
               required
             />
-            <Input
-              label="Floor Zone"
-              placeholder="Main Hall"
-              value={zone}
-              onChange={(e) => setZone(e.target.value)}
-              required
-            />
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-600">
+                  Floor Zone
+                </label>
+                <button
+                  type="button"
+                  onClick={() => openAddOptionPopup("zone")}
+                  title="Add new floor zone"
+                  aria-label="Add new floor zone"
+                  className="inline-flex h-5 w-5 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-700 transition-colors cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <select
+                value={zone}
+                onChange={(e) => setZone(e.target.value)}
+                required
+                className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-900"
+              >
+                <option value="" disabled>
+                  Select floor zone...
+                </option>
+                {floorZoneOptions.map((z) => (
+                  <option key={z} value={z}>
+                    {z}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -459,6 +575,41 @@ export function TablesManager({
             </Button>
             <Button type="submit" variant="secondary" isLoading={isSaving}>
               {editingTable ? "Save Table" : "Create Table"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Quick-Add New Table Number / Floor Zone Popup */}
+      <Modal
+        open={addOptionModal !== null}
+        onClose={() => setAddOptionModal(null)}
+        size="sm"
+        title={
+          addOptionModal === "number"
+            ? "Add New Table Number"
+            : "Add New Floor Zone"
+        }
+      >
+        <form onSubmit={handleSaveNewOption} className="space-y-4">
+          <Input
+            label={
+              addOptionModal === "number" ? "Table Number" : "Floor Zone Name"
+            }
+            placeholder={
+              addOptionModal === "number" ? "e.g. VIP-01" : "e.g. Terrace"
+            }
+            value={newOptionValue}
+            onChange={(e) => setNewOptionValue(e.target.value)}
+            autoFocus
+            required
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setAddOptionModal(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="secondary">
+              Add &amp; Select
             </Button>
           </div>
         </form>
