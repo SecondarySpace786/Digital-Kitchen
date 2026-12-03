@@ -1,0 +1,112 @@
+import { connection, NextResponse } from "next/server";
+import { handleApiError } from "@/lib/errors";
+import { prisma } from "@/lib/prisma";
+import { requireTenantApiSession } from "@/lib/tenant";
+
+export interface LiveNotificationItem {
+  id: string;
+  kind: "NEW_ORDER" | "ORDER_READY" | "SERVICE_REQUEST" | "PAYMENT";
+  title: string;
+  message: string;
+  href: string;
+  severity: "urgent" | "warning" | "success";
+  createdAt: string;
+}
+
+export async function GET() {
+  await connection();
+  try {
+    const session = await requireTenantApiSession();
+    if (!session.restaurantId) {
+      return NextResponse.json({ notifications: [] });
+    }
+
+    const thirtyMinsAgo = new Date(Date.now() - 30 * 60_000);
+
+    const [orders, requests, payments] = await Promise.all([
+      prisma.order.findMany({
+        where: {
+          restaurantId: session.restaurantId,
+          status: { in: ["PENDING_APPROVAL", "READY"] },
+        },
+        include: {
+          table: { select: { number: true } },
+        },
+        orderBy: { updatedAt: "desc" },
+        take: 15,
+      }),
+      prisma.serviceRequest.findMany({
+        where: {
+          restaurantId: session.restaurantId,
+          status: "OPEN",
+        },
+        include: {
+          table: { select: { number: true } },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 15,
+      }),
+      prisma.payment.findMany({
+        where: {
+          restaurantId: session.restaurantId,
+          status: "SUCCEEDED",
+          createdAt: { gte: thirtyMinsAgo },
+        },
+        include: {
+          order: {
+            select: {
+              orderNumber: true,
+              table: { select: { number: true } },
+            },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 10,
+      }),
+    ]);
+
+    const notifications: LiveNotificationItem[] = [
+      ...orders.map((order) => {
+        const isPending = order.status === "PENDING_APPROVAL";
+        return {
+          id: `order:${order.id}:${order.status}`,
+          kind: isPending ? ("NEW_ORDER" as const) : ("ORDER_READY" as const),
+          title: isPending
+            ? `New Order · Table ${order.table.number}`
+            : `Order Ready · Table ${order.table.number}`,
+          message: isPending
+            ? `${order.orderNumber} needs staff approval`
+            : `${order.orderNumber} is ready to serve`,
+          href: isPending ? "/dashboard/orders" : "/dashboard/kitchen",
+          severity: isPending ? ("urgent" as const) : ("success" as const),
+          createdAt: order.updatedAt.toISOString(),
+        };
+      }),
+      ...requests.map((req) => ({
+        id: `req:${req.id}`,
+        kind: "SERVICE_REQUEST" as const,
+        title: `${req.type.replaceAll("_", " ")} · Table ${req.table.number}`,
+        message: req.message?.trim() || "Customer requested assistance",
+        href: "/dashboard/floor-map",
+        severity: "urgent" as const,
+        createdAt: req.createdAt.toISOString(),
+      })),
+      ...payments.map((pay) => ({
+        id: `pay:${pay.id}`,
+        kind: "PAYMENT" as const,
+        title: `Payment Received · Table ${pay.order.table.number}`,
+        message: `${pay.order.orderNumber} paid via ${pay.method.replaceAll("_", " ")}`,
+        href: "/dashboard/payments",
+        severity: "success" as const,
+        createdAt: pay.createdAt.toISOString(),
+      })),
+    ].sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+
+    return NextResponse.json({ notifications });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}

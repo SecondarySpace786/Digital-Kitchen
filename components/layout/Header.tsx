@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Dropdown } from "@/components/ui/Dropdown";
+import { NotificationBell } from "@/components/layout/NotificationBell";
 
 interface HeaderProps {
   title?: string;
@@ -75,7 +76,8 @@ export function Header({
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2.5 sm:gap-3">
+        <NotificationBell />
         <Badge variant="neutral" className="hidden md:inline-flex font-mono">
           {role}
         </Badge>

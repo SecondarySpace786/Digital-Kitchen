@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BellRing,
   CheckCircle2,
@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/ToastProvider";
+import { playNotificationChime } from "@/lib/sound";
 import {
   GuestCheckoutModal,
 } from "@/features/guest/GuestCheckoutModal";
@@ -257,6 +258,9 @@ export function GuestTableApp({
   const [customAssistMsg, setCustomAssistMsg] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const prevOrderStatusRef = useRef<Map<string, string>>(
+    new Map(data.activeOrders.map((o) => [o.id, o.status]))
+  );
 
   const currency = data.restaurant.currency;
 
@@ -276,6 +280,35 @@ export function GuestTableApp({
       });
       if (res.ok) {
         const fresh = (await res.json()) as GuestExperienceData;
+        for (const order of fresh.activeOrders) {
+          const prev = prevOrderStatusRef.current.get(order.id);
+          if (prev && prev !== order.status) {
+            if (order.status === "READY") {
+              playNotificationChime("ready");
+              toast({
+                variant: "success",
+                title: `Order ${order.orderNumber} is Ready!`,
+                description: "Your order is on its way to your table.",
+              });
+            } else if (
+              order.status === "APPROVED" ||
+              order.status === "PREPARING"
+            ) {
+              playNotificationChime("alert");
+              toast({
+                variant: "info",
+                title: `Order ${order.orderNumber} Update`,
+                description:
+                  order.status === "APPROVED"
+                    ? "Your order has been approved by staff."
+                    : "The kitchen is now preparing your order.",
+              });
+            }
+          }
+        }
+        prevOrderStatusRef.current = new Map(
+          fresh.activeOrders.map((o) => [o.id, o.status])
+        );
         setData(fresh);
       }
     } catch {
@@ -283,7 +316,7 @@ export function GuestTableApp({
     } finally {
       setRefreshing(false);
     }
-  }, [slug, token]);
+  }, [slug, token, toast]);
 
   useEffect(() => {
     if (data.activeOrders.length === 0 && data.serviceRequests.length === 0) {

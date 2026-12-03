@@ -118,7 +118,11 @@ export function PaymentsManager({
       toast({
         variant: "success",
         title: `Payment recorded (${json.receiptNumber})`,
-        description: "Digital receipt generated.",
+        description: json.emailSent
+          ? "Digital receipt generated and emailed."
+          : payerEmail.trim() && json.emailReason === "EMAIL_NOT_CONFIGURED"
+          ? "Digital receipt saved. Add RESEND_API_KEY in env to send emails."
+          : "Digital receipt generated.",
       });
     } finally {
       setSubmitting(false);
@@ -144,8 +148,8 @@ export function PaymentsManager({
           size="sm"
           isLoading={refreshing}
           onClick={() => void refreshData()}
+          leftIcon={<RefreshCw className="h-4 w-4" />}
         >
-          <RefreshCw className="h-4 w-4" />
           Refresh
         </Button>
       </div>

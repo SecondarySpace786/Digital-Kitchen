@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { AppError, NotFoundError } from "@/lib/errors";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { PIN_DEV_USER_ID } from "@/lib/auth-mode";
+import { sendDigitalReceiptEmail } from "@/lib/email";
 
 /**
  * Resolves a valid database user ID for foreign key columns (like approvedById or handledById).
@@ -343,6 +344,8 @@ export async function recordTablePayment(
     where: { id: input.orderId, restaurantId },
     include: {
       payments: { where: { status: "SUCCEEDED" } },
+      restaurant: { select: { name: true, currency: true } },
+      table: { select: { number: true } },
     },
   });
   if (!order) {
@@ -421,8 +424,37 @@ export async function recordTablePayment(
       entityId: payment.id,
     });
 
-    return { paymentId: payment.id, receiptNumber };
+    return {
+      paymentId: payment.id,
+      receiptNumber,
+      recipientEmail: input.payerEmail || order.guestEmail || null,
+    };
   });
 
-  return result;
+  let emailSent = false;
+  let emailReason: string | undefined;
+  if (result.recipientEmail) {
+    const emailRes = await sendDigitalReceiptEmail({
+      to: result.recipientEmail,
+      restaurantName: order.restaurant.name,
+      currency: order.restaurant.currency,
+      receiptNumber: result.receiptNumber,
+      orderNumber: order.orderNumber,
+      amount: input.amount,
+      tipAmount: input.tipAmount,
+      totalPaid: Number((input.amount + input.tipAmount).toFixed(2)),
+      method: input.method,
+      splitLabel: input.splitLabel || null,
+      tableNumber: order.table?.number ?? null,
+    });
+    emailSent = emailRes.sent;
+    emailReason = emailRes.reason;
+  }
+
+  return {
+    paymentId: result.paymentId,
+    receiptNumber: result.receiptNumber,
+    emailSent,
+    emailReason,
+  };
 }

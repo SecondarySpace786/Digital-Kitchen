@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { sendDigitalReceiptEmail } from "@/lib/email";
 import { AppError, NotFoundError } from "@/lib/errors";
 import type {
   GuestGameActionInput,
@@ -1136,5 +1137,23 @@ export async function submitGuestPayment(
     { timeout: 15000, maxWait: 10000 }
   );
 
-  return result;
+  let emailSent = false;
+  if (result.payerEmail) {
+    const emailRes = await sendDigitalReceiptEmail({
+      to: result.payerEmail,
+      restaurantName: restaurant.name,
+      currency: restaurant.currency,
+      receiptNumber: result.receiptNumber,
+      orderNumber: result.orderNumber,
+      amount: result.amount,
+      tipAmount: result.tipAmount,
+      totalPaid: result.totalPaid,
+      method: result.method,
+      splitLabel: result.splitLabel,
+      tableNumber: table.tableNumber,
+    });
+    emailSent = emailRes.sent;
+  }
+
+  return { ...result, emailSent };
 }
