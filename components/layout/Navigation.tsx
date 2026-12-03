@@ -12,6 +12,7 @@ import {
   QrCode,
   ChefHat,
   CreditCard,
+  UserCheck,
   Users,
   Settings,
   ShieldCheck,
@@ -69,6 +70,12 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     icon: CreditCard,
     roles: ["OWNER", "MANAGER", "CASHIER"],
     badge: "M5",
+  },
+  {
+    label: "Customers",
+    href: "/dashboard/customers",
+    icon: UserCheck,
+    roles: ["OWNER", "MANAGER", "CASHIER", "WAITER"],
   },
   {
     label: "Team & Roles",

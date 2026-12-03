@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import { CreditCard, Receipt, RefreshCw } from "lucide-react";
+import { CreditCard, MessageCircle, Receipt, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { useToast } from "@/components/ui/ToastProvider";
 import { formatCurrency, formatRelativeTime } from "@/lib/utils";
+import { buildWhatsAppShareUrl } from "@/lib/whatsapp";
 
 export interface BillSummaryRow {
   id: string;
@@ -224,15 +225,29 @@ export function PaymentsManager({
                     {formatRelativeTime(p.createdAt)}
                   </p>
                 </div>
-                <div className="text-right">
-                  <p className="font-bold text-zinc-900">
-                    {formatCurrency(p.totalPaid, currency)}
-                  </p>
-                  {p.tipAmount > 0 && (
-                    <p className="text-[11px] text-emerald-700">
-                      Incl. {formatCurrency(p.tipAmount, currency)} tip
+                <div className="flex items-center gap-3">
+                  <div className="text-right">
+                    <p className="font-bold text-zinc-900">
+                      {formatCurrency(p.totalPaid, currency)}
                     </p>
-                  )}
+                    {p.tipAmount > 0 && (
+                      <p className="text-[11px] text-emerald-700">
+                        Incl. {formatCurrency(p.tipAmount, currency)} tip
+                      </p>
+                    )}
+                  </div>
+                  <a
+                    href={buildWhatsAppShareUrl(
+                      `Digital Receipt\nOrder: ${p.orderNumber} (Table ${p.tableNumber})\nMethod: ${p.method.replaceAll("_", " ")}\nTotal Paid: ${formatCurrency(p.totalPaid, currency)}`
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Share receipt on WhatsApp"
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    WhatsApp
+                  </a>
                 </div>
               </div>
             ))}

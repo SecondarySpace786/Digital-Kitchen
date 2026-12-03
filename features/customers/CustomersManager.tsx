@@ -1,0 +1,355 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import {
+  Award,
+  Calendar,
+  Eye,
+  Mail,
+  MessageCircle,
+  Phone,
+  RefreshCw,
+  Repeat,
+  Search,
+  Sparkles,
+  UserCheck,
+  Users,
+} from "lucide-react";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Modal } from "@/components/ui/Modal";
+import { cn, formatCurrency, formatRelativeTime } from "@/lib/utils";
+import type { CustomerDirectoryRow } from "@/services/customer.service";
+
+export function CustomersManager({
+  currency,
+  initialCustomers,
+}: {
+  currency: string;
+  initialCustomers: CustomerDirectoryRow[];
+}) {
+  const [customers, setCustomers] = useState(initialCustomers);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<"ALL" | "REPEAT" | "REWARD_READY">(
+    "ALL"
+  );
+  const [refreshing, setRefreshing] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] =
+    useState<CustomerDirectoryRow | null>(null);
+
+  const refreshCustomers = async () => {
+    setRefreshing(true);
+    try {
+      const res = await fetch("/api/customers", { cache: "no-store" });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          customers: CustomerDirectoryRow[];
+        };
+        setCustomers(data.customers ?? []);
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return customers.filter((c) => {
+      if (filter === "REPEAT" && c.totalVisits < 2) return false;
+      if (filter === "REWARD_READY" && c.loyaltyPoints < 50) return false;
+      if (!q) return true;
+      return (
+        (c.name ?? "").toLowerCase().includes(q) ||
+        (c.email ?? "").toLowerCase().includes(q) ||
+        (c.phone ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [customers, search, filter]);
+
+  const repeatCount = customers.filter((c) => c.totalVisits >= 2).length;
+  const totalVisitsSum = customers.reduce((s, c) => s + c.totalVisits, 0);
+  const totalPointsSum = customers.reduce((s, c) => s + c.loyaltyPoints, 0);
+
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
+        <div>
+          <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-zinc-900">
+            <UserCheck className="h-5 w-5 text-amber-600" />
+            Customers &amp; Visit History
+          </h1>
+          <p className="mt-1 text-sm text-zinc-600">
+            Track guest details, repeat visit counts, loyalty points, and order
+            spending.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          isLoading={refreshing}
+          onClick={() => void refreshCustomers()}
+          leftIcon={<RefreshCw className="h-4 w-4" />}
+        >
+          Refresh
+        </Button>
+      </div>
+
+      {/* KPI Summary */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-zinc-500">
+            <Users className="h-3.5 w-3.5 text-amber-600" />
+            Total Customers
+          </p>
+          <p className="mt-1 text-2xl font-bold text-zinc-900">
+            {customers.length}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-zinc-500">
+            <Repeat className="h-3.5 w-3.5 text-emerald-600" />
+            Repeat Visitors
+          </p>
+          <p className="mt-1 text-2xl font-bold text-emerald-700">
+            {repeatCount}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-zinc-500">
+            <Calendar className="h-3.5 w-3.5 text-sky-600" />
+            Total Visits
+          </p>
+          <p className="mt-1 text-2xl font-bold text-zinc-900">
+            {totalVisitsSum}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-zinc-500">
+            <Award className="h-3.5 w-3.5 text-amber-600" />
+            Active Points
+          </p>
+          <p className="mt-1 text-2xl font-bold text-amber-700">
+            {totalPointsSum}
+          </p>
+        </div>
+      </div>
+
+      {/* Search & Filters */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative flex-1 max-w-md">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by name, email, or phone..."
+            className="h-10 w-full rounded-xl border border-zinc-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-amber-500"
+          />
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              { key: "ALL", label: `All (${customers.length})` },
+              { key: "REPEAT", label: `Repeat Visitors (${repeatCount})` },
+              { key: "REWARD_READY", label: "50+ Loyalty Pts" },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setFilter(tab.key)}
+              className={cn(
+                "rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+                filter === tab.key
+                  ? "bg-zinc-900 text-white"
+                  : "border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50"
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Customer Directory */}
+      {filtered.length === 0 ? (
+        <div className="rounded-2xl border border-zinc-200 bg-white p-10 text-center shadow-xs">
+          <p className="text-sm font-semibold text-zinc-800">
+            No customers found
+          </p>
+          <p className="mt-1 text-xs text-zinc-500">
+            Customers appear automatically when guests enter their email during
+            orders or feedback.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {filtered.map((customer) => {
+            const whatsappDigits = customer.phone
+              ? customer.phone.replace(/\D/g, "")
+              : "";
+            return (
+              <div
+                key={customer.id}
+                className="flex flex-col justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="truncate text-sm font-bold text-zinc-900">
+                        {customer.name || "Guest Customer"}
+                      </h3>
+                      <Badge
+                        variant={
+                          customer.totalVisits >= 2 ? "success" : "neutral"
+                        }
+                      >
+                        {customer.totalVisits}{" "}
+                        {customer.totalVisits === 1 ? "Visit" : "Visits"}
+                      </Badge>
+                      {customer.loyaltyPoints >= 50 && (
+                        <Badge variant="warning">
+                          <Sparkles className="h-3 w-3" />
+                          Reward Ready
+                        </Badge>
+                      )}
+                    </div>
+
+                    {customer.email && (
+                      <p className="flex items-center gap-1.5 truncate text-xs text-zinc-600">
+                        <Mail className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                        <span className="truncate">{customer.email}</span>
+                      </p>
+                    )}
+                    {customer.phone && (
+                      <p className="flex items-center gap-1.5 text-xs text-zinc-600">
+                        <Phone className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                        <span>{customer.phone}</span>
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="text-right shrink-0">
+                    <p className="text-sm font-bold text-zinc-900">
+                      {formatCurrency(customer.totalSpent, currency)}
+                    </p>
+                    <p className="text-[11px] font-semibold text-amber-700">
+                      {customer.loyaltyPoints} pts
+                    </p>
+                    <p className="mt-0.5 text-[10px] text-zinc-400">
+                      Last: {formatRelativeTime(customer.lastVisitAt)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2.5 text-xs">
+                  <span className="text-zinc-500">
+                    {customer.ordersCount} orders · {customer.reviewsCount}{" "}
+                    reviews
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {whatsappDigits && (
+                      <a
+                        href={`https://wa.me/${whatsappDigits}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        WhatsApp
+                      </a>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setSelectedCustomer(customer)}
+                      leftIcon={<Eye className="h-3.5 w-3.5" />}
+                    >
+                      History
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Customer Visit & Order History Modal */}
+      <Modal
+        open={selectedCustomer !== null}
+        onClose={() => setSelectedCustomer(null)}
+        title={selectedCustomer?.name || "Customer Details"}
+        description={
+          selectedCustomer
+            ? `${selectedCustomer.totalVisits} total visits · ${selectedCustomer.loyaltyPoints} loyalty pts`
+            : undefined
+        }
+      >
+        {selectedCustomer && (
+          <div className="space-y-4 text-xs">
+            <div className="grid grid-cols-3 gap-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-center">
+              <div>
+                <p className="text-zinc-500">Visits</p>
+                <p className="mt-0.5 text-base font-bold text-zinc-900">
+                  {selectedCustomer.totalVisits}
+                </p>
+              </div>
+              <div>
+                <p className="text-zinc-500">Loyalty Pts</p>
+                <p className="mt-0.5 text-base font-bold text-amber-700">
+                  {selectedCustomer.loyaltyPoints}
+                </p>
+              </div>
+              <div>
+                <p className="text-zinc-500">Total Spent</p>
+                <p className="mt-0.5 text-base font-bold text-emerald-700">
+                  {formatCurrency(selectedCustomer.totalSpent, currency)}
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <h4 className="mb-2 font-bold uppercase tracking-wider text-zinc-500">
+                Recent Orders ({selectedCustomer.recentOrders.length})
+              </h4>
+              {selectedCustomer.recentOrders.length === 0 ? (
+                <p className="text-zinc-500">
+                  No orders linked to this customer yet.
+                </p>
+              ) : (
+                <div className="max-h-60 divide-y divide-zinc-100 overflow-y-auto rounded-xl border border-zinc-200">
+                  {selectedCustomer.recentOrders.map((ord) => (
+                    <div
+                      key={ord.id}
+                      className="flex items-center justify-between px-3 py-2.5"
+                    >
+                      <div>
+                        <p className="font-mono font-bold text-zinc-900">
+                          {ord.orderNumber}
+                        </p>
+                        <p className="text-[11px] text-zinc-500">
+                          {formatRelativeTime(ord.createdAt)}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold text-zinc-900">
+                          {formatCurrency(ord.totalAmount, currency)}
+                        </p>
+                        <span className="text-[10px] font-semibold text-zinc-500">
+                          {ord.status.replaceAll("_", " ")}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}

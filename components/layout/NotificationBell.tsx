@@ -7,11 +7,13 @@ import {
   BellRing,
   CheckCheck,
   CreditCard,
+  MessageCircle,
   Utensils,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { playNotificationChime } from "@/lib/sound";
+import { buildWhatsAppShareUrl } from "@/lib/whatsapp";
 import { cn, formatRelativeTime } from "@/lib/utils";
 import type { LiveNotificationItem } from "@/app/api/notifications/route";
 
@@ -252,9 +254,24 @@ export function NotificationBell() {
                       <p className="mt-0.5 text-[11px] text-zinc-600 line-clamp-2">
                         {item.message}
                       </p>
-                      <p className="mt-1 text-[10px] text-zinc-400">
-                        {formatRelativeTime(item.createdAt)}
-                      </p>
+                      <div className="mt-1 flex items-center justify-between gap-2">
+                        <p className="text-[10px] text-zinc-400">
+                          {formatRelativeTime(item.createdAt)}
+                        </p>
+                        <a
+                          href={buildWhatsAppShareUrl(
+                            `[${item.title}] ${item.message}`
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          title="Forward alert to WhatsApp"
+                          className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-100"
+                        >
+                          <MessageCircle className="h-3 w-3" />
+                          WhatsApp
+                        </a>
+                      </div>
                     </div>
                   </button>
                 );

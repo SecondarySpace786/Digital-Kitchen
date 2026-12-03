@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { sendDigitalReceiptEmail } from "@/lib/email";
+import { sendWhatsAppAlert } from "@/lib/whatsapp";
 import { AppError, NotFoundError } from "@/lib/errors";
 import type {
   GuestGameActionInput,
@@ -642,6 +643,10 @@ export async function placeGuestOrder(
     { timeout: 15000, maxWait: 10000 }
   );
 
+  void sendWhatsAppAlert(
+    `🔔 New Order at ${restaurant.name}\nTable: ${table.tableNumber}\nOrder: ${result.order.orderNumber}\nTotal: ${restaurant.currency} ${result.order.totalAmount.toFixed(2)}\nStatus: Waiting Staff Approval`
+  );
+
   return result;
 }
 
@@ -665,6 +670,12 @@ export async function createGuestServiceRequest(
       status: "OPEN",
     },
   });
+
+  void sendWhatsAppAlert(
+    `🚨 ${input.type.replaceAll("_", " ")} at ${restaurant.name}\nTable: ${table.tableNumber}${
+      input.message ? `\nNote: ${input.message}` : ""
+    }`
+  );
 
   return {
     id: request.id,
