@@ -74,6 +74,7 @@ function serializeOrder(order: {
   status: string;
   priority: string;
   guestName: string | null;
+  guestEmail: string | null;
   subtotal: Prisma.Decimal;
   taxAmount: Prisma.Decimal;
   serviceCharge: Prisma.Decimal;
@@ -133,6 +134,7 @@ function serializeOrder(order: {
     status: order.status,
     priority: order.priority,
     guestName: order.guestName,
+    guestEmail: order.guestEmail,
     subtotal: Number(order.subtotal),
     taxAmount: Number(order.taxAmount),
     serviceCharge: Number(order.serviceCharge),
@@ -1149,6 +1151,7 @@ export async function submitGuestPayment(
   );
 
   let emailSent = false;
+  let emailReason: string | undefined;
   if (result.payerEmail) {
     const emailRes = await sendDigitalReceiptEmail({
       to: result.payerEmail,
@@ -1164,7 +1167,8 @@ export async function submitGuestPayment(
       tableNumber: table.tableNumber,
     });
     emailSent = emailRes.sent;
+    emailReason = emailRes.reason;
   }
 
-  return { ...result, emailSent };
+  return { ...result, emailSent, emailReason };
 }

@@ -49,6 +49,8 @@ export interface GuestReceiptResult {
   method: string;
   splitLabel: string | null;
   payerEmail: string | null;
+  emailSent?: boolean;
+  emailReason?: string;
   isFullyPaid: boolean;
   remainingAmount: number;
   paidAt: string;
@@ -160,7 +162,11 @@ export function GuestCheckoutModal({
       toast({
         variant: "success",
         title: "Payment successful!",
-        description: `Receipt ${payload.receiptNumber} generated.`,
+        description: payload.emailSent
+          ? `Receipt ${payload.receiptNumber} emailed to ${payload.payerEmail}.`
+          : payload.payerEmail && payload.emailReason === "EMAIL_NOT_CONFIGURED"
+          ? `Receipt ${payload.receiptNumber} saved. Add RESEND_API_KEY to send emails.`
+          : `Receipt ${payload.receiptNumber} generated.`,
       });
     } catch {
       toast({
@@ -234,6 +240,20 @@ export function GuestCheckoutModal({
                 <span>Total Paid</span>
                 <span>{formatCurrency(receipt.totalPaid, currency)}</span>
               </div>
+              {receipt.payerEmail && (
+                <p
+                  className={cn(
+                    "pt-1 text-[11px] font-medium",
+                    receipt.emailSent ? "text-emerald-700" : "text-zinc-500"
+                  )}
+                >
+                  {receipt.emailSent
+                    ? `Receipt emailed to ${receipt.payerEmail}`
+                    : receipt.emailReason === "EMAIL_NOT_CONFIGURED"
+                    ? `Saved for ${receipt.payerEmail} (add RESEND_API_KEY in env to email)`
+                    : `Saved for ${receipt.payerEmail}`}
+                </p>
+              )}
               {!receipt.isFullyPaid && (
                 <p className="pt-1 text-[11px] font-semibold text-amber-700">
                   Remaining balance on table:{" "}

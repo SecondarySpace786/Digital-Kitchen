@@ -115,6 +115,7 @@ export interface GuestExperienceData {
     status: string;
     priority: string;
     guestName: string | null;
+    guestEmail: string | null;
     subtotal: number;
     taxAmount: number;
     serviceCharge: number;
@@ -1699,7 +1700,7 @@ export function GuestTableApp({
           slug={slug}
           token={token}
           currency={currency}
-          defaultEmail={guestEmail}
+          defaultEmail={checkoutOrder.guestEmail || guestEmail}
           order={checkoutOrder}
           onClose={() => setCheckoutOrder(null)}
           onSuccess={refreshLiveStatus}
