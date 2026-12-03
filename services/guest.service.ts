@@ -267,7 +267,7 @@ export async function getGuestTableExperience(slug: string, qrToken: string) {
           ],
         },
         orderBy: { updatedAt: "desc" },
-        take: 10,
+        take: 30,
         include: {
           hostTable: { select: { id: true, number: true } },
           guestTable: { select: { id: true, number: true } },

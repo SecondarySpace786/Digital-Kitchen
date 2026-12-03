@@ -137,9 +137,9 @@ export function GuestRewardsPanel({
         {/* Progress Bar */}
         {loyaltyStatus && (
           <div className="mt-4 rounded-2xl border border-amber-200/80 bg-white p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold text-zinc-500">
+            <div className="flex flex-wrap items-start justify-between gap-2.5 sm:items-center">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-zinc-500 break-words">
                   {loyaltyStatus.name
                     ? `${loyaltyStatus.name} (${loyaltyStatus.email})`
                     : loyaltyStatus.email}
@@ -151,10 +151,10 @@ export function GuestRewardsPanel({
                   </span>
                 </p>
               </div>
-              <div className="text-right">
+              <div className="flex flex-col items-end shrink-0 text-right">
                 <span
                   className={cn(
-                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold",
+                    "inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold",
                     loyaltyStatus.canRedeem
                       ? "bg-emerald-100 text-emerald-800"
                       : "bg-amber-100 text-amber-800"
@@ -162,17 +162,17 @@ export function GuestRewardsPanel({
                 >
                   {loyaltyStatus.canRedeem ? (
                     <>
-                      <CheckCircle2 className="h-3 w-3" />
-                      Reward Unlocked!
+                      <CheckCircle2 className="h-3 w-3 shrink-0" />
+                      <span>Reward Unlocked!</span>
                     </>
                   ) : (
                     <>
-                      <TrendingUp className="h-3 w-3" />
-                      {pointsNeeded} pts to go
+                      <TrendingUp className="h-3 w-3 shrink-0" />
+                      <span>{pointsNeeded} pts to go</span>
                     </>
                   )}
                 </span>
-                <p className="mt-1 text-[11px] text-zinc-500">
+                <p className="mt-1 text-[11px] text-zinc-500 whitespace-nowrap">
                   {loyaltyStatus.totalVisits} visit
                   {loyaltyStatus.totalVisits === 1 ? "" : "s"}
                 </p>

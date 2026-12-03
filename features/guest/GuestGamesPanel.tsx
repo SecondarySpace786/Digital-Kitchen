@@ -5,12 +5,14 @@ import {
   Brain,
   Gamepad2,
   Grid3X3,
+  History,
   RefreshCw,
   Sparkles,
   Trophy,
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/ToastProvider";
 import { cn, formatRelativeTime } from "@/lib/utils";
 
@@ -86,6 +88,7 @@ export function GuestGamesPanel({
   const { toast } = useToast();
   const [creating, setCreating] = useState(false);
   const [actingGameId, setActingGameId] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   // Local interactive Trivia state
   const [activeTriviaId, setActiveTriviaId] = useState<string | null>(null);
@@ -242,6 +245,13 @@ export function GuestGamesPanel({
   const myGames = sessions.filter(
     (s) => s.hostTableId === tableId || s.guestTableId === tableId
   );
+  const activeMyGames = myGames.filter(
+    (g) => g.status === "ACTIVE" || g.status === "WAITING"
+  );
+  const pastMyGames = myGames.filter(
+    (g) => g.status !== "ACTIVE" && g.status !== "WAITING"
+  );
+  const visibleMyGames = [...activeMyGames, ...pastMyGames.slice(0, 3)];
 
   return (
     <div className="space-y-4">
@@ -258,13 +268,26 @@ export function GuestGamesPanel({
               waiting for your order!
             </p>
           </div>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => void onRefresh()}
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-          </Button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {pastMyGames.length > 0 && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setHistoryOpen(true)}
+                leftIcon={<History className="h-3.5 w-3.5" />}
+              >
+                History ({pastMyGames.length})
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void onRefresh()}
+              aria-label="Refresh games"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+            </Button>
+          </div>
         </div>
 
         <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -427,10 +450,10 @@ export function GuestGamesPanel({
         </div>
       )}
 
-      {/* My Table Active / Recent Games */}
-      {myGames.length > 0 && (
+      {/* My Table Active / Recent Games (max 3 finished shown outside) */}
+      {visibleMyGames.length > 0 && (
         <div className="space-y-3">
-          {myGames.map((g) => {
+          {visibleMyGames.map((g) => {
             const state = (g.state ?? {}) as {
               board?: Array<string | null>;
               turn?: string;
@@ -525,6 +548,53 @@ export function GuestGamesPanel({
           })}
         </div>
       )}
+      {/* Full Game History Modal */}
+      <Modal
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        title={`Table ${tableNumber} Game History`}
+        description="All past games played at this table."
+      >
+        {pastMyGames.length === 0 ? (
+          <p className="py-6 text-center text-xs text-zinc-500">
+            No completed games yet.
+          </p>
+        ) : (
+          <div className="max-h-[60vh] space-y-2.5 overflow-y-auto pr-1">
+            {pastMyGames.map((g) => (
+              <div
+                key={g.id}
+                className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-bold text-zinc-900">
+                    {g.gameType.replaceAll("_", " ")} ·{" "}
+                    {g.mode === "CROSS_TABLE"
+                      ? `Table ${g.hostTableNumber} vs ${
+                          g.guestTableNumber
+                            ? `Table ${g.guestTableNumber}`
+                            : "Open"
+                        }`
+                      : `Table ${g.hostTableNumber}`}
+                  </p>
+                  <span className="rounded-full bg-zinc-200/70 px-2 py-0.5 text-[10px] font-semibold text-zinc-700">
+                    {g.status}
+                  </span>
+                </div>
+                {g.winnerLabel && (
+                  <p className="mt-1.5 inline-flex items-center gap-1 font-semibold text-amber-800">
+                    <Trophy className="h-3 w-3 text-amber-600" />
+                    {g.winnerLabel}
+                  </p>
+                )}
+                <p className="mt-1 text-[11px] text-zinc-500">
+                  {formatRelativeTime(g.updatedAt)}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

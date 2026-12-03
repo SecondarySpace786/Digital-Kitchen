@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Award, MessageSquareHeart, Star, ThumbsUp } from "lucide-react";
+import { Award, Info, MessageSquareHeart, Star, ThumbsUp } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/ToastProvider";
 import { cn, formatRelativeTime } from "@/lib/utils";
@@ -93,6 +93,7 @@ export function GuestFeedbackPanel({
   const [wouldRecommend, setWouldRecommend] = useState(true);
   const [guestName, setGuestName] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
+  const [showEmailInfo, setShowEmailInfo] = useState(false);
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -296,16 +297,38 @@ export function GuestFeedbackPanel({
             type="text"
             value={guestName}
             onChange={(e) => setGuestName(e.target.value)}
-            placeholder="Your name (optional)"
+            required
+            placeholder="Your name"
             className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-amber-500"
           />
-          <input
-            type="email"
-            value={guestEmail}
-            onChange={(e) => setGuestEmail(e.target.value)}
-            placeholder="Email for +5 loyalty pts (optional)"
-            className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-amber-500"
-          />
+          <div className="space-y-1.5">
+            <div className="relative flex items-center">
+              <input
+                type="email"
+                value={guestEmail}
+                onChange={(e) => setGuestEmail(e.target.value)}
+                placeholder="Email for +5 loyalty pts (optional)"
+                className="w-full rounded-xl border border-zinc-200 py-2 pl-3 pr-9 text-xs outline-none focus:border-amber-500"
+              />
+              <button
+                type="button"
+                onClick={() => setShowEmailInfo((prev) => !prev)}
+                title="Why add your email?"
+                aria-label="Why add your email?"
+                aria-expanded={showEmailInfo}
+                className="absolute right-2 inline-flex h-5 w-5 items-center justify-center rounded-full text-zinc-400 hover:bg-amber-50 hover:text-amber-600 transition-colors cursor-pointer"
+              >
+                <Info className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            {showEmailInfo && (
+              <p className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-1.5 text-[11px] leading-relaxed text-amber-900">
+                Adding your email lets us count and save your loyalty points
+                across visits. Without an email, we can&apos;t link points to
+                your profile (completely optional).
+              </p>
+            )}
+          </div>
         </div>
 
         <Button type="submit" className="w-full" isLoading={submitting}>
