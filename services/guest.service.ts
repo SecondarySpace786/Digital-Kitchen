@@ -80,6 +80,9 @@ function serializeOrder(order: {
   totalAmount: Prisma.Decimal;
   notes: string | null;
   createdAt: Date;
+  approvedAt?: Date | null;
+  readyAt?: Date | null;
+  servedAt?: Date | null;
   payments?: Array<{
     id: string;
     amount: Prisma.Decimal;
@@ -98,6 +101,7 @@ function serializeOrder(order: {
     selectedModifiers: Prisma.JsonValue;
     notes: string | null;
     status: string;
+    menuItem?: { prepTimeMinutes: number } | null;
   }>;
 }) {
   const totalAmount = Number(order.totalAmount);
@@ -107,6 +111,19 @@ function serializeOrder(order: {
       .toFixed(2)
   );
   const remainingAmount = Number(Math.max(0, totalAmount - paidAmount).toFixed(2));
+
+  const maxItemPrep = Math.max(
+    10,
+    ...order.items.map((item) => item.menuItem?.prepTimeMinutes ?? 15)
+  );
+  const totalQty = order.items.reduce((sum, item) => sum + item.quantity, 0);
+  const qtyBuffer = Math.min(10, Math.max(0, totalQty - 2) * 2);
+  const approvalBuffer = order.status === "PENDING_APPROVAL" ? 3 : 0;
+  const estimatedPrepMinutes = maxItemPrep + qtyBuffer + approvalBuffer;
+  const anchorTime = (order.approvedAt ?? order.createdAt).getTime();
+  const estimatedReadyAt = new Date(
+    anchorTime + estimatedPrepMinutes * 60_000
+  ).toISOString();
 
   return {
     id: order.id,
@@ -122,6 +139,11 @@ function serializeOrder(order: {
     totalAmount,
     paidAmount,
     remainingAmount,
+    estimatedPrepMinutes,
+    estimatedReadyAt,
+    approvedAt: order.approvedAt ? order.approvedAt.toISOString() : null,
+    readyAt: order.readyAt ? order.readyAt.toISOString() : null,
+    servedAt: order.servedAt ? order.servedAt.toISOString() : null,
     payments: (order.payments ?? []).map((p) => ({
       id: p.id,
       amount: Number(p.amount),
@@ -202,6 +224,9 @@ export async function getGuestTableExperience(slug: string, qrToken: string) {
         include: {
           items: {
             orderBy: { createdAt: "asc" },
+            include: {
+              menuItem: { select: { prepTimeMinutes: true } },
+            },
           },
           payments: {
             where: { status: "SUCCEEDED" },
@@ -568,7 +593,11 @@ export async function placeGuestOrder(
           },
         },
         include: {
-          items: true,
+          items: {
+            include: {
+              menuItem: { select: { prepTimeMinutes: true } },
+            },
+          },
         },
       });
 

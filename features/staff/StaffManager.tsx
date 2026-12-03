@@ -12,6 +12,21 @@ import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/ToastProvider";
 import { formatRelativeTime } from "@/lib/utils";
 
+type StaffRoleKey = "MANAGER" | "WAITER" | "KITCHEN" | "CASHIER";
+
+interface CustomRoleOption {
+  id: string;
+  label: string;
+  baseRole: StaffRoleKey;
+}
+
+const DEFAULT_ROLE_OPTIONS: Array<{ value: StaffRoleKey; label: string }> = [
+  { value: "MANAGER", label: "MANAGER" },
+  { value: "WAITER", label: "WAITER" },
+  { value: "KITCHEN", label: "KITCHEN" },
+  { value: "CASHIER", label: "CASHIER" },
+];
+
 export interface StaffRow {
   id: string;
   name: string;
@@ -47,9 +62,12 @@ export function StaffManager({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<"MANAGER" | "WAITER" | "KITCHEN" | "CASHIER">(
-    "WAITER"
-  );
+  const [role, setRole] = useState<StaffRoleKey>("WAITER");
+  const [selectedRoleKey, setSelectedRoleKey] = useState<string>("WAITER");
+  const [customRoles, setCustomRoles] = useState<CustomRoleOption[]>([]);
+  const [addRoleModalOpen, setAddRoleModalOpen] = useState(false);
+  const [newRoleLabel, setNewRoleLabel] = useState("");
+  const [newRoleBase, setNewRoleBase] = useState<StaffRoleKey>("WAITER");
   const [phone, setPhone] = useState("");
   const [assignedStationId, setAssignedStationId] = useState("");
   const [isActive, setIsActive] = useState(true);
@@ -61,6 +79,7 @@ export function StaffManager({
     setEmail("");
     setPassword("");
     setRole("WAITER");
+    setSelectedRoleKey("WAITER");
     setPhone("");
     setAssignedStationId("");
     setIsActive(true);
@@ -72,11 +91,12 @@ export function StaffManager({
     setName(member.name);
     setEmail(member.email);
     setPassword("");
-    setRole(
+    const nextRole =
       member.role === "OWNER" || member.role === "SUPER_ADMIN"
         ? "MANAGER"
-        : member.role
-    );
+        : member.role;
+    setRole(nextRole);
+    setSelectedRoleKey(member.role === "OWNER" ? "OWNER" : nextRole);
     setPhone(member.phone ?? "");
     setAssignedStationId(member.assignedStationId ?? "");
     setIsActive(member.isActive);
@@ -247,7 +267,9 @@ export function StaffManager({
 
       <Modal
         open={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={() => {
+          if (!addRoleModalOpen) setModalOpen(false);
+        }}
         title={editingMember ? "Edit Staff Member" : "Add Team Member"}
         description="Staff members sign in at /login using these credentials."
       >
@@ -283,34 +305,58 @@ export function StaffManager({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <label
-                htmlFor="staff-role"
-                className="block text-xs font-semibold uppercase tracking-wide text-zinc-600"
-              >
-                Role
-              </label>
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="staff-role"
+                  className="block text-xs font-semibold uppercase tracking-wide text-zinc-600"
+                >
+                  Role
+                </label>
+                {editingMember?.role !== "OWNER" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewRoleLabel("");
+                      setNewRoleBase(role);
+                      setAddRoleModalOpen(true);
+                    }}
+                    title="Add new role"
+                    aria-label="Add new role"
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-700 transition-colors cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
               <select
                 id="staff-role"
                 disabled={editingMember?.role === "OWNER"}
-                value={editingMember?.role === "OWNER" ? "OWNER" : role}
-                onChange={(e) =>
-                  setRole(
-                    e.target.value as
-                      | "MANAGER"
-                      | "WAITER"
-                      | "KITCHEN"
-                      | "CASHIER"
-                  )
+                value={
+                  editingMember?.role === "OWNER" ? "OWNER" : selectedRoleKey
                 }
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedRoleKey(val);
+                  const customMatch = customRoles.find((r) => r.id === val);
+                  setRole(
+                    customMatch ? customMatch.baseRole : (val as StaffRoleKey)
+                  );
+                }}
                 className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3.5 text-sm text-zinc-900 disabled:bg-zinc-50"
               >
                 {editingMember?.role === "OWNER" && (
                   <option value="OWNER">OWNER</option>
                 )}
-                <option value="MANAGER">MANAGER</option>
-                <option value="WAITER">WAITER</option>
-                <option value="KITCHEN">KITCHEN</option>
-                <option value="CASHIER">CASHIER</option>
+                {DEFAULT_ROLE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+                {customRoles.map((cr) => (
+                  <option key={cr.id} value={cr.id}>
+                    {cr.label} ({cr.baseRole})
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -364,6 +410,74 @@ export function StaffManager({
             </Button>
             <Button type="submit" variant="secondary" isLoading={isSubmitting}>
               {editingMember ? "Save Changes" : "Create Account"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Quick-Add New Role Popup */}
+      <Modal
+        open={addRoleModalOpen}
+        onClose={() => setAddRoleModalOpen(false)}
+        size="sm"
+        title="Add New Role"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const label = newRoleLabel.trim().toUpperCase();
+            if (!label) return;
+            const id = `custom:${label}`;
+            setCustomRoles((prev) =>
+              prev.some((r) => r.id === id)
+                ? prev.map((r) =>
+                    r.id === id ? { ...r, baseRole: newRoleBase } : r
+                  )
+                : [...prev, { id, label, baseRole: newRoleBase }]
+            );
+            setSelectedRoleKey(id);
+            setRole(newRoleBase);
+            setAddRoleModalOpen(false);
+          }}
+          className="space-y-4"
+        >
+          <Input
+            label="Role Name"
+            placeholder="e.g. BARISTA, HOST, CHEF"
+            value={newRoleLabel}
+            onChange={(e) => setNewRoleLabel(e.target.value)}
+            autoFocus
+            required
+          />
+          <div className="space-y-1.5">
+            <label
+              htmlFor="custom-role-base"
+              className="block text-xs font-semibold uppercase tracking-wide text-zinc-600"
+            >
+              Permission Level
+            </label>
+            <select
+              id="custom-role-base"
+              value={newRoleBase}
+              onChange={(e) => setNewRoleBase(e.target.value as StaffRoleKey)}
+              className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3.5 text-sm text-zinc-900"
+            >
+              {DEFAULT_ROLE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setAddRoleModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="secondary">
+              Add &amp; Select
             </Button>
           </div>
         </form>

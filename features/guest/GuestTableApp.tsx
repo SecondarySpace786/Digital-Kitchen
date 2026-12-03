@@ -122,6 +122,11 @@ export interface GuestExperienceData {
     totalAmount: number;
     paidAmount: number;
     remainingAmount: number;
+    estimatedPrepMinutes: number;
+    estimatedReadyAt: string;
+    approvedAt: string | null;
+    readyAt: string | null;
+    servedAt: string | null;
     payments?: Array<{
       id: string;
       amount: number;
@@ -251,8 +256,17 @@ export function GuestTableApp({
   const [sendingRequest, setSendingRequest] = useState<string | null>(null);
   const [customAssistMsg, setCustomAssistMsg] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const currency = data.restaurant.currency;
+
+  useEffect(() => {
+    if (data.activeOrders.length === 0) return;
+    const id = setInterval(() => {
+      setNowMs(Date.now());
+    }, 30_000);
+    return () => clearInterval(id);
+  }, [data.activeOrders.length]);
 
   const refreshLiveStatus = useCallback(async () => {
     setRefreshing(true);
@@ -487,6 +501,21 @@ export function GuestTableApp({
     (discountedSubtotal * data.restaurant.serviceChargeRate) / 100;
   const cartTotal = discountedSubtotal + cartTax + cartService;
   const totalCartItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const cartEstimatedMinutes = useMemo(() => {
+    if (cart.length === 0) return 0;
+    const maxItemPrep = Math.max(
+      10,
+      ...cart.map((entry) => {
+        if (!entry.menuItemId) return 15;
+        return (
+          data.items.find((i) => i.id === entry.menuItemId)?.prepTimeMinutes ??
+          15
+        );
+      })
+    );
+    const qtyBuffer = Math.min(10, Math.max(0, totalCartItems - 2) * 2);
+    return maxItemPrep + qtyBuffer + 3;
+  }, [cart, data.items, totalCartItems]);
 
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -620,25 +649,34 @@ export function GuestTableApp({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {data.restaurant.wifiSsid && (
               <button
                 type="button"
                 onClick={() => setWifiOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                aria-label="Guest Wi-Fi"
+                title="Guest Wi-Fi"
+                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 sm:px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 shrink-0 cursor-pointer"
               >
-                <Wifi className="h-3.5 w-3.5 text-amber-600" />
-                Wi-Fi
+                <Wifi className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                <span className="hidden sm:inline">Wi-Fi</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => void handleServiceRequest("WAITER_CALL")}
               disabled={sendingRequest !== null}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-amber-700 disabled:opacity-60"
+              className="inline-flex h-8 items-center justify-center gap-1 sm:gap-1.5 rounded-xl bg-amber-600 px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold text-white shadow-xs hover:bg-amber-700 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <BellRing className="h-3.5 w-3.5" />
-              {sendingRequest === "WAITER_CALL" ? "Calling..." : "Call Waiter"}
+              <BellRing className="h-3.5 w-3.5 shrink-0" />
+              {sendingRequest === "WAITER_CALL" ? (
+                "Calling..."
+              ) : (
+                <>
+                  <span className="sm:hidden">Waiter</span>
+                  <span className="hidden sm:inline">Call Waiter</span>
+                </>
+              )}
             </button>
           </div>
         </div>
@@ -1005,6 +1043,84 @@ export function GuestTableApp({
                         {statusInfo.label}
                       </span>
                     </div>
+
+                    {/* Live Order ETA & Stage Tracker */}
+                    {(() => {
+                      const stages = [
+                        { key: "PENDING_APPROVAL", label: "Placed" },
+                        { key: "APPROVED", label: "Approved" },
+                        { key: "PREPARING", label: "Cooking" },
+                        { key: "READY", label: "Ready" },
+                      ];
+                      const activeIdx =
+                        order.status === "SERVED"
+                          ? 4
+                          : Math.max(
+                              0,
+                              stages.findIndex((s) => s.key === order.status)
+                            );
+                      const targetMs = order.estimatedReadyAt
+                        ? new Date(order.estimatedReadyAt).getTime()
+                        : new Date(order.createdAt).getTime() + 18 * 60_000;
+                      const minsLeft = Math.ceil((targetMs - nowMs) / 60_000);
+                      const targetClock = new Date(targetMs).toLocaleTimeString(
+                        [],
+                        { hour: "numeric", minute: "2-digit" }
+                      );
+
+                      return (
+                        <div className="mt-3 rounded-xl border border-zinc-100 bg-zinc-50/80 p-3 space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            {order.status === "SERVED" ? (
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                Served · Enjoy your meal!
+                              </span>
+                            ) : order.status === "READY" ? (
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                Order Ready! Coming to your table now.
+                              </span>
+                            ) : (
+                              <>
+                                <span className="inline-flex items-center gap-1.5 font-semibold text-amber-800">
+                                  <Clock className="h-3.5 w-3.5 text-amber-600" />
+                                  {minsLeft > 0
+                                    ? `Est. Ready in ~${minsLeft} min`
+                                    : "Finishing up shortly"}
+                                </span>
+                                <span className="text-[11px] font-medium text-zinc-500">
+                                  Target: ~{targetClock}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                          <div className="grid grid-cols-4 gap-1.5">
+                            {stages.map((stage, sIdx) => {
+                              const done = sIdx <= activeIdx;
+                              return (
+                                <div key={stage.key} className="space-y-1">
+                                  <div
+                                    className={cn(
+                                      "h-1.5 rounded-full transition-colors",
+                                      done ? "bg-amber-500" : "bg-zinc-200"
+                                    )}
+                                  />
+                                  <p
+                                    className={cn(
+                                      "text-[10px] font-medium text-center",
+                                      done ? "text-zinc-800" : "text-zinc-400"
+                                    )}
+                                  >
+                                    {stage.label}
+                                  </p>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     <div className="mt-3 divide-y divide-zinc-100 border-t border-zinc-100">
                       {order.items.map((oi) => (
@@ -1521,6 +1637,15 @@ export function GuestTableApp({
                 <span>Total</span>
                 <span>{formatCurrency(cartTotal, currency)}</span>
               </div>
+              {cartEstimatedMinutes > 0 && (
+                <div className="flex items-center justify-between pt-1 text-xs font-medium text-amber-800">
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="h-3.5 w-3.5 text-amber-600" />
+                    Estimated Prep Time
+                  </span>
+                  <span>~{cartEstimatedMinutes} mins</span>
+                </div>
+              )}
             </div>
 
             <Button
