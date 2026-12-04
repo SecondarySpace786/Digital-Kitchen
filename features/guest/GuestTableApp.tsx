@@ -81,6 +81,7 @@ export interface GuestExperienceData {
     isVegan: boolean;
     isGlutenFree: boolean;
     isFeatured: boolean;
+    todayOrdersCount?: number;
     variants: Array<{
       id: string;
       name: string;
@@ -258,6 +259,21 @@ export function GuestTableApp({
   const [sendingRequest, setSendingRequest] = useState<string | null>(null);
   const [customAssistMsg, setCustomAssistMsg] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [mealFinderOpen, setMealFinderOpen] = useState(false);
+  const [selectedMood, setSelectedMood] = useState<
+    "CHEF" | "QUICK" | "SPICY" | "HEALTHY" | "BUDGET"
+  >("CHEF");
+  const [maxBudget, setMaxBudget] = useState("");
+  const [lastOrderCart, setLastOrderCart] = useState<CartEntry[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = window.localStorage.getItem(`tableos_last_order_${slug}`);
+      const parsed = raw ? (JSON.parse(raw) as CartEntry[]) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
   const [nowMs, setNowMs] = useState(() => Date.now());
   const prevOrderStatusRef = useRef<Map<string, string>>(
     new Map(data.activeOrders.map((o) => [o.id, o.status]))
@@ -345,6 +361,100 @@ export function GuestTableApp({
       return true;
     });
   }, [data.items, selectedCategory, dietFilter, search]);
+
+  const mealFinderPicks = useMemo(() => {
+    const budgetCap = Number(maxBudget);
+    const hasBudget = maxBudget.trim() !== "" && Number.isFinite(budgetCap) && budgetCap > 0;
+    let pool = data.items.filter((item) =>
+      hasBudget ? item.basePrice <= budgetCap : true
+    );
+
+    if (selectedMood === "QUICK") {
+      const fast = pool.filter((i) => i.prepTimeMinutes <= 15);
+      pool = (fast.length > 0 ? fast : pool)
+        .slice()
+        .sort((a, b) => a.prepTimeMinutes - b.prepTimeMinutes);
+    } else if (selectedMood === "SPICY") {
+      const spicy = pool.filter((i) => i.spiceLevel !== "NONE");
+      pool = (spicy.length > 0 ? spicy : pool).slice();
+    } else if (selectedMood === "HEALTHY") {
+      const healthy = pool.filter(
+        (i) => i.isVegetarian || i.isVegan || i.isGlutenFree
+      );
+      pool = (healthy.length > 0 ? healthy : pool).slice();
+    } else if (selectedMood === "BUDGET") {
+      pool = pool.slice().sort((a, b) => a.basePrice - b.basePrice);
+    } else {
+      pool = pool
+        .slice()
+        .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured));
+    }
+
+    return pool.slice(0, 4);
+  }, [data.items, maxBudget, selectedMood]);
+
+  const trendingItems = useMemo(() => {
+    return data.items
+      .filter((item) => (item.todayOrdersCount ?? 0) > 0)
+      .slice()
+      .sort((a, b) => (b.todayOrdersCount ?? 0) - (a.todayOrdersCount ?? 0))
+      .slice(0, 3);
+  }, [data.items]);
+
+  const quickAddSingleItem = (item: GuestExperienceData["items"][number]) => {
+    const key = `item::${item.id}::base::`;
+    setCart((prev) => {
+      const existing = prev.find((e) => e.key === key);
+      if (existing) {
+        return prev.map((e) =>
+          e.key === key ? { ...e, quantity: e.quantity + 1 } : e
+        );
+      }
+      return [
+        ...prev,
+        {
+          key,
+          menuItemId: item.id,
+          name: item.name,
+          unitPrice: item.basePrice,
+          quantity: 1,
+          modifierIds: [],
+          modifierNames: [],
+          notes: "",
+        },
+      ];
+    });
+    toast({
+      variant: "success",
+      title: `Added ${item.name}`,
+      description: "Added to your order cart.",
+    });
+  };
+
+  const handleReorderLastMeal = () => {
+    if (lastOrderCart.length === 0) return;
+    setCart((prev) => {
+      const merged = [...prev];
+      for (const entry of lastOrderCart) {
+        const idx = merged.findIndex((e) => e.key === entry.key);
+        if (idx >= 0) {
+          merged[idx] = {
+            ...merged[idx],
+            quantity: merged[idx].quantity + entry.quantity,
+          };
+        } else {
+          merged.push(entry);
+        }
+      }
+      return merged;
+    });
+    setCartOpen(true);
+    toast({
+      variant: "success",
+      title: "Previous order added!",
+      description: `${lastOrderCart.length} item(s) loaded into your cart.`,
+    });
+  };
 
   const openItemModal = (item: GuestExperienceData["items"][number]) => {
     setSelectedItem(item);
@@ -591,6 +701,15 @@ export function GuestTableApp({
         handleGuestEmailChange(guestEmail.trim());
         void refreshLoyalty(guestEmail.trim());
       }
+      try {
+        window.localStorage.setItem(
+          `tableos_last_order_${slug}`,
+          JSON.stringify(cart)
+        );
+        setLastOrderCart(cart);
+      } catch {
+        // Ignore storage quota errors
+      }
       setCart([]);
       setOrderNotes("");
       setRedeemReward(false);
@@ -832,7 +951,152 @@ export function GuestTableApp({
                   </button>
                 ))}
               </div>
+
+              {/* Smart Meal Finder & 1-Click Reorder Bar */}
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => setMealFinderOpen((prev) => !prev)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+                    mealFinderOpen
+                      ? "border-amber-600 bg-amber-50 text-amber-900"
+                      : "border-amber-200 bg-amber-50/60 text-amber-800 hover:bg-amber-100/70"
+                  )}
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+                  Smart Meal Finder
+                </button>
+                {lastOrderCart.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleReorderLastMeal}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition-colors cursor-pointer"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    Order Again ({lastOrderCart.reduce((s, i) => s + i.quantity, 0)})
+                  </button>
+                )}
+              </div>
+
+              {mealFinderOpen && (
+                <div className="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50/80 via-white to-white p-4 shadow-xs space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold text-zinc-900">
+                        What are you in the mood for?
+                      </p>
+                      <p className="text-[11px] text-zinc-500">
+                        Pick a vibe &amp; optional budget for instant dish picks
+                      </p>
+                    </div>
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={maxBudget}
+                      onChange={(e) => setMaxBudget(e.target.value)}
+                      placeholder={`Max budget (${currency})`}
+                      className="h-8 w-36 rounded-xl border border-zinc-200 bg-white px-2.5 text-xs outline-none focus:border-amber-500"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { key: "CHEF", label: "Chef's Picks" },
+                        { key: "QUICK", label: "Quick Bite" },
+                        { key: "SPICY", label: "Spicy Craving" },
+                        { key: "HEALTHY", label: "Light & Veg" },
+                        { key: "BUDGET", label: "Best Value" },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.key}
+                        type="button"
+                        onClick={() => setSelectedMood(m.key)}
+                        className={cn(
+                          "rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer",
+                          selectedMood === m.key
+                            ? "bg-amber-600 text-white"
+                            : "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                        )}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {mealFinderPicks.length === 0 ? (
+                    <p className="text-xs text-zinc-500">
+                      No dishes match that budget — try increasing your max budget.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {mealFinderPicks.map((pick) => (
+                        <div
+                          key={pick.id}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white p-2.5 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-bold text-zinc-900">
+                              {pick.name}
+                            </p>
+                            <p className="text-[11px] text-zinc-500">
+                              {formatCurrency(pick.basePrice, currency)} ·{" "}
+                              {pick.prepTimeMinutes} min
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => quickAddSingleItem(pick)}
+                            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg bg-zinc-900 px-2.5 text-[11px] font-semibold text-white hover:bg-zinc-800 cursor-pointer"
+                          >
+                            <Plus className="h-3 w-3" />
+                            Add
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
+
+            {/* Trending Today Social Proof */}
+            {trendingItems.length > 0 && (
+              <div className="rounded-2xl border border-rose-200/70 bg-gradient-to-r from-rose-50/80 via-amber-50/50 to-white p-3.5 shadow-xs">
+                <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-700">
+                  <Flame className="h-3.5 w-3.5 text-rose-600" />
+                  Trending Today
+                </p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {trendingItems.map((tItem) => (
+                    <div
+                      key={tItem.id}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-rose-100 bg-white px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-bold text-zinc-900">
+                          {tItem.name}
+                        </p>
+                        <p className="text-[11px] font-medium text-rose-600">
+                          Ordered {tItem.todayOrdersCount}x today
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => quickAddSingleItem(tItem)}
+                        className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg bg-zinc-900 px-2 text-[11px] font-semibold text-white hover:bg-zinc-800 cursor-pointer"
+                      >
+                        <Plus className="h-3 w-3" />
+                        Add
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Category Pills */}
             {data.categories.length > 0 && (
@@ -984,6 +1248,12 @@ export function GuestTableApp({
                             <Clock className="h-3 w-3" />
                             {item.prepTimeMinutes} min
                           </span>
+                          {(item.todayOrdersCount ?? 0) > 0 && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
+                              <Flame className="h-3 w-3 text-rose-600" />
+                              {item.todayOrdersCount}x today
+                            </span>
+                          )}
                           {item.spiceLevel !== "NONE" && (
                             <span className="inline-flex items-center gap-1 text-rose-600 font-medium">
                               <Flame className="h-3 w-3" />

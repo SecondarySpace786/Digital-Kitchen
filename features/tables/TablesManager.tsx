@@ -292,32 +292,65 @@ export function TablesManager({
 
   function handlePrintCard() {
     if (!qrTable || !qrDataUrl) return;
-    const win = window.open("", "_blank", "width=460,height=640");
+    const win = window.open("", "_blank", "width=560,height=820");
     if (!win) return;
     win.document.write(`
       <!doctype html>
       <html>
         <head>
-          <title>Table ${qrTable.number} QR Card</title>
+          <title>Table ${qrTable.number} — Branded Tent Card</title>
+          <link rel="preconnect" href="https://fonts.googleapis.com" />
+          <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+          <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet" />
           <style>
-            body { font-family: system-ui, sans-serif; display:flex; align-items:center; justify-content:center; min-height:100vh; margin:0; background:#f8f7f4; }
-            .card { background:#fff; border:2px solid #18181b; border-radius:20px; padding:32px; text-align:center; width:320px; }
-            h1 { margin:0 0 4px; font-size:22px; }
-            p { margin:0 0 16px; color:#52525b; font-size:13px; }
-            img { width:220px; height:220px; }
-            .table-badge { display:inline-block; margin-top:14px; padding:6px 14px; border-radius:999px; background:#18181b; color:#fbbf24; font-weight:700; font-size:14px; }
-            .hint { margin-top:12px; font-size:12px; color:#71717a; }
+            * { box-sizing: border-box; }
+            body { font-family: 'Poppins', system-ui, sans-serif; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100vh; margin:0; padding:24px; background:#f4f4f5; color:#18181b; }
+            .tent { width:360px; background:#ffffff; border-radius:24px; overflow:hidden; box-shadow:0 20px 45px rgba(0,0,0,0.12); border:1px solid #e4e4e7; }
+            .fold-side { padding:26px 28px; text-align:center; }
+            .fold-line { border-top:2px dashed #d4d4d8; position:relative; text-align:center; }
+            .fold-label { position:relative; top:-10px; background:#fff; padding:0 10px; font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:#a1a1aa; }
+            .brand-bar { background:linear-gradient(135deg,#18181b,#27272a); color:#fff; padding:18px 24px; text-align:center; }
+            .brand-bar h1 { margin:0; font-size:20px; font-weight:800; letter-spacing:-0.02em; }
+            .brand-bar p { margin:4px 0 0; font-size:11px; color:#fbbf24; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; }
+            .qr-box { display:inline-block; margin:16px auto 12px; padding:12px; border-radius:18px; border:2px solid #f4f4f5; background:#fff; box-shadow:0 4px 12px rgba(0,0,0,0.05); }
+            .qr-box img { width:195px; height:195px; display:block; }
+            .table-pill { display:inline-block; padding:6px 18px; border-radius:999px; background:#18181b; color:#fbbf24; font-weight:700; font-size:13px; }
+            .zone-sub { margin:6px 0 0; font-size:11px; color:#71717a; font-weight:500; }
+            .perks { margin:14px 0 0; padding:10px 12px; border-radius:12px; background:#fffbeb; border:1px solid #fde68a; font-size:11px; color:#92400e; font-weight:600; line-height:1.5; }
+            .upside-down { transform:rotate(180deg); opacity:0.9; }
+            @media print {
+              body { background:#fff; padding:0; }
+              .tent { box-shadow:none; border:1px solid #d4d4d8; }
+            }
           </style>
         </head>
         <body>
-          <div class="card">
-            <h1>${restaurantName}</h1>
-            <p>Scan to view menu, order & pay</p>
-            <img src="${qrDataUrl}" alt="QR Code" />
-            <div class="table-badge">Table ${qrTable.number} · ${qrTable.zone}</div>
-            <p class="hint">Instant ordering · Waiter call · Wi-Fi access</p>
+          <div class="tent">
+            <div class="fold-side upside-down">
+              <div class="table-pill">Table ${qrTable.number}</div>
+              <p class="zone-sub">${restaurantName} · ${qrTable.zone}</p>
+              <p class="perks">Scan QR on the front side to order &amp; pay</p>
+            </div>
+            <div class="fold-line"><span class="fold-label">Fold Here</span></div>
+            <div class="brand-bar">
+              <h1>${restaurantName}</h1>
+              <p>Smart Digital Dining</p>
+            </div>
+            <div class="fold-side">
+              <div class="qr-box">
+                <img src="${qrDataUrl}" alt="QR Code" />
+              </div>
+              <div>
+                <span class="table-pill">Table ${qrTable.number}</span>
+                <p class="zone-sub">${qrTable.zone}${qrTable.name ? ` · ${qrTable.name}` : ""}</p>
+              </div>
+              <div class="perks">
+                Scan to Order · Track Live ETA<br />
+                Play Table Games · Earn 15% Loyalty Reward
+              </div>
+            </div>
           </div>
-          <script>window.onload = () => { window.print(); }</script>
+          <script>window.onload = () => { setTimeout(() => window.print(), 250); }</script>
         </body>
       </html>
     `);
@@ -691,7 +724,7 @@ export function TablesManager({
                 leftIcon={<Printer className="h-3.5 w-3.5" />}
                 onClick={handlePrintCard}
               >
-                Print Card
+                Print Tent Card
               </Button>
             </div>
 

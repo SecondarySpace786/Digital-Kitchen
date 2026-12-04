@@ -160,6 +160,7 @@ model Restaurant {
   loyaltyTransactions LoyaltyTransaction[]
   reviews             Review[]
   gameSessions        GameSession[]
+  bookings            TableBooking[]
   activityLogs        StaffActivityLog[]
 
   @@index([slug])
@@ -595,4 +596,37 @@ model GameSession {
   guestTable Table?     @relation("GuestTable", fields: [guestTableId], references: [id], onDelete: SetNull)
 
   @@index([restaurantId, status])
+}
+
+enum BookingType {
+  RESERVATION
+  WAITLIST
+}
+
+enum BookingStatus {
+  WAITING
+  CONFIRMED
+  READY
+  SEATED
+  CANCELLED
+}
+
+model TableBooking {
+  id           String        @id @default(cuid())
+  restaurantId String
+  type         BookingType   @default(RESERVATION)
+  status       BookingStatus @default(WAITING)
+  guestName    String
+  guestPhone   String
+  guestEmail   String?
+  partySize    Int           @default(2)
+  reservedFor  DateTime?
+  notes        String?
+  tableNumber  String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, status, createdAt])
 }

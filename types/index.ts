@@ -57,4 +57,25 @@ export interface DashboardOverviewData {
     status: "AVAILABLE" | "OCCUPIED" | "RESERVED" | "NEEDS_CLEANING";
     assignedWaiterName: string | null;
   }>;
+  analytics: {
+    revenue7Days: Array<{
+      dateLabel: string;
+      revenue: number;
+      orders: number;
+    }>;
+    topDishes: Array<{
+      name: string;
+      quantity: number;
+      revenue: number;
+    }>;
+    peakHourLabel: string;
+    zReport: {
+      ordersToday: number;
+      grossSales: number;
+      discountsToday: number;
+      tipsToday: number;
+      netCollected: number;
+      byMethod: Array<{ method: string; total: number; count: number }>;
+    };
+  };
 }

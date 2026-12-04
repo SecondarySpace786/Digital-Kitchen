@@ -178,6 +178,8 @@ function serializeOrder(order: {
  */
 export async function getGuestTableExperience(slug: string, qrToken: string) {
   const { restaurant, table } = await resolveActiveTableByToken(slug, qrToken);
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
 
   const [
     categories,
@@ -188,6 +190,7 @@ export async function getGuestTableExperience(slug: string, qrToken: string) {
     reviews,
     reviewAgg,
     gameSessions,
+    todayOrderItemGroups,
   ] = await Promise.all([
       prisma.menuCategory.findMany({
         where: { restaurantId: restaurant.id, isActive: true },
@@ -277,7 +280,26 @@ export async function getGuestTableExperience(slug: string, qrToken: string) {
           guestTable: { select: { id: true, number: true } },
         },
       }),
+      prisma.orderItem.groupBy({
+        by: ["menuItemId"],
+        where: {
+          menuItemId: { not: null },
+          order: {
+            restaurantId: restaurant.id,
+            createdAt: { gte: startOfDay },
+            status: { not: "CANCELLED" },
+          },
+        },
+        _sum: { quantity: true },
+      }),
     ]);
+
+  const todayItemCountMap = new Map<string, number>();
+  for (const grp of todayOrderItemGroups) {
+    if (grp.menuItemId) {
+      todayItemCountMap.set(grp.menuItemId, grp._sum.quantity ?? 0);
+    }
+  }
 
   return {
     restaurant: {
@@ -310,6 +332,7 @@ export async function getGuestTableExperience(slug: string, qrToken: string) {
       isVegan: item.isVegan,
       isGlutenFree: item.isGlutenFree,
       isFeatured: item.isFeatured,
+      todayOrdersCount: todayItemCountMap.get(item.id) ?? 0,
       variants: item.variants.map((v) => ({
         id: v.id,
         name: v.name,

@@ -12,6 +12,7 @@ import {
   QrCode,
   ChefHat,
   CreditCard,
+  CalendarCheck,
   UserCheck,
   Users,
   Settings,
@@ -76,6 +77,12 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     href: "/dashboard/customers",
     icon: UserCheck,
     roles: ["OWNER", "MANAGER", "CASHIER", "WAITER"],
+  },
+  {
+    label: "Bookings & Waitlist",
+    href: "/dashboard/bookings",
+    icon: CalendarCheck,
+    roles: ["OWNER", "MANAGER", "WAITER"],
   },
   {
     label: "Team & Roles",

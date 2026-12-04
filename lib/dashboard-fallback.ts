@@ -31,6 +31,19 @@ export function createEmptyDashboardOverview(): DashboardOverviewData {
     recentActivity: [],
     stations: [],
     tablesPreview: [],
+    analytics: {
+      revenue7Days: [],
+      topDishes: [],
+      peakHourLabel: "No orders yet",
+      zReport: {
+        ordersToday: 0,
+        grossSales: 0,
+        discountsToday: 0,
+        tipsToday: 0,
+        netCollected: 0,
+        byMethod: [],
+      },
+    },
   };
 }
 

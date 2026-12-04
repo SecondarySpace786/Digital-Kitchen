@@ -11,12 +11,18 @@ import {
   Users,
   UtensilsCrossed,
   ArrowUpRight,
+  BarChart3,
   CheckCircle2,
   Circle,
+  Clock,
+  Flame,
+  Printer,
+  Receipt,
 } from "lucide-react";
 import { DashboardCard } from "@/components/ui/DashboardCard";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { formatCurrency, formatRelativeTime } from "@/lib/utils";
 import type { DashboardOverviewData } from "@/types";
 
@@ -58,7 +64,51 @@ const activityColumns: DataTableColumn<ActivityRow>[] = [
 ];
 
 export function DashboardOverview({ data }: DashboardOverviewProps) {
-  const { restaurant, metrics, recentActivity, stations } = data;
+  const { restaurant, metrics, recentActivity, stations, analytics } = data;
+  const maxDayRevenue = Math.max(
+    1,
+    ...analytics.revenue7Days.map((d) => d.revenue)
+  );
+
+  const handlePrintZReport = () => {
+    const win = window.open("", "_blank", "width=420,height=640");
+    if (!win) return;
+    const methodRows = analytics.zReport.byMethod
+      .map(
+        (m) =>
+          `<div class="row"><span>${m.method.replaceAll("_", " ")} (${m.count})</span><strong>${formatCurrency(m.total, restaurant.currency)}</strong></div>`
+      )
+      .join("");
+    win.document.write(`
+      <!doctype html>
+      <html>
+        <head>
+          <title>Daily Z-Report — ${restaurant.name}</title>
+          <style>
+            body { font-family: ui-monospace, monospace; padding:24px; color:#18181b; max-width:340px; margin:0 auto; }
+            h1 { margin:0; font-size:16px; text-align:center; }
+            .sub { text-align:center; font-size:11px; color:#52525b; margin:4px 0 14px; border-bottom:1px dashed #a1a1aa; padding-bottom:10px; }
+            .row { display:flex; justify-content:space-between; font-size:12px; margin:6px 0; }
+            .total { border-top:1px dashed #a1a1aa; margin-top:10px; padding-top:8px; font-size:14px; font-weight:700; }
+            .sec { margin-top:14px; border-top:1px dashed #a1a1aa; padding-top:8px; font-size:11px; font-weight:700; text-transform:uppercase; }
+          </style>
+        </head>
+        <body>
+          <h1>${restaurant.name}</h1>
+          <div class="sub">DAILY CLOSING Z-REPORT<br />${new Date().toLocaleDateString()}</div>
+          <div class="row"><span>Orders Today</span><strong>${analytics.zReport.ordersToday}</strong></div>
+          <div class="row"><span>Gross Sales</span><strong>${formatCurrency(analytics.zReport.grossSales, restaurant.currency)}</strong></div>
+          <div class="row"><span>Loyalty Discounts</span><strong>-${formatCurrency(analytics.zReport.discountsToday, restaurant.currency)}</strong></div>
+          <div class="row"><span>Tips Collected</span><strong>${formatCurrency(analytics.zReport.tipsToday, restaurant.currency)}</strong></div>
+          <div class="row total"><span>Net Collected</span><span>${formatCurrency(analytics.zReport.netCollected, restaurant.currency)}</span></div>
+          <div class="sec">Payment Breakdown</div>
+          ${methodRows || `<div class="row"><span>No payments recorded today</span><span>-</span></div>`}
+          <script>window.onload = () => { window.print(); }</script>
+        </body>
+      </html>
+    `);
+    win.document.close();
+  };
 
   const setupSteps = [
     {
@@ -155,6 +205,192 @@ export function DashboardOverview({ data }: DashboardOverviewProps) {
           subtitle={`${metrics.staffCount} active staff member(s)`}
           icon={<DollarSign className="h-5 w-5" />}
         />
+      </section>
+
+      {/* Analytics & Daily Closing Z-Report */}
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* 7-Day Revenue + Top Dishes */}
+        <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs lg:col-span-2 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-bold text-zinc-900">
+                <BarChart3 className="h-4 w-4 text-amber-600" />
+                7-Day Revenue &amp; Rush Insights
+              </h3>
+              <p className="text-xs text-zinc-500">
+                Daily collected payments and peak order hours
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-900">
+              <Clock className="h-3.5 w-3.5 text-amber-600" />
+              Peak: {analytics.peakHourLabel}
+            </span>
+          </div>
+
+          {analytics.revenue7Days.length === 0 ? (
+            <p className="py-6 text-center text-xs text-zinc-500">
+              Revenue chart will appear once orders &amp; payments are recorded.
+            </p>
+          ) : (
+            <div className="grid grid-cols-7 items-end gap-2 pt-2">
+              {analytics.revenue7Days.map((day) => {
+                const heightPct = Math.max(
+                  8,
+                  Math.round((day.revenue / maxDayRevenue) * 100)
+                );
+                return (
+                  <div
+                    key={day.dateLabel}
+                    className="flex flex-col items-center gap-1.5"
+                    title={`${day.dateLabel}: ${formatCurrency(day.revenue, restaurant.currency)} (${day.orders} orders)`}
+                  >
+                    <span className="text-[10px] font-semibold text-zinc-500">
+                      {day.orders > 0 ? `${day.orders}x` : ""}
+                    </span>
+                    <div className="flex h-28 w-full items-end justify-center rounded-lg bg-zinc-50 p-1">
+                      <div
+                        className="w-full max-w-[32px] rounded-md bg-gradient-to-t from-amber-600 to-amber-400 transition-all"
+                        style={{ height: `${day.revenue > 0 ? heightPct : 6}%` }}
+                      />
+                    </div>
+                    <span className="text-[10px] font-medium text-zinc-600">
+                      {day.dateLabel}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Top 5 Best-Selling Dishes */}
+          <div className="border-t border-zinc-100 pt-4">
+            <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-500">
+              <Flame className="h-3.5 w-3.5 text-rose-500" />
+              Top Best-Selling Dishes (7 Days)
+            </h4>
+            {analytics.topDishes.length === 0 ? (
+              <p className="mt-2 text-xs text-zinc-500">
+                No dish sales recorded in the last 7 days.
+              </p>
+            ) : (
+              <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {analytics.topDishes.map((dish, idx) => (
+                  <div
+                    key={dish.name}
+                    className="flex items-center justify-between rounded-xl border border-zinc-100 bg-zinc-50/70 px-3 py-2 text-xs"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-[10px] font-bold text-amber-400">
+                        {idx + 1}
+                      </span>
+                      <span className="truncate font-semibold text-zinc-800">
+                        {dish.name}
+                      </span>
+                    </div>
+                    <span className="shrink-0 font-bold text-zinc-900">
+                      {dish.quantity} sold ·{" "}
+                      {formatCurrency(dish.revenue, restaurant.currency)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Daily Closing Z-Report */}
+        <div className="flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="flex items-center gap-2 text-sm font-bold text-zinc-900">
+                  <Receipt className="h-4 w-4 text-emerald-600" />
+                  Daily Z-Report
+                </h3>
+                <p className="text-xs text-zinc-500">Today&apos;s closing summary</p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handlePrintZReport}
+                leftIcon={<Printer className="h-3.5 w-3.5" />}
+              >
+                Print
+              </Button>
+            </div>
+
+            <div className="space-y-2 rounded-xl border border-zinc-100 bg-zinc-50/80 p-3.5 text-xs">
+              <div className="flex justify-between text-zinc-600">
+                <span>Orders Today</span>
+                <strong className="text-zinc-900">
+                  {analytics.zReport.ordersToday}
+                </strong>
+              </div>
+              <div className="flex justify-between text-zinc-600">
+                <span>Gross Sales</span>
+                <strong className="text-zinc-900">
+                  {formatCurrency(
+                    analytics.zReport.grossSales,
+                    restaurant.currency
+                  )}
+                </strong>
+              </div>
+              <div className="flex justify-between text-emerald-700">
+                <span>Loyalty Discounts</span>
+                <strong>
+                  -
+                  {formatCurrency(
+                    analytics.zReport.discountsToday,
+                    restaurant.currency
+                  )}
+                </strong>
+              </div>
+              <div className="flex justify-between text-zinc-600">
+                <span>Tips Collected</span>
+                <strong className="text-zinc-900">
+                  {formatCurrency(
+                    analytics.zReport.tipsToday,
+                    restaurant.currency
+                  )}
+                </strong>
+              </div>
+              <div className="flex justify-between border-t border-zinc-200 pt-2 text-sm font-bold text-zinc-900">
+                <span>Net Collected</span>
+                <span className="text-emerald-700">
+                  {formatCurrency(
+                    analytics.zReport.netCollected,
+                    restaurant.currency
+                  )}
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                By Payment Method
+              </p>
+              {analytics.zReport.byMethod.length === 0 ? (
+                <p className="text-xs text-zinc-400">No payments today yet.</p>
+              ) : (
+                <div className="space-y-1.5 text-xs">
+                  {analytics.zReport.byMethod.map((m) => (
+                    <div
+                      key={m.method}
+                      className="flex items-center justify-between rounded-lg bg-zinc-50 px-2.5 py-1.5"
+                    >
+                      <span className="font-medium text-zinc-700">
+                        {m.method.replaceAll("_", " ")} ({m.count})
+                      </span>
+                      <span className="font-bold text-zinc-900">
+                        {formatCurrency(m.total, restaurant.currency)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* Main Split Grid */}

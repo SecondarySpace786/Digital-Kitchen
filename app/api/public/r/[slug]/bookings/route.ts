@@ -1,0 +1,38 @@
+import { connection, NextRequest, NextResponse } from "next/server";
+import { handleApiError } from "@/lib/errors";
+import {
+  createPublicBooking,
+  createPublicBookingSchema,
+  getPublicBookingInfo,
+} from "@/services/booking.service";
+
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ slug: string }> }
+) {
+  await connection();
+  try {
+    const { slug } = await params;
+    const phone = request.nextUrl.searchParams.get("phone") ?? undefined;
+    const data = await getPublicBookingInfo(slug, phone);
+    return NextResponse.json(data);
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ slug: string }> }
+) {
+  await connection();
+  try {
+    const { slug } = await params;
+    const body = await request.json();
+    const parsed = createPublicBookingSchema.parse(body);
+    const result = await createPublicBooking(slug, parsed);
+    return NextResponse.json(result, { status: 201 });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
