@@ -5,6 +5,7 @@ import {
   CalendarCheck,
   CheckCircle2,
   Clock,
+  Info,
   MapPin,
   Phone,
   RefreshCw,
@@ -38,6 +39,16 @@ interface PublicBookingData {
   } | null;
 }
 
+const SPECIAL_REQUEST_PRESETS = [
+  "Window Seat",
+  "Quiet Corner",
+  "Outdoor / Patio",
+  "High Chair (Kids)",
+  "Birthday / Anniversary",
+  "Wheelchair Accessible",
+  "Near Power Outlet",
+] as const;
+
 export function PublicBookingPage({
   initialData,
 }: {
@@ -52,6 +63,9 @@ export function PublicBookingPage({
   const [partySize, setPartySize] = useState("2");
   const [reservedFor, setReservedFor] = useState("");
   const [notes, setNotes] = useState("");
+  const [isCustomNote, setIsCustomNote] = useState(false);
+  const [showPhoneInfo, setShowPhoneInfo] = useState(false);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const [lookupPhone, setLookupPhone] = useState("");
@@ -78,6 +92,19 @@ export function PublicBookingPage({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanPhone = guestPhone.trim().replace(/[\s()-]/g, "");
+    if (!/^\+[1-9]\d{7,14}$/.test(cleanPhone)) {
+      const msg =
+        "Include country code starting with + (e.g. +923001234567).";
+      setPhoneError(msg);
+      toast({
+        variant: "error",
+        title: "Country code required",
+        description: msg,
+      });
+      return;
+    }
+    setPhoneError(null);
     setSubmitting(true);
     try {
       const res = await fetch(
@@ -88,7 +115,7 @@ export function PublicBookingPage({
           body: JSON.stringify({
             type: mode,
             guestName: guestName.trim(),
-            guestPhone: guestPhone.trim(),
+            guestPhone: cleanPhone,
             guestEmail: guestEmail.trim(),
             partySize: Number(partySize) || 2,
             reservedFor: mode === "RESERVATION" ? reservedFor : "",
@@ -246,14 +273,46 @@ export function PublicBookingPage({
               placeholder="Your full name"
               className="h-10 rounded-xl border border-zinc-200 px-3 text-xs outline-none focus:border-amber-500"
             />
-            <input
-              type="tel"
-              required
-              value={guestPhone}
-              onChange={(e) => setGuestPhone(e.target.value)}
-              placeholder="Phone / WhatsApp (0300...)"
-              className="h-10 rounded-xl border border-zinc-200 px-3 text-xs outline-none focus:border-amber-500"
-            />
+            <div className="space-y-1.5">
+              <div className="relative flex items-center">
+                <input
+                  type="tel"
+                  required
+                  value={guestPhone}
+                  onChange={(e) => {
+                    setGuestPhone(e.target.value);
+                    if (phoneError) setPhoneError(null);
+                  }}
+                  placeholder="WhatsApp (+923001234567)"
+                  className={cn(
+                    "h-10 w-full rounded-xl border pl-3 pr-9 text-xs outline-none focus:border-amber-500",
+                    phoneError ? "border-rose-400 bg-rose-50/40" : "border-zinc-200"
+                  )}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPhoneInfo((prev) => !prev)}
+                  title="WhatsApp format guide"
+                  aria-label="WhatsApp format guide"
+                  aria-expanded={showPhoneInfo}
+                  className="absolute right-2 inline-flex h-5 w-5 items-center justify-center rounded-full text-zinc-400 hover:bg-amber-50 hover:text-amber-600 transition-colors cursor-pointer"
+                >
+                  <Info className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              {phoneError && (
+                <p className="text-[11px] font-medium text-rose-600">
+                  {phoneError}
+                </p>
+              )}
+              {showPhoneInfo && (
+                <p className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-1.5 text-[11px] leading-relaxed text-amber-900">
+                  Add your country code starting with <strong>+</strong> (e.g.{" "}
+                  <span className="font-mono">+923001234567</span>) so we can
+                  notify you on WhatsApp when your table is ready.
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -292,13 +351,61 @@ export function PublicBookingPage({
             </div>
           )}
 
-          <input
-            type="text"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Special requests (window seat, high chair, birthday...)"
-            className="h-10 w-full rounded-xl border border-zinc-200 px-3 text-xs outline-none focus:border-amber-500"
-          />
+          {isCustomNote ? (
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Write your custom special request..."
+                className="h-10 flex-1 rounded-xl border border-zinc-200 px-3 text-xs outline-none focus:border-amber-500"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setIsCustomNote(false);
+                  if (
+                    !SPECIAL_REQUEST_PRESETS.includes(
+                      notes as (typeof SPECIAL_REQUEST_PRESETS)[number]
+                    )
+                  ) {
+                    setNotes("");
+                  }
+                }}
+                className="h-10 shrink-0 rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-xs font-medium text-zinc-600 hover:bg-zinc-100 cursor-pointer"
+              >
+                List
+              </button>
+            </div>
+          ) : (
+            <select
+              value={
+                SPECIAL_REQUEST_PRESETS.includes(
+                  notes as (typeof SPECIAL_REQUEST_PRESETS)[number]
+                )
+                  ? notes
+                  : ""
+              }
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val === "__custom__") {
+                  setIsCustomNote(true);
+                  setNotes("");
+                } else {
+                  setNotes(val);
+                }
+              }}
+              className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-xs text-zinc-900 outline-none focus:border-amber-500"
+            >
+              <option value="">Special requests (optional)...</option>
+              {SPECIAL_REQUEST_PRESETS.map((req) => (
+                <option key={req} value={req}>
+                  {req}
+                </option>
+              ))}
+              <option value="__custom__">+ Custom request...</option>
+            </select>
+          )}
 
           <Button
             type="submit"

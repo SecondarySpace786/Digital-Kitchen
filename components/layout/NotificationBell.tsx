@@ -88,7 +88,7 @@ export function NotificationBell() {
     }, 500);
     const pollTimer = setInterval(() => {
       void fetchNotifications();
-    }, 8000);
+    }, 5000);
     return () => {
       clearTimeout(initialTimer);
       clearInterval(pollTimer);

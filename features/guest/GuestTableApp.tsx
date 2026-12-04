@@ -341,7 +341,7 @@ export function GuestTableApp({
     }
     const timer = setInterval(() => {
       void refreshLiveStatus();
-    }, 10000);
+    }, 5000);
     return () => clearInterval(timer);
   }, [data.activeOrders.length, data.serviceRequests.length, refreshLiveStatus]);
 

@@ -74,7 +74,7 @@ export function FloorMapManager({
   useEffect(() => {
     const timer = setInterval(() => {
       void refreshFloor();
-    }, 10000);
+    }, 5000);
     return () => clearInterval(timer);
   }, []);
 

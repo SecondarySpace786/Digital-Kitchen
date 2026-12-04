@@ -1,17 +1,22 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import QRCode from "qrcode";
 import {
   CalendarCheck,
   Check,
   Copy,
+  Download,
   MessageCircle,
+  Printer,
+  QrCode,
   RefreshCw,
   Users,
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/ToastProvider";
 import { cn, formatRelativeTime } from "@/lib/utils";
 import { buildWhatsAppShareUrl } from "@/lib/whatsapp";
@@ -44,8 +49,15 @@ export function BookingsManager({
   const [filter, setFilter] = useState<"ACTIVE" | "ALL">("ACTIVE");
   const [refreshing, setRefreshing] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [qrOpen, setQrOpen] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState("");
 
-  const refreshBookings = async () => {
+  const bookingUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/book/${restaurantSlug}`
+      : `/book/${restaurantSlug}`;
+
+  const refreshBookings = useCallback(async () => {
     setRefreshing(true);
     try {
       const res = await fetch("/api/bookings", { cache: "no-store" });
@@ -56,7 +68,32 @@ export function BookingsManager({
     } finally {
       setRefreshing(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      void refreshBookings();
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [refreshBookings]);
+
+  useEffect(() => {
+    if (!qrOpen || typeof window === "undefined") return;
+    let active = true;
+    QRCode.toDataURL(`${window.location.origin}/book/${restaurantSlug}`, {
+      width: 512,
+      margin: 2,
+    })
+      .then((url) => {
+        if (active) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setQrDataUrl("");
+      });
+    return () => {
+      active = false;
+    };
+  }, [qrOpen, restaurantSlug]);
 
   const changeStatus = async (
     id: string,
@@ -131,6 +168,14 @@ export function BookingsManager({
           <Button
             size="sm"
             variant="outline"
+            onClick={() => setQrOpen(true)}
+            leftIcon={<QrCode className="h-3.5 w-3.5" />}
+          >
+            QR Code
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
             isLoading={refreshing}
             onClick={() => void refreshBookings()}
             leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
@@ -140,22 +185,27 @@ export function BookingsManager({
         </div>
       </div>
 
-      <div className="flex gap-2">
-        {(["ACTIVE", "ALL"] as const).map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => setFilter(tab)}
-            className={cn(
-              "rounded-xl px-3.5 py-1.5 text-xs font-semibold cursor-pointer",
-              filter === tab
-                ? "bg-zinc-900 text-white"
-                : "border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50"
-            )}
-          >
-            {tab === "ACTIVE" ? "Active Queue & Upcoming" : "All History"}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex gap-2">
+          {(["ACTIVE", "ALL"] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setFilter(tab)}
+              className={cn(
+                "rounded-xl px-3.5 py-1.5 text-xs font-semibold cursor-pointer",
+                filter === tab
+                  ? "bg-zinc-900 text-white"
+                  : "border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50"
+              )}
+            >
+              {tab === "ACTIVE" ? "Active Queue & Upcoming" : "All History"}
+            </button>
+          ))}
+        </div>
+        <span className="text-[11px] font-medium text-zinc-500">
+          Auto-refreshes every 5s
+        </span>
       </div>
 
       {visible.length === 0 ? (
@@ -277,6 +327,75 @@ export function BookingsManager({
           ))}
         </div>
       )}
+
+      {/* Public Booking & Waitlist QR Code Modal */}
+      <Modal
+        open={qrOpen}
+        onClose={() => setQrOpen(false)}
+        title="Table Booking & Waitlist QR"
+        description={`Guests can scan to reserve a table or join the live waitlist at ${restaurantName}.`}
+      >
+        <div className="space-y-4">
+          <div className="flex flex-col items-center rounded-2xl border border-zinc-200 bg-[#f8f7f4] p-6">
+            {qrDataUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={qrDataUrl}
+                alt={`Booking QR for ${restaurantName}`}
+                className="h-52 w-52 rounded-xl border border-zinc-200 bg-white p-2 shadow-xs"
+              />
+            ) : (
+              <div className="h-52 w-52 animate-pulse rounded-xl bg-zinc-200" />
+            )}
+            <p className="mt-3 break-all text-center font-mono text-[11px] text-zinc-600">
+              {bookingUrl}
+            </p>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void copyBookingLink()}
+              leftIcon={<Copy className="h-3.5 w-3.5" />}
+            >
+              Copy Link
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!qrDataUrl}
+              leftIcon={<Download className="h-3.5 w-3.5" />}
+              onClick={() => {
+                const a = document.createElement("a");
+                a.href = qrDataUrl;
+                a.download = `${restaurantSlug}-booking-qr.png`;
+                a.click();
+              }}
+            >
+              PNG
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!qrDataUrl}
+              leftIcon={<Printer className="h-3.5 w-3.5" />}
+              onClick={() => {
+                const win = window.open("", "_blank", "width=460,height=640");
+                if (!win) return;
+                win.document.write(`
+                  <!doctype html>
+                  <html><head><title>${restaurantName} Booking QR</title>
+                  <style>body{font-family:Poppins,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#f8f7f4}.card{background:#fff;border:2px solid #18181b;border-radius:20px;padding:30px;text-align:center;width:320px}img{width:210px;height:210px;margin:12px 0}</style>
+                  </head><body><div class="card"><h2>${restaurantName}</h2><p>Scan to Book a Table or Join Waitlist</p><img src="${qrDataUrl}" /><p style="font-size:12px;color:#71717a">${bookingUrl}</p></div><script>window.onload=()=>window.print()</script></body></html>
+                `);
+                win.document.close();
+              }}
+            >
+              Print
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

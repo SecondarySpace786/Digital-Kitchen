@@ -95,7 +95,7 @@ export function LiveOrdersManager({
   useEffect(() => {
     const timer = setInterval(() => {
       void refreshOrders();
-    }, 10000);
+    }, 5000);
     return () => clearInterval(timer);
   }, []);
 

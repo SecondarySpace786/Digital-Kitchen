@@ -94,7 +94,7 @@ export function KitchenStationsManager({
   useEffect(() => {
     const timer = setInterval(() => {
       void refreshOrders();
-    }, 10000);
+    }, 5000);
     return () => clearInterval(timer);
   }, [refreshOrders]);
 
@@ -362,7 +362,7 @@ export function KitchenStationsManager({
               })}
             </div>
             <div className="text-[11px] text-zinc-400">
-              Auto-refreshes every 10s
+              Auto-refreshes every 5s
             </div>
           </div>
 

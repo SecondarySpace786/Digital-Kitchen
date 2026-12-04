@@ -7,7 +7,14 @@ import { sendWhatsAppAlert } from "@/lib/whatsapp";
 export const createPublicBookingSchema = z.object({
   type: z.enum(["RESERVATION", "WAITLIST"]).default("RESERVATION"),
   guestName: z.string().trim().min(2).max(80),
-  guestPhone: z.string().trim().min(6).max(30),
+  guestPhone: z
+    .string()
+    .trim()
+    .transform((val) => val.replace(/[\s()-]/g, ""))
+    .refine((val) => /^\+[1-9]\d{7,14}$/.test(val), {
+      message:
+        "Please enter WhatsApp number with country code (e.g. +923001234567).",
+    }),
   guestEmail: z.string().trim().email().optional().or(z.literal("")),
   partySize: z.coerce.number().int().min(1).max(30).default(2),
   reservedFor: z.string().optional().or(z.literal("")),

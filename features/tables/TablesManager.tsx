@@ -724,7 +724,7 @@ export function TablesManager({
                 leftIcon={<Printer className="h-3.5 w-3.5" />}
                 onClick={handlePrintCard}
               >
-                Print Tent Card
+                Print Card
               </Button>
             </div>
 
