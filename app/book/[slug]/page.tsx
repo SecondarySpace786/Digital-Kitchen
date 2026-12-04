@@ -1,7 +1,10 @@
+
 import React from "react";
 import { notFound } from "next/navigation";
 import { getPublicBookingInfo } from "@/services/booking.service";
 import { PublicBookingPage } from "@/features/bookings/PublicBookingPage";
+
+export const instant = false;
 
 export default async function BookRestaurantPage({
   params,
