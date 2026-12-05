@@ -1,9 +1,17 @@
-import { BookingStatus, BookingType } from "@prisma/client";
+import { BookingStatus, BookingType, Prisma } from "@prisma/client";
 import { isValidPhoneNumber, parsePhoneNumber } from "libphonenumber-js";
 import { z } from "zod";
-import { NotFoundError } from "@/lib/errors";
+import { AppError, ConflictError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { sendWhatsAppAlert } from "@/lib/whatsapp";
+
+const RESERVATION_SLOT_MINUTES = 90;
+const BLOCKING_BOOKING_STATUSES: BookingStatus[] = [
+  "WAITING",
+  "CONFIRMED",
+  "READY",
+  "SEATED",
+];
 
 function normalizeServerPhoneToE164(raw: string): string | null {
   const trimmed = raw.trim();
@@ -50,7 +58,11 @@ export const updateBookingSchema = z.object({
   tableNumber: z.string().trim().max(20).optional().or(z.literal("")),
 });
 
-export async function getPublicBookingInfo(slug: string, phone?: string) {
+export async function getPublicBookingInfo(
+  slug: string,
+  phone?: string,
+  options?: { partySize?: number; reservedFor?: string }
+) {
   const restaurant = await prisma.restaurant.findUnique({
     where: { slug, isActive: true },
     select: {
@@ -70,7 +82,21 @@ export async function getPublicBookingInfo(slug: string, phone?: string) {
     throw new NotFoundError("Restaurant not found.");
   }
 
-  const [activeWaitlist, tables] = await Promise.all([
+  const parsedPartySize =
+    options?.partySize && Number.isFinite(options.partySize) && options.partySize >= 1
+      ? Math.floor(options.partySize)
+      : undefined;
+
+  const requestedDate =
+    options?.reservedFor && options.reservedFor.trim()
+      ? new Date(options.reservedFor)
+      : null;
+  const hasValidDate =
+    requestedDate !== null && !Number.isNaN(requestedDate.getTime());
+
+  const slotMs = RESERVATION_SLOT_MINUTES * 60 * 1000;
+
+  const [activeWaitlist, allActiveTables, overlappingBookings] = await Promise.all([
     prisma.tableBooking.findMany({
       where: {
         restaurantId: restaurant.id,
@@ -89,7 +115,11 @@ export async function getPublicBookingInfo(slug: string, phone?: string) {
       },
     }),
     prisma.table.findMany({
-      where: { restaurantId: restaurant.id, isActive: true },
+      where: {
+        restaurantId: restaurant.id,
+        isActive: true,
+        ...(parsedPartySize ? { capacity: { gte: parsedPartySize } } : {}),
+      },
       orderBy: { number: "asc" },
       select: {
         number: true,
@@ -98,7 +128,38 @@ export async function getPublicBookingInfo(slug: string, phone?: string) {
         status: true,
       },
     }),
+    hasValidDate
+      ? prisma.tableBooking.findMany({
+          where: {
+            restaurantId: restaurant.id,
+            type: "RESERVATION",
+            status: { in: BLOCKING_BOOKING_STATUSES },
+            tableNumber: { not: null },
+            reservedFor: {
+              gte: new Date(requestedDate.getTime() - slotMs),
+              lte: new Date(requestedDate.getTime() + slotMs),
+            },
+          },
+          select: { tableNumber: true },
+        })
+      : Promise.resolve([]),
   ]);
+
+  const bookedSet = new Set(
+    overlappingBookings
+      .map((b) => b.tableNumber)
+      .filter((n): n is string => Boolean(n))
+  );
+  const isNearNow =
+    hasValidDate && Math.abs(requestedDate.getTime() - Date.now()) < slotMs;
+
+  const tables = allActiveTables.filter((t) => {
+    if (bookedSet.has(t.number)) return false;
+    if (isNearNow && (t.status === "OCCUPIED" || t.status === "NEEDS_CLEANING")) {
+      return false;
+    }
+    return true;
+  });
 
   let myBooking: {
     id: string;
@@ -166,22 +227,141 @@ export async function createPublicBooking(
       ? new Date(input.reservedFor)
       : null;
 
-  const booking = await prisma.tableBooking.create({
-    data: {
-      restaurantId: restaurant.id,
-      type: input.type,
-      status: "WAITING",
-      guestName: input.guestName,
-      guestPhone: input.guestPhone,
-      guestEmail: input.guestEmail || null,
-      partySize: input.partySize,
-      tableNumber: input.tableNumber || null,
-      reservedFor:
-        reservedForDate && !Number.isNaN(reservedForDate.getTime())
-          ? reservedForDate
-          : null,
-      notes: input.notes || null,
-    },
+  if (input.type === "RESERVATION") {
+    if (!reservedForDate || Number.isNaN(reservedForDate.getTime())) {
+      throw new AppError(
+        "Please select a valid reservation date and time.",
+        400,
+        "INVALID_RESERVATION_TIME"
+      );
+    }
+  }
+
+  const requestedTable = input.tableNumber?.trim() || null;
+  const slotMs = RESERVATION_SLOT_MINUTES * 60 * 1000;
+
+  const booking = await prisma.$transaction(async (tx) => {
+    if (requestedTable) {
+      // Lock the target table row inside the transaction to prevent concurrent double-bookings.
+      const lockedTables = await tx.$queryRaw<
+        Array<{ id: string; number: string; capacity: number; status: string }>
+      >(
+        Prisma.sql`SELECT id, number, capacity, status FROM "Table" WHERE "restaurantId" = ${restaurant.id} AND "number" = ${requestedTable} AND "isActive" = true FOR UPDATE`
+      );
+
+      const targetTable = lockedTables[0];
+      if (!targetTable) {
+        throw new NotFoundError(
+          `Selected table "${requestedTable}" does not exist or is inactive.`
+        );
+      }
+
+      if (input.partySize > targetTable.capacity) {
+        throw new AppError(
+          `Table ${targetTable.number} has only ${targetTable.capacity} seats. Please select a table with at least ${input.partySize} seats.`,
+          400,
+          "CAPACITY_EXCEEDED"
+        );
+      }
+
+      if (input.type === "RESERVATION" && reservedForDate) {
+        const isNearNow =
+          Math.abs(reservedForDate.getTime() - Date.now()) < slotMs;
+        if (
+          isNearNow &&
+          (targetTable.status === "OCCUPIED" ||
+            targetTable.status === "NEEDS_CLEANING")
+        ) {
+          throw new ConflictError(
+            `Table ${targetTable.number} is currently occupied or being cleaned and unavailable for this time.`
+          );
+        }
+
+        const conflicting = await tx.tableBooking.findFirst({
+          where: {
+            restaurantId: restaurant.id,
+            tableNumber: targetTable.number,
+            type: "RESERVATION",
+            status: { in: BLOCKING_BOOKING_STATUSES },
+            reservedFor: {
+              gte: new Date(reservedForDate.getTime() - slotMs),
+              lte: new Date(reservedForDate.getTime() + slotMs),
+            },
+          },
+          select: { id: true },
+        });
+
+        if (conflicting) {
+          throw new ConflictError(
+            `Table ${targetTable.number} is already reserved for that date and time. Please choose another table or time.`
+          );
+        }
+      }
+    } else if (input.type === "RESERVATION" && reservedForDate) {
+      // Even if no specific table was passed via direct API call, ensure at least one eligible table is free.
+      const candidateTables = await tx.table.findMany({
+        where: {
+          restaurantId: restaurant.id,
+          isActive: true,
+          capacity: { gte: input.partySize },
+        },
+        select: { number: true, status: true },
+      });
+
+      const conflictingBookings = await tx.tableBooking.findMany({
+        where: {
+          restaurantId: restaurant.id,
+          type: "RESERVATION",
+          status: { in: BLOCKING_BOOKING_STATUSES },
+          tableNumber: { not: null },
+          reservedFor: {
+            gte: new Date(reservedForDate.getTime() - slotMs),
+            lte: new Date(reservedForDate.getTime() + slotMs),
+          },
+        },
+        select: { tableNumber: true },
+      });
+
+      const bookedSet = new Set(
+        conflictingBookings
+          .map((b) => b.tableNumber)
+          .filter((n): n is string => Boolean(n))
+      );
+      const isNearNow =
+        Math.abs(reservedForDate.getTime() - Date.now()) < slotMs;
+
+      const hasFreeTable = candidateTables.some((t) => {
+        if (bookedSet.has(t.number)) return false;
+        if (isNearNow && (t.status === "OCCUPIED" || t.status === "NEEDS_CLEANING")) {
+          return false;
+        }
+        return true;
+      });
+
+      if (!hasFreeTable) {
+        throw new ConflictError(
+          `No available tables can accommodate ${input.partySize} guests for the selected date and time.`
+        );
+      }
+    }
+
+    return tx.tableBooking.create({
+      data: {
+        restaurantId: restaurant.id,
+        type: input.type,
+        status: "WAITING",
+        guestName: input.guestName,
+        guestPhone: input.guestPhone,
+        guestEmail: input.guestEmail || null,
+        partySize: input.partySize,
+        tableNumber: requestedTable,
+        reservedFor:
+          reservedForDate && !Number.isNaN(reservedForDate.getTime())
+            ? reservedForDate
+            : null,
+        notes: input.notes || null,
+      },
+    });
   });
 
   let queuePosition: number | null = null;

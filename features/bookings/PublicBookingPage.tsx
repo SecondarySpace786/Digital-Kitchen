@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import type { CountryCode } from "libphonenumber-js";
 import {
   CalendarCheck,
@@ -86,19 +86,45 @@ export function PublicBookingPage({
   const [isCustomNote, setIsCustomNote] = useState(false);
   const [showPhoneInfo, setShowPhoneInfo] = useState(false);
   const [phoneError, setPhoneError] = useState<string | null>(null);
+  const [tableError, setTableError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const [lookupPhone, setLookupPhone] = useState("");
   const [lookupCountry, setLookupCountry] = useState<CountryCode>("PK");
   const [checking, setChecking] = useState(false);
 
+  const requestedGuests = Number(partySize) || 2;
+
+  const eligibleTables = useMemo(
+    () => (data.tables ?? []).filter((t) => t.capacity >= requestedGuests),
+    [data.tables, requestedGuests]
+  );
+
+  // Derived selection: automatically clears if the chosen table is no longer eligible.
+  const effectiveTableNumber = useMemo(
+    () =>
+      tableNumber && eligibleTables.some((t) => t.number === tableNumber)
+        ? tableNumber
+        : "",
+    [eligibleTables, tableNumber]
+  );
+
   const refreshStatus = useCallback(
-    async (phoneQuery?: string) => {
+    async (
+      phoneQuery?: string,
+      opts?: { partySize?: number; reservedFor?: string }
+    ) => {
       setChecking(true);
       try {
-        const qs = phoneQuery?.trim()
-          ? `?phone=${encodeURIComponent(phoneQuery.trim())}`
-          : "";
+        const params = new URLSearchParams();
+        if (phoneQuery?.trim()) params.set("phone", phoneQuery.trim());
+        if (opts?.partySize && opts.partySize >= 1) {
+          params.set("partySize", String(opts.partySize));
+        }
+        if (opts?.reservedFor?.trim()) {
+          params.set("reservedFor", opts.reservedFor.trim());
+        }
+        const qs = params.toString() ? `?${params.toString()}` : "";
         const res = await fetch(
           `/api/public/r/${data.restaurant.slug}/bookings${qs}`,
           { cache: "no-store" }
@@ -114,6 +140,31 @@ export function PublicBookingPage({
     [data.restaurant.slug]
   );
 
+  // Refresh available tables whenever guest count or reservation date/time changes.
+  useEffect(() => {
+    let active = true;
+    const params = new URLSearchParams();
+    const phoneQuery = lookupPhone || guestPhone;
+    if (phoneQuery?.trim()) params.set("phone", phoneQuery.trim());
+    params.set("partySize", String(requestedGuests));
+    if (mode === "RESERVATION" && reservedFor.trim()) {
+      params.set("reservedFor", reservedFor.trim());
+    }
+    fetch(`/api/public/r/${data.restaurant.slug}/bookings?${params.toString()}`, {
+      cache: "no-store",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((fresh: PublicBookingData | null) => {
+        if (active && fresh) {
+          setData(fresh);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [data.restaurant.slug, requestedGuests, reservedFor, mode, lookupPhone, guestPhone]);
+
   useEffect(() => {
     const timer = setInterval(() => {
       if (
@@ -122,10 +173,20 @@ export function PublicBookingPage({
       ) {
         return;
       }
-      void refreshStatus(lookupPhone || guestPhone);
+      void refreshStatus(lookupPhone || guestPhone, {
+        partySize: requestedGuests,
+        reservedFor: mode === "RESERVATION" ? reservedFor : undefined,
+      });
     }, 5000);
     return () => clearInterval(timer);
-  }, [refreshStatus, lookupPhone, guestPhone]);
+  }, [
+    refreshStatus,
+    lookupPhone,
+    guestPhone,
+    requestedGuests,
+    mode,
+    reservedFor,
+  ]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -142,6 +203,53 @@ export function PublicBookingPage({
       return;
     }
     setPhoneError(null);
+    setTableError(null);
+
+    if (eligibleTables.length === 0) {
+      const msg = `No available tables can accommodate ${requestedGuests} guests.${
+        mode === "RESERVATION" && reservedFor
+          ? " Please select a different date or time."
+          : ""
+      }`;
+      setTableError(msg);
+      toast({
+        variant: "error",
+        title: "No suitable table available",
+        description: msg,
+      });
+      return;
+    }
+
+    const selectedTable = eligibleTables.find(
+      (t) => t.number === effectiveTableNumber
+    );
+    if (effectiveTableNumber && !selectedTable) {
+      const rawMatch = (data.tables ?? []).find(
+        (t) => t.number === effectiveTableNumber
+      );
+      const msg = rawMatch
+        ? `This table has only ${rawMatch.capacity} seats. Please select a table with at least ${requestedGuests} seats.`
+        : "Selected table is not available for this date and time.";
+      setTableError(msg);
+      toast({
+        variant: "error",
+        title: "Invalid table selection",
+        description: msg,
+      });
+      return;
+    }
+
+    if (selectedTable && selectedTable.capacity < requestedGuests) {
+      const msg = `This table has only ${selectedTable.capacity} seats. Please select a table with at least ${requestedGuests} seats.`;
+      setTableError(msg);
+      toast({
+        variant: "error",
+        title: "Insufficient table capacity",
+        description: msg,
+      });
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await fetch(
@@ -155,7 +263,7 @@ export function PublicBookingPage({
             guestPhone: normalizedPhone,
             guestEmail: guestEmail.trim(),
             partySize: Number(partySize) || 2,
-            tableNumber: tableNumber || "",
+            tableNumber: effectiveTableNumber || "",
             reservedFor: mode === "RESERVATION" ? reservedFor : "",
             notes: notes.trim(),
           }),
@@ -163,17 +271,28 @@ export function PublicBookingPage({
       );
       const payload = await res.json();
       if (!res.ok) {
+        const errMsg = payload?.error?.message ?? "Please check your details.";
+        if (
+          payload?.error?.code === "CAPACITY_EXCEEDED" ||
+          payload?.error?.code === "CONFLICT" ||
+          /table|seat/i.test(errMsg)
+        ) {
+          setTableError(errMsg);
+        }
         toast({
           variant: "error",
           title: "Could not submit",
-          description: payload?.error?.message ?? "Please check your details.",
+          description: errMsg,
         });
         return;
       }
 
       setLookupPhone(normalizedPhone);
       setLookupCountry(phoneCountry);
-      await refreshStatus(normalizedPhone);
+      await refreshStatus(normalizedPhone, {
+        partySize: requestedGuests,
+        reservedFor: mode === "RESERVATION" ? reservedFor : undefined,
+      });
       toast({
         variant: "success",
         title:
@@ -211,7 +330,12 @@ export function PublicBookingPage({
               size="sm"
               variant="outline"
               isLoading={checking}
-              onClick={() => void refreshStatus(lookupPhone || guestPhone)}
+              onClick={() =>
+                void refreshStatus(lookupPhone || guestPhone, {
+                  partySize: requestedGuests,
+                  reservedFor: mode === "RESERVATION" ? reservedFor : undefined,
+                })
+              }
               leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
             >
               Refresh
@@ -306,18 +430,17 @@ export function PublicBookingPage({
             </div>
             <p className="mt-1.5 text-emerald-800">
               {data.myBooking.status === "READY"
-                ? `Your table${
-                    data.myBooking.tableNumber
-                      ? ` (${data.myBooking.tableNumber})`
-                      : ""
-                  } is READY! Please proceed to the host desk.`
+                ? `Your table${data.myBooking.tableNumber
+                  ? ` (${data.myBooking.tableNumber})`
+                  : ""
+                } is READY! Please proceed to the host desk.`
                 : data.myBooking.queuePosition
-                ? `Waitlist Position: #${data.myBooking.queuePosition}`
-                : data.myBooking.reservedFor
-                ? `Reserved for ${new Date(
-                    data.myBooking.reservedFor
-                  ).toLocaleString()}`
-                : "Booking active — staff will confirm shortly."}
+                  ? `Waitlist Position: #${data.myBooking.queuePosition}`
+                  : data.myBooking.reservedFor
+                    ? `Reserved for ${new Date(
+                      data.myBooking.reservedFor
+                    ).toLocaleString()}`
+                    : "Booking active — staff will confirm shortly."}
             </p>
           </div>
         )}
@@ -414,10 +537,13 @@ export function PublicBookingPage({
             />
             <select
               value={partySize}
-              onChange={(e) => setPartySize(e.target.value)}
+              onChange={(e) => {
+                setPartySize(e.target.value);
+                if (tableError) setTableError(null);
+              }}
               className="h-10 rounded-xl border border-zinc-200 bg-white px-3 text-xs outline-none focus:border-amber-500"
             >
-              {[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => (
+              {[1, 2, 3, 4, 5, 6, 7, 8, 10, 12].map((n) => (
                 <option key={n} value={String(n)}>
                   {n} {n === 1 ? "Guest" : "Guests"}
                 </option>
@@ -425,26 +551,54 @@ export function PublicBookingPage({
             </select>
           </div>
 
-          {data.tables && data.tables.length > 0 && (
-            <div>
-              <label className="mb-1 block text-[11px] font-semibold text-zinc-600">
-                Preferred Table Number (Optional)
-              </label>
-              <select
-                value={tableNumber}
-                onChange={(e) => setTableNumber(e.target.value)}
-                className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-xs text-zinc-900 outline-none focus:border-amber-500"
-              >
-                <option value="">Any available table</option>
-                {data.tables.map((t) => (
-                  <option key={t.number} value={t.number}>
-                    Table {t.number} · {t.zone} ({t.capacity} seats)
-                    {t.status === "AVAILABLE" ? " — Available" : ""}
+          <div>
+            <label className="mb-1 block text-[11px] font-semibold text-zinc-600">
+              Choose Table No
+            </label>
+            <select
+              value={effectiveTableNumber}
+              required
+              disabled={eligibleTables.length === 0}
+              onChange={(e) => {
+                setTableNumber(e.target.value);
+                if (tableError) setTableError(null);
+              }}
+              className={cn(
+                "h-10 w-full rounded-xl border bg-white px-3 text-xs text-zinc-900 outline-none focus:border-amber-500 disabled:bg-zinc-50 disabled:text-zinc-400",
+                tableError || eligibleTables.length === 0
+                  ? "border-rose-400"
+                  : "border-zinc-200"
+              )}
+            >
+              {eligibleTables.length === 0 ? (
+                <option value="">
+                  No available tables for {requestedGuests} guests
+                </option>
+              ) : (
+                <>
+                  <option value="">
+                    Select an available table ({eligibleTables.length} suitable)
                   </option>
-                ))}
-              </select>
-            </div>
-          )}
+                  {eligibleTables.map((t) => (
+                    <option key={t.number} value={t.number}>
+                      Table {t.number} · {t.zone} ({t.capacity} seats)
+                      {t.status === "AVAILABLE" ? " — Available" : ""}
+                    </option>
+                  ))}
+                </>
+              )}
+            </select>
+            {(tableError || eligibleTables.length === 0) && (
+              <p className="mt-1 text-[11px] font-medium text-rose-600">
+                {tableError ??
+                  `No available tables can accommodate ${requestedGuests} guests.${
+                    mode === "RESERVATION" && reservedFor
+                      ? " Please select a different date or time."
+                      : ""
+                  }`}
+              </p>
+            )}
+          </div>
 
           {mode === "RESERVATION" && (
             <div>
@@ -455,7 +609,10 @@ export function PublicBookingPage({
                 type="datetime-local"
                 required
                 value={reservedFor}
-                onChange={(e) => setReservedFor(e.target.value)}
+                onChange={(e) => {
+                  setReservedFor(e.target.value);
+                  if (tableError) setTableError(null);
+                }}
                 className="h-10 w-full rounded-xl border border-zinc-200 px-3 text-xs outline-none focus:border-amber-500"
               />
             </div>
@@ -554,7 +711,10 @@ export function PublicBookingPage({
                 const normalized =
                   normalizePhoneToE164(lookupPhone, lookupCountry) ??
                   lookupPhone;
-                void refreshStatus(normalized);
+                void refreshStatus(normalized, {
+                  partySize: requestedGuests,
+                  reservedFor: mode === "RESERVATION" ? reservedFor : undefined,
+                });
               }}
               leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
             >
