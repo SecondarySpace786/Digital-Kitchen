@@ -5,6 +5,10 @@ import { handleApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { requireTenantApiSession } from "@/lib/tenant";
 import { formatCurrency } from "@/lib/utils";
+import {
+  formatRestaurantTimings,
+  isRestaurantOpenNow,
+} from "@/lib/restaurant-hours";
 
 const askSchema = z.object({
   question: z.string().trim().min(1).max(400),
@@ -76,7 +80,14 @@ export async function POST(request: NextRequest) {
     ] = await Promise.all([
       prisma.restaurant.findUnique({
         where: { id: session.restaurantId },
-        select: { name: true, currency: true, slug: true },
+        select: {
+          name: true,
+          currency: true,
+          slug: true,
+          openingTime: true,
+          closingTime: true,
+          openingDays: true,
+        },
       }),
       prisma.payment.aggregate({
         where: {
@@ -641,6 +652,34 @@ export async function POST(request: NextRequest) {
           { label: "Live Waitlist", value: String(waitlistCount) },
         ],
         action: { label: "Open Bookings", href: "/dashboard/bookings" },
+      });
+    }
+
+    // 9B. Restaurant Timings / Opening Hours
+    if (/\b(timing|timings|hours|open|opening|close|closing|schedule|waqt)\b/.test(q)) {
+      const timingsText = restaurant
+        ? formatRestaurantTimings(restaurant)
+        : null;
+      const openNow = restaurant
+        ? isRestaurantOpenNow(restaurant.openingTime, restaurant.closingTime)
+        : null;
+      return NextResponse.json({
+        reply: timingsText
+          ? `${restaurant?.name ?? "Your restaurant"} operating hours: ${timingsText}${
+              openNow !== null ? ` (Currently ${openNow ? "OPEN" : "CLOSED"})` : ""
+            }.`
+          : "Restaurant timings are not configured yet. You can set them in Settings.",
+        metrics: [
+          {
+            label: "Status",
+            value: openNow === null ? "Not Set" : openNow ? "Open Now" : "Closed",
+          },
+          {
+            label: "Open Days",
+            value: restaurant?.openingDays ?? "Mon - Sun",
+          },
+        ],
+        action: { label: "Edit Timings in Settings", href: "/dashboard/settings" },
       });
     }
 

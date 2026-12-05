@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Building2,
+  Clock,
   Eye,
   EyeOff,
   Percent,
@@ -27,6 +28,9 @@ export interface RestaurantSettingsData {
   coverImageUrl: string | null;
   currency: string;
   timezone: string;
+  openingTime: string | null;
+  closingTime: string | null;
+  openingDays: string | null;
   wifiSsid: string | null;
   wifiPassword: string | null;
   taxRate: number;
@@ -56,6 +60,15 @@ export function RestaurantSettingsForm({
   );
   const [currency, setCurrency] = useState(initialSettings.currency);
   const [timezone, setTimezone] = useState(initialSettings.timezone);
+  const [openingTime, setOpeningTime] = useState(
+    initialSettings.openingTime ?? "11:00"
+  );
+  const [closingTime, setClosingTime] = useState(
+    initialSettings.closingTime ?? "23:00"
+  );
+  const [openingDays, setOpeningDays] = useState(
+    initialSettings.openingDays ?? "Mon - Sun"
+  );
   const [wifiSsid, setWifiSsid] = useState(initialSettings.wifiSsid ?? "");
   const [wifiPassword, setWifiPassword] = useState(
     initialSettings.wifiPassword ?? ""
@@ -87,6 +100,9 @@ export function RestaurantSettingsForm({
           coverImageUrl,
           currency,
           timezone,
+          openingTime,
+          closingTime,
+          openingDays,
           wifiSsid,
           wifiPassword,
           taxRate: Number(taxRate) || 0,
@@ -232,6 +248,45 @@ export function RestaurantSettingsForm({
             onChange={(e) => setCoverImageUrl(e.target.value)}
             error={fieldErrors.coverImageUrl}
             placeholder="https://..."
+          />
+        </div>
+      </section>
+
+      {/* Restaurant Timings / Operating Hours */}
+      <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
+        <div className="flex items-center gap-2 border-b border-zinc-100 pb-3">
+          <Clock className="h-4 w-4 text-amber-700" />
+          <div>
+            <h3 className="text-sm font-bold text-zinc-900">
+              Restaurant Timings &amp; Operating Hours
+            </h3>
+            <p className="text-xs text-zinc-500">
+              Displayed on your Public Booking page, Guest QR Menu, printed bills, and AI Assistant.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <Input
+            label="Opening Time"
+            type="time"
+            value={openingTime}
+            onChange={(e) => setOpeningTime(e.target.value)}
+            error={fieldErrors.openingTime}
+          />
+          <Input
+            label="Closing Time"
+            type="time"
+            value={closingTime}
+            onChange={(e) => setClosingTime(e.target.value)}
+            error={fieldErrors.closingTime}
+          />
+          <Input
+            label="Open Days"
+            value={openingDays}
+            onChange={(e) => setOpeningDays(e.target.value)}
+            error={fieldErrors.openingDays}
+            placeholder="Mon - Sun"
           />
         </div>
       </section>

@@ -17,6 +17,7 @@ import {
 import { Badge } from "@/components/ui/Badge";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { NotificationBell } from "@/components/layout/NotificationBell";
+import { ShiftClockPill } from "@/components/layout/ShiftClockPill";
 import { useTheme } from "@/components/providers/ThemeProvider";
 
 interface HeaderProps {
@@ -84,6 +85,8 @@ export function Header({
         <Badge variant="neutral" className="hidden md:inline-flex font-mono">
           {role}
         </Badge>
+
+        <ShiftClockPill disabled={isGuestMode} />
 
         <NotificationBell />
 

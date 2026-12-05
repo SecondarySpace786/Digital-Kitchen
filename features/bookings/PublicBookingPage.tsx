@@ -18,6 +18,10 @@ import {
   normalizePhoneToE164,
 } from "@/components/ui/InternationalPhoneInput";
 import { useToast } from "@/components/ui/ToastProvider";
+import {
+  formatRestaurantTimings,
+  isRestaurantOpenNow,
+} from "@/lib/restaurant-hours";
 import { cn } from "@/lib/utils";
 
 interface PublicBookingData {
@@ -28,6 +32,9 @@ interface PublicBookingData {
     description: string | null;
     address: string | null;
     phone: string | null;
+    openingTime?: string | null;
+    closingTime?: string | null;
+    openingDays?: string | null;
   };
   tables?: Array<{
     number: string;
@@ -240,6 +247,32 @@ export function PublicBookingPage({
                 <span>{data.restaurant.phone}</span>
               </a>
             )}
+            {(() => {
+              const timingsLabel = formatRestaurantTimings(data.restaurant);
+              const openNow = isRestaurantOpenNow(
+                data.restaurant.openingTime,
+                data.restaurant.closingTime
+              );
+              if (!timingsLabel) return null;
+              return (
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                  <span>{timingsLabel}</span>
+                  {openNow !== null && (
+                    <span
+                      className={cn(
+                        "rounded-full px-2 py-0.5 text-[10px] font-bold",
+                        openNow
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-rose-100 text-rose-700"
+                      )}
+                    >
+                      {openNow ? "Open Now" : "Closed"}
+                    </span>
+                  )}
+                </span>
+              );
+            })()}
           </div>
 
           {/* Live Waitlist Counter */}

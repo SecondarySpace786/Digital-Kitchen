@@ -40,6 +40,10 @@ import {
   type GuestLoyaltyStatus,
 } from "@/features/guest/GuestRewardsPanel";
 import { cn, formatCurrency, formatRelativeTime } from "@/lib/utils";
+import {
+  formatRestaurantTimings,
+  isRestaurantOpenNow,
+} from "@/lib/restaurant-hours";
 
 export interface GuestExperienceData {
   restaurant: {
@@ -50,6 +54,9 @@ export interface GuestExperienceData {
     phone: string | null;
     address: string | null;
     currency: string;
+    openingTime?: string | null;
+    closingTime?: string | null;
+    openingDays?: string | null;
     wifiSsid: string | null;
     wifiPassword: string | null;
     taxRate: number;
@@ -795,12 +802,41 @@ export function GuestTableApp({
                 {data.restaurant.name}
               </h1>
             </div>
-            <p className="mt-0.5 text-xs text-zinc-500">
-              Table{" "}
-              <span className="font-semibold text-zinc-800">
-                {data.table.tableNumber}
+            <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
+              <span>
+                Table{" "}
+                <span className="font-semibold text-zinc-800">
+                  {data.table.tableNumber}
+                </span>
+                {data.table.label ? ` · ${data.table.label}` : ""}
               </span>
-              {data.table.label ? ` · ${data.table.label}` : ""}
+              {(() => {
+                const timings = formatRestaurantTimings(data.restaurant);
+                const openNow = isRestaurantOpenNow(
+                  data.restaurant.openingTime,
+                  data.restaurant.closingTime
+                );
+                if (!timings) return null;
+                return (
+                  <span className="hidden md:inline-flex items-center gap-1 text-[11px] text-zinc-500">
+                    <span>·</span>
+                    <Clock className="h-3 w-3 text-amber-600" />
+                    <span>{timings}</span>
+                    {openNow !== null && (
+                      <span
+                        className={cn(
+                          "rounded-full px-1.5 py-0.5 text-[9px] font-bold",
+                          openNow
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-rose-100 text-rose-700"
+                        )}
+                      >
+                        {openNow ? "Open" : "Closed"}
+                      </span>
+                    )}
+                  </span>
+                );
+              })()}
             </p>
           </div>
 

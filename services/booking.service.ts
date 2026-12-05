@@ -60,6 +60,9 @@ export async function getPublicBookingInfo(slug: string, phone?: string) {
       description: true,
       address: true,
       phone: true,
+      openingTime: true,
+      closingTime: true,
+      openingDays: true,
     },
   });
 

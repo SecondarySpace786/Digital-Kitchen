@@ -136,6 +136,9 @@ model Restaurant {
   address            String?
   currency           String             @default("USD")
   timezone           String             @default("UTC")
+  openingTime        String?            @default("11:00")
+  closingTime        String?            @default("23:00")
+  openingDays        String?            @default("Mon - Sun")
   wifiSsid           String?
   wifiPassword       String?
   taxRate            Decimal            @default(0) @db.Decimal(5, 2)
@@ -164,6 +167,7 @@ model Restaurant {
   gameSessions        GameSession[]
   bookings            TableBooking[]
   activityLogs        StaffActivityLog[]
+  staffShifts         StaffShift[]
 
   @@index([slug])
   @@index([isActive])
@@ -190,6 +194,7 @@ model User {
   approvedOrders      Order[]            @relation("ApprovedOrders")
   handledRequests     ServiceRequest[]   @relation("HandledRequests")
   activityLogs        StaffActivityLog[]
+  shifts              StaffShift[]
 
   @@index([restaurantId])
   @@index([email])
@@ -211,6 +216,23 @@ model StaffActivityLog {
 
   @@index([restaurantId, createdAt])
   @@index([userId])
+}
+
+model StaffShift {
+  id           String    @id @default(cuid())
+  restaurantId String
+  userId       String
+  clockInAt    DateTime  @default(now())
+  clockOutAt   DateTime?
+  totalMinutes Int?
+  notes        String?
+  createdAt    DateTime  @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, clockInAt])
+  @@index([userId, clockOutAt])
 }
 
 // ==========================================

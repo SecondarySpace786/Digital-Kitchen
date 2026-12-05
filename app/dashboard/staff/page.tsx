@@ -4,6 +4,7 @@ import { requireTenantPageSession } from "@/lib/tenant";
 import { listKitchenStations } from "@/services/kitchen.service";
 import { listStaffMembers } from "@/services/staff.service";
 import { StaffManager } from "@/features/staff/StaffManager";
+import { StaffShiftsPanel } from "@/features/staff/StaffShiftsPanel";
 
 async function StaffContent() {
   const session = await requireTenantPageSession(["OWNER", "MANAGER"]);
@@ -63,10 +64,13 @@ async function StaffContent() {
   }
 
   return (
-    <StaffManager
-      initialStaff={staffData.rows}
-      stations={staffData.stations}
-    />
+    <div className="space-y-6">
+      <StaffManager
+        initialStaff={staffData.rows}
+        stations={staffData.stations}
+      />
+      <StaffShiftsPanel />
+    </div>
   );
 }
 

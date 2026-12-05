@@ -3,6 +3,7 @@ import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
 import { requireTenantPageSession } from "@/lib/tenant";
 import { listKitchenStations } from "@/services/kitchen.service";
 import { listRestaurantOrders } from "@/services/operations.service";
+import { getRestaurantSettings } from "@/services/restaurant.service";
 import { KitchenStationsManager } from "@/features/kitchen/KitchenStationsManager";
 
 async function KitchenStationsContent() {
@@ -15,16 +16,35 @@ async function KitchenStationsContent() {
 
   let stations: Awaited<ReturnType<typeof listKitchenStations>> | null = null;
   let orders: Awaited<ReturnType<typeof listRestaurantOrders>> = [];
+  let restaurantInfo: {
+    name: string;
+    address: string | null;
+    phone: string | null;
+    currency: string;
+    openingTime: string | null;
+    closingTime: string | null;
+    openingDays: string | null;
+  } | null = null;
   let dbFailed = false;
 
   if (session.restaurantId) {
     try {
-      const [stationsData, ordersData] = await Promise.all([
+      const [stationsData, ordersData, settings] = await Promise.all([
         listKitchenStations(session.restaurantId),
         listRestaurantOrders(session.restaurantId),
+        getRestaurantSettings(session.restaurantId),
       ]);
       stations = stationsData;
       orders = ordersData;
+      restaurantInfo = {
+        name: settings.name,
+        address: settings.address,
+        phone: settings.phone,
+        currency: settings.currency,
+        openingTime: settings.openingTime,
+        closingTime: settings.closingTime,
+        openingDays: settings.openingDays,
+      };
     } catch (error) {
       console.warn("[KITCHEN_PAGE_FALLBACK]", error);
       dbFailed = true;
@@ -56,6 +76,7 @@ async function KitchenStationsContent() {
       initialStations={stations}
       initialOrders={orders}
       canManage={canManage}
+      restaurantInfo={restaurantInfo ?? undefined}
     />
   );
 }

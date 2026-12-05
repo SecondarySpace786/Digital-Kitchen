@@ -10,6 +10,8 @@ import {
   Flame,
   Layers,
   Plus,
+  Printer,
+  Receipt,
   RefreshCw,
   Trash2,
   UtensilsCrossed,
@@ -19,6 +21,11 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/ToastProvider";
+import {
+  printThermalCustomerBill,
+  printThermalKot,
+  type ThermalRestaurantMeta,
+} from "@/lib/thermal-print";
 import { cn, formatRelativeTime } from "@/lib/utils";
 import type { LiveOrderRow } from "@/features/orders/LiveOrdersManager";
 
@@ -48,10 +55,12 @@ export function KitchenStationsManager({
   initialStations,
   initialOrders = [],
   canManage,
+  restaurantInfo,
 }: {
   initialStations: KitchenStationRow[];
   initialOrders?: LiveOrderRow[];
   canManage: boolean;
+  restaurantInfo?: ThermalRestaurantMeta;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -483,7 +492,37 @@ export function KitchenStationsManager({
                     </div>
 
                     {/* Action Button */}
-                    <div className="mt-4 border-t border-zinc-100 pt-3">
+                    <div className="mt-4 space-y-2 border-t border-zinc-100 pt-3">
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            printThermalKot(
+                              order,
+                              restaurantInfo?.name ?? "TableOS Kitchen"
+                            )
+                          }
+                          title="Print 80mm Kitchen Order Ticket"
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                          Print KOT
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            printThermalCustomerBill(
+                              order,
+                              restaurantInfo ?? { name: "TableOS Restaurant" }
+                            )
+                          }
+                          title="Print 80mm Customer Bill"
+                        >
+                          <Receipt className="h-3.5 w-3.5" />
+                          Print Bill
+                        </Button>
+                      </div>
                       {isApproved && (
                         <Button
                           size="sm"

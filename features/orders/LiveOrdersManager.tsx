@@ -5,6 +5,8 @@ import {
   CheckCircle2,
   ChefHat,
   Clock,
+  Printer,
+  Receipt,
   RefreshCw,
   UtensilsCrossed,
   XCircle,
@@ -12,6 +14,11 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { useToast } from "@/components/ui/ToastProvider";
+import {
+  printThermalCustomerBill,
+  printThermalKot,
+  type ThermalRestaurantMeta,
+} from "@/lib/thermal-print";
 import { cn, formatCurrency, formatRelativeTime } from "@/lib/utils";
 
 export interface LiveOrderRow {
@@ -67,9 +74,11 @@ const STATUS_BADGE: Record<
 export function LiveOrdersManager({
   initialOrders,
   currency,
+  restaurantInfo,
 }: {
   initialOrders: LiveOrderRow[];
   currency: string;
+  restaurantInfo?: ThermalRestaurantMeta;
 }) {
   const { toast } = useToast();
   const [orders, setOrders] = useState<LiveOrderRow[]>(initialOrders);
@@ -294,6 +303,34 @@ export function LiveOrdersManager({
                   </span>
 
                   <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        printThermalKot(
+                          order,
+                          restaurantInfo?.name ?? "TableOS Kitchen"
+                        )
+                      }
+                      title="Print 80mm Kitchen Order Ticket"
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                      Print KOT
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        printThermalCustomerBill(
+                          order,
+                          restaurantInfo ?? { name: "TableOS Restaurant", currency }
+                        )
+                      }
+                      title="Print 80mm Customer Bill"
+                    >
+                      <Receipt className="h-3.5 w-3.5" />
+                      Print Bill
+                    </Button>
                     {order.status === "PENDING_APPROVAL" && (
                       <>
                         <Button

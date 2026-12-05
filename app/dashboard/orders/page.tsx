@@ -16,6 +16,15 @@ async function OrdersContent() {
 
   let orders: Awaited<ReturnType<typeof listRestaurantOrders>> | null = null;
   let currency = "USD";
+  let restaurantInfo: {
+    name: string;
+    address: string | null;
+    phone: string | null;
+    currency: string;
+    openingTime: string | null;
+    closingTime: string | null;
+    openingDays: string | null;
+  } | null = null;
   let dbFailed = false;
 
   if (session.restaurantId) {
@@ -25,6 +34,15 @@ async function OrdersContent() {
         listRestaurantOrders(session.restaurantId),
       ]);
       currency = settings.currency;
+      restaurantInfo = {
+        name: settings.name,
+        address: settings.address,
+        phone: settings.phone,
+        currency: settings.currency,
+        openingTime: settings.openingTime,
+        closingTime: settings.closingTime,
+        openingDays: settings.openingDays,
+      };
       orders = rows;
     } catch (error) {
       console.warn("[ORDERS_PAGE_FALLBACK]", error);
@@ -48,7 +66,13 @@ async function OrdersContent() {
     );
   }
 
-  return <LiveOrdersManager initialOrders={orders} currency={currency} />;
+  return (
+    <LiveOrdersManager
+      initialOrders={orders}
+      currency={currency}
+      restaurantInfo={restaurantInfo ?? undefined}
+    />
+  );
 }
 
 export default function OrdersModulePage() {
