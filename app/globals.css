@@ -1,8 +1,15 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --background: #f8f7f4;
   --foreground: #18181b;
+}
+
+html.dark {
+  --background: #09090b;
+  --foreground: #f4f4f5;
 }
 
 @theme inline {
@@ -50,4 +57,89 @@ body {
 
 .animate-pin-dot {
   animation: pin-dot-pop 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Global Dark Mode Surface & Typography Overrides */
+html.dark body {
+  background-color: #09090b !important;
+  color: #f4f4f5;
+}
+
+html.dark .bg-\[\#f8f7f4\] {
+  background-color: #09090b !important;
+}
+
+html.dark .bg-white,
+html.dark .bg-white\/80,
+html.dark .bg-white\/90,
+html.dark .bg-white\/95 {
+  background-color: #141417 !important;
+}
+
+html.dark .bg-zinc-50,
+html.dark .bg-zinc-50\/50,
+html.dark .bg-zinc-50\/70,
+html.dark .bg-zinc-50\/80,
+html.dark .bg-zinc-100 {
+  background-color: #1c1c21 !important;
+}
+
+html.dark .bg-rose-50\/70 {
+  background-color: rgba(136, 19, 55, 0.22) !important;
+  border-color: rgba(244, 63, 94, 0.35) !important;
+}
+
+html.dark .bg-amber-50\/70,
+html.dark .bg-amber-50\/80 {
+  background-color: rgba(120, 53, 15, 0.25) !important;
+  border-color: rgba(245, 158, 11, 0.3) !important;
+}
+
+html.dark .bg-zinc-900 {
+  background-color: #27272a !important;
+  border-color: #3f3f46;
+}
+
+html.dark .border-zinc-200,
+html.dark .border-zinc-200\/80,
+html.dark .border-zinc-100 {
+  border-color: #27272a !important;
+}
+
+html.dark .divide-zinc-100 > :not(:last-child),
+html.dark .divide-zinc-200 > :not(:last-child) {
+  border-color: #27272a !important;
+}
+
+html.dark .text-zinc-900,
+html.dark .text-zinc-800 {
+  color: #f4f4f5 !important;
+}
+
+html.dark .text-zinc-700,
+html.dark .text-zinc-600 {
+  color: #d4d4d8 !important;
+}
+
+html.dark .text-zinc-500,
+html.dark .text-zinc-400 {
+  color: #a1a1aa !important;
+}
+
+html.dark input:not([type="checkbox"]):not([type="radio"]),
+html.dark select,
+html.dark textarea {
+  background-color: #18181b !important;
+  color: #f4f4f5 !important;
+  border-color: #3f3f46 !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #71717a !important;
+}
+
+html.dark .hover\:bg-zinc-50:hover,
+html.dark .hover\:bg-zinc-100:hover {
+  background-color: #27272a !important;
 }

@@ -30,6 +30,7 @@ async function resolveActiveTableByToken(slug: string, qrToken: string) {
       wifiPassword: true,
       taxRate: true,
       serviceChargeRate: true,
+      aiMenuEnabled: true,
     },
   });
 
@@ -314,6 +315,7 @@ export async function getGuestTableExperience(slug: string, qrToken: string) {
       wifiPassword: restaurant.wifiPassword,
       taxRate: Number(restaurant.taxRate),
       serviceChargeRate: Number(restaurant.serviceChargeRate),
+      aiMenuEnabled: restaurant.aiMenuEnabled,
     },
     table,
     categories,

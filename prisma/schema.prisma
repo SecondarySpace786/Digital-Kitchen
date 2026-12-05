@@ -140,6 +140,8 @@ model Restaurant {
   wifiPassword       String?
   taxRate            Decimal            @default(0) @db.Decimal(5, 2)
   serviceChargeRate  Decimal            @default(0) @db.Decimal(5, 2)
+  aiAssistantEnabled Boolean            @default(true)
+  aiMenuEnabled      Boolean            @default(true)
   subscriptionTier   SubscriptionTier   @default(STARTER)
   subscriptionStatus SubscriptionStatus @default(TRIAL)
   isActive           Boolean            @default(true)

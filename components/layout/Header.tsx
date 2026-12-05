@@ -6,8 +6,10 @@ import { signOut } from "next-auth/react";
 import type { UserRole } from "@prisma/client";
 import {
   Menu,
+  Moon,
   LogIn,
   LogOut,
+  Sun,
   User as UserIcon,
   ChevronDown,
   Sparkles,
@@ -15,6 +17,7 @@ import {
 import { Badge } from "@/components/ui/Badge";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { NotificationBell } from "@/components/layout/NotificationBell";
+import { useTheme } from "@/components/providers/ThemeProvider";
 
 interface HeaderProps {
   title?: string;
@@ -36,6 +39,7 @@ export function Header({
   onOpenMobileSidebar,
 }: HeaderProps) {
   const router = useRouter();
+  const { resolvedTheme, toggleTheme } = useTheme();
   const isGuestMode = userEmail === "guest@tableos.local";
   const initials = userName
     .split(" ")
@@ -76,16 +80,39 @@ export function Header({
         </div>
       </div>
 
-      <div className="flex items-center gap-2.5 sm:gap-3">
-        <NotificationBell />
+      <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
         <Badge variant="neutral" className="hidden md:inline-flex font-mono">
           {role}
         </Badge>
 
+        <NotificationBell />
+
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label={
+            resolvedTheme === "dark"
+              ? "Switch to light mode"
+              : "Switch to dark mode"
+          }
+          title={
+            resolvedTheme === "dark"
+              ? "Switch to light mode"
+              : "Switch to dark mode"
+          }
+          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer"
+        >
+          {resolvedTheme === "dark" ? (
+            <Sun className="h-4 w-4 text-amber-400" />
+          ) : (
+            <Moon className="h-4 w-4 text-zinc-700" />
+          )}
+        </button>
+
         <Dropdown
           align="right"
           trigger={
-            <div className="flex items-center gap-2.5 rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 hover:bg-zinc-50 transition-colors">
+            <div className="flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-2 sm:px-2.5 py-1.5 hover:bg-zinc-50 transition-colors">
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-xs font-bold text-amber-400">
                 {initials || <UserIcon className="h-3.5 w-3.5" />}
               </div>
@@ -128,30 +155,6 @@ export function Header({
                 },
           ]}
         />
-
-        {isGuestMode ? (
-          <button
-            type="button"
-            onClick={() => router.push("/login")}
-            aria-label="Staff Login"
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100 transition-colors cursor-pointer"
-          >
-            <LogIn className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Staff Login</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              void signOut({ callbackUrl: "/login" });
-            }}
-            aria-label="Logout"
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 transition-colors cursor-pointer"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Logout</span>
-          </button>
-        )}
       </div>
     </header>
   );

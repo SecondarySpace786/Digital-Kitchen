@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import type { UserRole } from "@prisma/client";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Header } from "@/components/layout/Header";
+import { DashboardAiAssistant } from "@/components/layout/DashboardAiAssistant";
 
 interface DashboardShellProps {
   children: React.ReactNode;
@@ -56,6 +57,9 @@ export function DashboardShell({
         />
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>
+      {variant === "restaurant" && (
+        <DashboardAiAssistant restaurantName={restaurantName} />
+      )}
     </div>
   );
 }

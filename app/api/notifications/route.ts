@@ -107,6 +107,20 @@ export async function GET() {
 
     return NextResponse.json({ notifications });
   } catch (error) {
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? String((error as { code?: unknown }).code)
+        : "";
+    const msg = error instanceof Error ? error.message : "";
+    if (
+      code === "P1001" ||
+      code === "P1002" ||
+      code === "P1017" ||
+      msg.includes("Can't reach database server") ||
+      msg.includes("ConnectionReset")
+    ) {
+      return NextResponse.json({ notifications: [], degraded: true });
+    }
     return handleApiError(error);
   }
 }

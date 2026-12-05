@@ -13,6 +13,7 @@ import {
   ChefHat,
   CreditCard,
   CalendarCheck,
+  Info,
   UserCheck,
   Users,
   Settings,
@@ -95,6 +96,11 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     href: "/dashboard/settings",
     icon: Settings,
     roles: ["OWNER", "MANAGER"],
+  },
+  {
+    label: "About TableOS",
+    href: "/dashboard/about",
+    icon: Info,
   },
 ];
 

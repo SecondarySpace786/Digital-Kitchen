@@ -4,6 +4,8 @@ import { createEmptyRestaurantSettings } from "@/lib/dashboard-fallback";
 import { requireTenantPageSession } from "@/lib/tenant";
 import { getRestaurantSettings } from "@/services/restaurant.service";
 import { RestaurantSettingsForm } from "@/features/settings/RestaurantSettingsForm";
+import { AppearanceSettingsPanel } from "@/features/settings/AppearanceSettingsPanel";
+import { AiSettingsPanel } from "@/features/settings/AiSettingsPanel";
 import { DataBackupPanel } from "@/features/settings/DataBackupPanel";
 
 async function SettingsContent() {
@@ -33,6 +35,11 @@ async function SettingsContent() {
           <WorkspaceNoticeBanner />
         )}
         <RestaurantSettingsForm initialSettings={createEmptyRestaurantSettings()} />
+        <AppearanceSettingsPanel />
+        <AiSettingsPanel
+          initialAiAssistantEnabled={true}
+          initialAiMenuEnabled={true}
+        />
         <DataBackupPanel />
       </div>
     );
@@ -41,6 +48,11 @@ async function SettingsContent() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <RestaurantSettingsForm initialSettings={settings} />
+      <AppearanceSettingsPanel />
+      <AiSettingsPanel
+        initialAiAssistantEnabled={settings.aiAssistantEnabled}
+        initialAiMenuEnabled={settings.aiMenuEnabled}
+      />
       <DataBackupPanel />
     </div>
   );

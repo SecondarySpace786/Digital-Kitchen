@@ -1,7 +1,14 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { BellRing, Check, Navigation, RefreshCw, Users } from "lucide-react";
+import {
+  BellRing,
+  Check,
+  Navigation,
+  RefreshCw,
+  Trash2,
+  Users,
+} from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -56,6 +63,7 @@ export function FloorMapManager({
     useState<FloorServiceRequest[]>(initialRequests);
   const [refreshing, setRefreshing] = useState(false);
   const [updatingReqId, setUpdatingReqId] = useState<string | null>(null);
+  const [clearingAll, setClearingAll] = useState(false);
 
   const refreshFloor = async () => {
     setRefreshing(true);
@@ -119,6 +127,34 @@ export function FloorMapManager({
     }
   };
 
+  const clearAllAlerts = async () => {
+    setClearingAll(true);
+    try {
+      const res = await fetch("/api/floor-map", { method: "DELETE" });
+      if (!res.ok) {
+        toast({
+          variant: "error",
+          title: "Could not clear alerts",
+          description: "Please try again.",
+        });
+        return;
+      }
+      await refreshFloor();
+      toast({
+        variant: "success",
+        title: "All assistance alerts cleared",
+      });
+    } catch {
+      toast({
+        variant: "error",
+        title: "Connection error",
+        description: "Failed to connect to the server.",
+      });
+    } finally {
+      setClearingAll(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
@@ -145,10 +181,22 @@ export function FloorMapManager({
       {/* Live Assistance Alerts */}
       {requests.length > 0 && (
         <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 shadow-xs">
-          <h2 className="flex items-center gap-2 text-sm font-bold text-rose-900">
-            <BellRing className="h-4 w-4 animate-bounce text-rose-600" />
-            Active Customer Assistance Alerts ({requests.length})
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-rose-900">
+              <BellRing className="h-4 w-4 animate-bounce text-rose-600" />
+              Active Customer Assistance Alerts ({requests.length})
+            </h2>
+            <Button
+              size="sm"
+              variant="danger"
+              isLoading={clearingAll}
+              disabled={updatingReqId !== null || clearingAll}
+              onClick={() => void clearAllAlerts()}
+              leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+            >
+              Clear All Alerts
+            </Button>
+          </div>
           <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
             {requests.map((req) => (
               <div

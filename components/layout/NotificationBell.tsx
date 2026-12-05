@@ -47,6 +47,12 @@ export function NotificationBell() {
   });
 
   const fetchNotifications = useCallback(async () => {
+    if (
+      typeof document !== "undefined" &&
+      document.visibilityState !== "visible"
+    ) {
+      return;
+    }
     try {
       const res = await fetch("/api/notifications", { cache: "no-store" });
       if (!res.ok) return;

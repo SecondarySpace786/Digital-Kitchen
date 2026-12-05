@@ -26,6 +26,7 @@ import { playNotificationChime } from "@/lib/sound";
 import {
   GuestCheckoutModal,
 } from "@/features/guest/GuestCheckoutModal";
+import { GuestAiMenuChat } from "@/features/guest/GuestAiMenuChat";
 import {
   GuestGamesPanel,
   type GuestGameSessionItem,
@@ -53,6 +54,7 @@ export interface GuestExperienceData {
     wifiPassword: string | null;
     taxRate: number;
     serviceChargeRate: number;
+    aiMenuEnabled?: boolean;
   };
   table: {
     id: string;
@@ -1633,6 +1635,18 @@ export function GuestTableApp({
           </div>
         )}
       </main>
+
+      {/* AI Menu Assistant Chat */}
+      {data.restaurant.aiMenuEnabled !== false && (
+        <GuestAiMenuChat
+          restaurantName={data.restaurant.name}
+          currency={currency}
+          items={data.items}
+          hasCartItems={totalCartItems > 0}
+          onQuickAdd={quickAddSingleItem}
+          onOpenDetails={openItemModal}
+        />
+      )}
 
       {/* Sticky Bottom Cart Bar */}
       {totalCartItems > 0 && (
