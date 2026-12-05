@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   CalendarCheck,
   CheckCircle2,
@@ -71,24 +71,40 @@ export function PublicBookingPage({
   const [lookupPhone, setLookupPhone] = useState("");
   const [checking, setChecking] = useState(false);
 
-  const refreshStatus = async (phoneQuery?: string) => {
-    setChecking(true);
-    try {
-      const qs = phoneQuery?.trim()
-        ? `?phone=${encodeURIComponent(phoneQuery.trim())}`
-        : "";
-      const res = await fetch(
-        `/api/public/r/${data.restaurant.slug}/bookings${qs}`,
-        { cache: "no-store" }
-      );
-      if (res.ok) {
-        const fresh = (await res.json()) as PublicBookingData;
-        setData(fresh);
+  const refreshStatus = useCallback(
+    async (phoneQuery?: string) => {
+      setChecking(true);
+      try {
+        const qs = phoneQuery?.trim()
+          ? `?phone=${encodeURIComponent(phoneQuery.trim())}`
+          : "";
+        const res = await fetch(
+          `/api/public/r/${data.restaurant.slug}/bookings${qs}`,
+          { cache: "no-store" }
+        );
+        if (res.ok) {
+          const fresh = (await res.json()) as PublicBookingData;
+          setData(fresh);
+        }
+      } finally {
+        setChecking(false);
       }
-    } finally {
-      setChecking(false);
-    }
-  };
+    },
+    [data.restaurant.slug]
+  );
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState !== "visible"
+      ) {
+        return;
+      }
+      void refreshStatus(lookupPhone || guestPhone);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [refreshStatus, lookupPhone, guestPhone]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -159,12 +175,25 @@ export function PublicBookingPage({
       <div className="mx-auto max-w-xl space-y-5">
         {/* Restaurant Header */}
         <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs">
-          <p className="text-xs font-bold uppercase tracking-wider text-amber-700">
-            Table Booking &amp; Live Waitlist
-          </p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-zinc-900">
-            {data.restaurant.name}
-          </h1>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-amber-700">
+                Table Booking &amp; Live Waitlist
+              </p>
+              <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-zinc-900">
+                {data.restaurant.name}
+              </h1>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              isLoading={checking}
+              onClick={() => void refreshStatus(lookupPhone || guestPhone)}
+              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+            >
+              Refresh
+            </Button>
+          </div>
           {data.restaurant.description && (
             <p className="mt-1 text-xs text-zinc-600">
               {data.restaurant.description}

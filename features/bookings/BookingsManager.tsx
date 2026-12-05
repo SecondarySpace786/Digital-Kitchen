@@ -148,8 +148,8 @@ export function BookingsManager({
             <CalendarCheck className="h-5 w-5 text-amber-600" />
             Table Bookings &amp; Live Waitlist
           </h1>
-          <p className="mt-1 text-sm text-zinc-600">
-            Manage advance reservations and walk-in waitlist guests. Share{" "}
+          <p className="mt-1 text-xs text-zinc-600">
+          Manage advance reservations and walk-in waitlist guests. Share{" "}
             <span className="font-mono font-semibold text-zinc-800">
               /book/{restaurantSlug}
             </span>{" "}
