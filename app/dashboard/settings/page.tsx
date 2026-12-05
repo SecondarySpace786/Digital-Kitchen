@@ -4,6 +4,8 @@ import { createEmptyRestaurantSettings } from "@/lib/dashboard-fallback";
 import { requireTenantPageSession } from "@/lib/tenant";
 import { getRestaurantSettings } from "@/services/restaurant.service";
 import { RestaurantSettingsForm } from "@/features/settings/RestaurantSettingsForm";
+import { OperationsSettingsPanels } from "@/features/settings/OperationsSettingsPanels";
+import { SecurityAndPlanPanel } from "@/features/settings/SecurityAndPlanPanel";
 import { AppearanceSettingsPanel } from "@/features/settings/AppearanceSettingsPanel";
 import { AiSettingsPanel } from "@/features/settings/AiSettingsPanel";
 import { DataBackupPanel } from "@/features/settings/DataBackupPanel";
@@ -48,6 +50,38 @@ async function SettingsContent() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <RestaurantSettingsForm initialSettings={settings} />
+      <OperationsSettingsPanels
+        initial={{
+          taxLabel: settings.taxLabel,
+          taxRegistrationNumber: settings.taxRegistrationNumber,
+          receiptFooterNote: settings.receiptFooterNote,
+          showWifiOnBill: settings.showWifiOnBill,
+          reservationSlotMinutes: settings.reservationSlotMinutes,
+          onlineBookingEnabled: settings.onlineBookingEnabled,
+          waitlistEnabled: settings.waitlistEnabled,
+          maxBookingPartySize: settings.maxBookingPartySize,
+          whatsappAlertPhone: settings.whatsappAlertPhone,
+          alertNewOrder: settings.alertNewOrder,
+          alertWaiterCall: settings.alertWaiterCall,
+          alertNewBooking: settings.alertNewBooking,
+          soundAlertsEnabled: settings.soundAlertsEnabled,
+          acceptedPaymentMethods: settings.acceptedPaymentMethods,
+          bankAccountTitle: settings.bankAccountTitle,
+          bankIban: settings.bankIban,
+          easypaisaNumber: settings.easypaisaNumber,
+          jazzcashNumber: settings.jazzcashNumber,
+        }}
+      />
+      <SecurityAndPlanPanel
+        plan={{
+          tier: settings.subscriptionTier,
+          status: settings.subscriptionStatus,
+          tablesCount: settings._count?.tables ?? 0,
+          staffCount: settings._count?.users ?? 0,
+          menuItemsCount: settings._count?.menuItems ?? 0,
+          ordersCount: settings._count?.orders ?? 0,
+        }}
+      />
       <AppearanceSettingsPanel />
       <AiSettingsPanel
         initialAiAssistantEnabled={settings.aiAssistantEnabled}

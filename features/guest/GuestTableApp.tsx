@@ -62,6 +62,11 @@ export interface GuestExperienceData {
     taxRate: number;
     serviceChargeRate: number;
     aiMenuEnabled?: boolean;
+    acceptedPaymentMethods?: string[];
+    bankAccountTitle?: string | null;
+    bankIban?: string | null;
+    easypaisaNumber?: string | null;
+    jazzcashNumber?: string | null;
   };
   table: {
     id: string;
@@ -2021,6 +2026,13 @@ export function GuestTableApp({
           token={token}
           currency={currency}
           defaultEmail={checkoutOrder.guestEmail || guestEmail}
+          acceptedPaymentMethods={data.restaurant.acceptedPaymentMethods}
+          walletDetails={{
+            bankAccountTitle: data.restaurant.bankAccountTitle,
+            bankIban: data.restaurant.bankIban,
+            easypaisaNumber: data.restaurant.easypaisaNumber,
+            jazzcashNumber: data.restaurant.jazzcashNumber,
+          }}
           order={checkoutOrder}
           onClose={() => setCheckoutOrder(null)}
           onSuccess={refreshLiveStatus}

@@ -24,6 +24,12 @@ async function KitchenStationsContent() {
     openingTime: string | null;
     closingTime: string | null;
     openingDays: string | null;
+    taxLabel: string | null;
+    taxRegistrationNumber: string | null;
+    receiptFooterNote: string | null;
+    showWifiOnBill: boolean;
+    wifiSsid: string | null;
+    wifiPassword: string | null;
   } | null = null;
   let dbFailed = false;
 
@@ -44,6 +50,12 @@ async function KitchenStationsContent() {
         openingTime: settings.openingTime,
         closingTime: settings.closingTime,
         openingDays: settings.openingDays,
+        taxLabel: settings.taxLabel,
+        taxRegistrationNumber: settings.taxRegistrationNumber,
+        receiptFooterNote: settings.receiptFooterNote,
+        showWifiOnBill: settings.showWifiOnBill,
+        wifiSsid: settings.wifiSsid,
+        wifiPassword: settings.wifiPassword,
       };
     } catch (error) {
       console.warn("[KITCHEN_PAGE_FALLBACK]", error);

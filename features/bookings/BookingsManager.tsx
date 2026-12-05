@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import {
   CalendarCheck,
@@ -51,30 +51,142 @@ export function BookingsManager({
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState("");
+  const [syncWarning, setSyncWarning] = useState<string | null>(null);
+
+  const isMountedRef = useRef(true);
+  const inFlightRef = useRef(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      abortControllerRef.current?.abort();
+    };
+  }, []);
 
   const bookingUrl =
     typeof window !== "undefined"
       ? `${window.location.origin}/book/${restaurantSlug}`
       : `/book/${restaurantSlug}`;
 
-  const refreshBookings = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      const res = await fetch("/api/bookings", { cache: "no-store" });
-      if (res.ok) {
-        const data = (await res.json()) as { bookings: BookingRow[] };
-        setBookings(data.bookings ?? []);
+  const refreshBookings = useCallback(
+    async (isManual = false) => {
+      if (inFlightRef.current) {
+        return;
       }
-    } finally {
-      setRefreshing(false);
-    }
-  }, []);
+      if (
+        !isManual &&
+        typeof navigator !== "undefined" &&
+        navigator.onLine === false
+      ) {
+        return;
+      }
+
+      inFlightRef.current = true;
+      if (isMountedRef.current) {
+        setRefreshing(true);
+      }
+
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
+      try {
+        const res = await fetch("/api/bookings", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+
+        const contentType = res.headers.get("content-type") ?? "";
+        const isJson = contentType.includes("application/json");
+        const data = isJson
+          ? ((await res.json().catch(() => null)) as {
+              bookings?: BookingRow[];
+              error?: { message?: string };
+            } | null)
+          : null;
+
+        if (!res.ok) {
+          const errMsg =
+            data?.error?.message ??
+            (res.status === 401
+              ? "Session expired. Please sign in again."
+              : `Unable to sync bookings (HTTP ${res.status}).`);
+          if (isMountedRef.current) {
+            setSyncWarning(errMsg);
+          }
+          if (isManual) {
+            toast({
+              variant: "error",
+              title: "Could not refresh bookings",
+              description: errMsg,
+            });
+          }
+          return;
+        }
+
+        if (!data || !Array.isArray(data.bookings)) {
+          const invalidMsg = "Received an invalid response from bookings API.";
+          if (isMountedRef.current) {
+            setSyncWarning(invalidMsg);
+          }
+          if (isManual) {
+            toast({
+              variant: "error",
+              title: "Invalid server response",
+              description: invalidMsg,
+            });
+          }
+          return;
+        }
+
+        if (isMountedRef.current) {
+          setBookings(data.bookings);
+          setSyncWarning(null);
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        const netMsg =
+          "Temporary connection issue while syncing bookings. Retrying automatically.";
+        if (isMountedRef.current) {
+          setSyncWarning(netMsg);
+        }
+        if (isManual) {
+          toast({
+            variant: "error",
+            title: "Network error",
+            description: "Could not reach /api/bookings. Please try again.",
+          });
+        }
+      } finally {
+        inFlightRef.current = false;
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
+        }
+        if (isMountedRef.current) {
+          setRefreshing(false);
+        }
+      }
+    },
+    [toast]
+  );
 
   useEffect(() => {
     const timer = setInterval(() => {
-      void refreshBookings();
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState !== "visible"
+      ) {
+        return;
+      }
+      void refreshBookings(false);
     }, 5000);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      abortControllerRef.current?.abort();
+    };
   }, [refreshBookings]);
 
   useEffect(() => {
@@ -108,19 +220,32 @@ export function BookingsManager({
         body: JSON.stringify({ status, tableNumber }),
       });
       if (!res.ok) {
+        const errData = (await res.json().catch(() => null)) as {
+          error?: { message?: string };
+        } | null;
         toast({
           variant: "error",
           title: "Could not update booking",
+          description:
+            errData?.error?.message ?? "Please try again in a moment.",
         });
         return;
       }
-      await refreshBookings();
+      await refreshBookings(false);
       toast({
         variant: "success",
         title: `Booking marked ${status}`,
       });
+    } catch {
+      toast({
+        variant: "error",
+        title: "Network error",
+        description: "Unable to update booking status right now.",
+      });
     } finally {
-      setUpdatingId(null);
+      if (isMountedRef.current) {
+        setUpdatingId(null);
+      }
     }
   };
 
@@ -168,13 +293,26 @@ export function BookingsManager({
             size="sm"
             variant="outline"
             isLoading={refreshing}
-            onClick={() => void refreshBookings()}
+            onClick={() => void refreshBookings(true)}
             leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
           >
             Refresh
           </Button>
         </div>
       </div>
+
+      {syncWarning && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-900">
+          <span>{syncWarning}</span>
+          <button
+            type="button"
+            onClick={() => void refreshBookings(true)}
+            className="shrink-0 font-semibold text-amber-800 underline hover:text-amber-950 cursor-pointer"
+          >
+            Retry now
+          </button>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-2">

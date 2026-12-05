@@ -75,6 +75,10 @@ export async function getPublicBookingInfo(
       openingTime: true,
       closingTime: true,
       openingDays: true,
+      reservationSlotMinutes: true,
+      onlineBookingEnabled: true,
+      waitlistEnabled: true,
+      maxBookingPartySize: true,
     },
   });
 
@@ -94,7 +98,7 @@ export async function getPublicBookingInfo(
   const hasValidDate =
     requestedDate !== null && !Number.isNaN(requestedDate.getTime());
 
-  const slotMs = RESERVATION_SLOT_MINUTES * 60 * 1000;
+  const slotMs = (restaurant.reservationSlotMinutes || RESERVATION_SLOT_MINUTES) * 60 * 1000;
 
   const [activeWaitlist, allActiveTables, overlappingBookings] = await Promise.all([
     prisma.tableBooking.findMany({
@@ -204,6 +208,12 @@ export async function getPublicBookingInfo(
   return {
     restaurant,
     tables,
+    rules: {
+      reservationSlotMinutes: restaurant.reservationSlotMinutes,
+      onlineBookingEnabled: restaurant.onlineBookingEnabled,
+      waitlistEnabled: restaurant.waitlistEnabled,
+      maxBookingPartySize: restaurant.maxBookingPartySize,
+    },
     waitlistCount: activeWaitlist.length,
     estimatedWaitMinutes: activeWaitlist.length * 10,
     myBooking,
@@ -216,10 +226,41 @@ export async function createPublicBooking(
 ) {
   const restaurant = await prisma.restaurant.findUnique({
     where: { slug, isActive: true },
-    select: { id: true, name: true },
+    select: {
+      id: true,
+      name: true,
+      reservationSlotMinutes: true,
+      onlineBookingEnabled: true,
+      waitlistEnabled: true,
+      maxBookingPartySize: true,
+      whatsappAlertPhone: true,
+      alertNewBooking: true,
+    },
   });
   if (!restaurant) {
     throw new NotFoundError("Restaurant not found.");
+  }
+
+  if (input.type === "RESERVATION" && !restaurant.onlineBookingEnabled) {
+    throw new AppError(
+      "Online table reservations are currently paused by the restaurant.",
+      400,
+      "BOOKING_DISABLED"
+    );
+  }
+  if (input.type === "WAITLIST" && !restaurant.waitlistEnabled) {
+    throw new AppError(
+      "The live waitlist is currently paused by the restaurant.",
+      400,
+      "WAITLIST_DISABLED"
+    );
+  }
+  if (input.partySize > (restaurant.maxBookingPartySize || 12)) {
+    throw new AppError(
+      `Maximum ${restaurant.maxBookingPartySize || 12} guests allowed per online booking.`,
+      400,
+      "MAX_PARTY_SIZE_EXCEEDED"
+    );
   }
 
   const reservedForDate =
@@ -238,7 +279,7 @@ export async function createPublicBooking(
   }
 
   const requestedTable = input.tableNumber?.trim() || null;
-  const slotMs = RESERVATION_SLOT_MINUTES * 60 * 1000;
+  const slotMs = (restaurant.reservationSlotMinutes || RESERVATION_SLOT_MINUTES) * 60 * 1000;
 
   const booking = await prisma.$transaction(async (tx) => {
     if (requestedTable) {
@@ -376,13 +417,16 @@ export async function createPublicBooking(
     });
   }
 
-  void sendWhatsAppAlert(
-    `📅 New ${input.type} at ${restaurant.name}\nGuest: ${input.guestName} (${input.partySize} ppl)${
-      booking.tableNumber ? `\nPreferred Table: ${booking.tableNumber}` : ""
-    }\nPhone: ${input.guestPhone}${
-      queuePosition ? `\nQueue #${queuePosition}` : ""
-    }`
-  );
+  if (restaurant.alertNewBooking) {
+    void sendWhatsAppAlert(
+      `📅 New ${input.type} at ${restaurant.name}\nGuest: ${input.guestName} (${input.partySize} ppl)${
+        booking.tableNumber ? `\nPreferred Table: ${booking.tableNumber}` : ""
+      }\nPhone: ${input.guestPhone}${
+        queuePosition ? `\nQueue #${queuePosition}` : ""
+      }`,
+      restaurant.whatsappAlertPhone || undefined
+    );
+  }
 
   return {
     booking: {

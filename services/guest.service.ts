@@ -34,6 +34,14 @@ async function resolveActiveTableByToken(slug: string, qrToken: string) {
       taxRate: true,
       serviceChargeRate: true,
       aiMenuEnabled: true,
+      whatsappAlertPhone: true,
+      alertNewOrder: true,
+      alertWaiterCall: true,
+      acceptedPaymentMethods: true,
+      bankAccountTitle: true,
+      bankIban: true,
+      easypaisaNumber: true,
+      jazzcashNumber: true,
     },
   });
 
@@ -673,9 +681,12 @@ export async function placeGuestOrder(
     { timeout: 15000, maxWait: 10000 }
   );
 
-  void sendWhatsAppAlert(
-    `🔔 New Order at ${restaurant.name}\nTable: ${table.tableNumber}\nOrder: ${result.order.orderNumber}\nTotal: ${restaurant.currency} ${result.order.totalAmount.toFixed(2)}\nStatus: Waiting Staff Approval`
-  );
+  if (restaurant.alertNewOrder) {
+    void sendWhatsAppAlert(
+      `🔔 New Order at ${restaurant.name}\nTable: ${table.tableNumber}\nOrder: ${result.order.orderNumber}\nTotal: ${restaurant.currency} ${result.order.totalAmount.toFixed(2)}\nStatus: Waiting Staff Approval`,
+      restaurant.whatsappAlertPhone || undefined
+    );
+  }
 
   return result;
 }
@@ -701,11 +712,14 @@ export async function createGuestServiceRequest(
     },
   });
 
-  void sendWhatsAppAlert(
-    `🚨 ${input.type.replaceAll("_", " ")} at ${restaurant.name}\nTable: ${table.tableNumber}${
-      input.message ? `\nNote: ${input.message}` : ""
-    }`
-  );
+  if (restaurant.alertWaiterCall) {
+    void sendWhatsAppAlert(
+      `🚨 ${input.type.replaceAll("_", " ")} at ${restaurant.name}\nTable: ${table.tableNumber}${
+        input.message ? `\nNote: ${input.message}` : ""
+      }`,
+      restaurant.whatsappAlertPhone || undefined
+    );
+  }
 
   return {
     id: request.id,

@@ -143,6 +143,24 @@ model Restaurant {
   wifiPassword       String?
   taxRate            Decimal            @default(0) @db.Decimal(5, 2)
   serviceChargeRate  Decimal            @default(0) @db.Decimal(5, 2)
+  taxLabel           String?            @default("Tax")
+  taxRegistrationNumber String?
+  receiptFooterNote  String?            @default("Thank you for dining with us!")
+  showWifiOnBill     Boolean            @default(true)
+  reservationSlotMinutes Int            @default(90)
+  onlineBookingEnabled Boolean          @default(true)
+  waitlistEnabled    Boolean            @default(true)
+  maxBookingPartySize Int               @default(12)
+  whatsappAlertPhone String?
+  alertNewOrder      Boolean            @default(true)
+  alertWaiterCall    Boolean            @default(true)
+  alertNewBooking    Boolean            @default(true)
+  soundAlertsEnabled Boolean            @default(true)
+  acceptedPaymentMethods String[]       @default(["CARD", "APPLE_PAY", "GOOGLE_PAY", "EASYPAISA", "JAZZCASH", "BANK_TRANSFER", "CASH"])
+  bankAccountTitle   String?
+  bankIban           String?
+  easypaisaNumber    String?
+  jazzcashNumber     String?
   aiAssistantEnabled Boolean            @default(true)
   aiMenuEnabled      Boolean            @default(true)
   subscriptionTier   SubscriptionTier   @default(STARTER)

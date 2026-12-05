@@ -128,6 +128,16 @@ export async function isRestaurantSlugAvailable(rawSlug: string) {
 export async function getRestaurantSettings(restaurantId: string) {
   const restaurant = await prisma.restaurant.findUnique({
     where: { id: restaurantId },
+    include: {
+      _count: {
+        select: {
+          tables: true,
+          users: true,
+          menuItems: true,
+          orders: true,
+        },
+      },
+    },
   });
   if (!restaurant) {
     throw new NotFoundError("Restaurant workspace not found.");

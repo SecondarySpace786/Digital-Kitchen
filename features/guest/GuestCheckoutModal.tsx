@@ -61,6 +61,8 @@ export function GuestCheckoutModal({
   token,
   currency,
   defaultEmail,
+  acceptedPaymentMethods,
+  walletDetails,
   order,
   onClose,
   onSuccess,
@@ -70,6 +72,13 @@ export function GuestCheckoutModal({
   token: string;
   currency: string;
   defaultEmail: string;
+  acceptedPaymentMethods?: string[];
+  walletDetails?: {
+    bankAccountTitle?: string | null;
+    bankIban?: string | null;
+    easypaisaNumber?: string | null;
+    jazzcashNumber?: string | null;
+  };
   order: {
     id: string;
     orderNumber: string;
@@ -88,7 +97,18 @@ export function GuestCheckoutModal({
   );
   const [tipPct, setTipPct] = useState<number | "CUSTOM">(10);
   const [customTip, setCustomTip] = useState("0");
-  const [method, setMethod] = useState<PaymentMethodType>("CARD");
+  const availableMethods = useMemo(() => {
+    if (!acceptedPaymentMethods || acceptedPaymentMethods.length === 0) {
+      return PAYMENT_METHODS;
+    }
+    const allowed = new Set(acceptedPaymentMethods);
+    const filtered = PAYMENT_METHODS.filter((m) => allowed.has(m.id));
+    return filtered.length > 0 ? filtered : PAYMENT_METHODS;
+  }, [acceptedPaymentMethods]);
+
+  const [method, setMethod] = useState<PaymentMethodType>(
+    () => availableMethods[0]?.id ?? "CARD"
+  );
   const [payerEmail, setPayerEmail] = useState(defaultEmail);
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState<GuestReceiptResult | null>(null);
@@ -380,7 +400,7 @@ export function GuestCheckoutModal({
                 Payment Method
               </p>
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                {PAYMENT_METHODS.map((m) => (
+                {availableMethods.map((m) => (
                   <button
                     key={m.id}
                     type="button"
@@ -400,6 +420,41 @@ export function GuestCheckoutModal({
                   </button>
                 ))}
               </div>
+              {method === "BANK_TRANSFER" &&
+                (walletDetails?.bankIban || walletDetails?.bankAccountTitle) && (
+                  <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-950">
+                    {walletDetails.bankAccountTitle && (
+                      <p className="font-semibold">
+                        Account Title: {walletDetails.bankAccountTitle}
+                      </p>
+                    )}
+                    {walletDetails.bankIban && (
+                      <p className="font-mono">IBAN / Acc #: {walletDetails.bankIban}</p>
+                    )}
+                  </div>
+                )}
+              {method === "EASYPAISA" && walletDetails?.easypaisaNumber && (
+                <div className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-[11px] text-emerald-950">
+                  <p className="font-semibold">
+                    EasyPaisa Number:{" "}
+                    <span className="font-mono">{walletDetails.easypaisaNumber}</span>
+                  </p>
+                  {walletDetails.bankAccountTitle && (
+                    <p>Title: {walletDetails.bankAccountTitle}</p>
+                  )}
+                </div>
+              )}
+              {method === "JAZZCASH" && walletDetails?.jazzcashNumber && (
+                <div className="mt-2 rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-2 text-[11px] text-rose-950">
+                  <p className="font-semibold">
+                    JazzCash Number:{" "}
+                    <span className="font-mono">{walletDetails.jazzcashNumber}</span>
+                  </p>
+                  {walletDetails.bankAccountTitle && (
+                    <p>Title: {walletDetails.bankAccountTitle}</p>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Email for Receipt */}

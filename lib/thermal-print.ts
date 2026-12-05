@@ -7,6 +7,12 @@ export interface ThermalRestaurantMeta extends RestaurantHoursInfo {
   address?: string | null;
   phone?: string | null;
   currency?: string;
+  taxLabel?: string | null;
+  taxRegistrationNumber?: string | null;
+  receiptFooterNote?: string | null;
+  showWifiOnBill?: boolean;
+  wifiSsid?: string | null;
+  wifiPassword?: string | null;
 }
 
 function escapeHtml(text: string): string {
@@ -210,6 +216,7 @@ export function printThermalCustomerBill(
     <div class="center title">${escapeHtml(restaurant.name)}</div>
     ${restaurant.address ? `<div class="center subtitle">${escapeHtml(restaurant.address)}</div>` : ""}
     ${restaurant.phone ? `<div class="center subtitle">Tel: ${escapeHtml(restaurant.phone)}</div>` : ""}
+    ${restaurant.taxRegistrationNumber ? `<div class="center subtitle">${escapeHtml(restaurant.taxRegistrationNumber)}</div>` : ""}
     ${timings ? `<div class="center subtitle">${escapeHtml(timings)}</div>` : ""}
     <div class="center"><span class="badge">CUSTOMER BILL</span></div>
     <div class="divider"></div>
@@ -233,7 +240,9 @@ export function printThermalCustomerBill(
     <div class="row"><span>Subtotal</span><span>${escapeHtml(formatCurrency(order.subtotal, currency))}</span></div>
     ${
       order.taxAmount > 0
-        ? `<div class="row"><span>Tax</span><span>${escapeHtml(formatCurrency(order.taxAmount, currency))}</span></div>`
+        ? `<div class="row"><span>${escapeHtml(
+            restaurant.taxLabel?.trim() || "Tax"
+          )}</span><span>${escapeHtml(formatCurrency(order.taxAmount, currency))}</span></div>`
         : ""
     }
     ${
@@ -261,9 +270,22 @@ export function printThermalCustomerBill(
       <span>${dueAmount > 0 ? "Balance Due" : "Payment Status"}</span>
       <span>${dueAmount > 0 ? escapeHtml(formatCurrency(dueAmount, currency)) : "PAID IN FULL"}</span>
     </div>
+    ${
+      restaurant.showWifiOnBill !== false && restaurant.wifiSsid
+        ? `<div class="divider"></div><div class="center subtitle">Wi-Fi: ${escapeHtml(
+            restaurant.wifiSsid
+          )}${
+            restaurant.wifiPassword
+              ? ` · Pass: ${escapeHtml(restaurant.wifiPassword)}`
+              : ""
+          }</div>`
+        : ""
+    }
     <div class="divider"></div>
     <div class="footer">
-      <div>Thank you for dining with us!</div>
+      <div>${escapeHtml(
+        restaurant.receiptFooterNote?.trim() || "Thank you for dining with us!"
+      )}</div>
       <div>Powered by TableOS</div>
     </div>
   `;

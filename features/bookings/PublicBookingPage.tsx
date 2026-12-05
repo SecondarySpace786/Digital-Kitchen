@@ -42,6 +42,12 @@ interface PublicBookingData {
     capacity: number;
     status: string;
   }>;
+  rules?: {
+    reservationSlotMinutes: number;
+    onlineBookingEnabled: boolean;
+    waitlistEnabled: boolean;
+    maxBookingPartySize: number;
+  };
   waitlistCount: number;
   estimatedWaitMinutes: number;
   myBooking: {
@@ -92,6 +98,16 @@ export function PublicBookingPage({
   const [lookupPhone, setLookupPhone] = useState("");
   const [lookupCountry, setLookupCountry] = useState<CountryCode>("PK");
   const [checking, setChecking] = useState(false);
+
+  const maxPartySize = data.rules?.maxBookingPartySize ?? 12;
+  const onlineBookingEnabled = data.rules?.onlineBookingEnabled ?? true;
+  const waitlistEnabled = data.rules?.waitlistEnabled ?? true;
+  const guestSizeOptions = useMemo(() => {
+    const base = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 16, 20, 25, 30].filter(
+      (n) => n <= maxPartySize
+    );
+    return base.length > 0 ? base : [1, 2];
+  }, [maxPartySize]);
 
   const requestedGuests = Number(partySize) || 2;
 
@@ -453,27 +469,29 @@ export function PublicBookingPage({
           <div className="grid grid-cols-2 gap-2 rounded-2xl bg-zinc-100 p-1">
             <button
               type="button"
+              disabled={!onlineBookingEnabled}
               onClick={() => setMode("RESERVATION")}
               className={cn(
-                "rounded-xl py-2 text-xs font-bold transition-colors cursor-pointer",
+                "rounded-xl py-2 text-xs font-bold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed",
                 mode === "RESERVATION"
                   ? "bg-white text-zinc-900 shadow-xs"
                   : "text-zinc-600"
               )}
             >
-              Reserve a Table
+              Reserve a Table{!onlineBookingEnabled ? " (Paused)" : ""}
             </button>
             <button
               type="button"
+              disabled={!waitlistEnabled}
               onClick={() => setMode("WAITLIST")}
               className={cn(
-                "rounded-xl py-2 text-xs font-bold transition-colors cursor-pointer",
+                "rounded-xl py-2 text-xs font-bold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed",
                 mode === "WAITLIST"
                   ? "bg-white text-zinc-900 shadow-xs"
                   : "text-zinc-600"
               )}
             >
-              Join Live Waitlist
+              Join Live Waitlist{!waitlistEnabled ? " (Paused)" : ""}
             </button>
           </div>
 
@@ -543,7 +561,7 @@ export function PublicBookingPage({
               }}
               className="h-10 rounded-xl border border-zinc-200 bg-white px-3 text-xs outline-none focus:border-amber-500"
             >
-              {[1, 2, 3, 4, 5, 6, 7, 8, 10, 12].map((n) => (
+              {[...guestSizeOptions].map((n) => (
                 <option key={n} value={String(n)}>
                   {n} {n === 1 ? "Guest" : "Guests"}
                 </option>
