@@ -4,9 +4,9 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import QRCode from "qrcode";
 import {
-  Copy,
   Download,
   Edit3,
+  ExternalLink,
   Plus,
   Printer,
   QrCode,
@@ -670,23 +670,18 @@ export function TablesManager({
               ) : (
                 <div className="h-52 w-52 animate-pulse rounded-xl bg-zinc-200" />
               )}
-              <p className="mt-3 break-all text-center font-mono text-[11px] text-zinc-600">
-                {qrUrl}
-              </p>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              <Button
-                size="sm"
-                variant="outline"
-                leftIcon={<Copy className="h-3.5 w-3.5" />}
-                onClick={async () => {
-                  await navigator.clipboard.writeText(qrUrl);
-                  toast({ variant: "success", title: "QR link copied" });
-                }}
+              <a
+                href={qrUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 transition-colors"
               >
-                Copy Link
-              </Button>
+                <ExternalLink className="h-3.5 w-3.5" />
+                Open Link
+              </a>
               <Button
                 size="sm"
                 variant="outline"

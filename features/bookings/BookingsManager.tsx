@@ -5,8 +5,8 @@ import QRCode from "qrcode";
 import {
   CalendarCheck,
   Check,
-  Copy,
   Download,
+  ExternalLink,
   MessageCircle,
   Printer,
   QrCode,
@@ -124,16 +124,6 @@ export function BookingsManager({
     }
   };
 
-  const copyBookingLink = async () => {
-    const url = `${window.location.origin}/book/${restaurantSlug}`;
-    await navigator.clipboard.writeText(url);
-    toast({
-      variant: "success",
-      title: "Public booking link copied!",
-      description: url,
-    });
-  };
-
   const visible = bookings.filter((b) =>
     filter === "ACTIVE"
       ? b.status !== "SEATED" && b.status !== "CANCELLED"
@@ -157,14 +147,15 @@ export function BookingsManager({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => void copyBookingLink()}
-            leftIcon={<Copy className="h-3.5 w-3.5" />}
+          <a
+            href={bookingUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-zinc-900 px-3 text-xs font-semibold text-white hover:bg-zinc-800 transition-colors"
           >
-            Copy Booking Link
-          </Button>
+            <ExternalLink className="h-3.5 w-3.5" />
+            Open Link
+          </a>
           <Button
             size="sm"
             variant="outline"
@@ -203,9 +194,9 @@ export function BookingsManager({
             </button>
           ))}
         </div>
-        <span className="text-[11px] font-medium text-zinc-500">
+        {/* <span className="text-[11px] font-medium text-zinc-500">
           Auto-refreshes every 5s
-        </span>
+        </span> */}
       </div>
 
       {visible.length === 0 ? (
@@ -248,13 +239,21 @@ export function BookingsManager({
                       {b.status}
                     </Badge>
                   </div>
-                  <p className="flex items-center gap-2 text-zinc-600">
+                  <p className="flex flex-wrap items-center gap-2 text-zinc-600">
                     <span className="inline-flex items-center gap-1">
                       <Users className="h-3.5 w-3.5" />
                       {b.partySize} guests
                     </span>
                     <span>·</span>
                     <span>{b.guestPhone}</span>
+                    {b.tableNumber && (
+                      <>
+                        <span>·</span>
+                        <span className="font-semibold text-amber-700">
+                          Table {b.tableNumber}
+                        </span>
+                      </>
+                    )}
                   </p>
                   {b.reservedFor && (
                     <p className="font-semibold text-amber-800">
@@ -347,19 +346,17 @@ export function BookingsManager({
             ) : (
               <div className="h-52 w-52 animate-pulse rounded-xl bg-zinc-200" />
             )}
-            <p className="mt-3 break-all text-center font-mono text-[11px] text-zinc-600">
-              {bookingUrl}
-            </p>
           </div>
           <div className="grid grid-cols-3 gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => void copyBookingLink()}
-              leftIcon={<Copy className="h-3.5 w-3.5" />}
+            <a
+              href={bookingUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 transition-colors"
             >
-              Copy Link
-            </Button>
+              <ExternalLink className="h-3.5 w-3.5" />
+              Open Link
+            </a>
             <Button
               size="sm"
               variant="outline"

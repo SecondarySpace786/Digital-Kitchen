@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import type { CountryCode } from "libphonenumber-js";
 import {
   CalendarCheck,
   CheckCircle2,
@@ -12,6 +13,10 @@ import {
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import {
+  InternationalPhoneInput,
+  normalizePhoneToE164,
+} from "@/components/ui/InternationalPhoneInput";
 import { useToast } from "@/components/ui/ToastProvider";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +29,12 @@ interface PublicBookingData {
     address: string | null;
     phone: string | null;
   };
+  tables?: Array<{
+    number: string;
+    zone: string;
+    capacity: number;
+    status: string;
+  }>;
   waitlistCount: number;
   estimatedWaitMinutes: number;
   myBooking: {
@@ -59,8 +70,10 @@ export function PublicBookingPage({
   const [mode, setMode] = useState<"RESERVATION" | "WAITLIST">("RESERVATION");
   const [guestName, setGuestName] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
+  const [phoneCountry, setPhoneCountry] = useState<CountryCode>("PK");
   const [guestEmail, setGuestEmail] = useState("");
   const [partySize, setPartySize] = useState("2");
+  const [tableNumber, setTableNumber] = useState("");
   const [reservedFor, setReservedFor] = useState("");
   const [notes, setNotes] = useState("");
   const [isCustomNote, setIsCustomNote] = useState(false);
@@ -69,6 +82,7 @@ export function PublicBookingPage({
   const [submitting, setSubmitting] = useState(false);
 
   const [lookupPhone, setLookupPhone] = useState("");
+  const [lookupCountry, setLookupCountry] = useState<CountryCode>("PK");
   const [checking, setChecking] = useState(false);
 
   const refreshStatus = useCallback(
@@ -108,14 +122,14 @@ export function PublicBookingPage({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanPhone = guestPhone.trim().replace(/[\s()-]/g, "");
-    if (!/^\+[1-9]\d{7,14}$/.test(cleanPhone)) {
+    const normalizedPhone = normalizePhoneToE164(guestPhone, phoneCountry);
+    if (!normalizedPhone) {
       const msg =
-        "Include country code starting with + (e.g. +923001234567).";
+        "Please enter a valid WhatsApp number for the selected country (e.g. 0340 1234567).";
       setPhoneError(msg);
       toast({
         variant: "error",
-        title: "Country code required",
+        title: "Invalid phone number",
         description: msg,
       });
       return;
@@ -131,9 +145,10 @@ export function PublicBookingPage({
           body: JSON.stringify({
             type: mode,
             guestName: guestName.trim(),
-            guestPhone: cleanPhone,
+            guestPhone: normalizedPhone,
             guestEmail: guestEmail.trim(),
             partySize: Number(partySize) || 2,
+            tableNumber: tableNumber || "",
             reservedFor: mode === "RESERVATION" ? reservedFor : "",
             notes: notes.trim(),
           }),
@@ -149,8 +164,9 @@ export function PublicBookingPage({
         return;
       }
 
-      setLookupPhone(guestPhone.trim());
-      await refreshStatus(guestPhone.trim());
+      setLookupPhone(normalizedPhone);
+      setLookupCountry(phoneCountry);
+      await refreshStatus(normalizedPhone);
       toast({
         variant: "success",
         title:
@@ -201,16 +217,28 @@ export function PublicBookingPage({
           )}
           <div className="mt-3 flex flex-wrap gap-3 text-xs text-zinc-500">
             {data.restaurant.address && (
-              <span className="inline-flex items-center gap-1">
-                <MapPin className="h-3.5 w-3.5 text-amber-600" />
-                {data.restaurant.address}
-              </span>
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                  data.restaurant.address
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 -mx-1.5 hover:bg-amber-50 hover:text-amber-700 hover:underline transition-colors"
+                title="Open address in Google Maps"
+              >
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                <span>{data.restaurant.address}</span>
+              </a>
             )}
             {data.restaurant.phone && (
-              <span className="inline-flex items-center gap-1">
-                <Phone className="h-3.5 w-3.5 text-amber-600" />
-                {data.restaurant.phone}
-              </span>
+              <a
+                href={`tel:${data.restaurant.phone.replace(/[^\d+]/g, "")}`}
+                className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 -mx-1.5 hover:bg-amber-50 hover:text-amber-700 hover:underline transition-colors"
+                title="Call restaurant"
+              >
+                <Phone className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                <span>{data.restaurant.phone}</span>
+              </a>
             )}
           </div>
 
@@ -303,32 +331,31 @@ export function PublicBookingPage({
               className="h-10 rounded-xl border border-zinc-200 px-3 text-xs outline-none focus:border-amber-500"
             />
             <div className="space-y-1.5">
-              <div className="relative flex items-center">
-                <input
-                  type="tel"
-                  required
-                  value={guestPhone}
-                  onChange={(e) => {
-                    setGuestPhone(e.target.value);
-                    if (phoneError) setPhoneError(null);
-                  }}
-                  placeholder="WhatsApp (+923001234567)"
-                  className={cn(
-                    "h-10 w-full rounded-xl border pl-3 pr-9 text-xs outline-none focus:border-amber-500",
-                    phoneError ? "border-rose-400 bg-rose-50/40" : "border-zinc-200"
-                  )}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPhoneInfo((prev) => !prev)}
-                  title="WhatsApp format guide"
-                  aria-label="WhatsApp format guide"
-                  aria-expanded={showPhoneInfo}
-                  className="absolute right-2 inline-flex h-5 w-5 items-center justify-center rounded-full text-zinc-400 hover:bg-amber-50 hover:text-amber-600 transition-colors cursor-pointer"
-                >
-                  <Info className="h-3.5 w-3.5" />
-                </button>
-              </div>
+              <InternationalPhoneInput
+                value={guestPhone}
+                onChange={(nextVal) => {
+                  setGuestPhone(nextVal);
+                  if (phoneError) setPhoneError(null);
+                }}
+                country={phoneCountry}
+                onCountryChange={setPhoneCountry}
+                defaultCountry="PK"
+                placeholder="0340 1234567"
+                required
+                hasError={Boolean(phoneError)}
+                rightSlot={
+                  <button
+                    type="button"
+                    onClick={() => setShowPhoneInfo((prev) => !prev)}
+                    title="WhatsApp number guide"
+                    aria-label="WhatsApp number guide"
+                    aria-expanded={showPhoneInfo}
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-full text-zinc-400 hover:bg-amber-50 hover:text-amber-600 transition-colors cursor-pointer"
+                  >
+                    <Info className="h-3.5 w-3.5" />
+                  </button>
+                }
+              />
               {phoneError && (
                 <p className="text-[11px] font-medium text-rose-600">
                   {phoneError}
@@ -336,9 +363,9 @@ export function PublicBookingPage({
               )}
               {showPhoneInfo && (
                 <p className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-1.5 text-[11px] leading-relaxed text-amber-900">
-                  Add your country code starting with <strong>+</strong> (e.g.{" "}
-                  <span className="font-mono">+923001234567</span>) so we can
-                  notify you on WhatsApp when your table is ready.
+                  Select your country flag and enter your local number (e.g.{" "}
+                  <span className="font-mono">0340 1234567</span> for Pakistan)
+                  so we can notify you on WhatsApp when your table is ready.
                 </p>
               )}
             </div>
@@ -364,6 +391,27 @@ export function PublicBookingPage({
               ))}
             </select>
           </div>
+
+          {data.tables && data.tables.length > 0 && (
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-zinc-600">
+                Preferred Table Number (Optional)
+              </label>
+              <select
+                value={tableNumber}
+                onChange={(e) => setTableNumber(e.target.value)}
+                className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-xs text-zinc-900 outline-none focus:border-amber-500"
+              >
+                <option value="">Any available table</option>
+                {data.tables.map((t) => (
+                  <option key={t.number} value={t.number}>
+                    Table {t.number} · {t.zone} ({t.capacity} seats)
+                    {t.status === "AVAILABLE" ? " — Available" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {mode === "RESERVATION" && (
             <div>
@@ -454,18 +502,27 @@ export function PublicBookingPage({
             Already booked or in waitlist? Check status
           </p>
           <div className="mt-2 flex gap-2">
-            <input
-              type="tel"
-              value={lookupPhone}
-              onChange={(e) => setLookupPhone(e.target.value)}
-              placeholder="Enter phone number..."
-              className="h-9 flex-1 rounded-xl border border-zinc-200 px-3 text-xs outline-none focus:border-amber-500"
-            />
+            <div className="flex-1 min-w-0">
+              <InternationalPhoneInput
+                value={lookupPhone}
+                onChange={setLookupPhone}
+                country={lookupCountry}
+                onCountryChange={setLookupCountry}
+                defaultCountry="PK"
+                placeholder="0340 1234567"
+                heightClass="h-9"
+              />
+            </div>
             <Button
               size="sm"
               variant="outline"
               isLoading={checking}
-              onClick={() => void refreshStatus(lookupPhone)}
+              onClick={() => {
+                const normalized =
+                  normalizePhoneToE164(lookupPhone, lookupCountry) ??
+                  lookupPhone;
+                void refreshStatus(normalized);
+              }}
               leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
             >
               Check

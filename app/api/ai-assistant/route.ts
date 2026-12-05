@@ -1,4 +1,5 @@
 import { connection, NextRequest, NextResponse } from "next/server";
+import { isValidPhoneNumber, parsePhoneNumber } from "libphonenumber-js";
 import { z } from "zod";
 import { handleApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
@@ -8,6 +9,29 @@ import { formatCurrency } from "@/lib/utils";
 const askSchema = z.object({
   question: z.string().trim().min(1).max(400),
 });
+
+function buildPhoneSearchVariants(raw: string): string[] {
+  const digits = raw.replace(/\D/g, "");
+  const variants = new Set<string>();
+  const trimmed = raw.trim();
+  if (trimmed) variants.add(trimmed);
+  if (digits.length >= 6) {
+    variants.add(digits);
+    variants.add(digits.slice(-9));
+  }
+  try {
+    if (trimmed.startsWith("+") && isValidPhoneNumber(trimmed)) {
+      const parsed = parsePhoneNumber(trimmed);
+      if (parsed?.number) variants.add(parsed.number);
+    } else if (digits.length >= 9 && isValidPhoneNumber(digits, "PK")) {
+      const parsed = parsePhoneNumber(digits, "PK");
+      if (parsed?.number) variants.add(parsed.number);
+    }
+  } catch {
+    // Ignore parse errors
+  }
+  return Array.from(variants).filter(Boolean);
+}
 
 export async function POST(request: NextRequest) {
   await connection();
@@ -169,6 +193,296 @@ export async function POST(request: NextRequest) {
     ).length;
     const q = question.toLowerCase();
 
+    // 0A. Direct Order Number Lookup (e.g., ORD-ACQ7WK, #ORD-ACQ7WK)
+    const orderNumMatch = question.match(/#?(ord-[a-z0-9-]+)/i);
+    if (orderNumMatch) {
+      const orderCode = orderNumMatch[1].toUpperCase();
+      let order = await prisma.order.findFirst({
+        where: {
+          restaurantId: session.restaurantId,
+          orderNumber: { equals: orderCode, mode: "insensitive" },
+        },
+        include: {
+          table: { select: { number: true, zone: true } },
+          customer: {
+            select: {
+              name: true,
+              phone: true,
+              email: true,
+              loyaltyPoints: true,
+              totalVisits: true,
+            },
+          },
+          items: {
+            select: {
+              nameSnapshot: true,
+              quantity: true,
+              unitPrice: true,
+              status: true,
+              notes: true,
+            },
+          },
+          payments: {
+            where: { status: "SUCCEEDED" },
+            select: { totalPaid: true, tipAmount: true, method: true },
+          },
+        },
+      });
+
+      if (!order) {
+        order = await prisma.order.findFirst({
+          where: {
+            restaurantId: session.restaurantId,
+            orderNumber: { contains: orderCode, mode: "insensitive" },
+          },
+          orderBy: { createdAt: "desc" },
+          include: {
+            table: { select: { number: true, zone: true } },
+            customer: {
+              select: {
+                name: true,
+                phone: true,
+                email: true,
+                loyaltyPoints: true,
+                totalVisits: true,
+              },
+            },
+            items: {
+              select: {
+                nameSnapshot: true,
+                quantity: true,
+                unitPrice: true,
+                status: true,
+                notes: true,
+              },
+            },
+            payments: {
+              where: { status: "SUCCEEDED" },
+              select: { totalPaid: true, tipAmount: true, method: true },
+            },
+          },
+        });
+      }
+
+      if (!order) {
+        return NextResponse.json({
+          reply: `No order found matching "${orderCode}" in ${restaurant?.name ?? "this restaurant"}.`,
+          metrics: [],
+          details: [],
+          action: { label: "Open Live Orders", href: "/dashboard/orders" },
+        });
+      }
+
+      const totalAmount = Number(order.totalAmount);
+      const paidAmount = order.payments.reduce(
+        (sum, p) => sum + Number(p.totalPaid),
+        0
+      );
+      const dueAmount = Math.max(0, totalAmount - paidAmount);
+      const guestDisplay =
+        order.guestName ?? order.customer?.name ?? "Walk-in Guest";
+      const contactParts = [
+        order.customer?.phone,
+        order.guestEmail ?? order.customer?.email,
+      ].filter(Boolean);
+      const paymentMethods = Array.from(
+        new Set(order.payments.map((p) => p.method))
+      ).join(", ");
+
+      return NextResponse.json({
+        reply: `Order ${order.orderNumber} (${order.status}) — Table ${order.table.number} (${order.table.zone}).\nGuest: ${guestDisplay}${
+          contactParts.length > 0 ? ` (${contactParts.join(" · ")})` : ""
+        }\nPlaced: ${order.createdAt.toLocaleString()}${
+          paymentMethods ? ` · Paid via ${paymentMethods}` : ""
+        }${order.notes ? `\nOrder Note: ${order.notes}` : ""}`,
+        metrics: [
+          { label: "Order Status", value: order.status },
+          { label: "Table", value: `${order.table.number} (${order.table.zone})` },
+          { label: "Total Bill", value: formatCurrency(totalAmount, currency) },
+          {
+            label: dueAmount > 0 ? "Balance Due" : "Paid Total",
+            value:
+              dueAmount > 0
+                ? formatCurrency(dueAmount, currency)
+                : formatCurrency(paidAmount, currency),
+          },
+        ],
+        details: order.items.map((item) => ({
+          title: `${item.quantity}x ${item.nameSnapshot}`,
+          badge: item.status,
+          subtitle: `${formatCurrency(
+            Number(item.unitPrice) * item.quantity,
+            currency
+          )}${item.notes ? ` · ${item.notes}` : ""}`,
+        })),
+        action: { label: "Open Live Orders", href: "/dashboard/orders" },
+      });
+    }
+
+    // Helper for Customer / Order / Booking lookup by Name, Phone, or Email
+    const runEntityLookup = async (rawSearch: string) => {
+      const emailMatch = rawSearch.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i);
+      const phoneMatch = rawSearch.match(/\+?\d[\d\s()-]{5,}/);
+      const cleanedTerm = rawSearch
+        .replace(
+          /\b(find|search|lookup|look up|details|detail|about|for|of|show|get|check|customer|guest|order|orders|booking|bookings|phone|number|no|num|email|mail|name|status|ki|ka|ke|sy|se|batao|dikhao|kon|hai)\b/gi,
+          " "
+        )
+        .replace(/\s+/g, " ")
+        .trim();
+
+      const searchTerm =
+        emailMatch?.[0] ?? phoneMatch?.[0]?.trim() ?? cleanedTerm;
+      if (!searchTerm || searchTerm.length < 2) {
+        return null;
+      }
+
+      const phoneVariants = phoneMatch
+        ? buildPhoneSearchVariants(phoneMatch[0])
+        : /\d{6,}/.test(searchTerm)
+        ? buildPhoneSearchVariants(searchTerm)
+        : [];
+
+      const [matchedCustomers, matchedOrders, matchedBookings] =
+        await Promise.all([
+          prisma.customer.findMany({
+            where: {
+              restaurantId: session.restaurantId!,
+              OR: [
+                { name: { contains: searchTerm, mode: "insensitive" } },
+                { email: { contains: searchTerm, mode: "insensitive" } },
+                ...phoneVariants.map((pv) => ({
+                  phone: { contains: pv, mode: "insensitive" as const },
+                })),
+              ],
+            },
+            orderBy: { updatedAt: "desc" },
+            take: 6,
+          }),
+          prisma.order.findMany({
+            where: {
+              restaurantId: session.restaurantId!,
+              OR: [
+                { orderNumber: { contains: searchTerm, mode: "insensitive" } },
+                { guestName: { contains: searchTerm, mode: "insensitive" } },
+                { guestEmail: { contains: searchTerm, mode: "insensitive" } },
+                {
+                  customer: {
+                    OR: [
+                      { name: { contains: searchTerm, mode: "insensitive" } },
+                      { email: { contains: searchTerm, mode: "insensitive" } },
+                      ...phoneVariants.map((pv) => ({
+                        phone: { contains: pv, mode: "insensitive" as const },
+                      })),
+                    ],
+                  },
+                },
+              ],
+            },
+            orderBy: { createdAt: "desc" },
+            take: 8,
+            include: {
+              table: { select: { number: true } },
+              items: { select: { quantity: true } },
+            },
+          }),
+          prisma.tableBooking.findMany({
+            where: {
+              restaurantId: session.restaurantId!,
+              OR: [
+                { guestName: { contains: searchTerm, mode: "insensitive" } },
+                { guestEmail: { contains: searchTerm, mode: "insensitive" } },
+                ...phoneVariants.map((pv) => ({
+                  guestPhone: { contains: pv, mode: "insensitive" as const },
+                })),
+              ],
+            },
+            orderBy: { createdAt: "desc" },
+            take: 6,
+          }),
+        ]);
+
+      if (
+        matchedCustomers.length === 0 &&
+        matchedOrders.length === 0 &&
+        matchedBookings.length === 0
+      ) {
+        return NextResponse.json({
+          reply: `No customer, order, or booking records found matching "${searchTerm}".`,
+          metrics: [],
+          details: [],
+          action: { label: "Open Customers", href: "/dashboard/customers" },
+        });
+      }
+
+      const details: Array<{ title: string; badge: string; subtitle: string }> =
+        [];
+
+      for (const c of matchedCustomers) {
+        details.push({
+          title: `Customer: ${c.name ?? "Unnamed Guest"}`,
+          badge: `${c.totalVisits} visits · ${c.loyaltyPoints} pts`,
+          subtitle: [c.phone, c.email].filter(Boolean).join(" · ") || "No contact info",
+        });
+      }
+
+      for (const o of matchedOrders) {
+        const itemQty = o.items.reduce((s, i) => s + i.quantity, 0);
+        details.push({
+          title: `${o.orderNumber} · Table ${o.table.number}`,
+          badge: o.status,
+          subtitle: `${o.guestName ?? "Guest"} · ${itemQty} item(s) · ${formatCurrency(
+            Number(o.totalAmount),
+            currency
+          )} · ${o.createdAt.toLocaleDateString()}`,
+        });
+      }
+
+      for (const b of matchedBookings) {
+        details.push({
+          title: `${b.type}: ${b.guestName} (${b.partySize} ppl)`,
+          badge: b.status,
+          subtitle: `${b.guestPhone}${
+            b.tableNumber ? ` · Table ${b.tableNumber}` : ""
+          }${b.guestEmail ? ` · ${b.guestEmail}` : ""}`,
+        });
+      }
+
+      const primaryCustomer = matchedCustomers[0];
+      return NextResponse.json({
+        reply: `Search results for "${searchTerm}": found ${matchedCustomers.length} customer(s), ${matchedOrders.length} order(s), and ${matchedBookings.length} booking(s).`,
+        metrics: [
+          { label: "Customers", value: String(matchedCustomers.length) },
+          { label: "Orders", value: String(matchedOrders.length) },
+          { label: "Bookings", value: String(matchedBookings.length) },
+          ...(primaryCustomer
+            ? [
+                {
+                  label: "Loyalty Points",
+                  value: `${primaryCustomer.loyaltyPoints} pts`,
+                },
+              ]
+            : []),
+        ],
+        details: details.slice(0, 12),
+        action:
+          matchedCustomers.length > 0
+            ? { label: "Open Customers", href: "/dashboard/customers" }
+            : matchedOrders.length > 0
+            ? { label: "Open Live Orders", href: "/dashboard/orders" }
+            : { label: "Open Bookings", href: "/dashboard/bookings" },
+      });
+    };
+
+    // 0B. Direct Email or Phone Lookup
+    if (
+      /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(question) ||
+      /\+?\d[\d\s()-]{6,}/.test(question)
+    ) {
+      const lookupRes = await runEntityLookup(question);
+      if (lookupRes) return lookupRes;
+    }
+
     // 1. Team & Staff Roles
     if (
       /\b(team|staff|member|members|role|roles|kaun|kon|employee|worker|waiter|chef|manager|cashier)\b/.test(
@@ -329,6 +643,10 @@ export async function POST(request: NextRequest) {
         action: { label: "Open Bookings", href: "/dashboard/bookings" },
       });
     }
+
+    // 10. Fallback Customer / Guest / Order Lookup by Name
+    const nameLookupRes = await runEntityLookup(question);
+    if (nameLookupRes) return nameLookupRes;
 
     // Default Overview
     return NextResponse.json({

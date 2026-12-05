@@ -36,7 +36,7 @@ const QUICK_QUESTIONS = [
 const WELCOME_MESSAGE: AssistantMessage = {
   id: "welcome",
   sender: "bot",
-  text: "Hello! I'm your TableOS AI Assistant.\nAsk me about today's sales, team roles, tables & QR codes, pending orders, or customers.",
+  text: "Hello! I'm your TableOS AI Assistant.\nAsk about today's sales, team roles, tables & QR codes, or search by Order # (e.g. ORD-ACQ7WK), customer name, phone, or email.",
 };
 
 export function DashboardAiAssistant({
@@ -323,7 +323,7 @@ export function DashboardAiAssistant({
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask about sales, team, tables, orders..."
+                placeholder="Ask or search: ORD-..., name, phone, email, sales..."
                 className="h-10 flex-1 rounded-xl border border-zinc-200 px-3 text-xs outline-none focus:border-amber-500"
               />
               <button

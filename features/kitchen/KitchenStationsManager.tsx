@@ -361,9 +361,9 @@ export function KitchenStationsManager({
                 );
               })}
             </div>
-            <div className="text-[11px] text-zinc-400">
+            {/* <div className="text-[11px] text-zinc-400">
               Auto-refreshes every 5s
-            </div>
+            </div> */}
           </div>
 
           {kitchenTickets.length === 0 ? (
