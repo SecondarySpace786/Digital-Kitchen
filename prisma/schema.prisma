@@ -786,6 +786,7 @@ model DeliverySettings {
   freeDeliveryThreshold Decimal? @db.Decimal(10, 2)
   estimatedMinutes      Int      @default(35)
   availableHours        String   @default("11:00 AM - 11:00 PM")
+  areaFees              Json?
   paymentOptions        String[] @default(["CASH", "CARD", "EASYPAISA", "JAZZCASH", "BANK_TRANSFER"])
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt

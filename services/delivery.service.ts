@@ -142,7 +142,7 @@ export async function getDeliveryWorkspaceData(
   const [restaurant, deliveries, riders, menuItems] = await Promise.all([
     prisma.restaurant.findUnique({
       where: { id: restaurantId },
-      select: { currency: true, name: true },
+      select: { currency: true, name: true, slug: true },
     }),
     prisma.delivery.findMany({
       where: { restaurantId },
@@ -308,9 +308,20 @@ export async function getDeliveryWorkspaceData(
     };
   });
 
+  const parsedAreaFees = Array.isArray(settings.areaFees)
+    ? (settings.areaFees as Array<{ area: string; fee: number }>).filter(
+        (x) =>
+          x &&
+          typeof x.area === "string" &&
+          x.area.trim().length > 0 &&
+          Number.isFinite(Number(x.fee))
+      )
+    : [];
+
   return {
     currency: restaurant?.currency ?? "USD",
     restaurantName: restaurant?.name ?? "TableOS",
+    restaurantSlug: restaurant?.slug ?? "workspace",
     overview,
     deliveries: deliveries.map((d) => ({
       id: d.id,
@@ -375,6 +386,7 @@ export async function getDeliveryWorkspaceData(
         : null,
       estimatedMinutes: settings.estimatedMinutes,
       availableHours: settings.availableHours,
+      areaFees: parsedAreaFees,
       paymentOptions: settings.paymentOptions,
     },
     menuItems: menuItems.map((m) => ({
@@ -911,6 +923,14 @@ export const deliverySettingsSchema = z.object({
     .optional(),
   estimatedMinutes: z.coerce.number().int().min(5).max(240),
   availableHours: z.string().trim().min(2).max(80),
+  areaFees: z
+    .array(
+      z.object({
+        area: z.string().trim().min(1).max(80),
+        fee: z.coerce.number().min(0).max(50000),
+      })
+    )
+    .optional(),
   paymentOptions: z
     .array(
       z.enum([
@@ -944,6 +964,7 @@ export async function updateDeliverySettings(
           : null,
       estimatedMinutes: input.estimatedMinutes,
       availableHours: input.availableHours,
+      ...(input.areaFees !== undefined ? { areaFees: input.areaFees } : {}),
       paymentOptions: input.paymentOptions,
     },
     update: {
@@ -956,6 +977,7 @@ export async function updateDeliverySettings(
           : null,
       estimatedMinutes: input.estimatedMinutes,
       availableHours: input.availableHours,
+      ...(input.areaFees !== undefined ? { areaFees: input.areaFees } : {}),
       paymentOptions: input.paymentOptions,
     },
   });

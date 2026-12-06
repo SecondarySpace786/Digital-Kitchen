@@ -5,6 +5,7 @@ import {
   BarChart3,
   Bike,
   Edit3,
+  ExternalLink,
   Eye,
   MapPin,
   PackageCheck,
@@ -156,6 +157,14 @@ export function DeliveryManager({
     String(initialData.settings.estimatedMinutes)
   );
   const [setHours, setSetHours] = useState(initialData.settings.availableHours);
+  const [setAreaFees, setSetAreaFees] = useState<
+    Array<{ area: string; fee: string }>
+  >(() =>
+    (initialData.settings.areaFees ?? []).map((af) => ({
+      area: af.area,
+      fee: String(af.fee),
+    }))
+  );
   const [setPayOpts, setSetPayOpts] = useState<string[]>(
     initialData.settings.paymentOptions
   );
@@ -383,6 +392,12 @@ export function DeliveryManager({
             : null,
           estimatedMinutes: Number(setEstMins) || 35,
           availableHours: setHours.trim() || "11:00 AM - 11:00 PM",
+          areaFees: setAreaFees
+            .filter((af) => af.area.trim().length > 0)
+            .map((af) => ({
+              area: af.area.trim(),
+              fee: Math.max(0, Number(af.fee) || 0),
+            })),
           paymentOptions: setPayOpts,
         }),
       });
@@ -423,6 +438,15 @@ export function DeliveryManager({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={`/delivery/${data.restaurantSlug}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 transition-colors"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            Open Delivery Link
+          </a>
           <Button
             size="sm"
             variant="outline"
@@ -1072,6 +1096,74 @@ export function DeliveryManager({
             onChange={(e) => setSetHours(e.target.value)}
             placeholder="11:00 AM - 11:00 PM"
           />
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wide text-zinc-600">
+                Area-Based Delivery Charges (Optional)
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  setSetAreaFees((prev) => [...prev, { area: "", fee: "100" }])
+                }
+                className="text-xs font-semibold text-amber-700 hover:underline cursor-pointer"
+              >
+                + Add Area
+              </button>
+            </div>
+            {setAreaFees.length === 0 ? (
+              <p className="text-[11px] text-zinc-500">
+                No area overrides set — Default Delivery Fee applies to all areas.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {setAreaFees.map((row, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={row.area}
+                      onChange={(e) =>
+                        setSetAreaFees((prev) =>
+                          prev.map((r, i) =>
+                            i === idx ? { ...r, area: e.target.value } : r
+                          )
+                        )
+                      }
+                      placeholder="Area name (e.g. Model Town)"
+                      className="h-9 flex-1 rounded-xl border border-zinc-200 px-3 text-xs outline-none focus:border-amber-500"
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={row.fee}
+                      onChange={(e) =>
+                        setSetAreaFees((prev) =>
+                          prev.map((r, i) =>
+                            i === idx ? { ...r, fee: e.target.value } : r
+                          )
+                        )
+                      }
+                      placeholder="Fee"
+                      className="h-9 w-28 rounded-xl border border-zinc-200 px-3 text-xs outline-none focus:border-amber-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSetAreaFees((prev) =>
+                          prev.filter((_, i) => i !== idx)
+                        )
+                      }
+                      className="h-9 rounded-xl border border-zinc-200 px-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-600">

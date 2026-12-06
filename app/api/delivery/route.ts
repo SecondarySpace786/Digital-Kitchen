@@ -29,6 +29,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({
         currency: "USD",
         restaurantName: "TableOS",
+        restaurantSlug: "workspace",
         overview: {
           totalDeliveries: 0,
           activeDeliveries: 0,
@@ -50,6 +51,7 @@ export async function GET(request: NextRequest) {
           freeDeliveryThreshold: null,
           estimatedMinutes: 35,
           availableHours: "11:00 AM - 11:00 PM",
+          areaFees: [],
           paymentOptions: ["CASH", "CARD"],
         },
         menuItems: [],

@@ -41,6 +41,7 @@ async function DeliveryContent() {
           initialData={{
             currency: "USD",
             restaurantName: session.restaurantName ?? "TableOS",
+            restaurantSlug: session.restaurantSlug ?? "workspace",
             overview: {
               totalDeliveries: 0,
               activeDeliveries: 0,
@@ -62,6 +63,7 @@ async function DeliveryContent() {
               freeDeliveryThreshold: null,
               estimatedMinutes: 35,
               availableHours: "11:00 AM - 11:00 PM",
+              areaFees: [],
               paymentOptions: ["CASH", "CARD"],
             },
             menuItems: [],
