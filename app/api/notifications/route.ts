@@ -72,8 +72,8 @@ export async function GET() {
           id: `order:${order.id}:${order.status}`,
           kind: isPending ? ("NEW_ORDER" as const) : ("ORDER_READY" as const),
           title: isPending
-            ? `New Order · Table ${order.table.number}`
-            : `Order Ready · Table ${order.table.number}`,
+            ? `New Order · ${order.table ? `Table ${order.table.number}` : "Delivery"}`
+            : `Order Ready · ${order.table ? `Table ${order.table.number}` : "Delivery"}`,
           message: isPending
             ? `${order.orderNumber} needs staff approval`
             : `${order.orderNumber} is ready to serve`,
@@ -94,7 +94,9 @@ export async function GET() {
       ...payments.map((pay) => ({
         id: `pay:${pay.id}`,
         kind: "PAYMENT" as const,
-        title: `Payment Received · Table ${pay.order.table.number}`,
+        title: `Payment Received · ${
+          pay.order.table ? `Table ${pay.order.table.number}` : "Delivery"
+        }`,
         message: `${pay.order.orderNumber} paid via ${pay.method.replaceAll("_", " ")}`,
         href: "/dashboard/payments",
         severity: "success" as const,

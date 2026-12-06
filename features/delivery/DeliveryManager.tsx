@@ -1,0 +1,1589 @@
+"use client";
+
+import React, { useCallback, useMemo, useState } from "react";
+import {
+  BarChart3,
+  Bike,
+  Edit3,
+  Eye,
+  MapPin,
+  PackageCheck,
+  Phone,
+  Plus,
+  RefreshCw,
+  Save,
+  Search,
+  Settings2,
+  Timer,
+  Truck,
+  UserCheck,
+} from "lucide-react";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Modal } from "@/components/ui/Modal";
+import { useToast } from "@/components/ui/ToastProvider";
+import { cn, formatCurrency } from "@/lib/utils";
+import type { getDeliveryWorkspaceData } from "@/services/delivery.service";
+
+export type DeliveryWorkspaceData = Awaited<
+  ReturnType<typeof getDeliveryWorkspaceData>
+>;
+type DeliveryRow = DeliveryWorkspaceData["deliveries"][number];
+type RiderRow = DeliveryWorkspaceData["riders"][number];
+
+const DELIVERY_STATUS_FILTERS = [
+  "ALL",
+  "PENDING",
+  "PREPARING",
+  "READY_FOR_PICKUP",
+  "ASSIGNED",
+  "PICKED_UP",
+  "ON_THE_WAY",
+  "DELIVERED",
+  "CANCELLED",
+  "FAILED",
+] as const;
+
+const STATUS_BADGE_VARIANT: Record<
+  string,
+  "warning" | "info" | "success" | "neutral" | "danger"
+> = {
+  PENDING: "warning",
+  PREPARING: "info",
+  READY_FOR_PICKUP: "info",
+  ASSIGNED: "info",
+  PICKED_UP: "warning",
+  ON_THE_WAY: "warning",
+  DELIVERED: "success",
+  CANCELLED: "danger",
+  FAILED: "danger",
+};
+
+const RIDER_AVAILABILITY_VARIANT: Record<
+  string,
+  "success" | "warning" | "neutral"
+> = {
+  AVAILABLE: "success",
+  BUSY: "warning",
+  OFFLINE: "neutral",
+};
+
+const ALL_PAYMENT_OPTIONS = [
+  "CASH",
+  "CARD",
+  "EASYPAISA",
+  "JAZZCASH",
+  "BANK_TRANSFER",
+  "APPLE_PAY",
+  "GOOGLE_PAY",
+] as const;
+
+function formatStatusLabel(status: string): string {
+  return status.replaceAll("_", " ");
+}
+
+export function DeliveryManager({
+  initialData,
+  canManage,
+}: {
+  initialData: DeliveryWorkspaceData;
+  canManage: boolean;
+}) {
+  const { toast } = useToast();
+  const [data, setData] = useState<DeliveryWorkspaceData>(initialData);
+  const [activeTab, setActiveTab] = useState<
+    "overview" | "deliveries" | "riders" | "performance" | "settings"
+  >("overview");
+  const [range, setRange] = useState<"daily" | "weekly" | "monthly" | "all">(
+    "monthly"
+  );
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Deliveries filter state
+  const [statusFilter, setStatusFilter] =
+    useState<(typeof DELIVERY_STATUS_FILTERS)[number]>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedDelivery, setSelectedDelivery] = useState<DeliveryRow | null>(
+    null
+  );
+  const [detailNotes, setDetailNotes] = useState("");
+  const [savingDelivery, setSavingDelivery] = useState(false);
+
+  // New Delivery Order Modal
+  const [newOrderOpen, setNewOrderOpen] = useState(false);
+  const [newCustName, setNewCustName] = useState("");
+  const [newCustPhone, setNewCustPhone] = useState("");
+  const [newCustEmail, setNewCustEmail] = useState("");
+  const [newAddress, setNewAddress] = useState("");
+  const [newPayMethod, setNewPayMethod] = useState("CASH");
+  const [newPayStatus, setNewPayStatus] = useState<"PENDING" | "SUCCEEDED">(
+    "PENDING"
+  );
+  const [newRiderId, setNewRiderId] = useState("");
+  const [newOrderNotes, setNewOrderNotes] = useState("");
+  const [newItemCart, setNewItemCart] = useState<Record<string, number>>({});
+  const [creatingOrder, setCreatingOrder] = useState(false);
+
+  // Rider Modal & Profile Modal
+  const [riderModalOpen, setRiderModalOpen] = useState(false);
+  const [editingRider, setEditingRider] = useState<RiderRow | null>(null);
+  const [riderName, setRiderName] = useState("");
+  const [riderPhone, setRiderPhone] = useState("");
+  const [riderVehicle, setRiderVehicle] = useState("Motorcycle");
+  const [riderReg, setRiderReg] = useState("");
+  const [riderAvail, setRiderAvail] = useState<
+    "AVAILABLE" | "BUSY" | "OFFLINE"
+  >("AVAILABLE");
+  const [riderActive, setRiderActive] = useState(true);
+  const [savingRider, setSavingRider] = useState(false);
+  const [profileRider, setProfileRider] = useState<RiderRow | null>(null);
+
+  // Settings form state
+  const [setEnabled, setSetEnabled] = useState(initialData.settings.isEnabled);
+  const [setDefaultFee, setSetDefaultFee] = useState(
+    String(initialData.settings.defaultFee)
+  );
+  const [setMinOrder, setSetMinOrder] = useState(
+    String(initialData.settings.minOrderAmount)
+  );
+  const [setFreeThreshold, setSetFreeThreshold] = useState(
+    initialData.settings.freeDeliveryThreshold
+      ? String(initialData.settings.freeDeliveryThreshold)
+      : ""
+  );
+  const [setEstMins, setSetEstMins] = useState(
+    String(initialData.settings.estimatedMinutes)
+  );
+  const [setHours, setSetHours] = useState(initialData.settings.availableHours);
+  const [setPayOpts, setSetPayOpts] = useState<string[]>(
+    initialData.settings.paymentOptions
+  );
+  const [savingSettings, setSavingSettings] = useState(false);
+
+  const refreshData = useCallback(
+    async (nextRange = range) => {
+      setRefreshing(true);
+      try {
+        const res = await fetch(`/api/delivery?range=${nextRange}`, {
+          cache: "no-store",
+        });
+        if (res.ok) {
+          const fresh = (await res.json()) as DeliveryWorkspaceData;
+          setData(fresh);
+          if (selectedDelivery) {
+            const updatedSel = fresh.deliveries.find(
+              (d) => d.id === selectedDelivery.id
+            );
+            if (updatedSel) setSelectedDelivery(updatedSel);
+          }
+        }
+      } finally {
+        setRefreshing(false);
+      }
+    },
+    [range, selectedDelivery]
+  );
+
+  const handleRangeChange = (
+    next: "daily" | "weekly" | "monthly" | "all"
+  ) => {
+    setRange(next);
+    void refreshData(next);
+  };
+
+  const filteredDeliveries = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return data.deliveries.filter((d) => {
+      if (statusFilter !== "ALL" && d.status !== statusFilter) return false;
+      if (q) {
+        const hay = [
+          d.deliveryCode,
+          d.orderNumber,
+          d.customerName,
+          d.customerPhone,
+          d.deliveryAddress,
+          d.rider?.name ?? "",
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [data.deliveries, statusFilter, searchQuery]);
+
+  const updateDelivery = async (
+    deliveryId: string,
+    payload: {
+      status?: string;
+      riderId?: string | null;
+      notes?: string | null;
+      paymentStatus?: string;
+    }
+  ) => {
+    setSavingDelivery(true);
+    try {
+      const res = await fetch(`/api/delivery/${deliveryId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        toast({
+          variant: "error",
+          title: "Update failed",
+          description: body?.error?.message ?? "Could not update delivery.",
+        });
+        return;
+      }
+      await refreshData();
+      toast({
+        variant: "success",
+        title: "Delivery updated",
+      });
+    } finally {
+      setSavingDelivery(false);
+    }
+  };
+
+  const handleCreateDeliveryOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const items = Object.entries(newItemCart)
+      .filter(([, qty]) => qty > 0)
+      .map(([menuItemId, quantity]) => ({ menuItemId, quantity }));
+
+    if (items.length === 0) {
+      toast({
+        variant: "error",
+        title: "Select menu items",
+        description: "Add at least one item to the delivery order.",
+      });
+      return;
+    }
+
+    setCreatingOrder(true);
+    try {
+      const res = await fetch("/api/delivery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerName: newCustName.trim(),
+          customerPhone: newCustPhone.trim(),
+          customerEmail: newCustEmail.trim(),
+          deliveryAddress: newAddress.trim(),
+          paymentMethod: newPayMethod,
+          paymentStatus: newPayStatus,
+          riderId: newRiderId || undefined,
+          notes: newOrderNotes.trim(),
+          items,
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        toast({
+          variant: "error",
+          title: "Could not create delivery order",
+          description: body?.error?.message ?? "Please check the order details.",
+        });
+        return;
+      }
+
+      setNewOrderOpen(false);
+      setNewCustName("");
+      setNewCustPhone("");
+      setNewCustEmail("");
+      setNewAddress("");
+      setNewRiderId("");
+      setNewOrderNotes("");
+      setNewItemCart({});
+      await refreshData();
+      toast({
+        variant: "success",
+        title: "Delivery Order Created",
+        description: `Order ${body.delivery?.deliveryCode ?? ""} added to queue.`,
+      });
+    } finally {
+      setCreatingOrder(false);
+    }
+  };
+
+  const openRiderForm = (rider?: RiderRow) => {
+    if (rider) {
+      setEditingRider(rider);
+      setRiderName(rider.name);
+      setRiderPhone(rider.phone);
+      setRiderVehicle(rider.vehicleType);
+      setRiderReg(rider.vehicleReg ?? "");
+      setRiderAvail(rider.availability);
+      setRiderActive(rider.isActive);
+    } else {
+      setEditingRider(null);
+      setRiderName("");
+      setRiderPhone("");
+      setRiderVehicle("Motorcycle");
+      setRiderReg("");
+      setRiderAvail("AVAILABLE");
+      setRiderActive(true);
+    }
+    setRiderModalOpen(true);
+  };
+
+  const handleSaveRider = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingRider(true);
+    try {
+      const res = await fetch("/api/delivery/riders", {
+        method: editingRider ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...(editingRider ? { id: editingRider.id } : {}),
+          name: riderName.trim(),
+          phone: riderPhone.trim(),
+          vehicleType: riderVehicle.trim() || "Motorcycle",
+          vehicleReg: riderReg.trim(),
+          availability: riderAvail,
+          isActive: riderActive,
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        toast({
+          variant: "error",
+          title: "Could not save rider",
+          description: body?.error?.message ?? "Please verify rider details.",
+        });
+        return;
+      }
+      setRiderModalOpen(false);
+      await refreshData();
+      toast({
+        variant: "success",
+        title: editingRider ? "Rider updated" : "Rider added",
+      });
+    } finally {
+      setSavingRider(false);
+    }
+  };
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingSettings(true);
+    try {
+      const res = await fetch("/api/delivery/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          isEnabled: setEnabled,
+          defaultFee: Number(setDefaultFee) || 0,
+          minOrderAmount: Number(setMinOrder) || 0,
+          freeDeliveryThreshold: setFreeThreshold
+            ? Number(setFreeThreshold)
+            : null,
+          estimatedMinutes: Number(setEstMins) || 35,
+          availableHours: setHours.trim() || "11:00 AM - 11:00 PM",
+          paymentOptions: setPayOpts,
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        toast({
+          variant: "error",
+          title: "Could not save delivery settings",
+          description: body?.error?.message ?? "Please verify the fields.",
+        });
+        return;
+      }
+      await refreshData();
+      toast({
+        variant: "success",
+        title: "Delivery Settings Saved",
+      });
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const activeRiders = data.riders.filter((r) => r.isActive);
+
+  return (
+    <div className="space-y-6">
+      {/* Header & Top Actions */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
+        <div>
+          <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-zinc-900">
+            <Truck className="h-5 w-5 text-amber-600" />
+            Delivery Management
+          </h1>
+          <p className="mt-1 text-xs text-zinc-500">
+            Manage delivery orders, riders, live dispatch, performance analytics,
+            and delivery rules.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            isLoading={refreshing}
+            onClick={() => void refreshData()}
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+          >
+            Refresh
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => setNewOrderOpen(true)}
+            leftIcon={<Plus className="h-3.5 w-3.5" />}
+          >
+            New Delivery Order
+          </Button>
+        </div>
+      </div>
+
+      {/* Sub-Navigation Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              { id: "overview", label: "Overview", icon: BarChart3 },
+              {
+                id: "deliveries",
+                label: `Deliveries (${data.deliveries.length})`,
+                icon: PackageCheck,
+              },
+              {
+                id: "riders",
+                label: `Riders (${data.riders.length})`,
+                icon: Bike,
+              },
+              { id: "performance", label: "Performance", icon: Timer },
+              ...(canManage
+                ? [{ id: "settings" as const, label: "Delivery Settings", icon: Settings2 }]
+                : []),
+            ] as Array<{
+              id: "overview" | "deliveries" | "riders" | "performance" | "settings";
+              label: string;
+              icon: React.ComponentType<{ className?: string }>;
+            }>
+          ).map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  "flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer",
+                  activeTab === tab.id
+                    ? "bg-zinc-900 text-white"
+                    : "border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50"
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {(activeTab === "overview" || activeTab === "performance") && (
+          <div className="flex items-center gap-1 rounded-xl border border-zinc-200 bg-white p-1">
+            {(
+              [
+                { id: "daily", label: "Daily" },
+                { id: "weekly", label: "Weekly" },
+                { id: "monthly", label: "Monthly" },
+                { id: "all", label: "All Time" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => handleRangeChange(opt.id)}
+                className={cn(
+                  "rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer",
+                  range === opt.id
+                    ? "bg-amber-600 text-white"
+                    : "text-zinc-600 hover:bg-zinc-100"
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* TAB 1: OVERVIEW */}
+      {activeTab === "overview" && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              {
+                label: "Total Deliveries",
+                value: String(data.overview.totalDeliveries),
+              },
+              {
+                label: "Active Deliveries",
+                value: String(data.overview.activeDeliveries),
+              },
+              {
+                label: "Pending Queue",
+                value: String(data.overview.pendingDeliveries),
+              },
+              {
+                label: "Completed",
+                value: String(data.overview.completedDeliveries),
+              },
+              {
+                label: "Cancelled / Failed",
+                value: `${data.overview.cancelledDeliveries} / ${data.overview.failedDeliveries}`,
+              },
+              {
+                label: "Delivery Revenue",
+                value: formatCurrency(data.overview.totalRevenue, data.currency),
+              },
+              {
+                label: "Total Delivery Fees",
+                value: formatCurrency(
+                  data.overview.totalDeliveryFees,
+                  data.currency
+                ),
+              },
+              {
+                label: "Avg Delivery Time",
+                value:
+                  data.overview.avgDeliveryMinutes > 0
+                    ? `${data.overview.avgDeliveryMinutes} mins`
+                    : "—",
+              },
+            ].map((kpi) => (
+              <div
+                key={kpi.label}
+                className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs"
+              >
+                <p className="text-[11px] font-medium text-zinc-500">
+                  {kpi.label}
+                </p>
+                <p className="mt-1 text-xl font-extrabold text-zinc-900">
+                  {kpi.value}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-zinc-900">
+                Active Delivery Queue
+              </h2>
+              <button
+                type="button"
+                onClick={() => setActiveTab("deliveries")}
+                className="text-xs font-semibold text-amber-700 hover:underline cursor-pointer"
+              >
+                View all deliveries →
+              </button>
+            </div>
+            {data.deliveries.filter(
+              (d) => !["DELIVERED", "CANCELLED", "FAILED"].includes(d.status)
+            ).length === 0 ? (
+              <p className="py-6 text-center text-xs text-zinc-500">
+                No active deliveries right now. Click &ldquo;New Delivery
+                Order&rdquo; to dispatch one.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {data.deliveries
+                  .filter(
+                    (d) =>
+                      !["DELIVERED", "CANCELLED", "FAILED"].includes(d.status)
+                  )
+                  .slice(0, 6)
+                  .map((d) => (
+                    <div
+                      key={d.id}
+                      className="flex items-start justify-between gap-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3.5 text-xs"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-zinc-900">
+                            {d.deliveryCode}
+                          </span>
+                          <Badge variant={STATUS_BADGE_VARIANT[d.status] ?? "neutral"}>
+                            {formatStatusLabel(d.status)}
+                          </Badge>
+                        </div>
+                        <p className="font-semibold text-zinc-800">
+                          {d.customerName} · {d.customerPhone}
+                        </p>
+                        <p className="truncate text-zinc-500">
+                          {d.deliveryAddress}
+                        </p>
+                        <p className="text-[11px] text-zinc-500">
+                          Rider:{" "}
+                          <span className="font-semibold text-zinc-800">
+                            {d.rider ? d.rider.name : "Unassigned"}
+                          </span>
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setSelectedDelivery(d);
+                          setDetailNotes(d.notes ?? "");
+                        }}
+                      >
+                        Details
+                      </Button>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: DELIVERIES MANAGEMENT */}
+      {activeTab === "deliveries" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
+            <div className="flex flex-wrap gap-1.5">
+              {DELIVERY_STATUS_FILTERS.map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(st)}
+                  className={cn(
+                    "rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer",
+                    statusFilter === st
+                      ? "bg-zinc-900 text-white"
+                      : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
+                  )}
+                >
+                  {formatStatusLabel(st)}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search ID, customer, address, rider..."
+                className="h-9 w-full rounded-xl border border-zinc-200 bg-zinc-50 pl-8 pr-3 text-xs outline-none focus:border-amber-500"
+              />
+            </div>
+          </div>
+
+          <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white shadow-xs">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-zinc-200 bg-zinc-50 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                <tr>
+                  <th className="px-3.5 py-3">Delivery / Order</th>
+                  <th className="px-3.5 py-3">Customer</th>
+                  <th className="px-3.5 py-3">Address</th>
+                  <th className="px-3.5 py-3">Rider</th>
+                  <th className="px-3.5 py-3">Amount &amp; Fee</th>
+                  <th className="px-3.5 py-3">Payment</th>
+                  <th className="px-3.5 py-3">Status</th>
+                  <th className="px-3.5 py-3">Timings</th>
+                  <th className="px-3.5 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-100">
+                {filteredDeliveries.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={9}
+                      className="px-4 py-10 text-center text-zinc-500"
+                    >
+                      No deliveries match the current filter.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredDeliveries.map((d) => (
+                    <tr key={d.id} className="hover:bg-zinc-50/70">
+                      <td className="px-3.5 py-3">
+                        <p className="font-mono font-bold text-zinc-900">
+                          {d.deliveryCode}
+                        </p>
+                        <p className="font-mono text-[11px] text-zinc-500">
+                          {d.orderNumber}
+                        </p>
+                      </td>
+                      <td className="px-3.5 py-3">
+                        <p className="font-semibold text-zinc-900">
+                          {d.customerName}
+                        </p>
+                        <p className="text-[11px] text-zinc-500">
+                          {d.customerPhone}
+                        </p>
+                      </td>
+                      <td className="px-3.5 py-3 max-w-48 truncate text-zinc-600">
+                        {d.deliveryAddress}
+                      </td>
+                      <td className="px-3.5 py-3">
+                        <select
+                          aria-label={`Assign rider for ${d.deliveryCode}`}
+                          disabled={savingDelivery}
+                          value={d.rider?.id ?? ""}
+                          onChange={(e) =>
+                            void updateDelivery(d.id, {
+                              riderId: e.target.value || null,
+                            })
+                          }
+                          className="h-8 rounded-lg border border-zinc-200 bg-white px-2 text-[11px] font-medium text-zinc-800 outline-none focus:border-amber-500"
+                        >
+                          <option value="">Unassigned</option>
+                          {activeRiders.map((r) => (
+                            <option key={r.id} value={r.id}>
+                              {r.name} ({r.availability})
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="px-3.5 py-3">
+                        <p className="font-bold text-zinc-900">
+                          {formatCurrency(d.orderAmount, data.currency)}
+                        </p>
+                        <p className="text-[11px] text-zinc-500">
+                          Fee: {formatCurrency(d.deliveryFee, data.currency)}
+                        </p>
+                      </td>
+                      <td className="px-3.5 py-3">
+                        <p className="font-medium text-zinc-800">
+                          {d.paymentMethod.replaceAll("_", " ")}
+                        </p>
+                        <Badge
+                          variant={
+                            d.paymentStatus === "SUCCEEDED"
+                              ? "success"
+                              : "warning"
+                          }
+                        >
+                          {d.paymentStatus}
+                        </Badge>
+                      </td>
+                      <td className="px-3.5 py-3">
+                        <Badge
+                          variant={STATUS_BADGE_VARIANT[d.status] ?? "neutral"}
+                        >
+                          {formatStatusLabel(d.status)}
+                        </Badge>
+                      </td>
+                      <td className="px-3.5 py-3 text-[11px] text-zinc-500">
+                        <p>
+                          Ordered:{" "}
+                          {new Date(d.createdAt).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </p>
+                        <p>
+                          {d.actualDeliveryAt
+                            ? `Done: ${new Date(
+                                d.actualDeliveryAt
+                              ).toLocaleTimeString([], {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}`
+                            : d.estimatedDeliveryAt
+                            ? `ETA: ${new Date(
+                                d.estimatedDeliveryAt
+                              ).toLocaleTimeString([], {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}`
+                            : `${d.estimatedMinutes}m`}
+                        </p>
+                      </td>
+                      <td className="px-3.5 py-3 text-right">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setSelectedDelivery(d);
+                            setDetailNotes(d.notes ?? "");
+                          }}
+                          leftIcon={<Eye className="h-3.5 w-3.5" />}
+                        >
+                          Details
+                        </Button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: RIDERS */}
+      {activeTab === "riders" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-zinc-500">
+              Manage delivery riders, vehicle details, availability, and
+              individual delivery histories.
+            </p>
+            {canManage && (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => openRiderForm()}
+                leftIcon={<Plus className="h-3.5 w-3.5" />}
+              >
+                Add Rider
+              </Button>
+            )}
+          </div>
+
+          {data.riders.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-10 text-center text-xs text-zinc-500">
+              No delivery riders added yet.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {data.riders.map((r) => (
+                <div
+                  key={r.id}
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs text-xs"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-bold text-zinc-900">
+                          {r.name}
+                        </p>
+                        <p className="font-mono text-[11px] text-zinc-500">
+                          {r.riderCode}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Badge
+                          variant={
+                            RIDER_AVAILABILITY_VARIANT[r.availability] ??
+                            "neutral"
+                          }
+                        >
+                          {r.availability}
+                        </Badge>
+                        {!r.isActive && <Badge variant="danger">Inactive</Badge>}
+                      </div>
+                    </div>
+                    <p className="flex items-center gap-1.5 text-zinc-600">
+                      <Phone className="h-3.5 w-3.5 text-amber-600" />
+                      {r.phone}
+                    </p>
+                    <p className="flex items-center gap-1.5 text-zinc-600">
+                      <Bike className="h-3.5 w-3.5 text-amber-600" />
+                      {r.vehicleType}
+                      {r.vehicleReg ? ` · ${r.vehicleReg}` : ""}
+                    </p>
+                    <p className="text-[11px] text-zinc-500">
+                      Deliveries: {r.completedDeliveries} completed /{" "}
+                      {r.totalDeliveries} total · Joined{" "}
+                      {new Date(r.joinedAt).toLocaleDateString()}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 border-t border-zinc-100 pt-2.5">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setProfileRider(r)}
+                      leftIcon={<UserCheck className="h-3.5 w-3.5" />}
+                    >
+                      Profile &amp; History
+                    </Button>
+                    {canManage && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => openRiderForm(r)}
+                        leftIcon={<Edit3 className="h-3.5 w-3.5" />}
+                      >
+                        Edit
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 4: PERFORMANCE */}
+      {activeTab === "performance" && (
+        <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white shadow-xs">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-zinc-200 bg-zinc-50 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              <tr>
+                <th className="px-4 py-3">Rider</th>
+                <th className="px-4 py-3">Availability</th>
+                <th className="px-4 py-3">Total</th>
+                <th className="px-4 py-3">Completed</th>
+                <th className="px-4 py-3">Failed</th>
+                <th className="px-4 py-3">Cancelled</th>
+                <th className="px-4 py-3">Avg Delivery Time</th>
+                <th className="px-4 py-3">Fees Collected</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-100">
+              {data.riderPerformance.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={8}
+                    className="px-4 py-8 text-center text-zinc-500"
+                  >
+                    No rider performance data for this period.
+                  </td>
+                </tr>
+              ) : (
+                data.riderPerformance.map((rp) => (
+                  <tr key={rp.id} className="hover:bg-zinc-50/70">
+                    <td className="px-4 py-3">
+                      <p className="font-bold text-zinc-900">{rp.name}</p>
+                      <p className="text-[11px] text-zinc-500">
+                        {rp.riderCode} · {rp.vehicleType}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge
+                        variant={
+                          RIDER_AVAILABILITY_VARIANT[rp.availability] ??
+                          "neutral"
+                        }
+                      >
+                        {rp.availability}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-3 font-semibold">
+                      {rp.totalDeliveries}
+                    </td>
+                    <td className="px-4 py-3 font-bold text-emerald-700">
+                      {rp.completedDeliveries}
+                    </td>
+                    <td className="px-4 py-3 text-rose-600">
+                      {rp.failedDeliveries}
+                    </td>
+                    <td className="px-4 py-3 text-zinc-600">
+                      {rp.cancelledDeliveries}
+                    </td>
+                    <td className="px-4 py-3">
+                      {rp.avgDeliveryMinutes > 0
+                        ? `${rp.avgDeliveryMinutes} mins`
+                        : "—"}
+                    </td>
+                    <td className="px-4 py-3 font-bold text-zinc-900">
+                      {formatCurrency(rp.totalDeliveryFees, data.currency)}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* TAB 5: DELIVERY SETTINGS */}
+      {activeTab === "settings" && canManage && (
+        <form
+          onSubmit={handleSaveSettings}
+          className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-5 max-w-3xl"
+        >
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-zinc-200 bg-zinc-50/70 px-4 py-3">
+            <div>
+              <p className="text-xs font-bold text-zinc-900">
+                Enable Delivery Operations
+              </p>
+              <p className="text-[11px] text-zinc-500">
+                Allow creating and dispatching delivery orders in this
+                workspace.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={setEnabled}
+              onClick={() => setSetEnabled((p) => !p)}
+              className={cn(
+                "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer",
+                setEnabled ? "bg-amber-600" : "bg-zinc-300"
+              )}
+            >
+              <span
+                className={cn(
+                  "inline-block h-4 w-4 transform rounded-full bg-white transition-transform",
+                  setEnabled ? "translate-x-6" : "translate-x-1"
+                )}
+              />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              label={`Default Delivery Fee (${data.currency})`}
+              type="number"
+              step="0.01"
+              min={0}
+              value={setDefaultFee}
+              onChange={(e) => setSetDefaultFee(e.target.value)}
+            />
+            <Input
+              label={`Minimum Order Amount (${data.currency})`}
+              type="number"
+              step="0.01"
+              min={0}
+              value={setMinOrder}
+              onChange={(e) => setSetMinOrder(e.target.value)}
+            />
+            <Input
+              label={`Free Delivery Threshold (${data.currency}, optional)`}
+              type="number"
+              step="0.01"
+              min={0}
+              value={setFreeThreshold}
+              onChange={(e) => setSetFreeThreshold(e.target.value)}
+              placeholder="e.g. 2000"
+            />
+            <Input
+              label="Estimated Delivery Time (minutes)"
+              type="number"
+              min={5}
+              max={240}
+              value={setEstMins}
+              onChange={(e) => setSetEstMins(e.target.value)}
+            />
+          </div>
+
+          <Input
+            label="Delivery Availability Hours"
+            value={setHours}
+            onChange={(e) => setSetHours(e.target.value)}
+            placeholder="11:00 AM - 11:00 PM"
+          />
+
+          <div>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-600">
+              Delivery Payment Options
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {ALL_PAYMENT_OPTIONS.map((opt) => {
+                const active = setPayOpts.includes(opt);
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() =>
+                      setSetPayOpts((prev) =>
+                        prev.includes(opt)
+                          ? prev.length > 1
+                            ? prev.filter((x) => x !== opt)
+                            : prev
+                          : [...prev, opt]
+                      )
+                    }
+                    className={cn(
+                      "rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+                      active
+                        ? "border-amber-600 bg-amber-50 text-amber-900"
+                        : "border-zinc-200 bg-white text-zinc-500"
+                    )}
+                  >
+                    {active ? "✓ " : ""}
+                    {opt.replaceAll("_", " ")}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <Button
+              type="submit"
+              variant="secondary"
+              isLoading={savingSettings}
+              leftIcon={<Save className="h-4 w-4" />}
+            >
+              Save Delivery Settings
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {/* DELIVERY DETAILS MODAL */}
+      <Modal
+        open={Boolean(selectedDelivery)}
+        onClose={() => setSelectedDelivery(null)}
+        title={
+          selectedDelivery
+            ? `Delivery ${selectedDelivery.deliveryCode} (${selectedDelivery.orderNumber})`
+            : "Delivery Details"
+        }
+      >
+        {selectedDelivery && (
+          <div className="space-y-4 text-xs">
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-1">
+              <p className="font-bold text-zinc-900">
+                {selectedDelivery.customerName} ·{" "}
+                {selectedDelivery.customerPhone}
+              </p>
+              <p className="flex items-start gap-1.5 text-zinc-600">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-600 mt-0.5" />
+                <span>{selectedDelivery.deliveryAddress}</span>
+              </p>
+            </div>
+
+            <div className="divide-y divide-zinc-100 rounded-xl border border-zinc-200 px-3">
+              {selectedDelivery.items.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between py-2"
+                >
+                  <span>
+                    {item.quantity}× {item.nameSnapshot}
+                  </span>
+                  <span className="font-semibold">
+                    {formatCurrency(
+                      item.unitPrice * item.quantity,
+                      data.currency
+                    )}
+                  </span>
+                </div>
+              ))}
+              <div className="flex justify-between py-2 text-zinc-600">
+                <span>Delivery Fee</span>
+                <span>
+                  {formatCurrency(selectedDelivery.deliveryFee, data.currency)}
+                </span>
+              </div>
+              <div className="flex justify-between py-2 font-bold text-zinc-900">
+                <span>Total</span>
+                <span>
+                  {formatCurrency(
+                    selectedDelivery.orderAmount + selectedDelivery.deliveryFee,
+                    data.currency
+                  )}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-zinc-600">
+                  Assign / Reassign Rider
+                </label>
+                <select
+                  disabled={savingDelivery}
+                  value={selectedDelivery.rider?.id ?? ""}
+                  onChange={(e) =>
+                    void updateDelivery(selectedDelivery.id, {
+                      riderId: e.target.value || null,
+                    })
+                  }
+                  className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-2.5 text-xs outline-none focus:border-amber-500"
+                >
+                  <option value="">Unassigned</option>
+                  {activeRiders.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name} ({r.availability})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-zinc-600">
+                  Delivery Status
+                </label>
+                <select
+                  disabled={savingDelivery}
+                  value={selectedDelivery.status}
+                  onChange={(e) =>
+                    void updateDelivery(selectedDelivery.id, {
+                      status: e.target.value,
+                    })
+                  }
+                  className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-2.5 text-xs outline-none focus:border-amber-500"
+                >
+                  {DELIVERY_STATUS_FILTERS.filter((s) => s !== "ALL").map(
+                    (s) => (
+                      <option key={s} value={s}>
+                        {formatStatusLabel(s)}
+                      </option>
+                    )
+                  )}
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-semibold text-zinc-600">
+                Internal Notes
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={detailNotes}
+                  onChange={(e) => setDetailNotes(e.target.value)}
+                  placeholder="Gate code, landmarks, rider note..."
+                  className="h-9 flex-1 rounded-xl border border-zinc-200 px-3 text-xs outline-none focus:border-amber-500"
+                />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  isLoading={savingDelivery}
+                  onClick={() =>
+                    void updateDelivery(selectedDelivery.id, {
+                      notes: detailNotes.trim(),
+                    })
+                  }
+                >
+                  Save Note
+                </Button>
+              </div>
+            </div>
+
+            {/* Status Timeline */}
+            <div className="space-y-2 border-t border-zinc-100 pt-3">
+              <p className="font-bold text-zinc-800">Delivery Status Timeline</p>
+              <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                {selectedDelivery.statusHistory.map((h) => (
+                  <div
+                    key={h.id}
+                    className="flex items-center justify-between rounded-lg bg-zinc-50 px-2.5 py-1.5"
+                  >
+                    <div>
+                      <span className="font-semibold text-zinc-900">
+                        {formatStatusLabel(h.status)}
+                      </span>
+                      {h.note && (
+                        <span className="ml-2 text-zinc-500">— {h.note}</span>
+                      )}
+                    </div>
+                    <span className="text-[10px] text-zinc-400">
+                      {new Date(h.createdAt).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* NEW DELIVERY ORDER MODAL */}
+      <Modal
+        open={newOrderOpen}
+        onClose={() => setNewOrderOpen(false)}
+        title="New Delivery Order"
+        description="Creates a linked Delivery & Kitchen order."
+      >
+        <form onSubmit={handleCreateDeliveryOrder} className="space-y-3 text-xs">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Input
+              label="Customer Name"
+              required
+              value={newCustName}
+              onChange={(e) => setNewCustName(e.target.value)}
+              placeholder="Ali Raza"
+            />
+            <Input
+              label="Customer Phone"
+              required
+              value={newCustPhone}
+              onChange={(e) => setNewCustPhone(e.target.value)}
+              placeholder="03001234567"
+            />
+          </div>
+          <Input
+            label="Delivery Address"
+            required
+            value={newAddress}
+            onChange={(e) => setNewAddress(e.target.value)}
+            placeholder="House 14, Street 3, Model Town..."
+          />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-zinc-600">
+                Payment Method
+              </label>
+              <select
+                value={newPayMethod}
+                onChange={(e) => setNewPayMethod(e.target.value)}
+                className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-2.5 text-xs"
+              >
+                {data.settings.paymentOptions.map((p) => (
+                  <option key={p} value={p}>
+                    {p.replaceAll("_", " ")}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-zinc-600">
+                Payment Status
+              </label>
+              <select
+                value={newPayStatus}
+                onChange={(e) =>
+                  setNewPayStatus(e.target.value as "PENDING" | "SUCCEEDED")
+                }
+                className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-2.5 text-xs"
+              >
+                <option value="PENDING">Cash on Delivery / Pending</option>
+                <option value="SUCCEEDED">Paid</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-zinc-600">
+                Assign Rider (Optional)
+              </label>
+              <select
+                value={newRiderId}
+                onChange={(e) => setNewRiderId(e.target.value)}
+                className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-2.5 text-xs"
+              >
+                <option value="">Assign later</option>
+                {activeRiders.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name} ({r.availability})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-semibold text-zinc-600">
+              Select Menu Items
+            </label>
+            <div className="max-h-44 overflow-y-auto divide-y divide-zinc-100 rounded-xl border border-zinc-200 px-3">
+              {data.menuItems.map((m) => {
+                const qty = newItemCart[m.id] ?? 0;
+                return (
+                  <div
+                    key={m.id}
+                    className="flex items-center justify-between py-2"
+                  >
+                    <div>
+                      <p className="font-semibold text-zinc-900">{m.name}</p>
+                      <p className="text-[11px] text-zinc-500">
+                        {formatCurrency(m.basePrice, data.currency)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNewItemCart((prev) => ({
+                            ...prev,
+                            [m.id]: Math.max(0, (prev[m.id] ?? 0) - 1),
+                          }))
+                        }
+                        className="h-7 w-7 rounded-lg border border-zinc-200 font-bold"
+                      >
+                        -
+                      </button>
+                      <span className="w-5 text-center font-bold">{qty}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNewItemCart((prev) => ({
+                            ...prev,
+                            [m.id]: (prev[m.id] ?? 0) + 1,
+                          }))
+                        }
+                        className="h-7 w-7 rounded-lg border border-zinc-200 font-bold"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <Input
+            label="Delivery Notes (Optional)"
+            value={newOrderNotes}
+            onChange={(e) => setNewOrderNotes(e.target.value)}
+            placeholder="Extra ketchup, call at gate..."
+          />
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setNewOrderOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="secondary" isLoading={creatingOrder}>
+              Create Delivery Order
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* RIDER ADD / EDIT MODAL */}
+      <Modal
+        open={riderModalOpen}
+        onClose={() => setRiderModalOpen(false)}
+        title={editingRider ? `Edit Rider: ${editingRider.name}` : "Add Delivery Rider"}
+      >
+        <form onSubmit={handleSaveRider} className="space-y-3 text-xs">
+          <Input
+            label="Full Name"
+            required
+            value={riderName}
+            onChange={(e) => setRiderName(e.target.value)}
+            placeholder="Usman Tariq"
+          />
+          <Input
+            label="Phone Number"
+            required
+            value={riderPhone}
+            onChange={(e) => setRiderPhone(e.target.value)}
+            placeholder="0321 1234567"
+          />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Input
+              label="Vehicle Type"
+              required
+              value={riderVehicle}
+              onChange={(e) => setRiderVehicle(e.target.value)}
+              placeholder="Motorcycle / Bicycle / Car"
+            />
+            <Input
+              label="Vehicle Registration (Optional)"
+              value={riderReg}
+              onChange={(e) => setRiderReg(e.target.value)}
+              placeholder="LEA-1234"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-zinc-600">
+                Availability
+              </label>
+              <select
+                value={riderAvail}
+                onChange={(e) =>
+                  setRiderAvail(
+                    e.target.value as "AVAILABLE" | "BUSY" | "OFFLINE"
+                  )
+                }
+                className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-2.5 text-xs"
+              >
+                <option value="AVAILABLE">Available</option>
+                <option value="BUSY">Busy</option>
+                <option value="OFFLINE">Offline</option>
+              </select>
+            </div>
+            <div className="flex items-end pb-1">
+              <label className="flex items-center gap-2 font-semibold text-zinc-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={riderActive}
+                  onChange={(e) => setRiderActive(e.target.checked)}
+                />
+                Active Rider Account
+              </label>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setRiderModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="secondary" isLoading={savingRider}>
+              Save Rider
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* RIDER PROFILE & DELIVERY HISTORY MODAL */}
+      <Modal
+        open={Boolean(profileRider)}
+        onClose={() => setProfileRider(null)}
+        title={profileRider ? `${profileRider.name} (${profileRider.riderCode})` : "Rider Profile"}
+      >
+        {profileRider && (
+          <div className="space-y-4 text-xs">
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-1">
+              <p>
+                <span className="font-semibold">Phone:</span>{" "}
+                {profileRider.phone}
+              </p>
+              <p>
+                <span className="font-semibold">Vehicle:</span>{" "}
+                {profileRider.vehicleType}{" "}
+                {profileRider.vehicleReg ? `(${profileRider.vehicleReg})` : ""}
+              </p>
+              <p>
+                <span className="font-semibold">Joined:</span>{" "}
+                {new Date(profileRider.joinedAt).toLocaleDateString()}
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <p className="font-bold text-zinc-900">
+                Delivery History ({data.deliveries.filter((d) => d.rider?.id === profileRider.id).length})
+              </p>
+              <div className="max-h-56 overflow-y-auto divide-y divide-zinc-100 rounded-xl border border-zinc-200 px-3">
+                {data.deliveries.filter((d) => d.rider?.id === profileRider.id)
+                  .length === 0 ? (
+                  <p className="py-6 text-center text-zinc-500">
+                    No deliveries assigned to this rider yet.
+                  </p>
+                ) : (
+                  data.deliveries
+                    .filter((d) => d.rider?.id === profileRider.id)
+                    .map((d) => (
+                      <div
+                        key={d.id}
+                        className="flex items-center justify-between py-2"
+                      >
+                        <div>
+                          <p className="font-semibold text-zinc-900">
+                            {d.deliveryCode} · {d.customerName}
+                          </p>
+                          <p className="text-[11px] text-zinc-500">
+                            {new Date(d.createdAt).toLocaleString()}
+                          </p>
+                        </div>
+                        <Badge
+                          variant={STATUS_BADGE_VARIANT[d.status] ?? "neutral"}
+                        >
+                          {formatStatusLabel(d.status)}
+                        </Badge>
+                      </div>
+                    ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}

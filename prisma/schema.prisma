@@ -188,6 +188,9 @@ model Restaurant {
   bookings            TableBooking[]
   activityLogs        StaffActivityLog[]
   staffShifts         StaffShift[]
+  deliveries          Delivery[]
+  deliveryRiders      DeliveryRider[]
+  deliverySettings    DeliverySettings?
 
   @@index([slug])
   @@index([isActive])
@@ -430,32 +433,36 @@ model ComboDealItem {
 // ==========================================
 
 model Order {
-  id             String        @id @default(cuid())
-  restaurantId   String
-  tableId        String
-  customerId     String?
-  orderNumber    String
-  guestName      String?
-  guestEmail     String?
-  status         OrderStatus   @default(PENDING_APPROVAL)
-  priority       OrderPriority @default(NORMAL)
-  subtotal       Decimal       @db.Decimal(10, 2)
-  taxAmount      Decimal       @default(0) @db.Decimal(10, 2)
-  serviceCharge  Decimal       @default(0) @db.Decimal(10, 2)
-  discountAmount Decimal       @default(0) @db.Decimal(10, 2)
-  tipAmount      Decimal       @default(0) @db.Decimal(10, 2)
-  totalAmount    Decimal       @db.Decimal(10, 2)
-  notes          String?
-  approvedById   String?
-  approvedAt     DateTime?
-  readyAt        DateTime?
-  servedAt       DateTime?
-  completedAt    DateTime?
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  id              String        @id @default(cuid())
+  restaurantId    String
+  tableId         String?
+  customerId      String?
+  orderNumber     String
+  orderType       OrderType     @default(DINE_IN)
+  deliveryAddress String?
+  deliveryPhone   String?
+  deliveryFee     Decimal       @default(0) @db.Decimal(10, 2)
+  guestName       String?
+  guestEmail      String?
+  status          OrderStatus   @default(PENDING_APPROVAL)
+  priority        OrderPriority @default(NORMAL)
+  subtotal        Decimal       @db.Decimal(10, 2)
+  taxAmount       Decimal       @default(0) @db.Decimal(10, 2)
+  serviceCharge   Decimal       @default(0) @db.Decimal(10, 2)
+  discountAmount  Decimal       @default(0) @db.Decimal(10, 2)
+  tipAmount       Decimal       @default(0) @db.Decimal(10, 2)
+  totalAmount     Decimal       @db.Decimal(10, 2)
+  notes           String?
+  approvedById    String?
+  approvedAt      DateTime?
+  readyAt         DateTime?
+  servedAt        DateTime?
+  completedAt     DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
 
   restaurant          Restaurant           @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  table               Table                @relation(fields: [tableId], references: [id], onDelete: Restrict)
+  table               Table?               @relation(fields: [tableId], references: [id], onDelete: SetNull)
   customer            Customer?            @relation(fields: [customerId], references: [id], onDelete: SetNull)
   approvedBy          User?                @relation("ApprovedOrders", fields: [approvedById], references: [id], onDelete: SetNull)
   items               OrderItem[]
@@ -463,6 +470,7 @@ model Order {
   receipts            DigitalReceipt[]
   loyaltyTransactions LoyaltyTransaction[]
   reviews             Review[]
+  delivery            Delivery?
 
   @@unique([restaurantId, orderNumber])
   @@index([restaurantId, status])
@@ -673,4 +681,114 @@ model TableBooking {
   restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
   @@index([restaurantId, status, createdAt])
+}
+
+// ==========================================
+// DELIVERY MANAGEMENT MODULE
+// ==========================================
+
+enum OrderType {
+  DINE_IN
+  DELIVERY
+  TAKEAWAY
+}
+
+enum DeliveryStatus {
+  PENDING
+  PREPARING
+  READY_FOR_PICKUP
+  ASSIGNED
+  PICKED_UP
+  ON_THE_WAY
+  DELIVERED
+  CANCELLED
+  FAILED
+}
+
+enum RiderStatus {
+  AVAILABLE
+  BUSY
+  OFFLINE
+}
+
+model DeliveryRider {
+  id           String      @id @default(cuid())
+  restaurantId String
+  riderCode    String
+  name         String
+  phone        String
+  photoUrl     String?
+  vehicleType  String      @default("Motorcycle")
+  vehicleReg   String?
+  availability RiderStatus @default(AVAILABLE)
+  isActive     Boolean     @default(true)
+  joinedAt     DateTime    @default(now())
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  deliveries Delivery[]
+
+  @@unique([restaurantId, riderCode])
+  @@index([restaurantId, isActive, availability])
+}
+
+model Delivery {
+  id                  String         @id @default(cuid())
+  restaurantId        String
+  orderId             String         @unique
+  riderId             String?
+  deliveryCode        String
+  customerName        String
+  customerPhone       String
+  deliveryAddress     String
+  orderAmount         Decimal        @db.Decimal(10, 2)
+  deliveryFee         Decimal        @default(0) @db.Decimal(10, 2)
+  paymentMethod       PaymentMethod  @default(CASH)
+  paymentStatus       PaymentStatus  @default(PENDING)
+  status              DeliveryStatus @default(PENDING)
+  estimatedMinutes    Int            @default(35)
+  estimatedDeliveryAt DateTime?
+  actualDeliveryAt    DateTime?
+  notes               String?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  restaurant    Restaurant              @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  order         Order                   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  rider         DeliveryRider?          @relation(fields: [riderId], references: [id], onDelete: SetNull)
+  statusHistory DeliveryStatusHistory[]
+
+  @@unique([restaurantId, deliveryCode])
+  @@index([restaurantId, status, createdAt])
+  @@index([riderId, status])
+}
+
+model DeliveryStatusHistory {
+  id         String         @id @default(cuid())
+  deliveryId String
+  status     DeliveryStatus
+  note       String?
+  changedBy  String?
+  createdAt  DateTime       @default(now())
+
+  delivery Delivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+
+  @@index([deliveryId, createdAt])
+}
+
+model DeliverySettings {
+  id                    String   @id @default(cuid())
+  restaurantId          String   @unique
+  isEnabled             Boolean  @default(true)
+  defaultFee            Decimal  @default(0) @db.Decimal(10, 2)
+  minOrderAmount        Decimal  @default(0) @db.Decimal(10, 2)
+  freeDeliveryThreshold Decimal? @db.Decimal(10, 2)
+  estimatedMinutes      Int      @default(35)
+  availableHours        String   @default("11:00 AM - 11:00 PM")
+  paymentOptions        String[] @default(["CASH", "CARD", "EASYPAISA", "JAZZCASH", "BANK_TRANSFER"])
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 }

@@ -1,4 +1,10 @@
-import { OrderStatus, PaymentMethod, Prisma, ServiceRequestStatus } from "@prisma/client";
+import {
+  DeliveryStatus,
+  OrderStatus,
+  PaymentMethod,
+  Prisma,
+  ServiceRequestStatus,
+} from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { AppError, NotFoundError } from "@/lib/errors";
 import { recordStaffActivitySafe } from "@/lib/activity";
@@ -57,7 +63,12 @@ export async function listRestaurantOrders(restaurantId: string) {
     totalAmount: Number(order.totalAmount),
     notes: order.notes,
     createdAt: order.createdAt.toISOString(),
-    table: order.table,
+    table: order.table ?? {
+      id: "delivery",
+      number: order.orderType === "TAKEAWAY" ? "TAKEAWAY" : "DELIVERY",
+      name: order.orderType === "TAKEAWAY" ? "Takeaway" : "Delivery Order",
+      zone: "Delivery",
+    },
     items: order.items.map((item) => ({
       id: item.id,
       nameSnapshot: item.nameSnapshot,
@@ -126,7 +137,10 @@ export async function updateOrderStatus(
       });
     }
 
-    if (nextStatus === "COMPLETED" || nextStatus === "CANCELLED") {
+    if (
+      existing.tableId &&
+      (nextStatus === "COMPLETED" || nextStatus === "CANCELLED")
+    ) {
       const otherActive = await tx.order.count({
         where: {
           restaurantId,
@@ -140,6 +154,64 @@ export async function updateOrderStatus(
           where: { id: existing.tableId },
           data: { status: "AVAILABLE" },
         });
+      }
+    }
+
+    if (existing.orderType === "DELIVERY") {
+      const deliveryRecord = await tx.delivery.findUnique({
+        where: { orderId },
+        select: { id: true, status: true, riderId: true },
+      });
+      if (deliveryRecord) {
+        let mappedDeliveryStatus: DeliveryStatus | null = null;
+        if (nextStatus === "PREPARING") mappedDeliveryStatus = "PREPARING";
+        else if (nextStatus === "READY") mappedDeliveryStatus = "READY_FOR_PICKUP";
+        else if (nextStatus === "CANCELLED") mappedDeliveryStatus = "CANCELLED";
+        else if (nextStatus === "COMPLETED" && deliveryRecord.status !== "DELIVERED") {
+          mappedDeliveryStatus = "DELIVERED";
+        }
+
+        if (mappedDeliveryStatus && mappedDeliveryStatus !== deliveryRecord.status) {
+          await tx.delivery.update({
+            where: { id: deliveryRecord.id },
+            data: {
+              status: mappedDeliveryStatus,
+              ...(mappedDeliveryStatus === "DELIVERED"
+                ? { actualDeliveryAt: now }
+                : {}),
+            },
+          });
+          await tx.deliveryStatusHistory.create({
+            data: {
+              deliveryId: deliveryRecord.id,
+              status: mappedDeliveryStatus,
+              note: `Synced from Order status (${nextStatus})`,
+              changedBy: validStaffId,
+            },
+          });
+          if (
+            deliveryRecord.riderId &&
+            (mappedDeliveryStatus === "DELIVERED" ||
+              mappedDeliveryStatus === "CANCELLED")
+          ) {
+            const otherActiveForRider = await tx.delivery.count({
+              where: {
+                restaurantId,
+                riderId: deliveryRecord.riderId,
+                id: { not: deliveryRecord.id },
+                status: {
+                  in: ["ASSIGNED", "PICKED_UP", "ON_THE_WAY"],
+                },
+              },
+            });
+            if (otherActiveForRider === 0) {
+              await tx.deliveryRider.update({
+                where: { id: deliveryRecord.riderId },
+                data: { availability: "AVAILABLE" },
+              });
+            }
+          }
+        }
       }
     }
 
@@ -305,7 +377,7 @@ export async function listPaymentsAndBills(restaurantId: string) {
         status: o.status,
         guestName: o.guestName,
         guestEmail: o.guestEmail,
-        tableNumber: o.table.number,
+        tableNumber: o.table?.number ?? "DELIVERY",
         totalAmount,
         paidAmount,
         remainingAmount: Math.max(0, Number((totalAmount - paidAmount).toFixed(2))),
@@ -315,7 +387,7 @@ export async function listPaymentsAndBills(restaurantId: string) {
     payments: payments.map((p) => ({
       id: p.id,
       orderNumber: p.order.orderNumber,
-      tableNumber: p.order.table.number,
+      tableNumber: p.order.table?.number ?? "DELIVERY",
       amount: Number(p.amount),
       tipAmount: Number(p.tipAmount),
       totalPaid: Number(p.totalPaid),
@@ -405,10 +477,12 @@ export async function recordTablePayment(
           completedAt: new Date(),
         },
       });
-      await tx.table.update({
-        where: { id: order.tableId },
-        data: { status: "AVAILABLE" },
-      });
+      if (order.tableId) {
+        await tx.table.update({
+          where: { id: order.tableId },
+          data: { status: "AVAILABLE" },
+        });
+      }
     } else if (input.tipAmount > 0) {
       await tx.order.update({
         where: { id: order.id },

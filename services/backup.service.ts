@@ -273,7 +273,7 @@ export async function exportOrdersCsv(restaurantId: string) {
     return [
       order.orderNumber,
       order.createdAt.toISOString(),
-      order.table.number,
+      order.table?.number ?? "DELIVERY",
       order.guestName ?? "",
       order.guestEmail ?? "",
       order.status,

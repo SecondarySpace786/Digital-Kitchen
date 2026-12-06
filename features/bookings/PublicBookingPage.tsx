@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { CountryCode } from "libphonenumber-js";
 import {
@@ -128,11 +128,21 @@ export function PublicBookingPage({
     [eligibleTables, tableNumber]
   );
 
+  const phoneQueryRef = useRef("");
+  const hasMountedFilterRef = useRef(false);
+  const inFlightRef = useRef(false);
+
+  useEffect(() => {
+    phoneQueryRef.current = lookupPhone || guestPhone;
+  }, [lookupPhone, guestPhone]);
+
   const refreshStatus = useCallback(
     async (
       phoneQuery?: string,
       opts?: { partySize?: number; reservedFor?: string }
     ) => {
+      if (inFlightRef.current) return;
+      inFlightRef.current = true;
       setChecking(true);
       try {
         const params = new URLSearchParams();
@@ -152,18 +162,25 @@ export function PublicBookingPage({
           const fresh = (await res.json()) as PublicBookingData;
           setData(fresh);
         }
+      } catch {
+        // Ignore transient network errors during background refresh
       } finally {
+        inFlightRef.current = false;
         setChecking(false);
       }
     },
     [data.restaurant.slug]
   );
 
-  // Refresh available tables whenever guest count or reservation date/time changes.
+  // Refresh available tables only when guest count, reservation date/time, or mode actually changes (skipping initial mount and phone typing).
   useEffect(() => {
+    if (!hasMountedFilterRef.current) {
+      hasMountedFilterRef.current = true;
+      return;
+    }
     let active = true;
     const params = new URLSearchParams();
-    const phoneQuery = lookupPhone || guestPhone;
+    const phoneQuery = phoneQueryRef.current;
     if (phoneQuery?.trim()) params.set("phone", phoneQuery.trim());
     params.set("partySize", String(requestedGuests));
     if (mode === "RESERVATION" && reservedFor.trim()) {
@@ -182,8 +199,9 @@ export function PublicBookingPage({
     return () => {
       active = false;
     };
-  }, [data.restaurant.slug, requestedGuests, reservedFor, mode, lookupPhone, guestPhone]);
+  }, [data.restaurant.slug, requestedGuests, reservedFor, mode]);
 
+  // Background status poll every 15s (only while tab is visible).
   useEffect(() => {
     const timer = setInterval(() => {
       if (
@@ -192,20 +210,13 @@ export function PublicBookingPage({
       ) {
         return;
       }
-      void refreshStatus(lookupPhone || guestPhone, {
+      void refreshStatus(phoneQueryRef.current, {
         partySize: requestedGuests,
         reservedFor: mode === "RESERVATION" ? reservedFor : undefined,
       });
-    }, 5000);
+    }, 15000);
     return () => clearInterval(timer);
-  }, [
-    refreshStatus,
-    lookupPhone,
-    guestPhone,
-    requestedGuests,
-    mode,
-    reservedFor,
-  ]);
+  }, [refreshStatus, requestedGuests, mode, reservedFor]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

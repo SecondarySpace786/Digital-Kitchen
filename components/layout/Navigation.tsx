@@ -15,6 +15,7 @@ import {
   CalendarCheck,
   Info,
   MessageSquareHeart,
+  Truck,
   UserCheck,
   Users,
   Settings,
@@ -48,6 +49,12 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     href: "/dashboard/orders",
     icon: ClipboardList,
     // badge: "M3",
+  },
+  {
+    label: "Delivery",
+    href: "/dashboard/delivery",
+    icon: Truck,
+    roles: ["OWNER", "MANAGER", "WAITER", "CASHIER"],
   },
   {
     label: "Tables & QR",

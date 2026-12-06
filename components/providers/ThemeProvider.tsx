@@ -7,24 +7,34 @@ import React, {
   useEffect,
   useSyncExternalStore,
 } from "react";
+import {
+  DEFAULT_COLOR_THEME,
+  isValidColorTheme,
+  type ColorThemeId,
+} from "@/config/themes";
 
 export type ThemePreference = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
 
 const THEME_STORAGE_KEY = "tableos_theme";
+const COLOR_THEME_STORAGE_KEY = "tableos_color_theme";
 const THEME_EVENT = "tableos-theme-change";
 
 interface ThemeContextValue {
   theme: ThemePreference;
   resolvedTheme: ResolvedTheme;
+  colorTheme: ColorThemeId;
   setTheme: (next: ThemePreference) => void;
+  setColorTheme: (next: ColorThemeId) => void;
   toggleTheme: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
   theme: "light",
   resolvedTheme: "light",
+  colorTheme: DEFAULT_COLOR_THEME,
   setTheme: () => {},
+  setColorTheme: () => {},
   toggleTheme: () => {},
 });
 
@@ -37,10 +47,18 @@ function readStoredTheme(): ThemePreference {
   return "light";
 }
 
+function readStoredColorTheme(): ColorThemeId {
+  if (typeof window === "undefined") return DEFAULT_COLOR_THEME;
+  const stored = window.localStorage.getItem(COLOR_THEME_STORAGE_KEY);
+  return isValidColorTheme(stored) ? stored : DEFAULT_COLOR_THEME;
+}
+
 function subscribeThemeStore(callback: () => void) {
   if (typeof window === "undefined") return () => {};
   const handleStorage = (e: StorageEvent) => {
-    if (e.key === THEME_STORAGE_KEY) callback();
+    if (e.key === THEME_STORAGE_KEY || e.key === COLOR_THEME_STORAGE_KEY) {
+      callback();
+    }
   };
   window.addEventListener("storage", handleStorage);
   window.addEventListener(THEME_EVENT, callback);
@@ -64,11 +82,12 @@ function subscribeSystemTheme(callback: () => void) {
   return () => media.removeEventListener("change", callback);
 }
 
-function applyThemeToDom(resolved: ResolvedTheme) {
+function applyThemeToDom(resolved: ResolvedTheme, colorTheme: ColorThemeId) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   root.classList.toggle("dark", resolved === "dark");
   root.style.colorScheme = resolved;
+  root.setAttribute("data-theme", colorTheme);
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
@@ -76,6 +95,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     subscribeThemeStore,
     readStoredTheme,
     () => "light"
+  );
+
+  const colorTheme = useSyncExternalStore<ColorThemeId>(
+    subscribeThemeStore,
+    readStoredColorTheme,
+    () => DEFAULT_COLOR_THEME
   );
 
   const systemTheme = useSyncExternalStore<ResolvedTheme>(
@@ -88,15 +113,31 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     theme === "system" ? systemTheme : theme;
 
   useEffect(() => {
-    applyThemeToDom(resolvedTheme);
-  }, [resolvedTheme]);
+    applyThemeToDom(resolvedTheme, colorTheme);
+  }, [resolvedTheme, colorTheme]);
 
-  const setTheme = useCallback((next: ThemePreference) => {
+  const setTheme = useCallback(
+    (next: ThemePreference) => {
+      try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, next);
+        const nextResolved: ResolvedTheme =
+          next === "system" ? readSystemTheme() : next;
+        applyThemeToDom(nextResolved, readStoredColorTheme());
+        window.dispatchEvent(new Event(THEME_EVENT));
+      } catch {
+        // Ignore storage errors in private browsing
+      }
+    },
+    []
+  );
+
+  const setColorTheme = useCallback((next: ColorThemeId) => {
     try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, next);
+      window.localStorage.setItem(COLOR_THEME_STORAGE_KEY, next);
+      const currentMode = readStoredTheme();
       const nextResolved: ResolvedTheme =
-        next === "system" ? readSystemTheme() : next;
-      applyThemeToDom(nextResolved);
+        currentMode === "system" ? readSystemTheme() : currentMode;
+      applyThemeToDom(nextResolved, next);
       window.dispatchEvent(new Event(THEME_EVENT));
     } catch {
       // Ignore storage errors
@@ -104,12 +145,20 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const toggleTheme = useCallback(() => {
-    setTheme(resolvedTheme === "dark" ? "light" : "dark");
+    const next: ThemePreference = resolvedTheme === "dark" ? "light" : "dark";
+    setTheme(next);
   }, [resolvedTheme, setTheme]);
 
   return (
     <ThemeContext.Provider
-      value={{ theme, resolvedTheme, setTheme, toggleTheme }}
+      value={{
+        theme,
+        resolvedTheme,
+        colorTheme,
+        setTheme,
+        setColorTheme,
+        toggleTheme,
+      }}
     >
       {children}
     </ThemeContext.Provider>

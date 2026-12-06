@@ -300,15 +300,18 @@ export async function POST(request: NextRequest) {
         new Set(order.payments.map((p) => p.method))
       ).join(", ");
 
+      const tableLabel = order.table
+        ? `Table ${order.table.number} (${order.table.zone})`
+        : "Delivery Order";
       return NextResponse.json({
-        reply: `Order ${order.orderNumber} (${order.status}) — Table ${order.table.number} (${order.table.zone}).\nGuest: ${guestDisplay}${
+        reply: `Order ${order.orderNumber} (${order.status}) — ${tableLabel}.\nGuest: ${guestDisplay}${
           contactParts.length > 0 ? ` (${contactParts.join(" · ")})` : ""
         }\nPlaced: ${order.createdAt.toLocaleString()}${
           paymentMethods ? ` · Paid via ${paymentMethods}` : ""
         }${order.notes ? `\nOrder Note: ${order.notes}` : ""}`,
         metrics: [
           { label: "Order Status", value: order.status },
-          { label: "Table", value: `${order.table.number} (${order.table.zone})` },
+          { label: "Table / Type", value: tableLabel },
           { label: "Total Bill", value: formatCurrency(totalAmount, currency) },
           {
             label: dueAmount > 0 ? "Balance Due" : "Paid Total",
@@ -440,7 +443,9 @@ export async function POST(request: NextRequest) {
       for (const o of matchedOrders) {
         const itemQty = o.items.reduce((s, i) => s + i.quantity, 0);
         details.push({
-          title: `${o.orderNumber} · Table ${o.table.number}`,
+          title: `${o.orderNumber} · ${
+            o.table ? `Table ${o.table.number}` : "Delivery"
+          }`,
           badge: o.status,
           subtitle: `${o.guestName ?? "Guest"} · ${itemQty} item(s) · ${formatCurrency(
             Number(o.totalAmount),

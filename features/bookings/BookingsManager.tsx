@@ -1,6 +1,14 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+
+const emptySubscribe = () => () => {};
 import QRCode from "qrcode";
 import {
   CalendarCheck,
@@ -65,10 +73,12 @@ export function BookingsManager({
     };
   }, []);
 
-  const bookingUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/book/${restaurantSlug}`
-      : `/book/${restaurantSlug}`;
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+  const bookingUrl = `/book/${restaurantSlug}`;
 
   const refreshBookings = useCallback(
     async (isManual = false) => {
@@ -395,7 +405,17 @@ export function BookingsManager({
                   </p>
                   {b.reservedFor && (
                     <p className="font-semibold text-amber-800">
-                      For: {new Date(b.reservedFor).toLocaleString()}
+                      For:{" "}
+                      {isClient
+                        ? new Date(b.reservedFor).toLocaleString("en-US", {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          })
+                        : new Date(b.reservedFor).toLocaleString("en-US", {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                            timeZone: "UTC",
+                          })}
                     </p>
                   )}
                   {b.notes && <p className="text-zinc-500">Note: {b.notes}</p>}
@@ -515,13 +535,14 @@ export function BookingsManager({
               disabled={!qrDataUrl}
               leftIcon={<Printer className="h-3.5 w-3.5" />}
               onClick={() => {
+                const fullBookingUrl = `${window.location.origin}${bookingUrl}`;
                 const win = window.open("", "_blank", "width=460,height=640");
                 if (!win) return;
                 win.document.write(`
                   <!doctype html>
                   <html><head><title>${restaurantName} Booking QR</title>
                   <style>body{font-family:Poppins,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#f8f7f4}.card{background:#fff;border:2px solid #18181b;border-radius:20px;padding:30px;text-align:center;width:320px}img{width:210px;height:210px;margin:12px 0}</style>
-                  </head><body><div class="card"><h2>${restaurantName}</h2><p>Scan to Book a Table or Join Waitlist</p><img src="${qrDataUrl}" /><p style="font-size:12px;color:#71717a">${bookingUrl}</p></div><script>window.onload=()=>window.print()</script></body></html>
+                  </head><body><div class="card"><h2>${restaurantName}</h2><p>Scan to Book a Table or Join Waitlist</p><img src="${qrDataUrl}" /><p style="font-size:12px;color:#71717a">${fullBookingUrl}</p></div><script>window.onload=()=>window.print()</script></body></html>
                 `);
                 win.document.close();
               }}
