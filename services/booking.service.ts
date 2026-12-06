@@ -79,6 +79,7 @@ export async function getPublicBookingInfo(
       onlineBookingEnabled: true,
       waitlistEnabled: true,
       maxBookingPartySize: true,
+      publicReviewsEnabled: true,
     },
   });
 

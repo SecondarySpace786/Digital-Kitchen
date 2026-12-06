@@ -44,6 +44,10 @@ const operationsSettingsSchema = z.object({
   bankIban: z.string().trim().max(60).optional().or(z.literal("")),
   easypaisaNumber: z.string().trim().max(30).optional().or(z.literal("")),
   jazzcashNumber: z.string().trim().max(30).optional().or(z.literal("")),
+
+  // 5. Customer Reviews & Pagination
+  publicReviewsEnabled: z.boolean().optional(),
+  reviewsPerPage: z.coerce.number().int().min(2).max(50).optional(),
 });
 
 export async function GET() {
@@ -73,6 +77,8 @@ export async function GET() {
         bankIban: true,
         easypaisaNumber: true,
         jazzcashNumber: true,
+        publicReviewsEnabled: true,
+        reviewsPerPage: true,
       },
     });
     return NextResponse.json({ settings: restaurant });
@@ -145,6 +151,12 @@ export async function PATCH(request: NextRequest) {
           ...(input.jazzcashNumber !== undefined
             ? { jazzcashNumber: input.jazzcashNumber || null }
             : {}),
+          ...(input.publicReviewsEnabled !== undefined
+            ? { publicReviewsEnabled: input.publicReviewsEnabled }
+            : {}),
+          ...(input.reviewsPerPage !== undefined
+            ? { reviewsPerPage: input.reviewsPerPage }
+            : {}),
         },
         select: {
           taxLabel: true,
@@ -165,6 +177,8 @@ export async function PATCH(request: NextRequest) {
           bankIban: true,
           easypaisaNumber: true,
           jazzcashNumber: true,
+          publicReviewsEnabled: true,
+          reviewsPerPage: true,
         },
       });
 

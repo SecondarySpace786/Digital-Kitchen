@@ -25,6 +25,14 @@ body {
   font-family: var(--font-sans);
 }
 
+@layer base {
+  a[href],
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
 @keyframes pin-shake {
   0%,
   100% {

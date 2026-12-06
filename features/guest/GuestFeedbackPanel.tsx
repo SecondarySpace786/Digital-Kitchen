@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { Award, Info, MessageSquareHeart, Star, ThumbsUp } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/ToastProvider";
-import { cn, formatRelativeTime } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 export interface GuestReviewItem {
   id: string;
@@ -71,14 +72,15 @@ export function GuestFeedbackPanel({
   token,
   tableNumber,
   reviewStats,
-  recentReviews,
+  publicReviewsEnabled = true,
   onRefresh,
 }: {
   slug: string;
   token: string;
   tableNumber: string;
   reviewStats: { average: number; count: number };
-  recentReviews: GuestReviewItem[];
+  recentReviews?: GuestReviewItem[];
+  publicReviewsEnabled?: boolean;
   onRefresh: () => Promise<void>;
 }) {
   const { toast } = useToast();
@@ -336,36 +338,26 @@ export function GuestFeedbackPanel({
         </Button>
       </form>
 
-      {/* Recent Reviews Feed */}
-      {recentReviews.length > 0 && (
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-            Recent Guest Reviews
-          </h3>
-          <div className="mt-3 space-y-2.5">
-            {recentReviews.map((rev) => (
-              <div
-                key={rev.id}
-                className="rounded-xl border border-zinc-100 bg-zinc-50 p-3 text-xs"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-zinc-900">
-                    {rev.guestName}
-                    {rev.tableNumber ? ` · Table ${rev.tableNumber}` : ""}
-                  </span>
-                  <span className="flex items-center gap-0.5 font-bold text-amber-600">
-                    {rev.rating}.0 <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
-                  </span>
-                </div>
-                {rev.comment && (
-                  <p className="mt-1 text-zinc-600">{rev.comment}</p>
-                )}
-                <p className="mt-1 text-[10px] text-zinc-400">
-                  {formatRelativeTime(rev.createdAt)}
-                </p>
-              </div>
-            ))}
+      {/* Dedicated All Reviews Page Button */}
+      {publicReviewsEnabled && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
+          <div>
+            <p className="text-xs font-bold text-zinc-900">
+              Explore All Diner Reviews
+            </p>
+            <p className="text-[11px] text-zinc-500">
+              {reviewStats.count > 0
+                ? `${reviewStats.average.toFixed(1)} ★ average across ${reviewStats.count} verified guest review(s).`
+                : "See detailed dish, service, and ambience ratings from our guests."}
+            </p>
           </div>
+          <Link
+            href={`/reviews/${slug}?from=feedback&token=${encodeURIComponent(token)}`}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 text-xs font-semibold text-amber-400 hover:bg-zinc-800 transition-colors cursor-pointer"
+          >
+            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+            <span>View All Reviews</span>
+          </Link>
         </div>
       )}
     </div>

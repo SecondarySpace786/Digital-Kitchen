@@ -163,6 +163,8 @@ model Restaurant {
   jazzcashNumber     String?
   aiAssistantEnabled Boolean            @default(true)
   aiMenuEnabled      Boolean            @default(true)
+  publicReviewsEnabled Boolean          @default(true)
+  reviewsPerPage     Int                @default(6)
   subscriptionTier   SubscriptionTier   @default(STARTER)
   subscriptionStatus SubscriptionStatus @default(TRIAL)
   isActive           Boolean            @default(true)

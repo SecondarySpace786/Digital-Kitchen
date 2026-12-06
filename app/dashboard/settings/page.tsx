@@ -70,6 +70,8 @@ async function SettingsContent() {
           bankIban: settings.bankIban,
           easypaisaNumber: settings.easypaisaNumber,
           jazzcashNumber: settings.jazzcashNumber,
+          publicReviewsEnabled: settings.publicReviewsEnabled,
+          reviewsPerPage: settings.reviewsPerPage,
         }}
       />
       <SecurityAndPlanPanel

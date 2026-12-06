@@ -62,6 +62,7 @@ export interface GuestExperienceData {
     taxRate: number;
     serviceChargeRate: number;
     aiMenuEnabled?: boolean;
+    publicReviewsEnabled?: boolean;
     acceptedPaymentMethods?: string[];
     bankAccountTitle?: string | null;
     bankIban?: string | null;
@@ -1572,6 +1573,7 @@ export function GuestTableApp({
             tableNumber={data.table.tableNumber}
             reviewStats={data.reviewStats}
             recentReviews={data.recentReviews}
+            publicReviewsEnabled={data.restaurant.publicReviewsEnabled !== false}
             onRefresh={refreshLiveStatus}
           />
         )}

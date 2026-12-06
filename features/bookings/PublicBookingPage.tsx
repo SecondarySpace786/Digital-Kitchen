@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import type { CountryCode } from "libphonenumber-js";
 import {
   CalendarCheck,
@@ -10,6 +11,7 @@ import {
   MapPin,
   Phone,
   RefreshCw,
+  Star,
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -35,6 +37,7 @@ interface PublicBookingData {
     openingTime?: string | null;
     closingTime?: string | null;
     openingDays?: string | null;
+    publicReviewsEnabled?: boolean;
   };
   tables?: Array<{
     number: string;
@@ -342,78 +345,94 @@ export function PublicBookingPage({
                 {data.restaurant.name}
               </h1>
             </div>
-            <Button
-              size="sm"
-              variant="outline"
-              isLoading={checking}
-              onClick={() =>
-                void refreshStatus(lookupPhone || guestPhone, {
-                  partySize: requestedGuests,
-                  reservedFor: mode === "RESERVATION" ? reservedFor : undefined,
-                })
-              }
-              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-            >
-              Refresh
-            </Button>
+            <div className="flex items-center gap-2">
+              {data.restaurant.publicReviewsEnabled !== false && (
+                <Link
+                  href={`/reviews/${data.restaurant.slug}?from=booking`}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-800 hover:bg-amber-100 transition-colors cursor-pointer"
+                >
+                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                  Reviews
+                </Link>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                isLoading={checking}
+                onClick={() =>
+                  void refreshStatus(lookupPhone || guestPhone, {
+                    partySize: requestedGuests,
+                    reservedFor: mode === "RESERVATION" ? reservedFor : undefined,
+                  })
+                }
+                leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+              >
+                Refresh
+              </Button>
+            </div>
           </div>
           {data.restaurant.description && (
             <p className="mt-1 text-xs text-zinc-600">
               {data.restaurant.description}
             </p>
           )}
-          <div className="mt-3 flex flex-wrap gap-3 text-xs text-zinc-500">
-            {data.restaurant.address && (
-              <a
-                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                  data.restaurant.address
-                )}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 -mx-1.5 hover:bg-amber-50 hover:text-amber-700 hover:underline transition-colors"
-                title="Open address in Google Maps"
-              >
-                <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-                <span>{data.restaurant.address}</span>
-              </a>
-            )}
-            {data.restaurant.phone && (
-              <a
-                href={`tel:${data.restaurant.phone.replace(/[^\d+]/g, "")}`}
-                className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 -mx-1.5 hover:bg-amber-50 hover:text-amber-700 hover:underline transition-colors"
-                title="Call restaurant"
-              >
-                <Phone className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-                <span>{data.restaurant.phone}</span>
-              </a>
-            )}
-            {(() => {
-              const timingsLabel = formatRestaurantTimings(data.restaurant);
-              const openNow = isRestaurantOpenNow(
-                data.restaurant.openingTime,
-                data.restaurant.closingTime
-              );
-              if (!timingsLabel) return null;
-              return (
-                <span className="inline-flex items-center gap-1.5">
+          {(data.restaurant.address || data.restaurant.phone) && (
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-zinc-500">
+              {data.restaurant.address && (
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                    data.restaurant.address
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 -mx-1.5 hover:bg-amber-50 hover:text-amber-700 hover:underline transition-colors"
+                  title="Open address in Google Maps"
+                >
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                  <span>{data.restaurant.address}</span>
+                </a>
+              )}
+              {data.restaurant.phone && (
+                <a
+                  href={`tel:${data.restaurant.phone.replace(/[^\d+]/g, "")}`}
+                  className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 -mx-1.5 hover:bg-amber-50 hover:text-amber-700 hover:underline transition-colors"
+                  title="Call restaurant"
+                >
+                  <Phone className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                  <span>{data.restaurant.phone}</span>
+                </a>
+              )}
+            </div>
+          )}
+
+          {(() => {
+            const timingsLabel = formatRestaurantTimings(data.restaurant);
+            const openNow = isRestaurantOpenNow(
+              data.restaurant.openingTime,
+              data.restaurant.closingTime
+            );
+            if (!timingsLabel) return null;
+            return (
+              <div className="mt-2 flex items-center gap-2 text-xs text-zinc-600">
+                <span className="inline-flex min-w-0 items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-                  <span>{timingsLabel}</span>
-                  {openNow !== null && (
-                    <span
-                      className={cn(
-                        "rounded-full px-2 py-0.5 text-[10px] font-bold",
-                        openNow
-                          ? "bg-emerald-100 text-emerald-800"
-                          : "bg-rose-100 text-rose-700"
-                      )}
-                    >
-                      {openNow ? "Open Now" : "Closed"}
-                    </span>
-                  )}
+                  <span className="truncate">{timingsLabel}</span>
                 </span>
-              );
-            })()}
-          </div>
+                {openNow !== null && (
+                  <span
+                    className={cn(
+                      "shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-bold",
+                      openNow
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-rose-100 text-rose-700"
+                    )}
+                  >
+                    {openNow ? "Open Now" : "Closed"}
+                  </span>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Live Waitlist Counter */}
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs">

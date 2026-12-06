@@ -6,6 +6,7 @@ import {
   Bell,
   CalendarClock,
   CreditCard,
+  MessageSquareHeart,
   Printer,
   Save,
 } from "lucide-react";
@@ -33,6 +34,8 @@ export interface OperationsSettingsData {
   bankIban: string | null;
   easypaisaNumber: string | null;
   jazzcashNumber: string | null;
+  publicReviewsEnabled: boolean;
+  reviewsPerPage: number;
 }
 
 const ALL_PAYMENT_METHODS = [
@@ -147,6 +150,14 @@ export function OperationsSettingsPanels({
     initial.jazzcashNumber ?? ""
   );
 
+  // 5. Customer Reviews & Pagination
+  const [publicReviewsEnabled, setPublicReviewsEnabled] = useState(
+    initial.publicReviewsEnabled
+  );
+  const [reviewsPerPage, setReviewsPerPage] = useState(
+    String(initial.reviewsPerPage || 6)
+  );
+
   const [saving, setSaving] = useState(false);
 
   const toggleMethod = (id: string) => {
@@ -191,6 +202,8 @@ export function OperationsSettingsPanels({
           bankIban: bankIban.trim(),
           easypaisaNumber: easypaisaNumber.trim(),
           jazzcashNumber: jazzcashNumber.trim(),
+          publicReviewsEnabled,
+          reviewsPerPage: Number(reviewsPerPage) || 6,
         }),
       });
 
@@ -463,6 +476,61 @@ export function OperationsSettingsPanels({
             onChange={(e) => setJazzcashNumber(e.target.value)}
             placeholder="0300 1234567"
           />
+        </div>
+
+        <div className="flex justify-end pt-2">
+          <Button
+            type="submit"
+            variant="secondary"
+            isLoading={saving}
+            leftIcon={<Save className="h-4 w-4" />}
+          >
+            Save Operations Settings
+          </Button>
+        </div>
+      </section>
+
+      {/* 5. Customer Reviews & Pagination */}
+      <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
+        <div className="flex items-center gap-2 border-b border-zinc-100 pb-3">
+          <MessageSquareHeart className="h-4 w-4 text-amber-700" />
+          <div>
+            <h3 className="text-sm font-bold text-zinc-900">
+              Customer Reviews &amp; Pagination
+            </h3>
+            <p className="text-xs text-zinc-500">
+              Control whether public review buttons are visible to customers and how many reviews show per page.
+            </p>
+          </div>
+        </div>
+
+        <ToggleRow
+          label="Show Public Reviews to Customers"
+          description="Show the Reviews button on Booking & Guest Feedback pages and allow viewing /reviews/[slug]."
+          checked={publicReviewsEnabled}
+          onChange={setPublicReviewsEnabled}
+        />
+
+        <div className="space-y-1.5 sm:max-w-xs">
+          <label
+            htmlFor="reviews-per-page"
+            className="block text-xs font-semibold uppercase tracking-wide text-zinc-600"
+          >
+            Reviews Per Page
+          </label>
+          <select
+            id="reviews-per-page"
+            value={reviewsPerPage}
+            onChange={(e) => setReviewsPerPage(e.target.value)}
+            className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3.5 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none"
+          >
+            <option value="4">4 reviews per page</option>
+            <option value="6">6 reviews per page</option>
+            <option value="8">8 reviews per page</option>
+            <option value="10">10 reviews per page</option>
+            <option value="12">12 reviews per page</option>
+            <option value="20">20 reviews per page</option>
+          </select>
         </div>
 
         <div className="flex justify-end pt-2">

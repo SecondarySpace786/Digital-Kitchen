@@ -14,6 +14,7 @@ import {
   CreditCard,
   CalendarCheck,
   Info,
+  MessageSquareHeart,
   UserCheck,
   Users,
   Settings,
@@ -40,13 +41,13 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     label: "Live Floor Map",
     href: "/dashboard/floor-map",
     icon: Map,
-    badge: "M4",
+    // badge: "M4",
   },
   {
     label: "Orders",
     href: "/dashboard/orders",
     icon: ClipboardList,
-    badge: "M3",
+    // badge: "M3",
   },
   {
     label: "Tables & QR",
@@ -71,7 +72,7 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     href: "/dashboard/payments",
     icon: CreditCard,
     roles: ["OWNER", "MANAGER", "CASHIER"],
-    badge: "M5",
+    // badge: "M5",
   },
   {
     label: "Customers",
@@ -84,6 +85,11 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     href: "/dashboard/bookings",
     icon: CalendarCheck,
     roles: ["OWNER", "MANAGER", "WAITER"],
+  },
+  {
+    label: "Guest Reviews",
+    href: "/dashboard/reviews",
+    icon: MessageSquareHeart,
   },
   {
     label: "Team & Roles",

@@ -34,6 +34,7 @@ async function resolveActiveTableByToken(slug: string, qrToken: string) {
       taxRate: true,
       serviceChargeRate: true,
       aiMenuEnabled: true,
+      publicReviewsEnabled: true,
       whatsappAlertPhone: true,
       alertNewOrder: true,
       alertWaiterCall: true,
