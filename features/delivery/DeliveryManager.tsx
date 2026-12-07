@@ -1017,15 +1017,26 @@ export function DeliveryManager({
                     </p>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 border-t border-zinc-100 pt-2.5">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setProfileRider(r)}
-                      leftIcon={<UserCheck className="h-3.5 w-3.5" />}
-                    >
-                      Profile &amp; History
-                    </Button>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setProfileRider(r)}
+                        leftIcon={<UserCheck className="h-3.5 w-3.5" />}
+                      >
+                        History
+                      </Button>
+                      <a
+                        href={`/rider/${r.riderCode}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex h-8 items-center gap-1 rounded-lg bg-zinc-900 px-2.5 text-xs font-semibold text-amber-400 hover:bg-zinc-800 transition-colors"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        Rider Portal
+                      </a>
+                    </div>
                     {canManage && (
                       <Button
                         size="sm"
