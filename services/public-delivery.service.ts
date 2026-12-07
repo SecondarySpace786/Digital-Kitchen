@@ -534,8 +534,8 @@ export async function getPublicDeliveryTracking(orderIdOrCode: string) {
       OR: [
         { orderId: key },
         { id: key },
-        { deliveryCode: key },
-        { order: { orderNumber: key } },
+        { deliveryCode: { equals: key, mode: "insensitive" } },
+        { order: { orderNumber: { equals: key, mode: "insensitive" } } },
       ],
     },
     include: {

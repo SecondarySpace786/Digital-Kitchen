@@ -1,17 +1,20 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { CountryCode } from "libphonenumber-js";
 import {
   CalendarCheck,
   CheckCircle2,
   Clock,
   CreditCard,
+  HelpCircle,
   MapPin,
   Minus,
   Phone,
   Plus,
+  RefreshCw,
   Search,
   ShoppingBag,
   Sparkles,
@@ -20,7 +23,9 @@ import {
   Utensils,
   X,
 } from "lucide-react";
+import { BilingualGuideModal } from "@/components/ui/BilingualGuideModal";
 import { Button } from "@/components/ui/Button";
+import { PUBLIC_DELIVERY_GUIDE } from "@/config/system-guides";
 import {
   InternationalPhoneInput,
   normalizePhoneToE164,
@@ -71,9 +76,92 @@ export function PublicDeliveryPage({
 }: {
   initialData: PublicDeliveryData;
 }) {
+  const router = useRouter();
   const { toast } = useToast();
-  const { restaurant, deliverySettings, categories, items } = initialData;
+  const [liveData, setLiveData] = useState<PublicDeliveryData>(initialData);
+  const { restaurant, deliverySettings, categories, items } = liveData;
   const currency = restaurant.currency;
+
+  const [refreshing, setRefreshing] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const inFlightRef = useRef(false);
+
+  const [trackCode, setTrackCode] = useState("");
+  const [trackingLookup, setTrackingLookup] = useState(false);
+  const [trackError, setTrackError] = useState<string | null>(null);
+
+  const refreshMenu = useCallback(
+    async (silent = false) => {
+      if (inFlightRef.current) return;
+      inFlightRef.current = true;
+      if (!silent) setRefreshing(true);
+      try {
+        const [res] = await Promise.all([
+          fetch(
+            `/api/public/r/${initialData.restaurant.slug}/delivery?t=${Date.now()}`,
+            { cache: "no-store" }
+          ),
+          silent ? Promise.resolve() : new Promise((r) => setTimeout(r, 400)),
+        ]);
+        if (res.ok) {
+          const fresh = (await res.json()) as PublicDeliveryData;
+          setLiveData(fresh);
+          if (!silent) {
+            toast({ variant: "success", title: "Menu & delivery status refreshed" });
+          }
+        }
+      } catch {
+        if (!silent) {
+          toast({ variant: "error", title: "Could not refresh menu" });
+        }
+      } finally {
+        inFlightRef.current = false;
+        if (!silent) setRefreshing(false);
+      }
+    },
+    [initialData.restaurant.slug, toast]
+  );
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState !== "visible"
+      ) {
+        return;
+      }
+      void refreshMenu(true);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [refreshMenu]);
+
+  const handleTrackLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const code = trackCode.trim();
+    if (!code) return;
+    setTrackError(null);
+    setTrackingLookup(true);
+    try {
+      const res = await fetch(
+        `/api/public/delivery/track/${encodeURIComponent(code)}`,
+        { cache: "no-store" }
+      );
+      if (!res.ok) {
+        setTrackError(`No delivery order found for "${code}".`);
+        return;
+      }
+      const data = await res.json();
+      if (data?.restaurant?.slug && data.restaurant.slug !== restaurant.slug) {
+        setTrackError(`No delivery order found for "${code}" in this restaurant.`);
+        return;
+      }
+      router.push(`/delivery/track/${encodeURIComponent(code)}`);
+    } catch {
+      setTrackError("Unable to check tracking status right now.");
+    } finally {
+      setTrackingLookup(false);
+    }
+  };
 
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [search, setSearch] = useState("");
@@ -375,6 +463,13 @@ export function PublicDeliveryPage({
 
           <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs space-y-1">
             <p className="font-bold text-amber-950">
+              Tracking Number:{" "}
+              <span className="font-mono text-amber-800">
+                {confirmation.deliveryCode}
+              </span>{" "}
+              (or <span className="font-mono">{confirmation.orderNumber}</span>)
+            </p>
+            <p className="font-semibold text-amber-950">
               Estimated Delivery: ~{confirmation.estimatedMinutes} minutes
             </p>
             <p className="text-amber-900">
@@ -475,6 +570,28 @@ export function PublicDeliveryPage({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setGuideOpen(true)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer"
+                title="Page Guide (English / Roman Urdu)"
+              >
+                <HelpCircle className="h-3.5 w-3.5 text-amber-600" />
+                Guide
+              </button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={refreshing}
+                onClick={() => void refreshMenu(false)}
+                leftIcon={
+                  <RefreshCw
+                    className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
+                  />
+                }
+              >
+                {refreshing ? "Refreshing..." : "Refresh"}
+              </Button>
               <Link
                 href={`/book/${restaurant.slug}`}
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-xs font-semibold text-zinc-700 hover:bg-zinc-100"
@@ -585,6 +702,44 @@ export function PublicDeliveryPage({
               </>
             )}
           </div>
+
+          {/* Track Your Order Search Bar */}
+          <form
+            onSubmit={handleTrackLookup}
+            className="mt-4 flex flex-col gap-2 rounded-2xl border border-zinc-200 bg-zinc-50/70 p-3.5 sm:flex-row sm:items-center"
+          >
+            <div className="flex-1 min-w-0">
+              <p className="text-[11px] font-bold text-zinc-800">
+                Already placed a delivery order? Track live status
+              </p>
+              {trackError && (
+                <p className="mt-0.5 text-[11px] font-medium text-rose-600">
+                  {trackError}
+                </p>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={trackCode}
+                onChange={(e) => {
+                  setTrackCode(e.target.value);
+                  if (trackError) setTrackError(null);
+                }}
+                placeholder="Enter DEL- or ORD- number"
+                className="h-9 w-full sm:w-52 rounded-xl border border-zinc-200 bg-white px-3 font-mono text-xs outline-none focus:border-amber-500"
+              />
+              <Button
+                type="submit"
+                size="sm"
+                variant="secondary"
+                isLoading={trackingLookup}
+                leftIcon={<Truck className="h-3.5 w-3.5" />}
+              >
+                Track Order
+              </Button>
+            </div>
+          </form>
         </div>
 
         {/* Search & Categories */}
@@ -1200,6 +1355,11 @@ export function PublicDeliveryPage({
           </div>
         </div>
       )}
+      <BilingualGuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        guide={PUBLIC_DELIVERY_GUIDE}
+      />
     </div>
   );
 }

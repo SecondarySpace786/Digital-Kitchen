@@ -1,9 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import {
   Award,
   BarChart3,
+  BookOpen,
   Bot,
   CalendarCheck,
   CheckCircle2,
@@ -21,8 +22,10 @@ import {
   Utensils,
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
+import { BilingualGuideModal } from "@/components/ui/BilingualGuideModal";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/ToastProvider";
+import { FULL_SYSTEM_GUIDE } from "@/config/system-guides";
 
 const CORE_MODULES = [
   {
@@ -122,6 +125,7 @@ export function AboutPlatformShowcase({
   restaurantSlug: string;
 }) {
   const { toast } = useToast();
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const copyDemoPitch = async () => {
     const base = typeof window !== "undefined" ? window.location.origin : "";
@@ -166,6 +170,14 @@ export function AboutPlatformShowcase({
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <Button
             variant="secondary"
+            onClick={() => setGuideOpen(true)}
+            leftIcon={<BookOpen className="h-4 w-4" />}
+          >
+            Complete A–Z System Guide
+          </Button>
+          <Button
+            variant="outline"
+            className="border-white/20 bg-white/10 text-white hover:bg-white/20"
             onClick={() => void copyDemoPitch()}
             leftIcon={<Copy className="h-4 w-4" />}
           >
@@ -294,6 +306,11 @@ export function AboutPlatformShowcase({
           ))}
         </div>
       </section>
+      <BilingualGuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        guide={FULL_SYSTEM_GUIDE}
+      />
     </div>
   );
 }

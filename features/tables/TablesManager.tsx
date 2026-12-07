@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { TableCard } from "@/components/domain/TableCard";
 import { useToast } from "@/components/ui/ToastProvider";
+import { cn } from "@/lib/utils";
 
 export interface TableRow {
   id: string;
@@ -97,6 +98,28 @@ export function TablesManager({
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [qrSvg, setQrSvg] = useState<string>("");
   const [regenerating, setRegenerating] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefreshTables = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      const [res] = await Promise.all([
+        fetch("/api/tables", { cache: "no-store" }),
+        new Promise((r) => setTimeout(r, 400)),
+      ]);
+      if (res.ok) {
+        const body = (await res.json()) as { tables?: TableRow[] };
+        if (Array.isArray(body.tables)) setTables(body.tables);
+      }
+      router.refresh();
+      toast({ variant: "success", title: "Tables refreshed" });
+    } catch {
+      toast({ variant: "error", title: "Could not refresh tables" });
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const zones = Array.from(new Set(tables.map((t) => t.zone))).sort();
   const tableNumberOptions = Array.from(
@@ -378,6 +401,19 @@ export function TablesManager({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={refreshing}
+            onClick={() => void handleRefreshTables()}
+            leftIcon={
+              <RefreshCw
+                className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
+              />
+            }
+          >
+            {refreshing ? "Refreshing..." : "Refresh"}
+          </Button>
           {zones.length > 0 && (
             <select
               value={zoneFilter}

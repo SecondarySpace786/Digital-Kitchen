@@ -1,7 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   BellRing,
   ChefHat,
@@ -18,12 +19,14 @@ import {
   Flame,
   Printer,
   Receipt,
+  RefreshCw,
 } from "lucide-react";
 import { DashboardCard } from "@/components/ui/DashboardCard";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { formatCurrency, formatRelativeTime } from "@/lib/utils";
+import { useToast } from "@/components/ui/ToastProvider";
+import { cn, formatCurrency, formatRelativeTime } from "@/lib/utils";
 import type { DashboardOverviewData } from "@/types";
 
 interface DashboardOverviewProps {
@@ -64,7 +67,19 @@ const activityColumns: DataTableColumn<ActivityRow>[] = [
 ];
 
 export function DashboardOverview({ data }: DashboardOverviewProps) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [refreshing, setRefreshing] = useState(false);
   const { restaurant, metrics, recentActivity, stations, analytics } = data;
+
+  const handleRefreshOverview = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    router.refresh();
+    await new Promise((r) => setTimeout(r, 400));
+    setRefreshing(false);
+    toast({ variant: "success", title: "Dashboard refreshed" });
+  };
   const maxDayRevenue = Math.max(
     1,
     ...analytics.revenue7Days.map((d) => d.revenue)
@@ -159,6 +174,19 @@ export function DashboardOverview({ data }: DashboardOverviewProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={refreshing}
+            onClick={() => void handleRefreshOverview()}
+            leftIcon={
+              <RefreshCw
+                className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
+              />
+            }
+          >
+            {refreshing ? "Refreshing..." : "Refresh"}
+          </Button>
           <Link
             href="/dashboard/kitchen"
             className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 transition-colors"

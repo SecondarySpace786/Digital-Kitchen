@@ -7,6 +7,7 @@ import {
   CalendarCheck,
   CheckCircle2,
   Clock,
+  HelpCircle,
   Info,
   MapPin,
   Phone,
@@ -14,7 +15,9 @@ import {
   Star,
   Users,
 } from "lucide-react";
+import { BilingualGuideModal } from "@/components/ui/BilingualGuideModal";
 import { Button } from "@/components/ui/Button";
+import { PUBLIC_BOOKING_GUIDE } from "@/config/system-guides";
 import {
   InternationalPhoneInput,
   normalizePhoneToE164,
@@ -96,6 +99,7 @@ export function PublicBookingPage({
   const [showPhoneInfo, setShowPhoneInfo] = useState(false);
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [tableError, setTableError] = useState<string | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const [lookupPhone, setLookupPhone] = useState("");
@@ -357,6 +361,15 @@ export function PublicBookingPage({
               </h1>
             </div>
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setGuideOpen(true)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer"
+                title="Page Guide (English / Roman Urdu)"
+              >
+                <HelpCircle className="h-3.5 w-3.5 text-amber-600" />
+                Guide
+              </button>
               {data.restaurant.publicReviewsEnabled !== false && (
                 <Link
                   href={`/reviews/${data.restaurant.slug}?from=booking`}
@@ -771,6 +784,12 @@ export function PublicBookingPage({
           </div>
         </div>
       </div>
+
+      <BilingualGuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        guide={PUBLIC_BOOKING_GUIDE}
+      />
     </div>
   );
 }

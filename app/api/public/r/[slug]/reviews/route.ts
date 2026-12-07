@@ -11,6 +11,7 @@ export async function GET(
     const { slug } = await params;
     const data = await getPublicRestaurantReviews(slug);
     return NextResponse.json({
+      restaurant: data.restaurant,
       stats: data.stats,
       reviews: data.reviews,
     });

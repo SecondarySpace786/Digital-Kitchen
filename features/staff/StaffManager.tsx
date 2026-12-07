@@ -3,14 +3,14 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { UserRole } from "@prisma/client";
-import { Edit3, Plus, UserPlus } from "lucide-react";
+import { Edit3, Plus, RefreshCw, UserPlus } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/ToastProvider";
-import { formatRelativeTime } from "@/lib/utils";
+import { cn, formatRelativeTime } from "@/lib/utils";
 
 type StaffRoleKey = "MANAGER" | "WAITER" | "KITCHEN" | "CASHIER";
 
@@ -72,6 +72,16 @@ export function StaffManager({
   const [assignedStationId, setAssignedStationId] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefreshStaff = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    router.refresh();
+    await new Promise((r) => setTimeout(r, 400));
+    setRefreshing(false);
+    toast({ variant: "success", title: "Staff directory refreshed" });
+  };
 
   function openCreateModal() {
     setEditingMember(null);
@@ -238,13 +248,28 @@ export function StaffManager({
             your restaurant.
           </p>
         </div>
-        <Button
-          variant="secondary"
-          leftIcon={<UserPlus className="h-4 w-4" />}
-          onClick={openCreateModal}
-        >
-          Add Staff Member
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={refreshing}
+            leftIcon={
+              <RefreshCw
+                className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
+              />
+            }
+            onClick={() => void handleRefreshStaff()}
+          >
+            {refreshing ? "Refreshing..." : "Refresh"}
+          </Button>
+          <Button
+            variant="secondary"
+            leftIcon={<UserPlus className="h-4 w-4" />}
+            onClick={openCreateModal}
+          >
+            Add Staff Member
+          </Button>
+        </div>
       </div>
 
       <DataTable

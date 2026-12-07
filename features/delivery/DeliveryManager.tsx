@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BarChart3,
   Bike,
@@ -170,13 +170,26 @@ export function DeliveryManager({
   );
   const [savingSettings, setSavingSettings] = useState(false);
 
+  const inFlightRef = useRef(false);
+  const rangeRef = useRef(range);
+
+  useEffect(() => {
+    rangeRef.current = range;
+  }, [range]);
+
   const refreshData = useCallback(
-    async (nextRange = range) => {
-      setRefreshing(true);
+    async (nextRange?: "daily" | "weekly" | "monthly" | "all", silent = false) => {
+      const activeRange = nextRange ?? rangeRef.current;
+      if (inFlightRef.current) return;
+      inFlightRef.current = true;
+      if (!silent) setRefreshing(true);
       try {
-        const res = await fetch(`/api/delivery?range=${nextRange}`, {
-          cache: "no-store",
-        });
+        const [res] = await Promise.all([
+          fetch(`/api/delivery?range=${activeRange}&t=${Date.now()}`, {
+            cache: "no-store",
+          }),
+          silent ? Promise.resolve() : new Promise((r) => setTimeout(r, 400)),
+        ]);
         if (res.ok) {
           const fresh = (await res.json()) as DeliveryWorkspaceData;
           setData(fresh);
@@ -186,13 +199,34 @@ export function DeliveryManager({
             );
             if (updatedSel) setSelectedDelivery(updatedSel);
           }
+          if (!silent) {
+            toast({ variant: "success", title: "Delivery data refreshed" });
+          }
+        }
+      } catch {
+        if (!silent) {
+          toast({ variant: "error", title: "Could not refresh deliveries" });
         }
       } finally {
-        setRefreshing(false);
+        inFlightRef.current = false;
+        if (!silent) setRefreshing(false);
       }
     },
-    [range, selectedDelivery]
+    [selectedDelivery, toast]
   );
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState !== "visible"
+      ) {
+        return;
+      }
+      void refreshData(rangeRef.current, true);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [refreshData]);
 
   const handleRangeChange = (
     next: "daily" | "weekly" | "monthly" | "all"
@@ -450,11 +484,15 @@ export function DeliveryManager({
           <Button
             size="sm"
             variant="outline"
-            isLoading={refreshing}
-            onClick={() => void refreshData()}
-            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+            disabled={refreshing}
+            onClick={() => void refreshData(range, false)}
+            leftIcon={
+              <RefreshCw
+                className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
+              />
+            }
           >
-            Refresh
+            {refreshing ? "Refreshing..." : "Refresh"}
           </Button>
           <Button
             size="sm"

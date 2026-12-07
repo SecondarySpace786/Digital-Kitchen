@@ -7,6 +7,7 @@ import {
   Bike,
   CheckCircle2,
   Clock,
+  HelpCircle,
   MapPin,
   Phone,
   RefreshCw,
@@ -14,7 +15,9 @@ import {
   XCircle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
+import { BilingualGuideModal } from "@/components/ui/BilingualGuideModal";
 import { Button } from "@/components/ui/Button";
+import { PUBLIC_DELIVERY_TRACK_GUIDE } from "@/config/system-guides";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { getPublicDeliveryTracking } from "@/services/public-delivery.service";
 
@@ -51,28 +54,35 @@ export function PublicDeliveryTrackPage({
 }) {
   const [data, setData] = useState<TrackingData>(initialData);
   const [refreshing, setRefreshing] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const inFlightRef = useRef(false);
 
-  const refreshTracking = useCallback(async () => {
-    if (inFlightRef.current) return;
-    inFlightRef.current = true;
-    setRefreshing(true);
-    try {
-      const res = await fetch(
-        `/api/public/delivery/track/${encodeURIComponent(orderId)}`,
-        { cache: "no-store" }
-      );
-      if (res.ok) {
-        const fresh = (await res.json()) as TrackingData;
-        setData(fresh);
+  const refreshTracking = useCallback(
+    async (silent = false) => {
+      if (inFlightRef.current) return;
+      inFlightRef.current = true;
+      if (!silent) setRefreshing(true);
+      try {
+        const [res] = await Promise.all([
+          fetch(
+            `/api/public/delivery/track/${encodeURIComponent(orderId)}?t=${Date.now()}`,
+            { cache: "no-store" }
+          ),
+          silent ? Promise.resolve() : new Promise((r) => setTimeout(r, 400)),
+        ]);
+        if (res.ok) {
+          const fresh = (await res.json()) as TrackingData;
+          setData(fresh);
+        }
+      } catch {
+        // Ignore transient poll errors
+      } finally {
+        inFlightRef.current = false;
+        if (!silent) setRefreshing(false);
       }
-    } catch {
-      // Ignore transient poll errors
-    } finally {
-      inFlightRef.current = false;
-      setRefreshing(false);
-    }
-  }, [orderId]);
+    },
+    [orderId]
+  );
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -82,8 +92,8 @@ export function PublicDeliveryTrackPage({
       ) {
         return;
       }
-      void refreshTracking();
-    }, 10000);
+      void refreshTracking(true);
+    }, 5000);
     return () => clearInterval(timer);
   }, [refreshTracking]);
 
@@ -108,15 +118,30 @@ export function PublicDeliveryTrackPage({
             Back to {restaurant.name} Menu
           </Link>
 
-          <Button
-            size="sm"
-            variant="outline"
-            isLoading={refreshing}
-            onClick={() => void refreshTracking()}
-            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer"
+              title="Page Guide (English / Roman Urdu)"
+            >
+              <HelpCircle className="h-3.5 w-3.5 text-amber-600" />
+              Guide
+            </button>
+            <Button
+              size="sm"
+              variant="outline"
+            disabled={refreshing}
+            onClick={() => void refreshTracking(false)}
+            leftIcon={
+              <RefreshCw
+                className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
+              />
+            }
           >
-            Refresh Status
+            {refreshing ? "Refreshing..." : "Refresh Status"}
           </Button>
+          </div>
         </div>
 
         {/* Status Header */}
@@ -275,6 +300,11 @@ export function PublicDeliveryTrackPage({
           </div>
         </div>
       </div>
+      <BilingualGuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        guide={PUBLIC_DELIVERY_TRACK_GUIDE}
+      />
     </div>
   );
 }

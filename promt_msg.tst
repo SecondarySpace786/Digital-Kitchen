@@ -234,4 +234,5 @@ TableOS must support two separate customer-facing experiences:
 - Table Booking — customers reserve restaurant tables.
 - Online Delivery — customers order food for home delivery.
 
-Both must integrate with the same restaurant workspace and existing management infrastructure.
+Both must integrate with the same restaurant workspace and existing management infrastructure.Online Food Delivery
+

@@ -9,6 +9,7 @@ import {
   Flame,
   Gift,
   GlassWater,
+  HelpCircle,
   Minus,
   Plus,
   Receipt,
@@ -20,7 +21,9 @@ import {
   Wifi,
   X,
 } from "lucide-react";
+import { BilingualGuideModal } from "@/components/ui/BilingualGuideModal";
 import { Button } from "@/components/ui/Button";
+import { GUEST_TABLE_APP_GUIDE } from "@/config/system-guides";
 import { useToast } from "@/components/ui/ToastProvider";
 import { playNotificationChime } from "@/lib/sound";
 import {
@@ -236,6 +239,7 @@ export function GuestTableApp({
 }) {
   const { toast } = useToast();
   const [data, setData] = useState<GuestExperienceData>(initialData);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<
     "menu" | "orders" | "rewards" | "games" | "feedback" | "assist"
   >("menu");
@@ -847,6 +851,16 @@ export function GuestTableApp({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              aria-label="How it works"
+              title="Page Guide (English / Roman Urdu)"
+              className="inline-flex h-8 items-center justify-center gap-1 rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 shrink-0 cursor-pointer"
+            >
+              <HelpCircle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+              <span className="hidden sm:inline">Guide</span>
+            </button>
             {data.restaurant.wifiSsid && (
               <button
                 type="button"
@@ -2078,6 +2092,11 @@ export function GuestTableApp({
           </div>
         </div>
       )}
+      <BilingualGuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        guide={GUEST_TABLE_APP_GUIDE}
+      />
     </div>
   );
 }

@@ -1,24 +1,31 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import type { UserRole } from "@prisma/client";
 import {
-  Menu,
-  Moon,
+  ChefHat,
+  ChevronDown,
+  ClipboardList,
+  Clock,
   LogIn,
   LogOut,
-  Sun,
-  User as UserIcon,
-  ChevronDown,
+  Menu,
+  Moon,
+  Settings,
+  SlidersHorizontal,
   Sparkles,
+  Sun,
+  Truck,
+  User as UserIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
-import { Dropdown } from "@/components/ui/Dropdown";
+import { Dropdown, type DropdownItem } from "@/components/ui/Dropdown";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import { ShiftClockPill } from "@/components/layout/ShiftClockPill";
 import { useTheme } from "@/components/providers/ThemeProvider";
+import { useToast } from "@/components/ui/ToastProvider";
 
 interface HeaderProps {
   title?: string;
@@ -40,8 +47,123 @@ export function Header({
   onOpenMobileSidebar,
 }: HeaderProps) {
   const router = useRouter();
+  const { toast } = useToast();
   const { resolvedTheme, toggleTheme } = useTheme();
   const isGuestMode = userEmail === "guest@tableos.local";
+  const [activeShiftInAt, setActiveShiftInAt] = useState<string | null>(null);
+  const [shiftBusy, setShiftBusy] = useState(false);
+
+  useEffect(() => {
+    if (isGuestMode) return;
+    let active = true;
+    const loadShift = () => {
+      fetch("/api/staff/shifts", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (active && data) {
+            setActiveShiftInAt(data.activeShift?.clockInAt ?? null);
+          }
+        })
+        .catch(() => {});
+    };
+    loadShift();
+    window.addEventListener("tableos-shift-updated", loadShift);
+    return () => {
+      active = false;
+      window.removeEventListener("tableos-shift-updated", loadShift);
+    };
+  }, [isGuestMode]);
+
+  const handleShiftToggleFromMenu = async () => {
+    if (shiftBusy || isGuestMode) return;
+    setShiftBusy(true);
+    const action = activeShiftInAt ? "CLOCK_OUT" : "CLOCK_IN";
+    try {
+      const res = await fetch("/api/staff/shifts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast({
+          variant: "error",
+          title: "Shift update failed",
+          description: data?.error?.message ?? "Could not update shift.",
+        });
+        return;
+      }
+      setActiveShiftInAt(
+        action === "CLOCK_IN" ? data.shift?.clockInAt ?? null : null
+      );
+      window.dispatchEvent(new CustomEvent("tableos-shift-updated"));
+      toast({
+        variant: "success",
+        title: action === "CLOCK_IN" ? "Clocked In" : "Clocked Out",
+      });
+    } finally {
+      setShiftBusy(false);
+    }
+  };
+
+  const quickToolItems: DropdownItem[] = [
+    ...(!isGuestMode
+      ? [
+          {
+            id: "tool-shift",
+            label: activeShiftInAt ? "Clock Out (On Shift)" : "Clock In (Start Shift)",
+            icon: <Clock className="h-4 w-4 text-emerald-600" />,
+            disabled: shiftBusy,
+            onClick: () => {
+              void handleShiftToggleFromMenu();
+            },
+          },
+        ]
+      : []),
+    {
+      id: "tool-theme",
+      label:
+        resolvedTheme === "dark"
+          ? "Switch to Light Mode"
+          : "Switch to Dark Mode",
+      icon:
+        resolvedTheme === "dark" ? (
+          <Sun className="h-4 w-4 text-amber-500" />
+        ) : (
+          <Moon className="h-4 w-4 text-zinc-700" />
+        ),
+      onClick: toggleTheme,
+    },
+    {
+      id: "tool-orders",
+      label: "Live Orders",
+      icon: <ClipboardList className="h-4 w-4 text-amber-600" />,
+      onClick: () => router.push("/dashboard/orders"),
+    },
+    {
+      id: "tool-kitchen",
+      label: "Kitchen Display",
+      icon: <ChefHat className="h-4 w-4 text-amber-600" />,
+      onClick: () => router.push("/dashboard/kitchen"),
+    },
+    {
+      id: "tool-delivery",
+      label: "Delivery Dispatch",
+      icon: <Truck className="h-4 w-4 text-amber-600" />,
+      onClick: () => router.push("/dashboard/delivery"),
+    },
+    ...(role === "OWNER" || role === "MANAGER"
+      ? [
+          {
+            id: "tool-settings",
+            label: "Workspace Settings",
+            icon: <Settings className="h-4 w-4 text-zinc-600" />,
+            onClick: () => router.push("/dashboard/settings"),
+          },
+        ]
+      : []),
+  ];
+
   const initials = userName
     .split(" ")
     .filter(Boolean)
@@ -86,7 +208,24 @@ export function Header({
           {role}
         </Badge>
 
-        <ShiftClockPill disabled={isGuestMode} />
+        <div className="hidden md:inline-flex">
+          <ShiftClockPill disabled={isGuestMode} />
+        </div>
+
+        <Dropdown
+          align="right"
+          trigger={
+            <div
+              title="Quick Tools"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-2.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-amber-600" />
+              <span className="hidden sm:inline">Tools</span>
+              <ChevronDown className="h-3 w-3 text-zinc-400" />
+            </div>
+          }
+          items={quickToolItems}
+        />
 
         <NotificationBell />
 
@@ -103,7 +242,7 @@ export function Header({
               ? "Switch to light mode"
               : "Switch to dark mode"
           }
-          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer"
+          className="hidden md:inline-flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer"
         >
           {resolvedTheme === "dark" ? (
             <Sun className="h-4 w-4 text-amber-400" />

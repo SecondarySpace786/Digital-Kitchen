@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  HelpCircle,
   MapPin,
   MessageSquareHeart,
   Phone,
@@ -19,8 +20,9 @@ import {
   ThumbsUp,
   Utensils,
 } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { BilingualGuideModal } from "@/components/ui/BilingualGuideModal";
 import { useToast } from "@/components/ui/ToastProvider";
+import { PUBLIC_REVIEWS_GUIDE } from "@/config/system-guides";
 import {
   formatRestaurantTimings,
   isRestaurantOpenNow,
@@ -73,7 +75,7 @@ function RatingStars({ rating, size = "sm" }: { rating: number; size?: "sm" | "l
 }
 
 export function PublicReviewsPage({
-  restaurant,
+  restaurant: initialRestaurant,
   stats: initialStats,
   reviews: initialReviews,
   isDashboard = false,
@@ -82,9 +84,11 @@ export function PublicReviewsPage({
 }: PublicReviewsPageProps) {
   const router = useRouter();
   const { toast } = useToast();
+  const [restaurant, setRestaurant] = useState(initialRestaurant);
   const [stats, setStats] = useState(initialStats);
   const [reviews, setReviews] = useState(initialReviews);
   const [refreshing, setRefreshing] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [starFilter, setStarFilter] = useState<"ALL" | 5 | 4 | 3 | "LOW">("ALL");
   const [sortBy, setSortBy] = useState<"NEWEST" | "HIGHEST" | "LOWEST">("NEWEST");
   const [search, setSearch] = useState("");
@@ -95,47 +99,76 @@ export function PublicReviewsPage({
   );
   const [currentPage, setCurrentPage] = useState(1);
 
-  const handleRefresh = async () => {
-    if (refreshing) return;
-    setRefreshing(true);
-    try {
-      const endpoint = isDashboard
-        ? `/api/reviews?t=${Date.now()}`
-        : `/api/public/r/${restaurant.slug}/reviews?t=${Date.now()}`;
-      const res = await fetch(endpoint, { cache: "no-store" });
-      if (!res.ok) {
-        toast({
-          variant: "error",
-          title: "Could not refresh reviews",
-          description: `Server returned HTTP ${res.status}.`,
-        });
+  const inFlightRef = useRef(false);
+
+  const handleRefresh = useCallback(
+    async (silent = false) => {
+      if (inFlightRef.current) return;
+      inFlightRef.current = true;
+      if (!silent) setRefreshing(true);
+      try {
+        const endpoint = isDashboard
+          ? `/api/reviews?t=${Date.now()}`
+          : `/api/public/r/${restaurant.slug}/reviews?t=${Date.now()}`;
+        const [res] = await Promise.all([
+          fetch(endpoint, { cache: "no-store" }),
+          silent ? Promise.resolve() : new Promise((r) => setTimeout(r, 650)),
+        ]);
+        if (!res.ok) {
+          if (!silent) {
+            toast({
+              variant: "error",
+              title: "Could not refresh reviews",
+              description: `Server returned HTTP ${res.status}.`,
+            });
+          }
+          return;
+        }
+        const fresh = (await res.json()) as {
+          restaurant?: PublicReviewsPageProps["restaurant"];
+          stats?: PublicReviewsPageProps["stats"];
+          reviews?: ParsedReviewDetail[];
+        };
+        if (fresh.restaurant) setRestaurant(fresh.restaurant);
+        if (fresh.stats) setStats(fresh.stats);
+        if (Array.isArray(fresh.reviews)) setReviews(fresh.reviews);
+        if (fresh.restaurant?.reviewsPerPage) {
+          setPageSize(fresh.restaurant.reviewsPerPage);
+        }
+        if (!silent) {
+          toast({
+            variant: "success",
+            title: "Reviews refreshed",
+          });
+        }
+      } catch {
+        if (!silent) {
+          toast({
+            variant: "error",
+            title: "Network error",
+            description: "Unable to refresh reviews right now.",
+          });
+        }
+      } finally {
+        inFlightRef.current = false;
+        if (!silent) setRefreshing(false);
+      }
+    },
+    [isDashboard, restaurant.slug, toast]
+  );
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState !== "visible"
+      ) {
         return;
       }
-      const fresh = (await res.json()) as {
-        stats?: PublicReviewsPageProps["stats"];
-        reviews?: ParsedReviewDetail[];
-        restaurant?: { reviewsPerPage?: number };
-      };
-      if (fresh.stats) setStats(fresh.stats);
-      if (Array.isArray(fresh.reviews)) setReviews(fresh.reviews);
-      if (fresh.restaurant?.reviewsPerPage) {
-        setPageSize(fresh.restaurant.reviewsPerPage);
-      }
-      router.refresh();
-      toast({
-        variant: "success",
-        title: "Reviews refreshed",
-      });
-    } catch {
-      toast({
-        variant: "error",
-        title: "Network error",
-        description: "Unable to refresh reviews right now.",
-      });
-    } finally {
-      setRefreshing(false);
-    }
-  };
+      void handleRefresh(true);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [handleRefresh]);
 
   const timingsLabel = formatRestaurantTimings(restaurant);
   const openNow = isRestaurantOpenNow(
@@ -343,16 +376,30 @@ export function PublicReviewsPage({
                 )}
               </div>
 
-              <Button
-                size="sm"
-                variant="outline"
-                isLoading={refreshing}
-                onClick={() => void handleRefresh()}
-                leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-                className="shrink-0 border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-              >
-                Refresh
-              </Button>
+              <div className="flex items-center gap-2 shrink-0">
+                {!isDashboard && (
+                  <button
+                    type="button"
+                    onClick={() => setGuideOpen(true)}
+                    className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20 transition-colors cursor-pointer"
+                    title="Page Guide (English / Roman Urdu)"
+                  >
+                    <HelpCircle className="h-3.5 w-3.5" />
+                    Guide
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={refreshing}
+                  onClick={() => void handleRefresh(false)}
+                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20 disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  <RefreshCw
+                    className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
+                  />
+                  {refreshing ? "Refreshing..." : "Refresh"}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -677,6 +724,11 @@ export function PublicReviewsPage({
           </div>
         )}
       </div>
+      <BilingualGuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        guide={PUBLIC_REVIEWS_GUIDE}
+      />
     </div>
   );
 }

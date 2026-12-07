@@ -8,6 +8,7 @@ import {
   Layers,
   PackagePlus,
   Plus,
+  RefreshCw,
   Search,
   Sparkles,
   Trash2,
@@ -19,7 +20,7 @@ import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/ToastProvider";
 import { FoodCard } from "@/components/domain/FoodCard";
-import { formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 
 export interface CategoryRow {
   id: string;
@@ -303,6 +304,16 @@ export function MenuManager({
     Array<{ menuItemId: string; quantity: number }>
   >([]);
   const [comboSaving, setComboSaving] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefreshMenu = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    router.refresh();
+    await new Promise((r) => setTimeout(r, 400));
+    setRefreshing(false);
+    toast({ variant: "success", title: "Menu refreshed" });
+  };
 
   // ==========================================
   // CATEGORY HANDLERS
@@ -702,6 +713,19 @@ export function MenuManager({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={refreshing}
+            leftIcon={
+              <RefreshCw
+                className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
+              />
+            }
+            onClick={() => void handleRefreshMenu()}
+          >
+            {refreshing ? "Refreshing..." : "Refresh"}
+          </Button>
           <Button
             variant="outline"
             size="sm"
