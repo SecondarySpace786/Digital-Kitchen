@@ -758,6 +758,7 @@ model Delivery {
   order         Order                   @relation(fields: [orderId], references: [id], onDelete: Cascade)
   rider         DeliveryRider?          @relation(fields: [riderId], references: [id], onDelete: SetNull)
   statusHistory DeliveryStatusHistory[]
+  messages      DeliveryMessage[]
 
   @@unique([restaurantId, deliveryCode])
   @@index([restaurantId, status, createdAt])
@@ -771,6 +772,24 @@ model DeliveryStatusHistory {
   note       String?
   changedBy  String?
   createdAt  DateTime       @default(now())
+
+  delivery Delivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+
+  @@index([deliveryId, createdAt])
+}
+
+enum DeliveryChatSender {
+  CUSTOMER
+  RIDER
+}
+
+model DeliveryMessage {
+  id         String             @id @default(cuid())
+  deliveryId String
+  senderType DeliveryChatSender
+  senderName String
+  message    String
+  createdAt  DateTime           @default(now())
 
   delivery Delivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
 

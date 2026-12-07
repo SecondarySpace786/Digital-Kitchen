@@ -8,12 +8,14 @@ import {
   ExternalLink,
   Eye,
   MapPin,
+  MessageSquare,
   PackageCheck,
   Phone,
   Plus,
   RefreshCw,
   Save,
   Search,
+  Send,
   Settings2,
   Timer,
   Truck,
@@ -110,6 +112,64 @@ export function DeliveryManager({
   );
   const [detailNotes, setDetailNotes] = useState("");
   const [savingDelivery, setSavingDelivery] = useState(false);
+  const [chatMessages, setChatMessages] = useState<
+    Array<{
+      id: string;
+      senderType: "CUSTOMER" | "RIDER";
+      senderName: string;
+      message: string;
+      createdAt: string;
+    }>
+  >([]);
+  const [chatReply, setChatReply] = useState("");
+  const [sendingChat, setSendingChat] = useState(false);
+
+  useEffect(() => {
+    if (!selectedDelivery) return;
+    let active = true;
+    const loadChat = () => {
+      fetch(`/api/delivery/${selectedDelivery.id}/chat?t=${Date.now()}`, {
+        cache: "no-store",
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((body) => {
+          if (active && body && Array.isArray(body.messages)) {
+            setChatMessages(body.messages);
+          }
+        })
+        .catch(() => {});
+    };
+    loadChat();
+    const timer = setInterval(loadChat, 5000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [selectedDelivery]);
+
+  const handleSendRiderReply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedDelivery || !chatReply.trim() || sendingChat) return;
+    setSendingChat(true);
+    try {
+      const res = await fetch(`/api/delivery/${selectedDelivery.id}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: chatReply.trim() }),
+      });
+      if (res.ok) {
+        const body = await res.json();
+        setChatReply("");
+        if (body.message) {
+          setChatMessages((prev) => [...prev, body.message]);
+        }
+      } else {
+        toast({ variant: "error", title: "Could not send reply" });
+      }
+    } finally {
+      setSendingChat(false);
+    }
+  };
 
   // New Delivery Order Modal
   const [newOrderOpen, setNewOrderOpen] = useState(false);
@@ -1410,6 +1470,66 @@ export function DeliveryManager({
                   </div>
                 ))}
               </div>
+            </div>
+
+            {/* Customer ↔ Rider Live Chat */}
+            <div className="space-y-2 border-t border-zinc-100 pt-3">
+              <p className="flex items-center gap-1.5 font-bold text-zinc-800">
+                <MessageSquare className="h-3.5 w-3.5 text-amber-600" />
+                Customer ↔ Rider Live Chat
+              </p>
+              <div className="max-h-44 space-y-2 overflow-y-auto rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                {chatMessages.length === 0 ? (
+                  <p className="py-3 text-center text-[11px] text-zinc-500">
+                    No customer messages yet. Send a quick update below.
+                  </p>
+                ) : (
+                  chatMessages.map((m) => {
+                    const isRider = m.senderType === "RIDER";
+                    return (
+                      <div
+                        key={m.id}
+                        className={cn(
+                          "flex flex-col",
+                          isRider ? "items-end" : "items-start"
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            "max-w-[85%] rounded-xl px-3 py-1.5 text-[11px]",
+                            isRider
+                              ? "bg-zinc-900 text-white"
+                              : "border border-amber-200 bg-white text-zinc-800"
+                          )}
+                        >
+                          <p className="text-[9px] font-bold opacity-75">
+                            {m.senderName} ({m.senderType})
+                          </p>
+                          <p>{m.message}</p>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+              <form onSubmit={handleSendRiderReply} className="flex gap-2">
+                <input
+                  type="text"
+                  value={chatReply}
+                  onChange={(e) => setChatReply(e.target.value)}
+                  placeholder="Reply as Rider / Dispatch..."
+                  className="h-9 flex-1 rounded-xl border border-zinc-200 px-3 text-xs outline-none focus:border-amber-500"
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant="secondary"
+                  isLoading={sendingChat}
+                  leftIcon={<Send className="h-3.5 w-3.5" />}
+                >
+                  Reply
+                </Button>
+              </form>
             </div>
           </div>
         )}

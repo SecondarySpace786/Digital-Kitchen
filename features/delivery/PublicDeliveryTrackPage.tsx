@@ -9,9 +9,13 @@ import {
   Clock,
   HelpCircle,
   MapPin,
+  MessageCircle,
+  MessageSquare,
   Phone,
   RefreshCw,
+  Send,
   Truck,
+  X,
   XCircle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
@@ -19,7 +23,22 @@ import { BilingualGuideModal } from "@/components/ui/BilingualGuideModal";
 import { Button } from "@/components/ui/Button";
 import { PUBLIC_DELIVERY_TRACK_GUIDE } from "@/config/system-guides";
 import { cn, formatCurrency } from "@/lib/utils";
+import { buildWhatsAppShareUrl } from "@/lib/whatsapp";
 import type { getPublicDeliveryTracking } from "@/services/public-delivery.service";
+
+interface ChatMessageItem {
+  id: string;
+  senderType: "CUSTOMER" | "RIDER";
+  senderName: string;
+  message: string;
+  createdAt: string;
+}
+
+const QUICK_CHAT_MESSAGES = [
+  "How many minutes away?",
+  "Please call at the gate",
+  "Please ring the doorbell",
+];
 
 type TrackingData = Awaited<ReturnType<typeof getPublicDeliveryTracking>>;
 
@@ -55,7 +74,81 @@ export function PublicDeliveryTrackPage({
   const [data, setData] = useState<TrackingData>(initialData);
   const [refreshing, setRefreshing] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatMessages, setChatMessages] = useState<ChatMessageItem[]>([]);
+  const [chatInput, setChatInput] = useState("");
+  const [sendingChat, setSendingChat] = useState(false);
+  const chatScrollRef = useRef<HTMLDivElement>(null);
   const inFlightRef = useRef(false);
+
+  const fetchChatMessages = useCallback(async () => {
+    try {
+      const res = await fetch(
+        `/api/public/delivery/track/${encodeURIComponent(orderId)}/chat?t=${Date.now()}`,
+        { cache: "no-store" }
+      );
+      if (res.ok) {
+        const body = (await res.json()) as { messages?: ChatMessageItem[] };
+        if (Array.isArray(body.messages)) setChatMessages(body.messages);
+      }
+    } catch {
+      // Ignore silent chat poll error
+    }
+  }, [orderId]);
+
+  useEffect(() => {
+    if (!chatOpen) return;
+    let active = true;
+    const load = () => {
+      fetch(
+        `/api/public/delivery/track/${encodeURIComponent(orderId)}/chat?t=${Date.now()}`,
+        { cache: "no-store" }
+      )
+        .then((res) => (res.ok ? res.json() : null))
+        .then((body: { messages?: ChatMessageItem[] } | null) => {
+          if (active && body && Array.isArray(body.messages)) {
+            setChatMessages(body.messages);
+          }
+        })
+        .catch(() => {});
+    };
+    load();
+    const timer = setInterval(load, 5000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [chatOpen, orderId]);
+
+  useEffect(() => {
+    if (!chatOpen) return;
+    chatScrollRef.current?.scrollTo({
+      top: chatScrollRef.current.scrollHeight,
+      behavior: "smooth",
+    });
+  }, [chatMessages, chatOpen]);
+
+  const sendChatMessage = async (rawText: string) => {
+    const text = rawText.trim();
+    if (!text || sendingChat) return;
+    setSendingChat(true);
+    try {
+      const res = await fetch(
+        `/api/public/delivery/track/${encodeURIComponent(orderId)}/chat`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text }),
+        }
+      );
+      if (res.ok) {
+        setChatInput("");
+        await fetchChatMessages();
+      }
+    } finally {
+      setSendingChat(false);
+    }
+  };
 
   const refreshTracking = useCallback(
     async (silent = false) => {
@@ -246,13 +339,35 @@ export function PublicDeliveryTrackPage({
                   Vehicle: {delivery.rider.vehicleType}
                 </p>
               </div>
-              <a
-                href={`tel:${delivery.rider.phone.replace(/[^\d+]/g, "")}`}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 font-semibold text-emerald-800 hover:bg-emerald-100"
-              >
-                <Phone className="h-3.5 w-3.5" />
-                {delivery.rider.phone}
-              </a>
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={`tel:${delivery.rider.phone.replace(/[^\d+]/g, "")}`}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 font-semibold text-emerald-800 hover:bg-emerald-100"
+                >
+                  <Phone className="h-3.5 w-3.5" />
+                  Call {delivery.rider.phone}
+                </a>
+                <a
+                  href={buildWhatsAppShareUrl(
+                    `Hi ${delivery.rider.name}, I'm tracking my order ${delivery.orderNumber} (${delivery.deliveryCode}) at ${restaurant.name}.`,
+                    delivery.rider.phone
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-600 px-3 font-semibold text-white hover:bg-emerald-700"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  WhatsApp
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setChatOpen(true)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-zinc-900 px-3 font-semibold text-amber-400 hover:bg-zinc-800 cursor-pointer"
+                >
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  Live Chat
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -300,6 +415,119 @@ export function PublicDeliveryTrackPage({
           </div>
         </div>
       </div>
+      {/* Two-Way Delivery Chat Modal */}
+      {chatOpen && delivery.rider && (
+        <div
+          onClick={() => setChatOpen(false)}
+          className="fixed inset-0 z-50 flex items-end justify-center sm:items-center bg-zinc-950/50 p-0 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex h-[78vh] sm:h-[520px] w-full max-w-md flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-zinc-200 bg-[#f8f7f4] shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-3.5">
+              <div>
+                <p className="text-sm font-bold text-zinc-900">
+                  Chat with {delivery.rider.name}
+                </p>
+                <p className="text-[11px] text-zinc-500">
+                  {delivery.orderNumber} · {delivery.rider.vehicleType}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setChatOpen(false)}
+                aria-label="Close chat"
+                className="rounded-xl p-1.5 text-zinc-500 hover:bg-zinc-100 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div
+              ref={chatScrollRef}
+              className="flex-1 space-y-2.5 overflow-y-auto p-4 text-xs"
+            >
+              {chatMessages.length === 0 ? (
+                <p className="py-10 text-center text-zinc-500">
+                  No messages yet. Send a quick message to your rider below.
+                </p>
+              ) : (
+                chatMessages.map((msg) => {
+                  const isCustomer = msg.senderType === "CUSTOMER";
+                  return (
+                    <div
+                      key={msg.id}
+                      className={cn(
+                        "flex flex-col",
+                        isCustomer ? "items-end" : "items-start"
+                      )}
+                    >
+                      <div
+                        className={cn(
+                          "max-w-[82%] rounded-2xl px-3.5 py-2 shadow-2xs",
+                          isCustomer
+                            ? "rounded-br-sm bg-zinc-900 text-white"
+                            : "rounded-bl-sm border border-amber-200 bg-white text-zinc-800"
+                        )}
+                      >
+                        <p className="text-[10px] font-bold opacity-75">
+                          {msg.senderName}
+                        </p>
+                        <p className="mt-0.5 leading-relaxed">{msg.message}</p>
+                        <p className="mt-1 text-[9px] opacity-60">
+                          {new Date(msg.createdAt).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="flex gap-1.5 overflow-x-auto border-t border-zinc-200 bg-white px-3 py-2">
+              {QUICK_CHAT_MESSAGES.map((qm) => (
+                <button
+                  key={qm}
+                  type="button"
+                  onClick={() => void sendChatMessage(qm)}
+                  className="shrink-0 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:border-amber-300 hover:bg-amber-50 cursor-pointer"
+                >
+                  {qm}
+                </button>
+              ))}
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void sendChatMessage(chatInput);
+              }}
+              className="flex items-center gap-2 border-t border-zinc-200 bg-white p-3"
+            >
+              <input
+                type="text"
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                placeholder="Type a message to your rider..."
+                className="h-10 flex-1 rounded-xl border border-zinc-200 px-3 text-xs outline-none focus:border-amber-500"
+              />
+              <button
+                type="submit"
+                disabled={sendingChat}
+                aria-label="Send message"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50 cursor-pointer"
+              >
+                <Send className="h-4 w-4" />
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
       <BilingualGuideModal
         open={guideOpen}
         onClose={() => setGuideOpen(false)}
