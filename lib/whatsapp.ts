@@ -141,3 +141,135 @@ export function buildWhatsAppShareUrl(message: string, phone?: string | null) {
     ? `https://wa.me/${digits}?text=${encoded}`
     : `https://wa.me/?text=${encoded}`;
 }
+
+export interface WhatsAppWebhookPayload {
+  object?: string;
+  entry?: Array<{
+    id?: string;
+    changes?: Array<{
+      field?: string;
+      value?: {
+        messaging_product?: string;
+        metadata?: {
+          display_phone_number?: string;
+          phone_number_id?: string;
+        };
+        contacts?: Array<{
+          profile?: { name?: string };
+          wa_id?: string;
+        }>;
+        messages?: Array<{
+          from?: string;
+          id?: string;
+          timestamp?: string;
+          type?: string;
+          text?: { body?: string };
+          button?: { text?: string; payload?: string };
+          interactive?: {
+            type?: string;
+            button_reply?: { id?: string; title?: string };
+            list_reply?: { id?: string; title?: string };
+          };
+        }>;
+        statuses?: Array<{
+          id?: string;
+          status?: "sent" | "delivered" | "read" | "failed" | string;
+          timestamp?: string;
+          recipient_id?: string;
+          errors?: Array<{
+            code?: number;
+            title?: string;
+            message?: string;
+          }>;
+        }>;
+      };
+    }>;
+  }>;
+}
+
+/**
+ * Verifies Meta WhatsApp Cloud API GET webhook subscription parameters.
+ */
+export function verifyWhatsAppWebhookChallenge(params: {
+  mode: string | null;
+  token: string | null;
+  challenge: string | null;
+}): { ok: true; challenge: string } | { ok: false; reason: string } {
+  const expectedToken = process.env.WHATSAPP_VERIFY_TOKEN?.trim();
+  if (!expectedToken) {
+    console.warn("[WHATSAPP_WEBHOOK_VERIFY_TOKEN_MISSING]");
+    return { ok: false, reason: "VERIFY_TOKEN_NOT_CONFIGURED" };
+  }
+
+  if (
+    params.mode === "subscribe" &&
+    params.token &&
+    params.challenge &&
+    params.token === expectedToken
+  ) {
+    return { ok: true, challenge: params.challenge };
+  }
+
+  return { ok: false, reason: "INVALID_VERIFY_TOKEN" };
+}
+
+/**
+ * Processes incoming Meta WhatsApp Cloud API webhook events (messages & statuses).
+ * Designed to be fast and non-throwing so Meta receives an immediate 200 OK.
+ */
+export function processWhatsAppWebhookPayload(
+  payload: WhatsAppWebhookPayload
+): { messagesCount: number; statusesCount: number } {
+  let messagesCount = 0;
+  let statusesCount = 0;
+
+  if (payload.object !== "whatsapp_business_account" || !Array.isArray(payload.entry)) {
+    return { messagesCount, statusesCount };
+  }
+
+  for (const entry of payload.entry) {
+    for (const change of entry.changes ?? []) {
+      const value = change.value;
+      if (!value) continue;
+
+      if (Array.isArray(value.messages)) {
+        for (const msg of value.messages) {
+          messagesCount += 1;
+          const preview =
+            msg.text?.body ??
+            msg.button?.text ??
+            msg.interactive?.button_reply?.title ??
+            msg.interactive?.list_reply?.title ??
+            `[${msg.type ?? "unknown"}]`;
+          console.info("[WHATSAPP_INCOMING_MESSAGE]", {
+            from: msg.from,
+            id: msg.id,
+            type: msg.type,
+            preview: preview.slice(0, 120),
+          });
+        }
+      }
+
+      if (Array.isArray(value.statuses)) {
+        for (const st of value.statuses) {
+          statusesCount += 1;
+          if (st.status === "failed") {
+            console.warn("[WHATSAPP_MESSAGE_FAILED]", {
+              id: st.id,
+              recipientId: st.recipient_id,
+              errors: st.errors,
+            });
+          } else {
+            console.info("[WHATSAPP_MESSAGE_STATUS]", {
+              id: st.id,
+              status: st.status,
+              recipientId: st.recipient_id,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  return { messagesCount, statusesCount };
+}
