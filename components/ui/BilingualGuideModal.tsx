@@ -1,22 +1,103 @@
 "use client";
 
-import React, { useState } from "react";
-import { BookOpen, Globe, X } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Globe,
+  Image as ImageIcon,
+  Maximize2,
+  Minimize2,
+  X,
+} from "lucide-react";
 import type { GuideDefinition } from "@/config/system-guides";
 import { cn } from "@/lib/utils";
+
+export interface BilingualGuideImage {
+  url: string;
+  caption?: string;
+}
 
 export function BilingualGuideModal({
   open,
   onClose,
   guide,
+  images = [],
 }: {
   open: boolean;
   onClose: () => void;
   guide: GuideDefinition;
+  images?: BilingualGuideImage[];
 }) {
   const [lang, setLang] = useState<"en" | "ro">("en");
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const viewerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
+    };
+  }, []);
 
   if (!open) return null;
+
+  const currentImage = images[activeIndex] ?? null;
+
+  const openViewerAt = (index = 0) => {
+    setActiveIndex(index);
+    setViewerOpen(true);
+  };
+
+  const closeViewer = async () => {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen().catch(() => {});
+    }
+    setViewerOpen(false);
+  };
+
+  const toggleFullscreen = async () => {
+    if (!viewerRef.current) return;
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await viewerRef.current.requestFullscreen();
+      }
+    } catch {
+      // Fullscreen not supported on this device/browser
+    }
+  };
+
+  const handleDownloadImage = async () => {
+    if (!currentImage?.url) return;
+    setSaving(true);
+    try {
+      const response = await fetch(currentImage.url);
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const ext = blob.type.split("/")[1]?.split(";")[0] || "png";
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      link.download = `tableos-guide-${activeIndex + 1}.${ext}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(blobUrl);
+    } catch {
+      window.open(currentImage.url, "_blank", "noopener,noreferrer");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div
@@ -42,7 +123,22 @@ export function BilingualGuideModal({
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {/* Visual Guide Button */}
+            <button
+              type="button"
+              onClick={() => openViewerAt(0)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/25 transition-colors cursor-pointer"
+            >
+              <ImageIcon className="h-3.5 w-3.5" />
+              {lang === "en" ? "Visual Guide" : "Tasweeri Guide"}
+              {images.length > 0 && (
+                <span className="rounded-full bg-amber-500 px-1.5 py-0.2 text-[10px] font-bold text-zinc-950">
+                  {images.length}
+                </span>
+              )}
+            </button>
+
             {/* English / Roman Urdu Toggle */}
             <div className="inline-flex items-center rounded-xl border border-white/15 bg-white/10 p-0.5 text-xs font-semibold">
               <button
@@ -114,21 +210,204 @@ export function BilingualGuideModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between border-t border-zinc-200 bg-white px-6 py-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200 bg-white px-6 py-3 text-xs">
           <span className="text-zinc-500">
             {lang === "en"
               ? "Switch to Roman Urdu anytime using the toggle above."
               : "Uper diye gaye toggle se kisi bhi waqt English mein parh sakte hain."}
           </span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 cursor-pointer"
-          >
-            {lang === "en" ? "Got It" : "Samajh Aa Gaya"}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => openViewerAt(0)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-100 cursor-pointer"
+            >
+              <ImageIcon className="h-3.5 w-3.5 text-amber-600" />
+              {lang === "en" ? "Open Guide Pics" : "Guide Pics Kholain"}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 cursor-pointer"
+            >
+              {lang === "en" ? "Got It" : "Samajh Aa Gaya"}
+            </button>
+          </div>
         </div>
       </div>
+
+      {/* Visual Guide Image Viewer + Fullscreen + Save */}
+      {viewerOpen && (
+        <div
+          ref={viewerRef}
+          onClick={(e) => {
+            e.stopPropagation();
+            void closeViewer();
+          }}
+          className="fixed inset-0 z-[60] flex flex-col justify-between bg-zinc-950/95 p-4 text-white"
+        >
+          {/* Viewer Top Bar */}
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5"
+          >
+            <div className="flex items-center gap-2 text-xs font-semibold">
+              <ImageIcon className="h-4 w-4 text-amber-400" />
+              <span>
+                {images.length > 0
+                  ? `${lang === "en" ? "Visual Guide" : "Tasweeri Guide"} (${
+                      activeIndex + 1
+                    } / ${images.length})`
+                  : lang === "en"
+                  ? "Visual Guide"
+                  : "Tasweeri Guide"}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {currentImage && (
+                <>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void handleDownloadImage()}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-bold text-zinc-950 hover:bg-amber-400 disabled:opacity-60 cursor-pointer"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {saving
+                      ? lang === "en"
+                        ? "Saving..."
+                        : "Save ho raha..."
+                      : lang === "en"
+                      ? "Save Image"
+                      : "Save Karein"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void toggleFullscreen()}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20 cursor-pointer"
+                  >
+                    {isFullscreen ? (
+                      <>
+                        <Minimize2 className="h-3.5 w-3.5" />
+                        {lang === "en" ? "Exit Fullscreen" : "Normal Screen"}
+                      </>
+                    ) : (
+                      <>
+                        <Maximize2 className="h-3.5 w-3.5" />
+                        {lang === "en" ? "Full Screen" : "Full Screen"}
+                      </>
+                    )}
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => void closeViewer()}
+                aria-label="Close visual guide"
+                className="rounded-xl bg-white/10 p-1.5 text-white hover:bg-white/20 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Main Image Stage */}
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex flex-1 items-center justify-center overflow-hidden py-4"
+          >
+            {currentImage ? (
+              <>
+                {images.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveIndex(
+                        (prev) => (prev - 1 + images.length) % images.length
+                      )
+                    }
+                    aria-label="Previous image"
+                    className="absolute left-2 z-10 rounded-full bg-white/15 p-2.5 text-white hover:bg-white/25 cursor-pointer"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                )}
+
+                <div className="flex max-h-full max-w-full flex-col items-center gap-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={currentImage.url}
+                    alt={currentImage.caption || `Guide visual ${activeIndex + 1}`}
+                    className="max-h-[72vh] max-w-full rounded-2xl object-contain shadow-2xl"
+                  />
+                  {currentImage.caption && (
+                    <p className="rounded-xl bg-white/10 px-4 py-1.5 text-xs font-medium text-zinc-100">
+                      {currentImage.caption}
+                    </p>
+                  )}
+                </div>
+
+                {images.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveIndex((prev) => (prev + 1) % images.length)
+                    }
+                    aria-label="Next image"
+                    className="absolute right-2 z-10 rounded-full bg-white/15 p-2.5 text-white hover:bg-white/25 cursor-pointer"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                )}
+              </>
+            ) : (
+              <div className="max-w-md rounded-2xl border border-white/15 bg-white/5 p-6 text-center space-y-2">
+                <ImageIcon className="mx-auto h-8 w-8 text-amber-400" />
+                <p className="text-sm font-bold">
+                  {lang === "en"
+                    ? "No Visual Guide Pics Uploaded Yet"
+                    : "Abhi Koi Guide Pic Upload Nahi Hui"}
+                </p>
+                <p className="text-xs text-zinc-300">
+                  {lang === "en"
+                    ? "Restaurant owners can upload unlimited guide images from Dashboard → Settings → Guest Guide Visuals."
+                    : "Owner Dashboard → Settings → Guest Guide Visuals mein ja kar jitni marzi guide pics upload kar sakte hain."}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Thumbnail Strip */}
+          {images.length > 1 && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex items-center justify-center gap-2 overflow-x-auto pb-1"
+            >
+              {images.map((img, i) => (
+                <button
+                  key={`${img.url}-${i}`}
+                  type="button"
+                  onClick={() => setActiveIndex(i)}
+                  className={cn(
+                    "h-14 w-20 shrink-0 overflow-hidden rounded-xl border-2 transition-all cursor-pointer",
+                    i === activeIndex
+                      ? "border-amber-400 scale-105"
+                      : "border-white/20 opacity-60 hover:opacity-100"
+                  )}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={img.url}
+                    alt={img.caption || `Thumbnail ${i + 1}`}
+                    className="h-full w-full object-cover"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

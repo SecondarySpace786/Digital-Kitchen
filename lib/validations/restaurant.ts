@@ -11,6 +11,19 @@ const optionalImageUrl = (msg: string) =>
     .optional()
     .or(z.literal(""));
 
+const guestGuideImageSchema = z.object({
+  url: z
+    .string()
+    .trim()
+    .min(1)
+    .refine(
+      (val) => val.startsWith("/") || /^https?:\/\/.+/.test(val),
+      "Enter a valid image URL or uploaded path."
+    ),
+  publicId: z.string().trim().nullable().optional(),
+  caption: z.string().trim().max(160).optional(),
+});
+
 export const updateSettingsSchema = z.object({
   name: z.string().trim().min(2, "Restaurant name is required.").max(100),
   description: z.string().trim().max(500).optional().or(z.literal("")),
@@ -24,6 +37,7 @@ export const updateSettingsSchema = z.object({
   address: z.string().trim().max(250).optional().or(z.literal("")),
   logoUrl: optionalImageUrl("Enter a valid logo URL or upload an image."),
   coverImageUrl: optionalImageUrl("Enter a valid cover image URL or upload an image."),
+  guestGuideImages: z.array(guestGuideImageSchema).optional(),
   currency: z.enum(["USD", "PKR", "EUR", "GBP", "AED", "SAR"]),
   timezone: z.string().trim().min(2).max(60),
   openingTime: z.string().trim().max(20).optional().or(z.literal("")),

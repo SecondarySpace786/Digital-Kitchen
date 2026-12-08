@@ -71,6 +71,7 @@ export interface GuestExperienceData {
     bankIban?: string | null;
     easypaisaNumber?: string | null;
     jazzcashNumber?: string | null;
+    guestGuideImages?: Array<{ url: string; caption?: string }>;
   };
   table: {
     id: string;
@@ -2096,6 +2097,7 @@ export function GuestTableApp({
         open={guideOpen}
         onClose={() => setGuideOpen(false)}
         guide={GUEST_TABLE_APP_GUIDE}
+        images={data.restaurant.guestGuideImages}
       />
     </div>
   );

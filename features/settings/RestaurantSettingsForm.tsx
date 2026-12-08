@@ -15,6 +15,10 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ImageUploadField } from "@/components/ui/ImageUploadField";
 import { Input } from "@/components/ui/Input";
+import {
+  MultiImageUploadField,
+  type GuideImageItem,
+} from "@/components/ui/MultiImageUploadField";
 import { useToast } from "@/components/ui/ToastProvider";
 
 export interface RestaurantSettingsData {
@@ -27,6 +31,7 @@ export interface RestaurantSettingsData {
   address: string | null;
   logoUrl: string | null;
   coverImageUrl: string | null;
+  guestGuideImages?: unknown;
   currency: string;
   timezone: string;
   openingTime: string | null;
@@ -58,6 +63,14 @@ export function RestaurantSettingsForm({
   const [logoUrl, setLogoUrl] = useState(initialSettings.logoUrl ?? "");
   const [coverImageUrl, setCoverImageUrl] = useState(
     initialSettings.coverImageUrl ?? ""
+  );
+  const [guestGuideImages, setGuestGuideImages] = useState<GuideImageItem[]>(
+    () =>
+      Array.isArray(initialSettings.guestGuideImages)
+        ? (initialSettings.guestGuideImages as GuideImageItem[]).filter(
+            (img) => img && typeof img.url === "string" && img.url
+          )
+        : []
   );
   const [currency, setCurrency] = useState(initialSettings.currency);
   const [timezone, setTimezone] = useState(initialSettings.timezone);
@@ -99,6 +112,7 @@ export function RestaurantSettingsForm({
           address,
           logoUrl,
           coverImageUrl,
+          guestGuideImages,
           currency,
           timezone,
           openingTime,
@@ -253,6 +267,14 @@ export function RestaurantSettingsForm({
             placeholder="https://... or upload banner"
           />
         </div>
+
+        <MultiImageUploadField
+          label="Guest Guide Visuals (Unlimited Pics)"
+          helperText="Upload as many visual guide images (e.g. GPT-generated instructions) as you like. Guests will see them when they tap the Guide button on their QR Table menu."
+          value={guestGuideImages}
+          onChange={setGuestGuideImages}
+          folder="general"
+        />
       </section>
 
       {/* Restaurant Timings / Operating Hours */}

@@ -168,6 +168,9 @@ export async function updateRestaurantSettings(
         address: input.address || null,
         logoUrl: input.logoUrl || null,
         coverImageUrl: input.coverImageUrl || null,
+        ...(input.guestGuideImages !== undefined
+          ? { guestGuideImages: input.guestGuideImages }
+          : {}),
         currency: input.currency,
         timezone: input.timezone,
         openingTime: input.openingTime || null,

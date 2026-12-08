@@ -133,6 +133,7 @@ model Restaurant {
   logoPublicId       String?
   coverImageUrl      String?
   coverImagePublicId String?
+  guestGuideImages   Json?
   phone              String?
   email              String?
   address            String?

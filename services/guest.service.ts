@@ -31,6 +31,7 @@ async function resolveActiveTableByToken(slug: string, qrToken: string) {
       openingDays: true,
       wifiSsid: true,
       wifiPassword: true,
+      guestGuideImages: true,
       taxRate: true,
       serviceChargeRate: true,
       aiMenuEnabled: true,
@@ -325,6 +326,13 @@ export async function getGuestTableExperience(slug: string, qrToken: string) {
       currency: restaurant.currency,
       wifiSsid: restaurant.wifiSsid,
       wifiPassword: restaurant.wifiPassword,
+      guestGuideImages: Array.isArray(restaurant.guestGuideImages)
+        ? (restaurant.guestGuideImages as Array<{
+            url: string;
+            publicId?: string | null;
+            caption?: string;
+          }>).filter((img) => img && typeof img.url === "string" && img.url)
+        : [],
       taxRate: Number(restaurant.taxRate),
       serviceChargeRate: Number(restaurant.serviceChargeRate),
       aiMenuEnabled: restaurant.aiMenuEnabled,

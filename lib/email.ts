@@ -222,7 +222,7 @@ export async function sendDigitalReceiptEmail(
           : ""
       }
       <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-        <span style="color: #52525b;">Bill Payment</span>
+        <span style="color: #52525b;">Bill Payment </span>
         <strong>${escapeHtml(formatCurrency(params.amount, params.currency))}</strong>
       </div>
       ${
@@ -234,7 +234,7 @@ export async function sendDigitalReceiptEmail(
           : ""
       }
       <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-        <span style="color: #52525b;">Payment Method</span>
+        <span style="color: #52525b;">Payment Method </span>
         <strong>${escapeHtml(params.method.replaceAll("_", " "))}</strong>
       </div>
       ${
@@ -247,7 +247,7 @@ export async function sendDigitalReceiptEmail(
       }
     </div>
     <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 14px; font-size: 16px;">
-      <span style="font-weight: 700;">Total Paid</span>
+      <span style="font-weight: 700;">Total Paid </span>
       <strong style="color: #059669;">${escapeHtml(formatCurrency(params.totalPaid, params.currency))}</strong>
     </div>
   `;
