@@ -424,6 +424,37 @@ export function PublicDeliveryPage({
         return;
       }
 
+      if (paymentMethod === "CARD" && payload?.orderId) {
+        try {
+          const checkoutRes = await fetch("/api/payments/checkout", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ orderId: payload.orderId }),
+          });
+          const checkoutData = await checkoutRes.json();
+          if (checkoutRes.ok && checkoutData?.checkoutUrl) {
+            setCart([]);
+            setCartOpen(false);
+            window.location.href = checkoutData.checkoutUrl as string;
+            return;
+          }
+          toast({
+            variant: "error",
+            title: "Online checkout unavailable",
+            description:
+              checkoutData?.error?.message ??
+              "Order created, but online payment redirect failed. You can retry from tracking.",
+          });
+        } catch {
+          toast({
+            variant: "error",
+            title: "Payment redirect error",
+            description:
+              "Order created. Please complete payment from your order tracking page.",
+          });
+        }
+      }
+
       setConfirmation(payload as OrderConfirmation);
       setCart([]);
       setCartOpen(false);

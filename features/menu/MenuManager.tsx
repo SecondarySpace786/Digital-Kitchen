@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { ImageUploadField } from "@/components/ui/ImageUploadField";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -1192,11 +1193,12 @@ export function MenuManager({
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input
-              label="Image URL (Optional)"
-              placeholder="https://images.unsplash.com/..."
+            <ImageUploadField
+              label="Dish Image (Optional)"
+              folder="menu"
+              placeholder="https://... or upload dish photo"
               value={itemImageUrl}
-              onChange={(e) => setItemImageUrl(e.target.value)}
+              onChange={setItemImageUrl}
             />
             <Input
               label="Prep Time (Minutes)"

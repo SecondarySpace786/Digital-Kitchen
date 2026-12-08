@@ -1,5 +1,16 @@
 import { z } from "zod";
 
+const optionalImageUrl = (msg: string) =>
+  z
+    .string()
+    .trim()
+    .refine(
+      (val) => !val || val.startsWith("/") || /^https?:\/\/.+/.test(val),
+      msg
+    )
+    .optional()
+    .or(z.literal(""));
+
 export const updateSettingsSchema = z.object({
   name: z.string().trim().min(2, "Restaurant name is required.").max(100),
   description: z.string().trim().max(500).optional().or(z.literal("")),
@@ -11,18 +22,8 @@ export const updateSettingsSchema = z.object({
     .optional()
     .or(z.literal("")),
   address: z.string().trim().max(250).optional().or(z.literal("")),
-  logoUrl: z
-    .string()
-    .trim()
-    .url("Enter a valid logo URL.")
-    .optional()
-    .or(z.literal("")),
-  coverImageUrl: z
-    .string()
-    .trim()
-    .url("Enter a valid cover image URL.")
-    .optional()
-    .or(z.literal("")),
+  logoUrl: optionalImageUrl("Enter a valid logo URL or upload an image."),
+  coverImageUrl: optionalImageUrl("Enter a valid cover image URL or upload an image."),
   currency: z.enum(["USD", "PKR", "EUR", "GBP", "AED", "SAR"]),
   timezone: z.string().trim().min(2).max(60),
   openingTime: z.string().trim().max(20).optional().or(z.literal("")),
@@ -76,12 +77,7 @@ export const menuItemSchema = z.object({
   name: z.string().trim().min(2, "Dish name is required.").max(80),
   description: z.string().trim().max(500).optional().or(z.literal("")),
   basePrice: z.coerce.number().positive("Price must be greater than 0.").max(1000000),
-  imageUrl: z
-    .string()
-    .trim()
-    .url("Enter a valid image URL.")
-    .optional()
-    .or(z.literal("")),
+  imageUrl: optionalImageUrl("Enter a valid image URL or upload an image."),
   allergens: z.array(z.string().trim().min(1).max(30)).default([]),
   spiceLevel: z.enum(["NONE", "MILD", "MEDIUM", "HOT", "EXTRA_HOT"]).default("NONE"),
   prepTimeMinutes: z.coerce.number().int().min(1).max(240).default(15),
@@ -97,12 +93,7 @@ export const menuItemSchema = z.object({
 export const comboDealSchema = z.object({
   name: z.string().trim().min(2, "Combo name is required.").max(80),
   description: z.string().trim().max(400).optional().or(z.literal("")),
-  imageUrl: z
-    .string()
-    .trim()
-    .url("Enter a valid image URL.")
-    .optional()
-    .or(z.literal("")),
+  imageUrl: optionalImageUrl("Enter a valid image URL or upload an image."),
   comboPrice: z.coerce.number().positive("Combo price must be greater than 0.").max(1000000),
   badgeText: z.string().trim().max(30).optional().or(z.literal("")),
   isActive: z.boolean().default(true),

@@ -1,238 +1,121 @@
-# TableOS — Complete Customer-Facing Online Food Delivery Module
+I have already developed a software project called **Digital Restaurant** using Next.js. Now I want to transform it into a complete, professional, full-stack restaurant management system by implementing a proper backend and database.
 
-Build a complete customer-facing Online Food Delivery module, following the same architectural concept and quality as the existing Table Booking module.
+I want you to act as a **Senior Full-Stack Developer, Software Architect, and Database Engineer**. I expect you to understand the entire project before making any changes.
 
-IMPORTANT: I do not want just a Delivery Management dashboard. I want customers to be able to browse the restaurant menu, add food to their cart, enter their delivery address, place orders and track deliveries through a dedicated public-facing ordering experience.
+### Phase 1: Complete Project Analysis
+First, thoroughly analyze my existing project:
+- Understand the complete folder structure and architecture.
+- Review all existing pages, components, features, and functionalities.
+- Identify which features are currently frontend-only.
+- Understand the existing UI, design system, and user workflows.
+- Identify missing features and areas that need improvement.
+- Check the current Next.js version and existing dependencies.
 
-## 1. Dedicated Public Delivery Page
+**Important:** Do not modify or remove anything during the initial analysis.
 
-Create a dedicated customer-facing delivery page.
+### Phase 2: Backend & Database Architecture
+I want a proper, scalable backend integrated with my existing Next.js application.
 
-Suggested route:
-`/delivery`
+Recommended technologies:
+- Next.js API Routes / Route Handlers
+- MongoDB Atlas
+- Mongoose
+- Secure Authentication and Authorization
+- JWT or a suitable secure session-based authentication solution
+- Cloudinary for image uploads (if needed)
 
-The page should include:
+Design a proper database architecture with appropriate schemas, relationships, validation, and indexes.
 
-- Restaurant branding and logo
-- Restaurant name and information
-- Delivery availability status
-- Estimated delivery time
-- Food categories
-- Search functionality
-- Featured food items
-- Food item images
-- Item descriptions and prices
-- Add to Cart buttons
-- Cart indicator
-
-Use the existing restaurant menu and categories. Do not create a separate duplicate menu system.
-
-## 2. Food Selection & Cart
-
-Allow customers to:
-
-- Browse food categories.
-- View food item details.
-- Select item quantities.
-- Add items to cart.
-- Remove items.
-- Increase/decrease quantities.
-- Select available food variations and add-ons.
-- Add special instructions for individual items.
-
-Calculate automatically:
-
-- Subtotal
-- Item add-ons
-- Discounts
-- Delivery Fee
-- Grand Total
-
-## 3. Customer Checkout
-
-Create a beautiful checkout experience.
-
-Required customer information:
-
-- Full Name
-- Phone Number
-- Delivery Address
-- House Number
-- Street
-- Area
-- City
-- Delivery Instructions
-
-Include a sample delivery address for testing:
-
-House 25, Street 4, Model Town, Gujrat, Punjab, Pakistan.
-
-Do not hardcode this address as a real customer. Use it only as optional fictional demo data.
-
-## 4. Delivery Charges
-
-Integrate configurable delivery settings from Workspace Settings.
-
-Support:
-
-- Default delivery fee
-- Area-based delivery charges
-- Minimum order amount
-- Free delivery threshold
-- Estimated delivery time
-- Delivery availability
-
-Allow restaurant owners to configure delivery charges.
-
-## 5. Payment Methods
-
-Support:
-
-- Cash on Delivery
-- Online Payment when a payment gateway is configured.
-
-Do not display online payment as functional unless the gateway is actually configured.
-
-## 6. Order Confirmation
-
-After successful order placement:
-
-- Generate a unique order number.
-- Display order confirmation.
-- Show complete order summary.
-- Show customer details.
-- Show payment method.
-- Show estimated delivery time.
-- Provide a dedicated order tracking link.
-
-## 7. Customer Order Tracking
-
-Create a separate tracking page.
-
-Suggested route:
-`/delivery/track/[orderId]`
-
-Show a live-updating delivery timeline:
-
-1. Order Placed
-2. Confirmed
-3. Preparing
-4. Ready for Pickup
-5. Rider Assigned
-6. Picked Up
-7. On the Way
-8. Delivered
-
-Also support Cancelled and Failed statuses.
-
-Display rider information when assigned:
-
-- Rider Name
-- Rider Phone
-- Vehicle Type
-
-Use real application data. Do not create fake live tracking or GPS functionality.
-
-## 8. Admin Integration
-
-Connect customer delivery orders to the existing:
-
-- Orders Management
-- Kitchen Display
-- Delivery Management
-- Rider Management
-- Payments
-
-When a customer places an order:
-
-1. Create an actual order in the existing database.
-2. Mark its order type as Delivery.
-3. Make it visible in Orders Management.
-4. Send it to the Kitchen Display workflow.
-5. Create the associated delivery record.
-6. Allow staff to assign a rider.
-7. Update customer tracking as delivery status changes.
-
-Ensure all statuses remain synchronized.
-
-## 9. Multi-Tenant Support
-
-Every public delivery page must belong to the correct restaurant workspace.
-
-Use an appropriate restaurant slug or existing workspace identifier.
-
-Suggested route:
-`/delivery/[restaurantSlug]`
-
-If the existing application has a public restaurant routing convention, follow it instead of creating conflicting routes.
-
-Customers must never access another restaurant's menu, orders or customer information.
-
-## 10. Design Requirements
-
-Follow the design quality of the existing Table Booking module.
-
-The delivery page should feel like a premium restaurant ordering website.
-
-- Clean and modern layout
-- Attractive food cards
-- High-quality food imagery
-- Responsive mobile-first design
-- Professional cart and checkout
-- Smooth interactions
-- Consistent typography
-- Proper loading and empty states
-
-Important: The public ordering page should follow the restaurant's configured branding and public-facing design, not blindly inherit the admin dashboard's theme.
-
-## 11. Database & Security
-
-Inspect existing Prisma models before making changes.
-
-Reuse existing:
-
-- Workspace
-- Restaurant
-- Menu
-- Menu Categories
-- Menu Items
-- Customers
+Consider the following collections:
+- Users
+- Restaurants
+- Categories
+- Menu Items / Products
 - Orders
+- Order Items
+- Tables
+- Reservations
 - Payments
+- Reviews
 
-Create only the necessary additional models and relationships.
+Adjust the database structure according to the actual requirements of my existing project.
 
-Implement proper input validation, server-side price calculations, order ownership checks and secure tracking access.
+### Phase 3: Backend Functionalities
+Implement complete backend functionality for:
 
-Never trust prices or totals submitted directly by the customer.
+1. User registration and login.
+2. Admin and staff authentication.
+3. Role-based access control.
+4. Restaurant information management.
+5. Food category management.
+6. Menu and product CRUD operations.
+7. Food image uploads.
+8. Shopping cart and order placement (if applicable).
+9. Order management and status tracking.
+10. Table management and reservations (if applicable).
+11. Payment management.
+12. Customer management.
+13. Reviews and feedback.
+14. Admin dashboard with real-time database-driven statistics.
+15. Search, filtering, sorting, and pagination.
 
-Prevent duplicate order submissions.
+Only implement features relevant to the actual software. Identify additional requirements during project analysis.
 
-## 12. Final Testing
+### Phase 4: Security & Best Practices
+Make sure to implement:
+- Password hashing.
+- Secure authentication.
+- API protection.
+- Input validation.
+- Proper error handling.
+- Environment variables.
+- Protection against unauthorized access.
+- Database connection optimization.
+- Secure image upload handling.
+- Appropriate logging.
 
-Test the complete customer journey:
+Never expose database credentials, API keys, JWT secrets, or other sensitive information in frontend code.
 
-1. Open public delivery page.
-2. Browse menu.
-3. Add food items.
-4. Update cart.
-5. Enter customer information.
-6. Select Cash on Delivery.
-7. Place order.
-8. Confirm order in admin dashboard.
-9. Verify order in Kitchen Display.
-10. Assign delivery rider.
-11. Update delivery status.
-12. Verify customer tracking page.
+### Phase 5: Frontend & Backend Integration
+Connect all existing frontend components with the backend.
 
-Do not break existing Table Booking, POS, Orders or Kitchen functionality.
+Make sure:
+- All forms save actual data into MongoDB.
+- All dashboard statistics come from real database records.
+- CRUD operations work properly.
+- Data persists after page refresh.
+- Loading states and error messages are handled.
+- Existing UI and responsive layouts remain intact.
 
-FINAL GOAL:
+**Very Important:** Do not unnecessarily redesign my existing frontend. Preserve the current design, styling, components, layouts, and user experience unless a change is technically necessary or I approve it.
 
-TableOS must support two separate customer-facing experiences:
+### Phase 6: Testing & Deployment Preparation
+After implementation:
+- Test all APIs.
+- Test authentication and authorization.
+- Test database operations.
+- Test complete user workflows.
+- Fix errors and bugs.
+- Check responsiveness.
+- Prepare the application for production deployment.
 
-- Table Booking — customers reserve restaurant tables.
-- Online Delivery — customers order food for home delivery.
+### How I Want You to Work
 
-Both must integrate with the same restaurant workspace and existing management infrastructure.Online Food Delivery
+Please follow these rules:
 
+1. First analyze the entire project.
+2. Then explain the existing architecture and its limitations.
+3. Propose a complete backend and database architecture.
+4. Show me the recommended folder structure.
+5. Explain the database collections and their relationships.
+6. Provide a step-by-step implementation roadmap.
+7. Identify any required environment variables and external services.
+8. Only start making code changes after completing the analysis and presenting the plan.
+9. Work carefully without breaking existing functionality.
+10. Do not create duplicate components, APIs, or unnecessary files.
+11. Follow clean code principles and maintainable architecture.
+12. Do not assume features exist without verifying them in the codebase.
+
+I want this to become a **professional, secure, scalable, and production-ready Digital Restaurant Management System**, not just a frontend demo connected to a database.
+
+Start by analyzing my existing project thoroughly and give me your complete technical assessment and implementation plan.

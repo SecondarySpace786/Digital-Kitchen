@@ -3,6 +3,7 @@ import { isValidPhoneNumber, parsePhoneNumber } from "libphonenumber-js";
 import { z } from "zod";
 import { AppError, ConflictError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { sendReservationConfirmationEmail } from "@/lib/email";
 import { sendWhatsAppAlert } from "@/lib/whatsapp";
 
 const RESERVATION_SLOT_MINUTES = 90;
@@ -427,6 +428,21 @@ export async function createPublicBooking(
       }`,
       restaurant.whatsappAlertPhone || undefined
     );
+  }
+
+  if (input.guestEmail) {
+    void sendReservationConfirmationEmail({
+      to: input.guestEmail,
+      restaurantName: restaurant.name,
+      bookingId: booking.id,
+      type: input.type,
+      guestName: input.guestName,
+      partySize: input.partySize,
+      reservedFor: booking.reservedFor ? booking.reservedFor.toISOString() : null,
+      tableNumber: booking.tableNumber,
+      queuePosition,
+      notes: input.notes || null,
+    });
   }
 
   return {

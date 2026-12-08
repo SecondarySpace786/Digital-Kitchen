@@ -10,6 +10,7 @@ import { AppError, NotFoundError } from "@/lib/errors";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { PIN_DEV_USER_ID } from "@/lib/auth-mode";
 import { sendDigitalReceiptEmail } from "@/lib/email";
+import { sendWhatsAppAlert } from "@/lib/whatsapp";
 
 /**
  * Resolves a valid database user ID for foreign key columns (like approvedById or handledById).
@@ -225,6 +226,19 @@ export async function updateOrderStatus(
 
     return order;
   }, { timeout: 15000, maxWait: 10000 });
+
+  if (nextStatus === "CANCELLED") {
+    const rest = await prisma.restaurant.findUnique({
+      where: { id: restaurantId },
+      select: { name: true, currency: true, whatsappAlertPhone: true },
+    });
+    if (rest) {
+      void sendWhatsAppAlert(
+        `❌ Order Cancelled at ${rest.name}\nOrder: ${updated.orderNumber}\nTotal: ${rest.currency} ${Number(updated.totalAmount).toFixed(2)}`,
+        rest.whatsappAlertPhone || undefined
+      );
+    }
+  }
 
   return {
     id: updated.id,
@@ -516,7 +530,7 @@ export async function recordTablePayment(
       orderNumber: order.orderNumber,
       amount: input.amount,
       tipAmount: input.tipAmount,
-      totalPaid: Number((input.amount + input.tipAmount).toFixed(2)),
+      totalPaid,
       method: input.method,
       splitLabel: input.splitLabel || null,
       tableNumber: order.table?.number ?? null,
@@ -524,6 +538,25 @@ export async function recordTablePayment(
     emailSent = emailRes.sent;
     emailReason = emailRes.reason;
   }
+
+  const paymentTemplate = process.env.WHATSAPP_TEMPLATE_PAYMENT?.trim();
+  void sendWhatsAppAlert(
+    `💳 Payment Confirmed at ${order.restaurant.name}\nOrder: ${order.orderNumber}\nReceipt: ${result.receiptNumber}\nMethod: ${input.method}\nAmount: ${order.restaurant.currency} ${totalPaid.toFixed(2)}`,
+    undefined,
+    paymentTemplate
+      ? {
+          template: {
+            name: paymentTemplate,
+            bodyParams: [
+              order.restaurant.name,
+              order.orderNumber,
+              `${order.restaurant.currency} ${totalPaid.toFixed(2)}`,
+              input.method,
+            ],
+          },
+        }
+      : undefined
+  );
 
   return {
     paymentId: result.paymentId,

@@ -78,6 +78,21 @@ export function PublicDeliveryTrackPage({
   const [chatMessages, setChatMessages] = useState<ChatMessageItem[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [sendingChat, setSendingChat] = useState(false);
+  const [paymentBanner, setPaymentBanner] = useState<{
+    kind: "success" | "cancelled";
+    text: string;
+  } | null>(() => {
+    if (typeof window === "undefined") return null;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("payment") === "cancelled") {
+      return {
+        kind: "cancelled",
+        text: "Online payment was cancelled. You can retry payment below.",
+      };
+    }
+    return null;
+  });
+  const [retryingPayment, setRetryingPayment] = useState(false);
   const chatScrollRef = useRef<HTMLDivElement>(null);
   const inFlightRef = useRef(false);
 
@@ -190,6 +205,65 @@ export function PublicDeliveryTrackPage({
     return () => clearInterval(timer);
   }, [refreshTracking]);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const paymentParam = params.get("payment");
+    const sessionId = params.get("session_id");
+
+    if (paymentParam === "success" && sessionId) {
+      fetch(
+        `/api/payments/checkout?session_id=${encodeURIComponent(
+          sessionId
+        )}&orderId=${encodeURIComponent(orderId)}`,
+        { cache: "no-store" }
+      )
+        .then((r) => (r.ok ? r.json() : null))
+        .then((body: { status?: string } | null) => {
+          if (body?.status === "SUCCEEDED") {
+            setPaymentBanner({
+              kind: "success",
+              text: "Online payment confirmed! Your receipt has been emailed if provided.",
+            });
+            void refreshTracking(true);
+          } else {
+            setPaymentBanner({
+              kind: "success",
+              text: "Payment submitted — awaiting gateway confirmation.",
+            });
+          }
+        })
+        .catch(() => {});
+    }
+  }, [orderId, refreshTracking]);
+
+  const handleRetryOnlinePayment = async () => {
+    setRetryingPayment(true);
+    try {
+      const res = await fetch("/api/payments/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId }),
+      });
+      const body = await res.json();
+      if (res.ok && body?.checkoutUrl) {
+        window.location.href = body.checkoutUrl as string;
+        return;
+      }
+      setPaymentBanner({
+        kind: "cancelled",
+        text: body?.error?.message ?? "Unable to start online payment.",
+      });
+    } catch {
+      setPaymentBanner({
+        kind: "cancelled",
+        text: "Network error starting online payment.",
+      });
+    } finally {
+      setRetryingPayment(false);
+    }
+  };
+
   const { restaurant, delivery } = data;
   const isCancelledOrFailed =
     delivery.deliveryStatus === "CANCELLED" ||
@@ -236,6 +310,30 @@ export function PublicDeliveryTrackPage({
           </Button>
           </div>
         </div>
+
+        {paymentBanner && (
+          <div
+            className={cn(
+              "flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-medium",
+              paymentBanner.kind === "success"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                : "border-amber-200 bg-amber-50 text-amber-900"
+            )}
+          >
+            <span>{paymentBanner.text}</span>
+            {paymentBanner.kind === "cancelled" &&
+              delivery.paymentStatus !== "SUCCEEDED" && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  isLoading={retryingPayment}
+                  onClick={() => void handleRetryOnlinePayment()}
+                >
+                  Retry Online Payment
+                </Button>
+              )}
+          </div>
+        )}
 
         {/* Status Header */}
         <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">

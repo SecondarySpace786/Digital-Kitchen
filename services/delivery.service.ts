@@ -11,6 +11,7 @@ import { recordStaffActivitySafe } from "@/lib/activity";
 import { PIN_DEV_USER_ID } from "@/lib/auth-mode";
 import { AppError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { sendWhatsAppAlert } from "@/lib/whatsapp";
 
 const ACTIVE_DELIVERY_STATUSES: DeliveryStatus[] = [
   "PENDING",
@@ -839,6 +840,19 @@ export async function updateDeliveryRecord(
     return delivery;
   });
 
+  if (updated.status === "CANCELLED") {
+    const rest = await prisma.restaurant.findUnique({
+      where: { id: restaurantId },
+      select: { name: true, whatsappAlertPhone: true },
+    });
+    if (rest) {
+      void sendWhatsAppAlert(
+        `❌ Delivery Order Cancelled at ${rest.name}\nDelivery Code: ${updated.deliveryCode}`,
+        rest.whatsappAlertPhone || undefined
+      );
+    }
+  }
+
   return updated;
 }
 
@@ -846,7 +860,15 @@ export const riderSchema = z.object({
   id: z.string().trim().optional(),
   name: z.string().trim().min(2, "Rider name is required.").max(80),
   phone: z.string().trim().min(6, "Phone number is required.").max(30),
-  photoUrl: z.string().trim().url().optional().or(z.literal("")),
+  photoUrl: z
+    .string()
+    .trim()
+    .refine(
+      (val) => !val || val.startsWith("/") || /^https?:\/\/.+/.test(val),
+      "Enter a valid image URL or upload a photo."
+    )
+    .optional()
+    .or(z.literal("")),
   vehicleType: z.string().trim().min(2).max(40).default("Motorcycle"),
   vehicleReg: z.string().trim().max(40).optional().or(z.literal("")),
   availability: z.enum(["AVAILABLE", "BUSY", "OFFLINE"]).default("AVAILABLE"),

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { ImageUploadField } from "@/components/ui/ImageUploadField";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/ToastProvider";
 
@@ -235,19 +236,21 @@ export function RestaurantSettingsForm({
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Input
-            label="Logo Image URL (Optional)"
+          <ImageUploadField
+            label="Restaurant Logo (Optional)"
             value={logoUrl}
-            onChange={(e) => setLogoUrl(e.target.value)}
+            onChange={setLogoUrl}
+            folder="branding"
             error={fieldErrors.logoUrl}
-            placeholder="https://..."
+            placeholder="https://... or upload logo"
           />
-          <Input
-            label="Cover Banner URL (Optional)"
+          <ImageUploadField
+            label="Cover Banner (Optional)"
             value={coverImageUrl}
-            onChange={(e) => setCoverImageUrl(e.target.value)}
+            onChange={setCoverImageUrl}
+            folder="branding"
             error={fieldErrors.coverImageUrl}
-            placeholder="https://..."
+            placeholder="https://... or upload banner"
           />
         </div>
       </section>

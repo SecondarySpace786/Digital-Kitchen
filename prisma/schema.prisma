@@ -130,7 +130,9 @@ model Restaurant {
   slug               String             @unique
   description        String?
   logoUrl            String?
+  logoPublicId       String?
   coverImageUrl      String?
+  coverImagePublicId String?
   phone              String?
   email              String?
   address            String?
@@ -342,6 +344,7 @@ model MenuItem {
   description      String?
   basePrice        Decimal    @db.Decimal(10, 2)
   imageUrl         String?
+  imagePublicId    String?
   allergens        String[]   @default([])
   spiceLevel       SpiceLevel @default(NONE)
   prepTimeMinutes  Int        @default(15)
@@ -400,6 +403,7 @@ model ComboDeal {
   name          String
   description   String?
   imageUrl      String?
+  imagePublicId String?
   comboPrice    Decimal   @db.Decimal(10, 2)
   originalPrice Decimal   @db.Decimal(10, 2)
   badgeText     String?
@@ -537,6 +541,7 @@ model Payment {
   method            PaymentMethod
   provider          String        @default("MANUAL")
   providerReference String?
+  providerEventId   String?       @unique
   isTestMode        Boolean       @default(true)
   status            PaymentStatus @default(PENDING)
   splitLabel        String?
@@ -551,6 +556,7 @@ model Payment {
 
   @@index([restaurantId, status])
   @@index([orderId])
+  @@index([provider, providerReference])
 }
 
 model DigitalReceipt {
@@ -716,8 +722,9 @@ model DeliveryRider {
   restaurantId String
   riderCode    String
   name         String
-  phone        String
-  photoUrl     String?
+  phone         String
+  photoUrl      String?
+  photoPublicId String?
   vehicleType  String      @default("Motorcycle")
   vehicleReg   String?
   availability RiderStatus @default(AVAILABLE)

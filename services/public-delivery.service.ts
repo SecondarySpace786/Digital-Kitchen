@@ -3,6 +3,8 @@ import { isValidPhoneNumber, parsePhoneNumber } from "libphonenumber-js";
 import { z } from "zod";
 import { AppError, ConflictError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { sendOrderConfirmationEmail } from "@/lib/email";
+import { isOnlinePaymentConfigured } from "@/lib/payments";
 import { sendWhatsAppAlert } from "@/lib/whatsapp";
 
 export interface AreaFeeOption {
@@ -95,9 +97,7 @@ export async function getPublicDeliveryMenu(slug: string) {
 
   const ds = restaurant.deliverySettings;
   const areaFees = parseAreaFees(ds?.areaFees);
-  const onlinePaymentConfigured = Boolean(
-    process.env.STRIPE_SECRET_KEY?.trim()
-  );
+  const onlinePaymentConfigured = isOnlinePaymentConfigured();
 
   return {
     restaurant: {
@@ -226,9 +226,7 @@ export async function createPublicDeliveryOrder(
     );
   }
 
-  const onlinePaymentConfigured = Boolean(
-    process.env.STRIPE_SECRET_KEY?.trim()
-  );
+  const onlinePaymentConfigured = isOnlinePaymentConfigured();
   if (input.paymentMethod === "CARD" && !onlinePaymentConfigured) {
     throw new AppError(
       "Online card payment is not configured. Please choose Cash on Delivery.",
@@ -498,6 +496,35 @@ export async function createPublicDeliveryOrder(
       )}`,
       restaurant.whatsappAlertPhone || undefined
     );
+  }
+
+  if (input.customerEmail) {
+    const appBaseUrl =
+      process.env.NEXT_PUBLIC_APP_URL?.trim()?.replace(/\/+$/, "") || "";
+    void sendOrderConfirmationEmail({
+      to: input.customerEmail,
+      restaurantName: restaurant.name,
+      currency: restaurant.currency,
+      orderId: created.order.id,
+      orderNumber: created.order.orderNumber,
+      customerName: created.delivery.customerName,
+      orderType: "DELIVERY",
+      paymentMethod: created.delivery.paymentMethod,
+      deliveryAddress: created.delivery.deliveryAddress,
+      items: created.order.items.map((i) => ({
+        name: i.nameSnapshot,
+        quantity: i.quantity,
+        unitPrice: Number(i.unitPrice),
+        totalPrice: Number(i.unitPrice) * i.quantity,
+      })),
+      subtotal,
+      taxAmount,
+      deliveryFee,
+      totalAmount,
+      trackingUrl: appBaseUrl
+        ? `${appBaseUrl}/delivery/track/${created.order.id}`
+        : null,
+    });
   }
 
   return {

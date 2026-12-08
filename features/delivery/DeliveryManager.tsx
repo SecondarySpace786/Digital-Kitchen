@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { ImageUploadField } from "@/components/ui/ImageUploadField";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -191,6 +192,7 @@ export function DeliveryManager({
   const [editingRider, setEditingRider] = useState<RiderRow | null>(null);
   const [riderName, setRiderName] = useState("");
   const [riderPhone, setRiderPhone] = useState("");
+  const [riderPhotoUrl, setRiderPhotoUrl] = useState("");
   const [riderVehicle, setRiderVehicle] = useState("Motorcycle");
   const [riderReg, setRiderReg] = useState("");
   const [riderAvail, setRiderAvail] = useState<
@@ -417,6 +419,7 @@ export function DeliveryManager({
       setEditingRider(rider);
       setRiderName(rider.name);
       setRiderPhone(rider.phone);
+      setRiderPhotoUrl(rider.photoUrl ?? "");
       setRiderVehicle(rider.vehicleType);
       setRiderReg(rider.vehicleReg ?? "");
       setRiderAvail(rider.availability);
@@ -425,6 +428,7 @@ export function DeliveryManager({
       setEditingRider(null);
       setRiderName("");
       setRiderPhone("");
+      setRiderPhotoUrl("");
       setRiderVehicle("Motorcycle");
       setRiderReg("");
       setRiderAvail("AVAILABLE");
@@ -444,6 +448,7 @@ export function DeliveryManager({
           ...(editingRider ? { id: editingRider.id } : {}),
           name: riderName.trim(),
           phone: riderPhone.trim(),
+          photoUrl: riderPhotoUrl.trim(),
           vehicleType: riderVehicle.trim() || "Motorcycle",
           vehicleReg: riderReg.trim(),
           availability: riderAvail,
@@ -1721,6 +1726,13 @@ export function DeliveryManager({
             value={riderPhone}
             onChange={(e) => setRiderPhone(e.target.value)}
             placeholder="0321 1234567"
+          />
+          <ImageUploadField
+            label="Rider Photo (Optional)"
+            folder="riders"
+            value={riderPhotoUrl}
+            onChange={setRiderPhotoUrl}
+            placeholder="https://... or upload rider photo"
           />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Input
