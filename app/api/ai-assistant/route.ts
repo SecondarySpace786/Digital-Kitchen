@@ -204,6 +204,71 @@ export async function POST(request: NextRequest) {
     ).length;
     const q = question.toLowerCase();
 
+    // 0A-0. Direct Delivery Code Lookup (e.g., DLV-1234 or delivery queries in EN/Urdu/Roman Urdu)
+    const dlvMatch = question.match(/#?(dlv-[a-z0-9-]+)/i);
+    if (dlvMatch) {
+      const code = dlvMatch[1].toUpperCase();
+      const delivery = await prisma.delivery.findFirst({
+        where: {
+          restaurantId: session.restaurantId,
+          deliveryCode: { equals: code, mode: "insensitive" },
+        },
+        include: {
+          order: { select: { orderNumber: true, totalAmount: true, status: true } },
+          rider: { select: { name: true, phone: true, riderCode: true } },
+        },
+      });
+      if (delivery) {
+        return NextResponse.json({
+          reply: `Delivery ${delivery.deliveryCode} (Order ${delivery.order.orderNumber}) — Status: ${delivery.status.replaceAll("_", " ")}\nCustomer: ${delivery.customerName} (${delivery.customerPhone})\nAddress: ${delivery.deliveryAddress}${
+            delivery.rider
+              ? `\nRider: ${delivery.rider.name} (${delivery.rider.phone})`
+              : "\nRider: Not assigned yet"
+          }`,
+          metrics: [
+            { label: "Delivery Code", value: delivery.deliveryCode },
+            { label: "Order #", value: delivery.order.orderNumber },
+            { label: "Total", value: formatCurrency(Number(delivery.order.totalAmount), currency) },
+            { label: "Payment", value: `${delivery.paymentMethod} (${delivery.paymentStatus})` },
+          ],
+          action: { label: "Open Delivery Manager", href: "/dashboard/delivery" },
+        });
+      }
+    }
+
+    if (
+      /\b(delivery|deliveries|rider|riders|dispatch|dlv|parcel)\b/.test(q) ||
+      /ڈلیوری|رائیڈر|رائڈر/.test(question)
+    ) {
+      const recentDeliveries = await prisma.delivery.findMany({
+        where: { restaurantId: session.restaurantId },
+        orderBy: { createdAt: "desc" },
+        take: 5,
+        include: {
+          order: { select: { orderNumber: true, totalAmount: true } },
+          rider: { select: { name: true } },
+        },
+      });
+      const activeDeliv = recentDeliveries.filter(
+        (d) => !["DELIVERED", "CANCELLED", "FAILED"].includes(d.status)
+      ).length;
+      return NextResponse.json({
+        reply: `Delivery summary: ${recentDeliveries.length} recent delivery order(s) (${activeDeliv} active).`,
+        metrics: [
+          { label: "Recent Deliveries", value: String(recentDeliveries.length) },
+          { label: "Active Dispatches", value: String(activeDeliv) },
+        ],
+        details: recentDeliveries.map((d) => ({
+          title: `${d.deliveryCode} · ${d.order.orderNumber}`,
+          badge: d.status.replaceAll("_", " "),
+          subtitle: `${d.customerName} · ${formatCurrency(Number(d.order.totalAmount), currency)}${
+            d.rider ? ` · Rider: ${d.rider.name}` : ""
+          }`,
+        })),
+        action: { label: "Open Delivery Manager", href: "/dashboard/delivery" },
+      });
+    }
+
     // 0A. Direct Order Number Lookup (e.g., ORD-ACQ7WK, #ORD-ACQ7WK)
     const orderNumMatch = question.match(/#?(ord-[a-z0-9-]+)/i);
     if (orderNumMatch) {

@@ -185,7 +185,7 @@ export function Header({
 
         <div className="min-w-0">
           <div className="flex items-center gap-2.5">
-            <h1 className="truncate text-base font-bold tracking-tight text-zinc-900 sm:text-lg">
+            <h1 className="truncate text-sm font-bold tracking-tight text-zinc-900 sm:text-base">
               {title}
             </h1>
             {restaurantName && (

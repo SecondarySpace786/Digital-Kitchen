@@ -10,8 +10,6 @@ import {
   Flame,
   Layers,
   Plus,
-  Printer,
-  Receipt,
   RefreshCw,
   Trash2,
   UtensilsCrossed,
@@ -21,11 +19,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/ToastProvider";
-import {
-  printThermalCustomerBill,
-  printThermalKot,
-  type ThermalRestaurantMeta,
-} from "@/lib/thermal-print";
+import type { ThermalRestaurantMeta } from "@/lib/thermal-print";
 import { cn, formatRelativeTime } from "@/lib/utils";
 import type { LiveOrderRow } from "@/features/orders/LiveOrdersManager";
 
@@ -55,7 +49,6 @@ export function KitchenStationsManager({
   initialStations,
   initialOrders = [],
   canManage,
-  restaurantInfo,
 }: {
   initialStations: KitchenStationRow[];
   initialOrders?: LiveOrderRow[];
@@ -270,20 +263,20 @@ export function KitchenStationsManager({
   return (
     <div className="space-y-6">
       {/* Top Tab Navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-3">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-200 pb-3">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setActiveTab("kds")}
             className={cn(
-              "flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all cursor-pointer",
+              "relative flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] sm:text-xs font-bold transition-all cursor-pointer",
               activeTab === "kds"
                 ? "bg-zinc-900 text-white shadow-xs"
                 : "border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50"
             )}
           >
-            <ChefHat className="h-4 w-4" />
-            <span>Live Kitchen Display (KDS)</span>
+            <ChefHat className="h-3.5 w-3.5 shrink-0" />
+            <span>Live Kitchen Display</span>
             {activeKitchenCount > 0 && (
               <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-zinc-900">
                 {activeKitchenCount}
@@ -295,14 +288,19 @@ export function KitchenStationsManager({
             type="button"
             onClick={() => setActiveTab("stations")}
             className={cn(
-              "flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all cursor-pointer",
+              "relative flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] sm:text-xs font-bold transition-all cursor-pointer",
               activeTab === "stations"
                 ? "bg-zinc-900 text-white shadow-xs"
                 : "border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50"
             )}
           >
-            <Layers className="h-4 w-4" />
-            <span>Kitchen Stations ({stations.length})</span>
+            <Layers className="h-3.5 w-3.5 shrink-0" />
+            <span>Kitchen Stations</span>
+            {stations.length > 0 && (
+              <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-extrabold text-zinc-950 shadow-xs">
+                {stations.length}
+              </span>
+            )}
           </button>
         </div>
 
@@ -336,11 +334,11 @@ export function KitchenStationsManager({
         /* ============================================================== */
         <div className="space-y-4">
           {/* Filter Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-zinc-500 mr-1">
-                Filter:
-              </span>
+          <div className="rounded-2xl border border-zinc-200 bg-white p-3 sm:p-4 shadow-xs space-y-2">
+            <span className="block text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+              Filter Orders
+            </span>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {(
                 [
                   { id: "ACTIVE", label: "All Active" },
@@ -493,36 +491,6 @@ export function KitchenStationsManager({
 
                     {/* Action Button */}
                     <div className="mt-4 space-y-2 border-t border-zinc-100 pt-3">
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            printThermalKot(
-                              order,
-                              restaurantInfo?.name ?? "TableOS Kitchen"
-                            )
-                          }
-                          title="Print 80mm Kitchen Order Ticket"
-                        >
-                          <Printer className="h-3.5 w-3.5" />
-                          Print KOT
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            printThermalCustomerBill(
-                              order,
-                              restaurantInfo ?? { name: "TableOS Restaurant" }
-                            )
-                          }
-                          title="Print 80mm Customer Bill"
-                        >
-                          <Receipt className="h-3.5 w-3.5" />
-                          Print Bill
-                        </Button>
-                      </div>
                       {isApproved && (
                         <Button
                           size="sm"

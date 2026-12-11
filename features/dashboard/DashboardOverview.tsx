@@ -40,9 +40,13 @@ const activityColumns: DataTableColumn<ActivityRow>[] = [
     key: "action",
     header: "Activity",
     render: (row) => (
-      <div>
-        <p className="font-medium text-zinc-900">{row.action}</p>
-        <p className="text-xs text-zinc-500">{row.entityType}</p>
+      <div className="min-w-0">
+        <p className="text-xs font-medium text-zinc-900 leading-snug line-clamp-2">
+          {row.action}
+        </p>
+        <p className="text-[10px] font-medium uppercase tracking-wide text-zinc-400">
+          {row.entityType}
+        </p>
       </div>
     ),
   },
@@ -50,9 +54,9 @@ const activityColumns: DataTableColumn<ActivityRow>[] = [
     key: "user",
     header: "Staff Member",
     render: (row) => (
-      <div className="flex items-center gap-2">
-        <span className="text-zinc-800">{row.userName}</span>
-        <Badge variant="neutral" className="font-mono text-[10px]">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-xs font-medium text-zinc-800">{row.userName}</span>
+        <Badge variant="neutral" className="font-mono text-[9px] px-1.5 py-0">
           {row.userRole}
         </Badge>
       </div>
@@ -61,7 +65,7 @@ const activityColumns: DataTableColumn<ActivityRow>[] = [
   {
     key: "time",
     header: "When",
-    className: "text-right whitespace-nowrap text-xs text-zinc-500",
+    className: "text-right whitespace-nowrap text-[11px] text-zinc-500",
     render: (row) => formatRelativeTime(row.createdAt),
   },
 ];
@@ -153,52 +157,69 @@ export function DashboardOverview({ data }: DashboardOverviewProps) {
   return (
     <div className="space-y-6">
       {/* Workspace banner */}
-      <section className="flex flex-col gap-4 rounded-2xl border border-zinc-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-bold text-zinc-900">
-              {restaurant.name}
-            </h2>
-            <Badge variant="success">{restaurant.subscriptionStatus}</Badge>
-            <Badge variant="neutral" className="font-mono">
-              {restaurant.subscriptionTier}
-            </Badge>
+      <section className="flex flex-col gap-4 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3 min-w-0">
+          {restaurant.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={restaurant.logoUrl}
+              alt={restaurant.name}
+              className="h-10 w-10 shrink-0 rounded-xl border border-zinc-200 object-cover"
+            />
+          ) : (
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-amber-400">
+              <UtensilsCrossed className="h-4.5 w-4.5" />
+            </div>
+          )}
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <h2 className="truncate text-base sm:text-lg font-bold text-zinc-900">
+                {restaurant.name}
+              </h2>
+              <Badge variant="success">{restaurant.subscriptionStatus}</Badge>
+              <Badge variant="neutral" className="font-mono">
+                {restaurant.subscriptionTier}
+              </Badge>
+            </div>
+            <p className="mt-0.5 truncate text-[11px] sm:text-xs text-zinc-500">
+              Tenant URL:{" "}
+              <span className="font-mono font-medium text-zinc-800">
+                /r/{restaurant.slug}
+              </span>{" "}
+              · {restaurant.currency} · {restaurant.timezone}
+            </p>
           </div>
-          <p className="mt-1 text-xs text-zinc-500">
-            Tenant URL:{" "}
-            <span className="font-mono font-medium text-zinc-800">
-              /r/{restaurant.slug}
-            </span>{" "}
-            · Currency: {restaurant.currency} · Timezone: {restaurant.timezone}
-          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center sm:gap-2 shrink-0">
           <Button
             size="sm"
             variant="outline"
             disabled={refreshing}
             onClick={() => void handleRefreshOverview()}
+            className="h-9 justify-center px-2.5 text-[11px] sm:text-xs"
             leftIcon={
               <RefreshCw
                 className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
               />
             }
           >
-            {refreshing ? "Refreshing..." : "Refresh"}
+            {refreshing ? "..." : "Refresh"}
           </Button>
           <Link
             href="/dashboard/kitchen"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 transition-colors"
+            className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold text-zinc-800 hover:bg-zinc-50 whitespace-nowrap transition-colors"
           >
-            Kitchen Stations
-            <ArrowUpRight className="h-3.5 w-3.5" />
+            <span className="sm:hidden">Stations</span>
+            <span className="hidden sm:inline">Kitchen Stations</span>
+            <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
           </Link>
           <Link
             href="/dashboard/settings"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-zinc-800 transition-colors"
+            className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-zinc-900 px-2.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold text-white hover:bg-zinc-800 whitespace-nowrap transition-colors"
           >
-            Workspace Settings
+            <span className="sm:hidden">Settings</span>
+            <span className="hidden sm:inline">Workspace Settings</span>
           </Link>
         </div>
       </section>

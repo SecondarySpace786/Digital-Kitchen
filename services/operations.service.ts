@@ -289,7 +289,10 @@ export async function getFloorMapData(restaurantId: string) {
       name: t.name,
       capacity: t.capacity,
       zone: t.zone,
-      status: t.status,
+      status:
+        t.orders.length > 0 && t.status === "AVAILABLE"
+          ? "OCCUPIED"
+          : t.status,
       assignedWaiter: t.assignedWaiter,
       activeOrders: t.orders.map((o) => ({
         id: o.id,

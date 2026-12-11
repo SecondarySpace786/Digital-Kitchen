@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import QRCode from "qrcode";
 import {
   BarChart3,
   Bike,
+  Download,
   Edit3,
   ExternalLink,
   Eye,
@@ -12,6 +14,7 @@ import {
   PackageCheck,
   Phone,
   Plus,
+  QrCode,
   RefreshCw,
   Save,
   Search,
@@ -103,6 +106,8 @@ export function DeliveryManager({
     "monthly"
   );
   const [refreshing, setRefreshing] = useState(false);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [deliveryQrDataUrl, setDeliveryQrDataUrl] = useState("");
 
   // Deliveries filter state
   const [statusFilter, setStatusFilter] =
@@ -521,34 +526,64 @@ export function DeliveryManager({
 
   const activeRiders = data.riders.filter((r) => r.isActive);
 
+  const openDeliveryQrModal = async () => {
+    setQrModalOpen(true);
+    try {
+      const url = `${window.location.origin}/delivery/${data.restaurantSlug}`;
+      const png = await QRCode.toDataURL(url, { width: 320, margin: 2 });
+      setDeliveryQrDataUrl(png);
+    } catch {
+      // Ignore QR generation error
+    }
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header & Top Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
-        <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-zinc-900">
-            <Truck className="h-5 w-5 text-amber-600" />
+      <div className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5 shadow-xs lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="flex items-center gap-2 text-lg sm:text-xl font-bold tracking-tight text-zinc-900">
+            <Truck className="h-5 w-5 text-amber-600 shrink-0" />
             Delivery Management
           </h1>
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-0.5 text-xs text-zinc-500">
             Manage delivery orders, riders, live dispatch, performance analytics,
             and delivery rules.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center shrink-0">
           <a
             href={`/delivery/${data.restaurantSlug}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 transition-colors"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 whitespace-nowrap transition-colors"
           >
-            <ExternalLink className="h-3.5 w-3.5" />
+            <ExternalLink className="h-3.5 w-3.5 shrink-0" />
             Open Delivery Link
           </a>
           <Button
             size="sm"
             variant="outline"
+            className="h-9 justify-center whitespace-nowrap"
+            onClick={() => void openDeliveryQrModal()}
+            leftIcon={<QrCode className="h-3.5 w-3.5" />}
+          >
+            QR Code
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="h-9 justify-center whitespace-nowrap"
+            onClick={() => setNewOrderOpen(true)}
+            leftIcon={<Plus className="h-3.5 w-3.5" />}
+          >
+            New Delivery Order
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-9 justify-center whitespace-nowrap"
             disabled={refreshing}
             onClick={() => void refreshData(range, false)}
             leftIcon={
@@ -559,20 +594,12 @@ export function DeliveryManager({
           >
             {refreshing ? "Refreshing..." : "Refresh"}
           </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => setNewOrderOpen(true)}
-            leftIcon={<Plus className="h-3.5 w-3.5" />}
-          >
-            New Delivery Order
-          </Button>
         </div>
       </div>
 
-      {/* Sub-Navigation Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-3">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Sub-Navigation Tabs + Full-Width Filter Bar */}
+      <div className="space-y-3 border-b border-zinc-200 pb-3">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
           {(
             [
               { id: "overview", label: "Overview", icon: BarChart3 },
@@ -603,13 +630,13 @@ export function DeliveryManager({
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer",
+                  "flex h-9 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold whitespace-nowrap transition-colors cursor-pointer",
                   activeTab === tab.id
                     ? "bg-zinc-900 text-white"
                     : "border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50"
                 )}
               >
-                <Icon className="h-3.5 w-3.5" />
+                <Icon className="h-3.5 w-3.5 shrink-0" />
                 {tab.label}
               </button>
             );
@@ -617,7 +644,7 @@ export function DeliveryManager({
         </div>
 
         {(activeTab === "overview" || activeTab === "performance") && (
-          <div className="flex items-center gap-1 rounded-xl border border-zinc-200 bg-white p-1">
+          <div className="grid w-full grid-cols-4 gap-1 rounded-xl border border-zinc-200 bg-white p-1 shadow-2xs">
             {(
               [
                 { id: "daily", label: "Daily" },
@@ -631,7 +658,7 @@ export function DeliveryManager({
                 type="button"
                 onClick={() => handleRangeChange(opt.id)}
                 className={cn(
-                  "rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer",
+                  "h-8 rounded-lg px-2 text-xs font-semibold transition-colors cursor-pointer",
                   range === opt.id
                     ? "bg-amber-600 text-white"
                     : "text-zinc-600 hover:bg-zinc-100"
@@ -1437,17 +1464,18 @@ export function DeliveryManager({
               <label className="block text-[11px] font-semibold text-zinc-600">
                 Internal Notes
               </label>
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <input
                   type="text"
                   value={detailNotes}
                   onChange={(e) => setDetailNotes(e.target.value)}
                   placeholder="Gate code, landmarks, rider note..."
-                  className="h-9 flex-1 rounded-xl border border-zinc-200 px-3 text-xs outline-none focus:border-amber-500"
+                  className="h-9 min-w-0 flex-1 rounded-xl border border-zinc-200 px-3 text-xs outline-none focus:border-amber-500"
                 />
                 <Button
                   size="sm"
                   variant="outline"
+                  className="h-9 shrink-0 whitespace-nowrap"
                   isLoading={savingDelivery}
                   onClick={() =>
                     void updateDelivery(selectedDelivery.id, {
@@ -1856,6 +1884,48 @@ export function DeliveryManager({
             </div>
           </div>
         )}
+      </Modal>
+
+      {/* Delivery Storefront QR Modal */}
+      <Modal
+        open={qrModalOpen}
+        onClose={() => setQrModalOpen(false)}
+        title="Online Delivery QR Code"
+        description="Customers can scan this QR code to open your online delivery menu directly."
+      >
+        <div className="space-y-4">
+          <div className="flex flex-col items-center rounded-2xl border border-zinc-200 bg-[#f8f7f4] p-6">
+            {deliveryQrDataUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={deliveryQrDataUrl}
+                alt="Online Delivery QR Code"
+                className="h-52 w-52 rounded-xl border border-zinc-200 bg-white p-2 shadow-xs"
+              />
+            ) : (
+              <div className="h-52 w-52 animate-pulse rounded-xl bg-zinc-200" />
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <a
+              href={`/delivery/${data.restaurantSlug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-800 hover:bg-zinc-50"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              Open Delivery Link
+            </a>
+            <a
+              href={deliveryQrDataUrl || "#"}
+              download={`${data.restaurantSlug}-delivery-qr.png`}
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-3 text-xs font-semibold text-white hover:bg-zinc-800"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download PNG
+            </a>
+          </div>
+        </div>
       </Modal>
     </div>
   );

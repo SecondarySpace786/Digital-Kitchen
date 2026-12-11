@@ -14,6 +14,7 @@ async function CustomersContent() {
   ]);
 
   let currency = "USD";
+  let pageSize = 6;
   let customers: Awaited<ReturnType<typeof listRestaurantCustomers>> | null =
     null;
   let dbFailed = false;
@@ -25,6 +26,7 @@ async function CustomersContent() {
         listRestaurantCustomers(session.restaurantId),
       ]);
       currency = settings.currency;
+      pageSize = settings.reviewsPerPage || 6;
       customers = rows;
     } catch (error) {
       console.warn("[CUSTOMERS_PAGE_FALLBACK]", error);
@@ -49,7 +51,11 @@ async function CustomersContent() {
   }
 
   return (
-    <CustomersManager currency={currency} initialCustomers={customers} />
+    <CustomersManager
+      currency={currency}
+      initialCustomers={customers}
+      pageSize={pageSize}
+    />
   );
 }
 

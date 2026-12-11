@@ -185,9 +185,9 @@ export function StaffManager({
       key: "name",
       header: "Team Member",
       render: (row) => (
-        <div>
-          <p className="font-semibold text-zinc-900">{row.name}</p>
-          <p className="text-xs text-zinc-500">{row.email}</p>
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-zinc-900">{row.name}</p>
+          <p className="truncate text-[11px] text-zinc-500">{row.email}</p>
         </div>
       ),
     },
@@ -195,12 +195,14 @@ export function StaffManager({
       key: "role",
       header: "Role & Station",
       render: (row) => (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant="neutral" className="font-mono">
+        <div className="flex flex-wrap items-center gap-1">
+          <Badge variant="neutral" className="font-mono text-[10px] px-1.5 py-0.5">
             {row.role}
           </Badge>
           {row.assignedStation && (
-            <Badge variant="info">{row.assignedStation.name}</Badge>
+            <Badge variant="info" className="text-[10px] px-1.5 py-0.5">
+              {row.assignedStation.name}
+            </Badge>
           )}
         </div>
       ),
@@ -209,7 +211,10 @@ export function StaffManager({
       key: "status",
       header: "Status",
       render: (row) => (
-        <Badge variant={row.isActive ? "success" : "danger"}>
+        <Badge
+          variant={row.isActive ? "success" : "danger"}
+          className="text-[10px] px-1.5 py-0.5"
+        >
           {row.isActive ? "Active" : "Disabled"}
         </Badge>
       ),
@@ -217,7 +222,7 @@ export function StaffManager({
     {
       key: "lastLogin",
       header: "Last Login",
-      className: "text-xs text-zinc-500",
+      className: "text-[11px] text-zinc-500",
       render: (row) =>
         row.lastLoginAt ? formatRelativeTime(row.lastLoginAt) : "Never",
     },
@@ -229,6 +234,7 @@ export function StaffManager({
         <Button
           size="sm"
           variant="ghost"
+          className="h-8 px-2 text-xs"
           leftIcon={<Edit3 className="h-3.5 w-3.5" />}
           onClick={() => openEditModal(row)}
         >
@@ -240,34 +246,42 @@ export function StaffManager({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
-        <div>
-          <h2 className="text-lg font-bold text-zinc-900">Team & Roles</h2>
-          <p className="mt-1 text-xs text-zinc-500">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5 shadow-xs">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg font-bold text-zinc-900">Team &amp; Roles</h2>
+          <p className="mt-0.5 text-[11px] sm:text-xs text-zinc-500">
             Create Waiter, Kitchen, Cashier, and Manager accounts isolated to
             your restaurant.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0 ml-auto">
+          <Button
+            size="sm"
+            variant="secondary"
+            className="h-9"
+            leftIcon={<UserPlus className="h-3.5 w-3.5" />}
+            onClick={openCreateModal}
+          >
+            Add Staff Member
+          </Button>
           <Button
             size="sm"
             variant="outline"
+            className="h-9"
             disabled={refreshing}
             leftIcon={
               <RefreshCw
                 className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
               />
             }
-            onClick={() => void handleRefreshStaff()}
+            onClick={() => {
+              if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("tableos-staff-refresh"));
+              }
+              void handleRefreshStaff();
+            }}
           >
             {refreshing ? "Refreshing..." : "Refresh"}
-          </Button>
-          <Button
-            variant="secondary"
-            leftIcon={<UserPlus className="h-4 w-4" />}
-            onClick={openCreateModal}
-          >
-            Add Staff Member
           </Button>
         </div>
       </div>

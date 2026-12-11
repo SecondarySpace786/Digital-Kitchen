@@ -157,23 +157,31 @@ export function LiveOrdersManager({
     return true;
   });
 
+  const [page, setPage] = useState(1);
+  const ORDERS_PER_PAGE = 6;
   const pendingCount = orders.filter(
     (o) => o.status === "PENDING_APPROVAL"
   ).length;
+  const totalPages = Math.max(1, Math.ceil(visibleOrders.length / ORDERS_PER_PAGE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedOrders = visibleOrders.slice(
+    (safePage - 1) * ORDERS_PER_PAGE,
+    safePage * ORDERS_PER_PAGE
+  );
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-zinc-900">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5 shadow-xs">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-zinc-900">
             Live Orders &amp; One-Tap Approval
           </h1>
-          <p className="mt-1 text-sm text-zinc-600">
+          <p className="mt-0.5 text-xs text-zinc-500">
             Approve incoming QR table orders with one tap and track kitchen
             preparation in real time.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2 shrink-0">
           {pendingCount > 0 && (
             <Badge variant="warning">{pendingCount} Waiting Approval</Badge>
           )}
@@ -182,7 +190,7 @@ export function LiveOrdersManager({
             size="sm"
             isLoading={refreshing}
             onClick={() => void refreshOrders()}
-            leftIcon={<RefreshCw className="h-4 w-4" />}
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
           >
             Refresh
           </Button>
@@ -190,7 +198,7 @@ export function LiveOrdersManager({
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
         {(
           [
             { key: "ACTIVE", label: "Active Orders" },
@@ -204,9 +212,12 @@ export function LiveOrdersManager({
           <button
             key={tab.key}
             type="button"
-            onClick={() => setFilter(tab.key)}
+            onClick={() => {
+              setFilter(tab.key);
+              setPage(1);
+            }}
             className={cn(
-              "rounded-xl border px-4 py-2 text-xs font-semibold transition-colors",
+              "inline-flex h-9 items-center justify-center rounded-xl border px-2 sm:px-4 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer",
               filter === tab.key
                 ? "border-zinc-900 bg-zinc-900 text-white"
                 : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
@@ -229,7 +240,7 @@ export function LiveOrdersManager({
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {visibleOrders.map((order) => {
+          {paginatedOrders.map((order) => {
             const badge = STATUS_BADGE[order.status] ?? {
               label: order.status,
               variant: "neutral" as const,
@@ -297,15 +308,19 @@ export function LiveOrdersManager({
                   </p>
                 )}
 
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3">
-                  <span className="text-sm font-bold text-zinc-900">
-                    Total: {formatCurrency(order.totalAmount, currency)}
-                  </span>
+                <div className="mt-3 flex flex-col gap-3 border-t border-zinc-100 pt-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-zinc-500">Order Total</span>
+                    <span className="text-sm font-bold text-zinc-900">
+                      {formatCurrency(order.totalAmount, currency)}
+                    </span>
+                  </div>
 
-                  <div className="flex flex-wrap gap-2">
+                  <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
                     <Button
                       size="sm"
                       variant="outline"
+                      className="h-9 justify-center text-xs"
                       onClick={() =>
                         printThermalKot(
                           order,
@@ -320,6 +335,7 @@ export function LiveOrdersManager({
                     <Button
                       size="sm"
                       variant="outline"
+                      className="h-9 justify-center text-xs"
                       onClick={() =>
                         printThermalCustomerBill(
                           order,
@@ -335,6 +351,7 @@ export function LiveOrdersManager({
                       <>
                         <Button
                           size="sm"
+                          className="h-9 justify-center text-xs"
                           isLoading={updatingId === order.id}
                           disabled={updatingId !== null}
                           onClick={() => void changeStatus(order.id, "APPROVED")}
@@ -345,6 +362,7 @@ export function LiveOrdersManager({
                         <Button
                           size="sm"
                           variant="outline"
+                          className="h-9 justify-center text-xs border-rose-200 text-rose-700 hover:bg-rose-50"
                           isLoading={updatingId === order.id}
                           disabled={updatingId !== null}
                           onClick={() =>
@@ -403,6 +421,33 @@ export function LiveOrdersManager({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-xs shadow-xs">
+          <span className="text-zinc-500">
+            Page <strong>{safePage}</strong> of <strong>{totalPages}</strong> (
+            {visibleOrders.length} orders)
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              Previous
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            >
+              Next
+            </Button>
+          </div>
         </div>
       )}
     </div>

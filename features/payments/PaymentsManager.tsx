@@ -65,6 +65,8 @@ export function PaymentsManager({
   const [payerEmail, setPayerEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [paymentsPage, setPaymentsPage] = useState(1);
+  const PAYMENTS_PER_PAGE = 3;
 
   const refreshData = async () => {
     setRefreshing(true);
@@ -132,14 +134,24 @@ export function PaymentsManager({
 
   const openBills = bills.filter((b) => b.remainingAmount > 0);
 
+  const totalPaymentPages = Math.max(
+    1,
+    Math.ceil(payments.length / PAYMENTS_PER_PAGE)
+  );
+  const safePaymentsPage = Math.min(paymentsPage, totalPaymentPages);
+  const paginatedPayments = payments.slice(
+    (safePaymentsPage - 1) * PAYMENTS_PER_PAGE,
+    safePaymentsPage * PAYMENTS_PER_PAGE
+  );
+
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-zinc-900">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5 shadow-xs">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-zinc-900">
             Payments, Split Bills &amp; Receipts
           </h1>
-          <p className="mt-1 text-sm text-zinc-600">
+          <p className="mt-0.5 text-xs text-zinc-500">
             Accept Cash, Card, Bank Transfer, Apple Pay, Google Pay, Easypaisa,
             and JazzCash with split billing and tips.
           </p>
@@ -147,16 +159,17 @@ export function PaymentsManager({
         <Button
           variant="outline"
           size="sm"
+          className="ml-auto shrink-0"
           isLoading={refreshing}
           onClick={() => void refreshData()}
-          leftIcon={<RefreshCw className="h-4 w-4" />}
+          leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
         >
           Refresh
         </Button>
       </div>
 
       {/* Open Bills */}
-      <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
+      <div className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5 shadow-xs">
         <h2 className="flex items-center gap-2 text-sm font-bold text-zinc-900">
           <CreditCard className="h-4 w-4 text-amber-600" />
           Open Table Bills ({openBills.length})
@@ -171,24 +184,28 @@ export function PaymentsManager({
             {openBills.map((bill) => (
               <div
                 key={bill.id}
-                className="flex items-center justify-between rounded-xl border border-zinc-200 p-4 text-xs"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 p-3.5 text-xs"
               >
-                <div>
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono font-bold text-zinc-900">
                       {bill.orderNumber}
                     </span>
                     <Badge variant="warning">Table {bill.tableNumber}</Badge>
                   </div>
-                  <p className="mt-1 text-zinc-600">
+                  <p className="text-zinc-600">
                     Total: {formatCurrency(bill.totalAmount, currency)} · Paid:{" "}
                     {formatCurrency(bill.paidAmount, currency)}
                   </p>
-                  <p className="mt-0.5 font-bold text-amber-700">
+                  <p className="font-bold text-amber-700">
                     Remaining: {formatCurrency(bill.remainingAmount, currency)}
                   </p>
                 </div>
-                <Button size="sm" onClick={() => openPayModal(bill)}>
+                <Button
+                  size="sm"
+                  className="shrink-0 whitespace-nowrap"
+                  onClick={() => openPayModal(bill)}
+                >
                   Collect Pay
                 </Button>
               </div>
@@ -198,7 +215,7 @@ export function PaymentsManager({
       </div>
 
       {/* Payment History */}
-      <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
+      <div className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5 shadow-xs">
         <h2 className="flex items-center gap-2 text-sm font-bold text-zinc-900">
           <Receipt className="h-4 w-4 text-emerald-600" />
           Recent Payments &amp; Digital Receipts ({payments.length})
@@ -206,8 +223,9 @@ export function PaymentsManager({
         {payments.length === 0 ? (
           <p className="mt-4 text-xs text-zinc-500">No payments recorded yet.</p>
         ) : (
-          <div className="mt-3 divide-y divide-zinc-100">
-            {payments.map((p) => (
+          <>
+            <div className="mt-3 divide-y divide-zinc-100">
+              {paginatedPayments.map((p) => (
               <div
                 key={p.id}
                 className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
@@ -251,7 +269,38 @@ export function PaymentsManager({
                 </div>
               </div>
             ))}
-          </div>
+            </div>
+            {totalPaymentPages > 1 && (
+              <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3 text-xs">
+                <span className="text-zinc-500">
+                  Page <strong>{safePaymentsPage}</strong> of{" "}
+                  <strong>{totalPaymentPages}</strong>
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={safePaymentsPage <= 1}
+                    onClick={() => setPaymentsPage((p) => Math.max(1, p - 1))}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={safePaymentsPage >= totalPaymentPages}
+                    onClick={() =>
+                      setPaymentsPage((p) =>
+                        Math.min(totalPaymentPages, p + 1)
+                      )
+                    }
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
 

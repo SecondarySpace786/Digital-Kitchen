@@ -400,25 +400,12 @@ export function TablesManager({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={refreshing}
-            onClick={() => void handleRefreshTables()}
-            leftIcon={
-              <RefreshCw
-                className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
-              />
-            }
-          >
-            {refreshing ? "Refreshing..." : "Refresh"}
-          </Button>
+        <div className="flex flex-wrap items-center gap-2">
           {zones.length > 0 && (
             <select
               value={zoneFilter}
               onChange={(e) => setZoneFilter(e.target.value)}
-              className="h-10 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-800"
+              className="h-9 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-800"
             >
               <option value="ALL">All Zones ({tables.length})</option>
               {zones.map((z) => (
@@ -430,13 +417,29 @@ export function TablesManager({
           )}
           {canManage && (
             <Button
+              size="sm"
               variant="secondary"
+              className="h-9"
               leftIcon={<Plus className="h-4 w-4" />}
               onClick={openCreateModal}
             >
               Add Table
             </Button>
           )}
+          <Button
+            size="sm"
+            variant="outline"
+            className="ml-auto h-9"
+            disabled={refreshing}
+            onClick={() => void handleRefreshTables()}
+            leftIcon={
+              <RefreshCw
+                className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
+              />
+            }
+          >
+            {refreshing ? "Refreshing..." : "Refresh"}
+          </Button>
         </div>
       </div>
 
@@ -520,7 +523,7 @@ export function TablesManager({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-600">
+                <label className="block text-xs font-bold uppercase tracking-wide text-zinc-700">
                   Table Number
                 </label>
                 <button
@@ -537,7 +540,7 @@ export function TablesManager({
                 value={number}
                 onChange={(e) => setNumber(e.target.value)}
                 required
-                className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-900"
+                className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 text-xs text-zinc-900"
               >
                 <option value="" disabled>
                   Select table number...
@@ -569,7 +572,7 @@ export function TablesManager({
             />
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-600">
+                <label className="block text-xs font-bold uppercase tracking-wide text-zinc-700">
                   Floor Zone
                 </label>
                 <button
@@ -586,7 +589,7 @@ export function TablesManager({
                 value={zone}
                 onChange={(e) => setZone(e.target.value)}
                 required
-                className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-900"
+                className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 text-xs text-zinc-900"
               >
                 <option value="" disabled>
                   Select floor zone...
@@ -760,15 +763,16 @@ export function TablesManager({
             </div>
 
             {canManage && (
-              <div className="flex items-center justify-between border-t border-zinc-100 pt-3">
-                <span className="text-xs text-zinc-500">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3">
+                <span className="text-[11px] text-zinc-500">
                   Lost or compromised table sticker?
                 </span>
                 <Button
                   size="sm"
                   variant="ghost"
+                  className="h-8 px-2.5 text-[11px]"
                   isLoading={regenerating}
-                  leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+                  leftIcon={<RefreshCw className="h-3 w-3" />}
                   onClick={handleRegenerateQr}
                 >
                   Regenerate QR

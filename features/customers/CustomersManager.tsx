@@ -24,15 +24,18 @@ import type { CustomerDirectoryRow } from "@/services/customer.service";
 export function CustomersManager({
   currency,
   initialCustomers,
+  pageSize = 6,
 }: {
   currency: string;
   initialCustomers: CustomerDirectoryRow[];
+  pageSize?: number;
 }) {
   const [customers, setCustomers] = useState(initialCustomers);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"ALL" | "REPEAT" | "REWARD_READY">(
     "ALL"
   );
+  const [page, setPage] = useState(1);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedCustomer, setSelectedCustomer] =
     useState<CustomerDirectoryRow | null>(null);
@@ -73,13 +76,13 @@ export function CustomersManager({
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
-        <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-zinc-900">
-            <UserCheck className="h-5 w-5 text-amber-600" />
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5 shadow-xs">
+        <div className="min-w-0 flex-1">
+          <h1 className="flex items-center gap-2 text-lg sm:text-xl font-bold tracking-tight text-zinc-900">
+            <UserCheck className="h-5 w-5 text-amber-600 shrink-0" />
             Customers &amp; Visit History
           </h1>
-          <p className="mt-1 text-sm text-zinc-600">
+          <p className="mt-0.5 text-xs text-zinc-500">
             Track guest details, repeat visit counts, loyalty points, and order
             spending.
           </p>
@@ -87,9 +90,10 @@ export function CustomersManager({
         <Button
           variant="outline"
           size="sm"
+          className="ml-auto shrink-0"
           isLoading={refreshing}
           onClick={() => void refreshCustomers()}
-          leftIcon={<RefreshCw className="h-4 w-4" />}
+          leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
         >
           Refresh
         </Button>
@@ -136,19 +140,22 @@ export function CustomersManager({
       </div>
 
       {/* Search & Filters */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1 max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+      <div className="space-y-2.5">
+        <div className="relative w-full">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Search by name, email, or phone..."
-            className="h-10 w-full rounded-xl border border-zinc-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-amber-500"
+            className="h-9 w-full rounded-xl border border-zinc-200 bg-white pl-9 pr-3 text-xs placeholder:text-[11px] outline-none focus:border-amber-500"
           />
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="grid w-full grid-cols-3 gap-2">
           {(
             [
               { key: "ALL", label: `All (${customers.length})` },
@@ -159,9 +166,12 @@ export function CustomersManager({
             <button
               key={tab.key}
               type="button"
-              onClick={() => setFilter(tab.key)}
+              onClick={() => {
+                setFilter(tab.key);
+                setPage(1);
+              }}
               className={cn(
-                "rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+                "inline-flex h-8 items-center justify-center rounded-xl px-2 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer",
                 filter === tab.key
                   ? "bg-zinc-900 text-white"
                   : "border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50"
@@ -185,8 +195,17 @@ export function CustomersManager({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {filtered.map((customer) => {
+        <>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {(pageSize > 0
+              ? filtered.slice(
+                  (Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize))) - 1) *
+                    pageSize,
+                  Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize))) *
+                    pageSize
+                )
+              : filtered
+            ).map((customer) => {
             const whatsappDigits = customer.phone
               ? customer.phone.replace(/\D/g, "")
               : "";
@@ -274,7 +293,42 @@ export function CustomersManager({
               </div>
             );
           })}
-        </div>
+          </div>
+          {pageSize > 0 && Math.ceil(filtered.length / pageSize) > 1 && (
+            <div className="flex items-center justify-between rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-xs shadow-xs">
+              <span className="text-zinc-500">
+                Page{" "}
+                <strong>
+                  {Math.min(page, Math.ceil(filtered.length / pageSize))}
+                </strong>{" "}
+                of <strong>{Math.ceil(filtered.length / pageSize)}</strong> (
+                {filtered.length} customers)
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={page >= Math.ceil(filtered.length / pageSize)}
+                  onClick={() =>
+                    setPage((p) =>
+                      Math.min(Math.ceil(filtered.length / pageSize), p + 1)
+                    )
+                  }
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
+        </>
       )}
 
       {/* Customer Visit & Order History Modal */}

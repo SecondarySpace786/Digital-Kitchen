@@ -155,14 +155,23 @@ export function FloorMapManager({
     }
   };
 
+  const totalTables = tables.length;
+  const occupiedCount = tables.filter(
+    (t) => t.activeOrders.length > 0 || t.status === "OCCUPIED"
+  ).length;
+  const activeOrdersTotal = tables.reduce(
+    (sum, t) => sum + t.activeOrders.length,
+    0
+  );
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-zinc-900">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5 shadow-xs">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-zinc-900">
             Live Restaurant Floor Map
           </h1>
-          <p className="mt-1 text-sm text-zinc-600">
+          <p className="mt-0.5 text-xs text-zinc-500">
             Real-time table occupancy, active orders, waiter assignments, and
             live customer assistance alerts.
           </p>
@@ -172,10 +181,45 @@ export function FloorMapManager({
           size="sm"
           isLoading={refreshing}
           onClick={() => void refreshFloor()}
-          leftIcon={<RefreshCw className="h-4 w-4" />}
+          className="ml-auto shrink-0"
+          leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
         >
           Refresh Floor
         </Button>
+      </div>
+
+      {/* Compact Floor Metrics */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div className="rounded-xl border border-zinc-200 bg-white px-3 py-2.5 shadow-2xs">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+            Tables
+          </p>
+          <p className="mt-0.5 text-sm font-bold text-zinc-900">{totalTables}</p>
+        </div>
+        <div className="rounded-xl border border-zinc-200 bg-white px-3 py-2.5 shadow-2xs">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+            Occupancy
+          </p>
+          <p className="mt-0.5 text-sm font-bold text-amber-700">
+            {occupiedCount} / {totalTables}
+          </p>
+        </div>
+        <div className="rounded-xl border border-zinc-200 bg-white px-3 py-2.5 shadow-2xs">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+            Active Orders
+          </p>
+          <p className="mt-0.5 text-sm font-bold text-zinc-900">
+            {activeOrdersTotal}
+          </p>
+        </div>
+        <div className="rounded-xl border border-zinc-200 bg-white px-3 py-2.5 shadow-2xs">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+            Waiter Alerts
+          </p>
+          <p className="mt-0.5 text-sm font-bold text-rose-600">
+            {requests.length}
+          </p>
+        </div>
       </div>
 
       {/* Live Assistance Alerts */}
@@ -267,6 +311,10 @@ export function FloorMapManager({
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {tables.map((t) => {
+            const effectiveStatus =
+              t.activeOrders.length > 0 && t.status === "AVAILABLE"
+                ? "OCCUPIED"
+                : t.status;
             const activeBill = t.activeOrders.reduce(
               (sum, o) => sum + o.totalAmount,
               0
@@ -276,7 +324,7 @@ export function FloorMapManager({
                 key={t.id}
                 className={cn(
                   "rounded-2xl border p-4 shadow-xs transition-all",
-                  TABLE_STATUS_STYLES[t.status] ?? "border-zinc-200 bg-white",
+                  TABLE_STATUS_STYLES[effectiveStatus] ?? "border-zinc-200 bg-white",
                   t.openRequestsCount > 0 && "ring-2 ring-rose-500"
                 )}
               >

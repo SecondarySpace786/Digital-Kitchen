@@ -713,10 +713,38 @@ export function MenuManager({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
           <Button
             variant="outline"
             size="sm"
+            className="h-9 justify-center whitespace-nowrap"
+            leftIcon={<FolderPlus className="h-4 w-4" />}
+            onClick={openCreateCategory}
+          >
+            New Category
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9 justify-center whitespace-nowrap"
+            leftIcon={<PackagePlus className="h-4 w-4" />}
+            onClick={openCreateCombo}
+          >
+            New Combo
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="h-9 justify-center whitespace-nowrap"
+            leftIcon={<Plus className="h-4 w-4" />}
+            onClick={openCreateItem}
+          >
+            Add Dish
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9 justify-center whitespace-nowrap sm:ml-auto"
             disabled={refreshing}
             leftIcon={
               <RefreshCw
@@ -727,36 +755,12 @@ export function MenuManager({
           >
             {refreshing ? "Refreshing..." : "Refresh"}
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            leftIcon={<FolderPlus className="h-4 w-4" />}
-            onClick={openCreateCategory}
-          >
-            New Category
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            leftIcon={<PackagePlus className="h-4 w-4" />}
-            onClick={openCreateCombo}
-          >
-            New Combo
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            leftIcon={<Plus className="h-4 w-4" />}
-            onClick={openCreateItem}
-          >
-            Add Dish
-          </Button>
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-xl border border-zinc-200 bg-white p-1">
+      <div className="space-y-3">
+        <div className="grid w-full grid-cols-3 gap-1 rounded-xl border border-zinc-200 bg-white p-1">
           {[
             { id: "items", label: `Dishes (${items.length})` },
             { id: "categories", label: `Categories (${categories.length})` },
@@ -768,7 +772,7 @@ export function MenuManager({
               onClick={() =>
                 setActiveTab(tab.id as "items" | "categories" | "combos")
               }
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+              className={`h-8 rounded-lg px-2 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                 activeTab === tab.id
                   ? "bg-zinc-900 text-white"
                   : "text-zinc-600 hover:text-zinc-900"
@@ -780,8 +784,8 @@ export function MenuManager({
         </div>
 
         {activeTab === "items" && (
-          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
-            <div className="w-full sm:w-56">
+          <div className="flex flex-wrap items-center gap-2.5 w-full">
+            <div className="min-w-0 flex-1">
               <Input
                 placeholder="Search dishes..."
                 value={searchQuery}

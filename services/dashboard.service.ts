@@ -17,6 +17,7 @@ export async function getRestaurantDashboardOverview(
       id: true,
       name: true,
       slug: true,
+      logoUrl: true,
       currency: true,
       timezone: true,
       subscriptionTier: true,
@@ -119,9 +120,15 @@ export async function getRestaurantDashboardOverview(
         createdAt: { gte: sevenDaysAgo },
       },
       select: {
+        id: true,
+        status: true,
         totalAmount: true,
         discountAmount: true,
         createdAt: true,
+        payments: {
+          where: { status: "SUCCEEDED" },
+          select: { id: true, totalPaid: true },
+        },
         items: {
           select: {
             nameSnapshot: true,
@@ -163,11 +170,19 @@ export async function getRestaurantDashboardOverview(
   let ordersToday = 0;
   let grossSales = 0;
   let discountsToday = 0;
+  let unpaidCompletedTodayRevenue = 0;
 
   for (const ord of ordersLast7Days) {
     const key = ord.createdAt.toISOString().slice(0, 10);
     const bucket = dayMap.get(key);
-    if (bucket) bucket.orders += 1;
+    if (bucket) {
+      bucket.orders += 1;
+      if (ord.payments.length === 0 && ord.status === "COMPLETED") {
+        bucket.revenue = Number(
+          (bucket.revenue + Number(ord.totalAmount)).toFixed(2)
+        );
+      }
+    }
 
     const hr = ord.createdAt.getHours();
     hourCounts.set(hr, (hourCounts.get(hr) ?? 0) + 1);
@@ -176,6 +191,9 @@ export async function getRestaurantDashboardOverview(
       ordersToday += 1;
       grossSales += Number(ord.totalAmount);
       discountsToday += Number(ord.discountAmount ?? 0);
+      if (ord.payments.length === 0 && ord.status !== "PENDING_APPROVAL") {
+        unpaidCompletedTodayRevenue += Number(ord.totalAmount);
+      }
     }
 
     for (const item of ord.items) {
@@ -249,7 +267,11 @@ export async function getRestaurantDashboardOverview(
       kitchenStationsCount: kitchenStations.length,
       activeOrdersCount,
       openRequestsCount,
-      todayRevenue: Number(revenueAgg._sum.totalPaid ?? 0),
+      todayRevenue: Number(
+        (
+          Number(revenueAgg._sum.totalPaid ?? 0) + unpaidCompletedTodayRevenue
+        ).toFixed(2)
+      ),
     },
     recentActivity: recentLogs.map((log) => ({
       id: log.id,

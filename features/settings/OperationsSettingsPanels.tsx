@@ -516,20 +516,21 @@ export function OperationsSettingsPanels({
             htmlFor="reviews-per-page"
             className="block text-xs font-semibold uppercase tracking-wide text-zinc-600"
           >
-            Reviews Per Page
+            List Pagination (Reviews &amp; Customers per Page)
           </label>
           <select
             id="reviews-per-page"
             value={reviewsPerPage}
             onChange={(e) => setReviewsPerPage(e.target.value)}
-            className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3.5 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none"
+            className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 text-xs text-zinc-900 focus:border-zinc-900 focus:outline-none"
           >
-            <option value="4">4 reviews per page</option>
-            <option value="6">6 reviews per page</option>
-            <option value="8">8 reviews per page</option>
-            <option value="10">10 reviews per page</option>
-            <option value="12">12 reviews per page</option>
-            <option value="20">20 reviews per page</option>
+            <option value="4">4 items per page</option>
+            <option value="6">6 items per page</option>
+            <option value="8">8 items per page</option>
+            <option value="10">10 items per page</option>
+            <option value="12">12 items per page</option>
+            <option value="20">20 items per page</option>
+            <option value="50">50 items per page (High limit)</option>
           </select>
         </div>
 

@@ -152,14 +152,14 @@ export function AboutPlatformShowcase({
           </span>
         </div>
 
-        <div className="mt-4 max-w-3xl space-y-3">
-          <h1 className="flex items-center gap-3 text-2xl font-extrabold tracking-tight sm:text-3xl">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-500 text-zinc-950">
-              <Utensils className="h-5 w-5" />
+        <div className="mt-4 max-w-3xl space-y-2">
+          <h1 className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight sm:text-2xl">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-zinc-950">
+              <Utensils className="h-4.5 w-4.5" />
             </span>
             TableOS — Smart Restaurant Operating System
           </h1>
-          <p className="text-sm leading-relaxed text-zinc-300">
+          <p className="text-xs sm:text-sm leading-relaxed text-zinc-300">
             A complete, modern restaurant &amp; café operating system combining
             contactless QR dining, real-time Kitchen Display (KDS), AI Menu
             &amp; Operations Assistants, split billing, loyalty CRM, table
@@ -167,21 +167,24 @@ export function AboutPlatformShowcase({
           </p>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div className="mt-5 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
           <Button
             variant="secondary"
             onClick={() => setGuideOpen(true)}
-            leftIcon={<BookOpen className="h-4 w-4" />}
+            className="h-9 sm:h-10 justify-center px-2 sm:px-4 text-[11px] sm:text-sm whitespace-nowrap"
+            leftIcon={<BookOpen className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />}
           >
-            Complete A–Z System Guide
+            <span className="sm:hidden">A–Z Guide</span>
+            <span className="hidden sm:inline">Complete A–Z System Guide</span>
           </Button>
           <Button
             variant="outline"
-            className="border-white/20 bg-white/10 text-white hover:bg-white/20"
+            className="h-9 sm:h-10 justify-center border-white/20 bg-white/10 px-2 sm:px-4 text-[11px] sm:text-sm text-white hover:bg-white/20 whitespace-nowrap"
             onClick={() => void copyDemoPitch()}
-            leftIcon={<Copy className="h-4 w-4" />}
+            leftIcon={<Copy className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />}
           >
-            Copy Demo Pitch &amp; Links
+            <span className="sm:hidden">Copy Pitch</span>
+            <span className="hidden sm:inline">Copy Demo Pitch &amp; Links</span>
           </Button>
           <a
             href={`https://wa.me/?text=${encodeURIComponent(
@@ -189,10 +192,11 @@ export function AboutPlatformShowcase({
             )}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors"
+            className="inline-flex h-9 sm:h-10 items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-emerald-500/40 bg-emerald-600 px-2 sm:px-4 text-[11px] sm:text-sm font-semibold text-white hover:bg-emerald-700 whitespace-nowrap transition-colors"
           >
-            <MessageCircle className="h-4 w-4" />
-            Share on WhatsApp
+            <MessageCircle className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+            <span className="sm:hidden">WhatsApp</span>
+            <span className="hidden sm:inline">Share on WhatsApp</span>
           </a>
         </div>
 

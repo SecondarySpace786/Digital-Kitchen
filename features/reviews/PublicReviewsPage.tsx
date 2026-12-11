@@ -304,7 +304,7 @@ export function PublicReviewsPage({
                 )}
               </div>
 
-              <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/10 px-4 py-3 backdrop-blur-xs">
+              <div className="flex w-full sm:w-auto sm:min-w-[260px] items-center justify-between sm:justify-start gap-3 rounded-2xl border border-white/10 bg-white/10 px-4 py-3 backdrop-blur-xs">
                 <div className="text-right">
                   <p className="text-3xl font-black leading-none text-amber-400">
                     {stats.count > 0 ? stats.average.toFixed(1) : "—"}
@@ -376,7 +376,7 @@ export function PublicReviewsPage({
                 )}
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="ml-auto flex items-center gap-2 shrink-0">
                 {!isDashboard && (
                   <button
                     type="button"

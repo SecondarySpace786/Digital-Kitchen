@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Building2,
+  ChevronDown,
   Clock,
   Eye,
   EyeOff,
@@ -20,6 +21,27 @@ import {
   type GuideImageItem,
 } from "@/components/ui/MultiImageUploadField";
 import { useToast } from "@/components/ui/ToastProvider";
+
+const DAYS_OF_WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+
+const FALLBACK_TIMEZONES = [
+  "Asia/Karachi",
+  "Asia/Dubai",
+  "Asia/Riyadh",
+  "Asia/Kolkata",
+  "Europe/London",
+  "America/New_York",
+  "America/Los_Angeles",
+  "UTC",
+];
+
+function parseDaysList(raw: string): string[] {
+  const normalized = raw.trim().toLowerCase();
+  if (!normalized || normalized.includes("mon - sun") || normalized.includes("daily")) {
+    return [...DAYS_OF_WEEK];
+  }
+  return DAYS_OF_WEEK.filter((d) => normalized.includes(d.toLowerCase()));
+}
 
 export interface RestaurantSettingsData {
   id: string;
@@ -88,6 +110,37 @@ export function RestaurantSettingsForm({
     initialSettings.wifiPassword ?? ""
   );
   const [showWifiPass, setShowWifiPass] = useState(false);
+  const [daysOpen, setDaysOpen] = useState(false);
+  const [tzOpen, setTzOpen] = useState(false);
+  const [tzSearch, setTzSearch] = useState("");
+  const timezoneOptions = useMemo(() => {
+    try {
+      const supported = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] })
+        .supportedValuesOf?.("timeZone");
+      if (Array.isArray(supported) && supported.length > 0) {
+        return supported;
+      }
+    } catch {
+      // Fallback
+    }
+    return FALLBACK_TIMEZONES;
+  }, []);
+  const filteredTimezones = useMemo(() => {
+    const q = tzSearch.trim().toLowerCase();
+    const list = q
+      ? timezoneOptions.filter((tz) => tz.toLowerCase().includes(q))
+      : timezoneOptions;
+    return list.slice(0, 60);
+  }, [timezoneOptions, tzSearch]);
+  const selectedDays = useMemo(() => parseDaysList(openingDays), [openingDays]);
+  const toggleDay = (day: string) => {
+    const next = selectedDays.includes(day)
+      ? selectedDays.filter((d) => d !== day)
+      : DAYS_OF_WEEK.filter((d) => selectedDays.includes(d) || d === day);
+    setOpeningDays(
+      next.length === 7 ? "Mon - Sun" : next.length === 0 ? "Closed" : next.join(", ")
+    );
+  };
   const [taxRate, setTaxRate] = useState(String(initialSettings.taxRate));
   const [serviceChargeRate, setServiceChargeRate] = useState(
     String(initialSettings.serviceChargeRate)
@@ -164,7 +217,10 @@ export function RestaurantSettingsForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mx-auto max-w-4xl space-y-6">
+    <form
+      onSubmit={handleSubmit}
+      className="mx-auto max-w-4xl space-y-6 [&_input]:h-9 [&_input]:px-3 [&_input]:text-xs"
+    >
       {/* Header banner */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
         <div>
@@ -194,9 +250,9 @@ export function RestaurantSettingsForm({
       {/* Branding & Profile */}
       <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
         <div className="flex items-center gap-2 border-b border-zinc-100 pb-3">
-          <Building2 className="h-4 w-4 text-amber-700" />
+          <Building2 className="h-4 w-4 shrink-0 text-amber-700" />
           <h3 className="text-sm font-bold text-zinc-900">
-            Profile & Branding
+            Profile &amp; Branding
           </h3>
         </div>
 
@@ -280,7 +336,7 @@ export function RestaurantSettingsForm({
       {/* Restaurant Timings / Operating Hours */}
       <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
         <div className="flex items-center gap-2 border-b border-zinc-100 pb-3">
-          <Clock className="h-4 w-4 text-amber-700" />
+          <Clock className="h-4 w-4 shrink-0 text-amber-700" />
           <div>
             <h3 className="text-sm font-bold text-zinc-900">
               Restaurant Timings &amp; Operating Hours
@@ -306,13 +362,40 @@ export function RestaurantSettingsForm({
             onChange={(e) => setClosingTime(e.target.value)}
             error={fieldErrors.closingTime}
           />
-          <Input
-            label="Open Days"
-            value={openingDays}
-            onChange={(e) => setOpeningDays(e.target.value)}
-            error={fieldErrors.openingDays}
-            placeholder="Mon - Sun"
-          />
+          <div className="relative space-y-1.5">
+            <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-600">
+              Open Days
+            </label>
+            <button
+              type="button"
+              onClick={() => setDaysOpen((p) => !p)}
+              className="flex h-9 w-full items-center justify-between rounded-xl border border-zinc-200 bg-white px-3 text-xs text-zinc-900 hover:border-zinc-400 cursor-pointer"
+            >
+              <span className="truncate">{openingDays || "Select days"}</span>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+            </button>
+            {daysOpen && (
+              <div className="absolute right-0 z-20 mt-1 w-full rounded-xl border border-zinc-200 bg-white p-2 shadow-lg space-y-1">
+                {DAYS_OF_WEEK.map((day) => {
+                  const active = selectedDays.includes(day);
+                  return (
+                    <label
+                      key={day}
+                      className="flex items-center gap-2 rounded-lg px-2 py-1 text-xs text-zinc-800 hover:bg-zinc-50 cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={active}
+                        onChange={() => toggleDay(day)}
+                        className="h-3.5 w-3.5 accent-amber-600"
+                      />
+                      <span>{day}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       </section>
 
@@ -396,14 +479,51 @@ export function RestaurantSettingsForm({
             </select>
           </div>
 
-          <Input
-            label="Timezone"
-            value={timezone}
-            onChange={(e) => setTimezone(e.target.value)}
-            error={fieldErrors.timezone}
-            placeholder="Asia/Karachi"
-            required
-          />
+          <div className="relative space-y-1.5">
+            <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-600">
+              Timezone
+            </label>
+            <button
+              type="button"
+              onClick={() => setTzOpen((p) => !p)}
+              className="flex h-9 w-full items-center justify-between rounded-xl border border-zinc-200 bg-white px-3 text-xs text-zinc-900 hover:border-zinc-400 cursor-pointer"
+            >
+              <span className="truncate">{timezone || "Select timezone"}</span>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+            </button>
+            {tzOpen && (
+              <div className="absolute left-0 z-20 mt-1 w-full min-w-[220px] rounded-xl border border-zinc-200 bg-white p-2 shadow-lg space-y-1.5">
+                <input
+                  type="text"
+                  value={tzSearch}
+                  onChange={(e) => setTzSearch(e.target.value)}
+                  placeholder="Search timezone (e.g. Karachi)..."
+                  className="h-8 w-full rounded-lg border border-zinc-200 px-2.5 text-xs outline-none focus:border-zinc-900"
+                />
+                <div className="max-h-44 overflow-y-auto space-y-0.5">
+                  {filteredTimezones.map((tz) => (
+                    <button
+                      key={tz}
+                      type="button"
+                      onClick={() => {
+                        setTimezone(tz);
+                        setTzOpen(false);
+                        setTzSearch("");
+                      }}
+                      className="block w-full rounded-lg px-2 py-1.5 text-left text-xs text-zinc-800 hover:bg-amber-50 hover:text-amber-900 cursor-pointer"
+                    >
+                      {tz}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {fieldErrors.timezone && (
+              <p className="text-[11px] font-medium text-rose-600">
+                {fieldErrors.timezone}
+              </p>
+            )}
+          </div>
           <Input
             label="Tax Rate (%)"
             type="number"

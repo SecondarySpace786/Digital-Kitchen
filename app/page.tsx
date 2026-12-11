@@ -66,57 +66,57 @@ async function HomeEntryResolver() {
             </div>
           </Link>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <Link
               href="/login"
-              className="rounded-xl px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-200/60 transition-colors"
+              className="inline-flex h-9 items-center justify-center rounded-xl border border-zinc-200 bg-white px-3 sm:px-4 text-xs sm:text-sm font-semibold text-zinc-700 hover:bg-zinc-100 whitespace-nowrap transition-colors"
             >
               Sign in
             </Link>
             <Link
               href="/register"
-              className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-sm font-medium text-white shadow-xs hover:bg-zinc-800 transition-colors"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-3 sm:px-4 text-xs sm:text-sm font-semibold text-white shadow-xs hover:bg-zinc-800 whitespace-nowrap transition-colors"
             >
               Register Restaurant
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </Link>
           </div>
         </div>
       </header>
 
       {/* Hero Section */}
-      <main className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
+      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-16">
         <div className="max-w-3xl">
-          <div className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3.5 py-1 text-xs font-semibold text-amber-800">
+          <div className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] sm:text-xs font-semibold text-amber-800">
             <Sparkles className="h-3.5 w-3.5" />
             Multi-Tenant Smart Restaurant Operating System
           </div>
 
-          <h1 className="mt-5 text-4xl font-bold tracking-tight text-zinc-900 sm:text-5xl leading-[1.1]">
+          <h1 className="mt-4 text-3xl font-bold tracking-tight text-zinc-900 sm:text-5xl leading-[1.12]">
             Every table connected.{" "}
             <span className="text-amber-700">
               One operating system for floor, kitchen, and guests.
             </span>
           </h1>
 
-          <p className="mt-5 text-base text-zinc-600 sm:text-lg leading-relaxed">
+          <p className="mt-4 text-sm sm:text-base text-zinc-600 leading-relaxed max-w-2xl">
             Provision an isolated restaurant workspace in seconds. Manage QR
             tables, digital menus, live staff floor maps, kitchen display
             stations, split-bill payments, and guest engagement from one unified
             platform.
           </p>
 
-          <div className="mt-8 flex flex-wrap items-center gap-3.5">
+          <div className="mt-7 grid grid-cols-1 gap-3 sm:inline-grid sm:grid-cols-2">
             <Link
               href="/register"
-              className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-amber-700 transition-colors"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-amber-600 px-5 text-sm font-semibold text-white shadow-sm hover:bg-amber-700 whitespace-nowrap transition-colors"
             >
               Launch Your Restaurant
               <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
               href="/login"
-              className="inline-flex items-center gap-2 rounded-xl border border-zinc-300 bg-white px-5 py-3 text-sm font-semibold text-zinc-800 hover:bg-zinc-50 transition-colors"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-zinc-300 bg-white px-5 text-sm font-semibold text-zinc-800 hover:bg-zinc-50 whitespace-nowrap transition-colors"
             >
               Staff &amp; Owner Sign In
             </Link>

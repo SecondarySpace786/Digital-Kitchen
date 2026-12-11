@@ -238,23 +238,23 @@ export function DataBackupPanel() {
       </div>
 
       {/* Export Buttons */}
-      <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
+      <div className="mt-4 grid grid-cols-2 gap-2.5">
         <Button
           variant="primary"
-          className="flex-1 gap-2"
+          className="w-full h-10 justify-center gap-2 px-3 sm:px-4 text-xs sm:text-sm"
           isLoading={downloading === "json"}
           onClick={() => void handleDownload("json")}
         >
-          <Download className="h-4 w-4" />
+          <Download className="h-4 w-4 shrink-0" />
           Export Full Backup (.json)
         </Button>
         <Button
           variant="outline"
-          className="flex-1 gap-2"
+          className="w-full h-10 justify-center gap-2 px-3 sm:px-4 text-xs sm:text-sm"
           isLoading={downloading === "csv"}
           onClick={() => void handleDownload("csv")}
         >
-          <FileSpreadsheet className="h-4 w-4" />
+          <FileSpreadsheet className="h-4 w-4 shrink-0" />
           Export Orders (.csv)
         </Button>
       </div>
@@ -303,9 +303,9 @@ export function DataBackupPanel() {
           />
           <Button
             variant="outline"
+            className="w-full h-10 justify-center gap-2 px-4"
             isLoading={restoring}
             onClick={() => fileInputRef.current?.click()}
-            className="gap-2"
           >
             <Upload className="h-4 w-4" />
             Upload Backup File (.json)

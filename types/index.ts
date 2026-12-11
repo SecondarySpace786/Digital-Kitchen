@@ -17,6 +17,7 @@ export interface DashboardOverviewData {
     id: string;
     name: string;
     slug: string;
+    logoUrl?: string | null;
     currency: string;
     timezone: string;
     subscriptionTier: string;

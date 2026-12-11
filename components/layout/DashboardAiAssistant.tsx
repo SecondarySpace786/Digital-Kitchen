@@ -36,7 +36,7 @@ const QUICK_QUESTIONS = [
 const WELCOME_MESSAGE: AssistantMessage = {
   id: "welcome",
   sender: "bot",
-  text: "Hello! I'm your TableOS AI Assistant.\nAsk about today's sales, team roles, tables & QR codes, or search by Order # (e.g. ORD-ACQ7WK), customer name, phone, or email.",
+  text: "Ask about today's sales, delivery orders (DLV-...), order # (ORD-...), tables, or staff in English, Urdu, or Roman Urdu.",
 };
 
 export function DashboardAiAssistant({
@@ -179,11 +179,11 @@ export function DashboardAiAssistant({
       {open && (
         <div
           onClick={closeChat}
-          className="fixed inset-0 z-50 flex items-end justify-end bg-zinc-950/45 p-0 sm:p-5"
+          className="fixed inset-0 z-50 flex items-end justify-end bg-zinc-950/45 p-3 sm:p-5"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex h-[82vh] sm:h-[580px] w-full max-w-md flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-zinc-200 bg-[#f8f7f4] shadow-2xl"
+            className="flex h-[64vh] max-h-[500px] sm:h-[480px] w-full max-w-md flex-col overflow-hidden rounded-2xl sm:rounded-3xl border border-zinc-200 bg-[#f8f7f4] shadow-2xl"
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-3.5">

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Clock, LogIn, LogOut, RefreshCw, Timer } from "lucide-react";
+import { Clock, Download, FileSpreadsheet, LogIn, LogOut, Timer } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -29,11 +29,9 @@ export function StaffShiftsPanel() {
   const [teamShifts, setTeamShifts] = useState<ShiftRecord[]>([]);
   const [myTodayMins, setMyTodayMins] = useState(0);
   const [myWeekMins, setMyWeekMins] = useState(0);
-  const [loading, setLoading] = useState(true);
   const [toggling, setToggling] = useState(false);
 
   const loadShifts = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await fetch("/api/staff/shifts", { cache: "no-store" });
       if (res.ok) {
@@ -43,17 +41,34 @@ export function StaffShiftsPanel() {
         setMyTodayMins(data.myTotalMinutesToday ?? 0);
         setMyWeekMins(data.myTotalMinutesWeek ?? 0);
       }
-    } finally {
-      setLoading(false);
+    } catch {
+      // Ignore transient error
     }
   }, []);
 
   useEffect(() => {
-    void loadShifts();
+    let active = true;
+    const fetchInitial = () => {
+      fetch("/api/staff/shifts", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (active && data) {
+            setActiveShift(data.activeShift ?? null);
+            setTeamShifts(data.teamShifts ?? []);
+            setMyTodayMins(data.myTotalMinutesToday ?? 0);
+            setMyWeekMins(data.myTotalMinutesWeek ?? 0);
+          }
+        })
+        .catch(() => {});
+    };
+    fetchInitial();
     const onShiftUpdated = () => void loadShifts();
     window.addEventListener("tableos-shift-updated", onShiftUpdated);
+    window.addEventListener("tableos-staff-refresh", onShiftUpdated);
     return () => {
+      active = false;
       window.removeEventListener("tableos-shift-updated", onShiftUpdated);
+      window.removeEventListener("tableos-staff-refresh", onShiftUpdated);
     };
   }, [loadShifts]);
 
@@ -104,15 +119,6 @@ export function StaffShiftsPanel() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            isLoading={loading}
-            onClick={() => void loadShifts()}
-            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-          >
-            Refresh
-          </Button>
           <Button
             size="sm"
             variant={activeShift ? "outline" : "secondary"}
@@ -171,27 +177,29 @@ export function StaffShiftsPanel() {
         </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-zinc-200">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-zinc-200 bg-zinc-50 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+          <table className="w-full text-left text-[11px]">
+            <thead className="border-b border-zinc-200 bg-zinc-50 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
               <tr>
-                <th className="px-3.5 py-2.5">Staff Member</th>
-                <th className="px-3.5 py-2.5">Role</th>
-                <th className="px-3.5 py-2.5">Clock In</th>
-                <th className="px-3.5 py-2.5">Clock Out</th>
-                <th className="px-3.5 py-2.5">Total Hours</th>
-                <th className="px-3.5 py-2.5">Status</th>
+                <th className="px-2.5 py-2">Staff Member</th>
+                <th className="px-2.5 py-2">Role</th>
+                <th className="px-2.5 py-2">Clock In</th>
+                <th className="px-2.5 py-2">Clock Out</th>
+                <th className="px-2.5 py-2">Total</th>
+                <th className="px-2.5 py-2">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
               {teamShifts.map((s) => (
                 <tr key={s.id} className="hover:bg-zinc-50/60">
-                  <td className="px-3.5 py-2.5 font-semibold text-zinc-900">
+                  <td className="px-2.5 py-2 font-semibold text-zinc-900 whitespace-nowrap">
                     {s.userName ?? "Staff"}
                   </td>
-                  <td className="px-3.5 py-2.5">
-                    <Badge variant="neutral">{s.userRole ?? "STAFF"}</Badge>
+                  <td className="px-2.5 py-2">
+                    <Badge variant="neutral" className="text-[10px] px-1.5 py-0">
+                      {s.userRole ?? "STAFF"}
+                    </Badge>
                   </td>
-                  <td className="px-3.5 py-2.5 text-zinc-600">
+                  <td className="px-2.5 py-2 text-zinc-600 whitespace-nowrap">
                     {new Date(s.clockInAt).toLocaleString([], {
                       month: "short",
                       day: "numeric",
@@ -199,7 +207,7 @@ export function StaffShiftsPanel() {
                       minute: "2-digit",
                     })}
                   </td>
-                  <td className="px-3.5 py-2.5 text-zinc-600">
+                  <td className="px-2.5 py-2 text-zinc-600 whitespace-nowrap">
                     {s.clockOutAt
                       ? new Date(s.clockOutAt).toLocaleString([], {
                           month: "short",
@@ -209,11 +217,14 @@ export function StaffShiftsPanel() {
                         })
                       : "—"}
                   </td>
-                  <td className="px-3.5 py-2.5 font-bold text-zinc-900">
+                  <td className="px-2.5 py-2 font-bold text-zinc-900 whitespace-nowrap">
                     {formatDuration(s.totalMinutes)}
                   </td>
-                  <td className="px-3.5 py-2.5">
-                    <Badge variant={s.clockOutAt ? "neutral" : "success"}>
+                  <td className="px-2.5 py-2">
+                    <Badge
+                      variant={s.clockOutAt ? "neutral" : "success"}
+                      className="text-[10px] px-1.5 py-0"
+                    >
                       {s.clockOutAt ? "Completed" : "On Shift"}
                     </Badge>
                   </td>
@@ -221,6 +232,58 @@ export function StaffShiftsPanel() {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {teamShifts.length > 0 && (
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-zinc-100 pt-3">
+          <Button
+            size="sm"
+            variant="outline"
+            leftIcon={<FileSpreadsheet className="h-3.5 w-3.5" />}
+            onClick={() => {
+              const header = ["Staff Member", "Role", "Clock In", "Clock Out", "Total Hours", "Status"];
+              const rows = teamShifts.map((s) => [
+                s.userName ?? "Staff",
+                s.userRole ?? "STAFF",
+                new Date(s.clockInAt).toLocaleString(),
+                s.clockOutAt ? new Date(s.clockOutAt).toLocaleString() : "Active",
+                formatDuration(s.totalMinutes),
+                s.clockOutAt ? "Completed" : "On Shift",
+              ]);
+              const csv = [header, ...rows]
+                .map((r) => r.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(","))
+                .join("\n");
+              const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = `staff-shift-report-${new Date().toISOString().slice(0, 10)}.csv`;
+              a.click();
+              URL.revokeObjectURL(url);
+            }}
+          >
+            Download Report (Excel/CSV)
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            leftIcon={<Download className="h-3.5 w-3.5" />}
+            onClick={() => {
+              const win = window.open("", "_blank", "width=760,height=640");
+              if (!win) return;
+              const rowsHtml = teamShifts
+                .map(
+                  (s) =>
+                    `<tr><td>${s.userName ?? "Staff"}</td><td>${s.userRole ?? "STAFF"}</td><td>${new Date(s.clockInAt).toLocaleString()}</td><td>${s.clockOutAt ? new Date(s.clockOutAt).toLocaleString() : "Active"}</td><td>${formatDuration(s.totalMinutes)}</td><td>${s.clockOutAt ? "Completed" : "On Shift"}</td></tr>`
+                )
+                .join("");
+              win.document.write(`<!doctype html><html><head><title>Staff Shift Report</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#18181b}h1{font-size:18px;margin-bottom:4px}p{font-size:12px;color:#52525b;margin-bottom:16px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #e4e4e7;padding:8px;text-align:left}th{background:#f4f4f5}</style></head><body><h1>Staff Attendance &amp; Shift Report</h1><p>Generated ${new Date().toLocaleString()}</p><table><thead><tr><th>Staff Member</th><th>Role</th><th>Clock In</th><th>Clock Out</th><th>Total</th><th>Status</th></tr></thead><tbody>${rowsHtml}</tbody></table><script>window.onload=()=>window.print()</script></body></html>`);
+              win.document.close();
+            }}
+          >
+            Download Report (PDF)
+          </Button>
         </div>
       )}
     </div>
