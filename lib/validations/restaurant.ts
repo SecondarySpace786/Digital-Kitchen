@@ -130,6 +130,35 @@ export const tableSchema = z.object({
     .enum(["AVAILABLE", "OCCUPIED", "RESERVED", "NEEDS_CLEANING"])
     .default("AVAILABLE"),
   assignedWaiterId: z.string().trim().optional().or(z.literal("")),
+  shape: z.enum(["ROUND", "SQUARE", "RECTANGLE"]).optional(),
+  posX: z.coerce.number().int().min(0).max(5000).optional(),
+  posY: z.coerce.number().int().min(0).max(5000).optional(),
+  rotation: z.coerce.number().int().min(0).max(359).optional(),
+  isPlaced: z.boolean().optional(),
+});
+
+export const floorZoneBoundarySchema = z.object({
+  id: z.string().trim().min(1).max(60),
+  name: z.string().trim().min(1).max(50),
+  x: z.coerce.number().int().min(0).max(4000),
+  y: z.coerce.number().int().min(0).max(4000),
+  width: z.coerce.number().int().min(160).max(4000),
+  height: z.coerce.number().int().min(140).max(4000),
+});
+
+export const floorLayoutSaveSchema = z.object({
+  zones: z.array(floorZoneBoundarySchema).max(30),
+  tables: z.array(
+    z.object({
+      id: z.string().trim().min(1),
+      posX: z.coerce.number().int().min(0).max(5000),
+      posY: z.coerce.number().int().min(0).max(5000),
+      rotation: z.coerce.number().int().min(0).max(359),
+      shape: z.enum(["ROUND", "SQUARE", "RECTANGLE"]),
+      zone: z.string().trim().min(1).max(40).optional(),
+      isPlaced: z.boolean(),
+    })
+  ),
 });
 
 export const createStaffSchema = z.object({
@@ -155,5 +184,6 @@ export type MenuCategoryInput = z.infer<typeof menuCategorySchema>;
 export type MenuItemInput = z.infer<typeof menuItemSchema>;
 export type ComboDealInput = z.infer<typeof comboDealSchema>;
 export type TableInput = z.infer<typeof tableSchema>;
+export type FloorLayoutSaveInput = z.infer<typeof floorLayoutSaveSchema>;
 export type CreateStaffInput = z.infer<typeof createStaffSchema>;
 export type UpdateStaffInput = z.infer<typeof updateStaffSchema>;

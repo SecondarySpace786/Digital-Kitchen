@@ -7,6 +7,8 @@ import {
   Download,
   Edit3,
   ExternalLink,
+  LayoutGrid,
+  Map as MapIcon,
   Plus,
   Printer,
   QrCode,
@@ -16,8 +18,16 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
+import { FloorPlanDesigner } from "@/components/domain/FloorPlanDesigner";
 import { TableCard } from "@/components/domain/TableCard";
 import { useToast } from "@/components/ui/ToastProvider";
+import {
+  normalizeTableShape,
+  type FloorPlanTableItem,
+  type FloorZoneBoundary,
+  type TableShape,
+  type TableStatusValue,
+} from "@/lib/floor-plan";
 import { cn } from "@/lib/utils";
 
 export interface TableRow {
@@ -27,6 +37,11 @@ export interface TableRow {
   qrCodeToken: string;
   capacity: number;
   zone: string;
+  posX?: number;
+  posY?: number;
+  rotation?: number;
+  shape?: string;
+  isPlaced?: boolean;
   status: "AVAILABLE" | "OCCUPIED" | "RESERVED" | "NEEDS_CLEANING";
   assignedWaiterId: string | null;
   assignedWaiter: { id: string; name: string; role: string } | null;
@@ -59,12 +74,14 @@ export function TablesManager({
   restaurantName,
   restaurantSlug,
   initialTables,
+  initialZonesLayout = null,
   waiters,
   canManage,
 }: {
   restaurantName: string;
   restaurantSlug: string;
   initialTables: TableRow[];
+  initialZonesLayout?: unknown;
   waiters: WaiterOption[];
   canManage: boolean;
 }) {
@@ -72,7 +89,13 @@ export function TablesManager({
   const { toast } = useToast();
 
   const [tables, setTables] = useState(initialTables);
+  const [zonesLayout, setZonesLayout] = useState<FloorZoneBoundary[] | null>(
+    Array.isArray(initialZonesLayout)
+      ? (initialZonesLayout as FloorZoneBoundary[])
+      : null
+  );
   const [zoneFilter, setZoneFilter] = useState("ALL");
+  const [viewMode, setViewMode] = useState<"cards" | "floorplan">("cards");
 
   // Create/Edit modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -81,6 +104,7 @@ export function TablesManager({
   const [name, setName] = useState("");
   const [capacity, setCapacity] = useState("4");
   const [zone, setZone] = useState("Main Hall");
+  const [shape, setShape] = useState<TableShape>("ROUND");
   const [status, setStatus] = useState<TableRow["status"]>("AVAILABLE");
   const [assignedWaiterId, setAssignedWaiterId] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -194,12 +218,17 @@ export function TablesManager({
     };
   }, [qrTable, qrUrl]);
 
-  function openCreateModal() {
+  function openCreateModal(preset?: {
+    capacity?: number;
+    shape?: TableShape;
+    zone?: string;
+  }) {
     setEditingTable(null);
     setNumber(`T-${String(tables.length + 1).padStart(2, "0")}`);
     setName("");
-    setCapacity("4");
-    setZone("Main Hall");
+    setCapacity(String(preset?.capacity ?? 4));
+    setZone(preset?.zone ?? (zoneFilter !== "ALL" ? zoneFilter : "Main Hall"));
+    setShape(preset?.shape ?? "ROUND");
     setStatus("AVAILABLE");
     setAssignedWaiterId("");
     setModalOpen(true);
@@ -211,6 +240,7 @@ export function TablesManager({
     setName(table.name ?? "");
     setCapacity(String(table.capacity));
     setZone(table.zone);
+    setShape(normalizeTableShape(table.shape));
     setStatus(table.status);
     setAssignedWaiterId(table.assignedWaiterId ?? "");
     setModalOpen(true);
@@ -232,6 +262,7 @@ export function TablesManager({
           name,
           capacity: Number(capacity) || 4,
           zone,
+          shape,
           status,
           assignedWaiterId,
         }),
@@ -415,13 +446,41 @@ export function TablesManager({
               ))}
             </select>
           )}
+          <div className="inline-flex rounded-xl border border-zinc-200 bg-zinc-50 p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode("cards")}
+              className={cn(
+                "inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition-colors cursor-pointer",
+                viewMode === "cards"
+                  ? "bg-zinc-900 text-white"
+                  : "text-zinc-600 hover:text-zinc-900"
+              )}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              Cards
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("floorplan")}
+              className={cn(
+                "inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition-colors cursor-pointer",
+                viewMode === "floorplan"
+                  ? "bg-zinc-900 text-white"
+                  : "text-zinc-600 hover:text-zinc-900"
+              )}
+            >
+              <MapIcon className="h-3.5 w-3.5" />
+              Floor Map
+            </button>
+          </div>
           {canManage && (
             <Button
               size="sm"
               variant="secondary"
               className="h-9"
               leftIcon={<Plus className="h-4 w-4" />}
-              onClick={openCreateModal}
+              onClick={() => openCreateModal()}
             >
               Add Table
             </Button>
@@ -443,7 +502,70 @@ export function TablesManager({
         </div>
       </div>
 
-      {visibleTables.length === 0 ? (
+      {viewMode === "floorplan" ? (
+        <FloorPlanDesigner
+          tables={tables.map(
+            (t): FloorPlanTableItem => ({
+              ...t,
+              posX: t.posX ?? 0,
+              posY: t.posY ?? 0,
+              rotation: t.rotation ?? 0,
+              shape: normalizeTableShape(t.shape),
+              isPlaced: t.isPlaced ?? true,
+            })
+          )}
+          savedZones={zonesLayout}
+          zoneFilter={zoneFilter}
+          canManage={canManage}
+          defaultMode="edit"
+          onOpenQr={(t) => {
+            const match = tables.find((row) => row.id === t.id);
+            if (match) setQrTable(match);
+          }}
+          onEditTable={(t) => {
+            const match = tables.find((row) => row.id === t.id);
+            if (match) openEditModal(match);
+          }}
+          onCreateTableWithPreset={(preset) => openCreateModal(preset)}
+          onDeleteTable={(t) => {
+            const match = tables.find((row) => row.id === t.id);
+            if (match) void handleDeleteTable(match);
+          }}
+          onStatusChange={async (t, nextStatus: TableStatusValue) => {
+            const res = await fetch(`/api/tables/${t.id}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                number: t.number,
+                name: t.name ?? "",
+                capacity: t.capacity,
+                zone: t.zone,
+                status: nextStatus,
+                assignedWaiterId: t.assignedWaiterId ?? "",
+              }),
+            });
+            if (res.ok) {
+              const body = await res.json();
+              const updated = body.table as TableRow;
+              setTables((prev) =>
+                prev.map((row) => (row.id === updated.id ? updated : row))
+              );
+              toast({
+                variant: "success",
+                title: `Table ${t.number} marked ${nextStatus.replaceAll("_", " ")}`,
+              });
+            }
+          }}
+          onLayoutSaved={async () => {
+            const res = await fetch("/api/tables/layout", { cache: "no-store" });
+            if (res.ok) {
+              const json = await res.json();
+              if (Array.isArray(json.tables)) setTables(json.tables);
+              if (Array.isArray(json.zonesLayout)) setZonesLayout(json.zonesLayout);
+            }
+          }}
+        />
+      ) : visibleTables.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-12 text-center">
           <QrCode className="mx-auto h-8 w-8 text-zinc-400" />
           <p className="mt-3 text-sm font-semibold text-zinc-900">
@@ -457,7 +579,7 @@ export function TablesManager({
               className="mt-4"
               variant="secondary"
               size="sm"
-              onClick={openCreateModal}
+              onClick={() => openCreateModal()}
             >
               Create First Table
             </Button>
@@ -603,7 +725,21 @@ export function TablesManager({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-600">
+                Table Shape
+              </label>
+              <select
+                value={shape}
+                onChange={(e) => setShape(e.target.value as TableShape)}
+                className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 text-xs"
+              >
+                <option value="ROUND">Round</option>
+                <option value="SQUARE">Square</option>
+                <option value="RECTANGLE">Rectangle</option>
+              </select>
+            </div>
             <div className="space-y-1.5">
               <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-600">
                 Status
@@ -613,7 +749,7 @@ export function TablesManager({
                 onChange={(e) =>
                   setStatus(e.target.value as TableRow["status"])
                 }
-                className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm"
+                className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 text-xs"
               >
                 <option value="AVAILABLE">Available</option>
                 <option value="OCCUPIED">Occupied</option>

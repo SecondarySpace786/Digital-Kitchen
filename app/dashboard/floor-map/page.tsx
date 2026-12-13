@@ -55,6 +55,7 @@ async function FloorMapContent() {
     <FloorMapManager
       initialTables={floorData.tables}
       initialRequests={floorData.serviceRequests}
+      initialZonesLayout={floorData.zonesLayout}
       currency={currency}
     />
   );

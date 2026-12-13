@@ -134,6 +134,7 @@ model Restaurant {
   coverImageUrl      String?
   coverImagePublicId String?
   guestGuideImages   Json?
+  floorZonesLayout   Json?
   phone              String?
   email              String?
   address            String?
@@ -275,6 +276,9 @@ model Table {
   zone             String      @default("Main Hall")
   posX             Int         @default(0)
   posY             Int         @default(0)
+  rotation         Int         @default(0)
+  shape            String      @default("ROUND")
+  isPlaced         Boolean     @default(true)
   status           TableStatus @default(AVAILABLE)
   assignedWaiterId String?
   isActive         Boolean     @default(true)

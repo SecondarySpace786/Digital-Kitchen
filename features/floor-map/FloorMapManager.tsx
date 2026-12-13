@@ -4,22 +4,37 @@ import React, { useEffect, useState } from "react";
 import {
   BellRing,
   Check,
+  LayoutGrid,
+  Map as MapIcon,
   Navigation,
   RefreshCw,
   Trash2,
   Users,
 } from "lucide-react";
+import { FloorPlanDesigner } from "@/components/domain/FloorPlanDesigner";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { useToast } from "@/components/ui/ToastProvider";
+import {
+  normalizeTableShape,
+  type FloorPlanTableItem,
+  type FloorZoneBoundary,
+  type TableStatusValue,
+} from "@/lib/floor-plan";
 import { cn, formatCurrency, formatRelativeTime } from "@/lib/utils";
 
 export interface FloorTableNode {
   id: string;
   number: string;
   name: string | null;
+  qrCodeToken?: string;
   capacity: number;
   zone: string;
+  posX?: number;
+  posY?: number;
+  rotation?: number;
+  shape?: string;
+  isPlaced?: boolean;
   status: string;
   assignedWaiter: { id: string; name: string } | null;
   activeOrders: Array<{
@@ -51,16 +66,24 @@ const TABLE_STATUS_STYLES: Record<string, string> = {
 export function FloorMapManager({
   initialTables,
   initialRequests,
+  initialZonesLayout = null,
   currency,
 }: {
   initialTables: FloorTableNode[];
   initialRequests: FloorServiceRequest[];
+  initialZonesLayout?: unknown;
   currency: string;
 }) {
   const { toast } = useToast();
   const [tables, setTables] = useState<FloorTableNode[]>(initialTables);
   const [requests, setRequests] =
     useState<FloorServiceRequest[]>(initialRequests);
+  const [zonesLayout, setZonesLayout] = useState<FloorZoneBoundary[] | null>(
+    Array.isArray(initialZonesLayout)
+      ? (initialZonesLayout as FloorZoneBoundary[])
+      : null
+  );
+  const [viewMode, setViewMode] = useState<"floorplan" | "cards">("floorplan");
   const [refreshing, setRefreshing] = useState(false);
   const [updatingReqId, setUpdatingReqId] = useState<string | null>(null);
   const [clearingAll, setClearingAll] = useState(false);
@@ -73,6 +96,9 @@ export function FloorMapManager({
         const json = await res.json();
         setTables(json.tables ?? []);
         setRequests(json.serviceRequests ?? []);
+        if (Array.isArray(json.zonesLayout)) {
+          setZonesLayout(json.zonesLayout as FloorZoneBoundary[]);
+        }
       }
     } finally {
       setRefreshing(false);
@@ -176,16 +202,45 @@ export function FloorMapManager({
             live customer assistance alerts.
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          isLoading={refreshing}
-          onClick={() => void refreshFloor()}
-          className="ml-auto shrink-0"
-          leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-        >
-          Refresh Floor
-        </Button>
+        <div className="ml-auto flex flex-wrap items-center gap-2 shrink-0">
+          <div className="inline-flex rounded-xl border border-zinc-200 bg-zinc-50 p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode("floorplan")}
+              className={cn(
+                "inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition-colors cursor-pointer",
+                viewMode === "floorplan"
+                  ? "bg-zinc-900 text-white"
+                  : "text-zinc-600 hover:text-zinc-900"
+              )}
+            >
+              <MapIcon className="h-3.5 w-3.5" />
+              Floor Plan
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("cards")}
+              className={cn(
+                "inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition-colors cursor-pointer",
+                viewMode === "cards"
+                  ? "bg-zinc-900 text-white"
+                  : "text-zinc-600 hover:text-zinc-900"
+              )}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              Cards
+            </button>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            isLoading={refreshing}
+            onClick={() => void refreshFloor()}
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+          >
+            Refresh Floor
+          </Button>
+        </div>
       </div>
 
       {/* Compact Floor Metrics */}
@@ -298,8 +353,64 @@ export function FloorMapManager({
         </div>
       )}
 
-      {/* Visual Floor Grid */}
-      {tables.length === 0 ? (
+      {/* Visual Floor Grid / Interactive 2D Floor Plan */}
+      {viewMode === "floorplan" ? (
+        <FloorPlanDesigner
+          tables={tables.map((t): FloorPlanTableItem => {
+            const effectiveStatus = (
+              t.activeOrders.length > 0 && t.status === "AVAILABLE"
+                ? "OCCUPIED"
+                : t.status
+            ) as TableStatusValue;
+            return {
+              id: t.id,
+              number: t.number,
+              name: t.name,
+              qrCodeToken: t.qrCodeToken ?? "",
+              capacity: t.capacity,
+              zone: t.zone,
+              posX: t.posX ?? 0,
+              posY: t.posY ?? 0,
+              rotation: t.rotation ?? 0,
+              shape: normalizeTableShape(t.shape),
+              isPlaced: t.isPlaced ?? true,
+              status: effectiveStatus,
+              assignedWaiterId: t.assignedWaiter?.id ?? null,
+              assignedWaiter: t.assignedWaiter
+                ? { ...t.assignedWaiter, role: "WAITER" }
+                : null,
+              activeOrdersCount: t.activeOrders.length,
+              openRequestsCount: t.openRequestsCount,
+              activeBill: t.activeOrders.reduce((s, o) => s + o.totalAmount, 0),
+            };
+          })}
+          savedZones={zonesLayout}
+          canManage={false}
+          currency={currency}
+          defaultMode="live"
+          onStatusChange={async (t, nextStatus) => {
+            const res = await fetch(`/api/tables/${t.id}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                number: t.number,
+                name: t.name ?? "",
+                capacity: t.capacity,
+                zone: t.zone,
+                status: nextStatus,
+                assignedWaiterId: t.assignedWaiterId ?? "",
+              }),
+            });
+            if (res.ok) {
+              await refreshFloor();
+              toast({
+                variant: "success",
+                title: `Table ${t.number} marked ${nextStatus.replaceAll("_", " ")}`,
+              });
+            }
+          }}
+        />
+      ) : tables.length === 0 ? (
         <div className="rounded-2xl border border-zinc-200 bg-white p-10 text-center shadow-xs">
           <p className="text-sm font-semibold text-zinc-800">
             No tables configured yet

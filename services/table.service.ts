@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { prisma } from "@/lib/prisma";
 import { AppError, ConflictError, NotFoundError } from "@/lib/errors";
-import type { TableInput } from "@/lib/validations/restaurant";
+import type { FloorLayoutSaveInput, TableInput } from "@/lib/validations/restaurant";
 
 function generateQrToken() {
   return `tbl_${crypto.randomBytes(8).toString("hex")}`;
@@ -69,6 +69,11 @@ export async function createTable(
             zone: input.zone,
             status: input.status,
             assignedWaiterId: input.assignedWaiterId || null,
+            shape: input.shape ?? "ROUND",
+            posX: input.posX ?? 0,
+            posY: input.posY ?? 0,
+            rotation: input.rotation ?? 0,
+            isPlaced: input.isPlaced ?? true,
             isActive: true,
             qrCodeToken: generateQrToken(),
           },
@@ -85,6 +90,11 @@ export async function createTable(
             zone: input.zone,
             status: input.status,
             assignedWaiterId: input.assignedWaiterId || null,
+            shape: input.shape ?? "ROUND",
+            posX: input.posX ?? 0,
+            posY: input.posY ?? 0,
+            rotation: input.rotation ?? 0,
+            isPlaced: input.isPlaced ?? true,
             qrCodeToken: generateQrToken(),
           },
           include: {
@@ -145,6 +155,11 @@ export async function updateTable(
         zone: input.zone,
         status: input.status,
         assignedWaiterId: input.assignedWaiterId || null,
+        ...(input.shape !== undefined ? { shape: input.shape } : {}),
+        ...(input.posX !== undefined ? { posX: input.posX } : {}),
+        ...(input.posY !== undefined ? { posY: input.posY } : {}),
+        ...(input.rotation !== undefined ? { rotation: input.rotation } : {}),
+        ...(input.isPlaced !== undefined ? { isPlaced: input.isPlaced } : {}),
       },
       include: {
         assignedWaiter: { select: { id: true, name: true, role: true } },
@@ -239,4 +254,58 @@ export function getTableQrPath(restaurantSlug: string, qrCodeToken: string) {
     throw new AppError("Invalid restaurant slug or QR token.", 400);
   }
   return `/r/${restaurantSlug}/t/${qrCodeToken}`;
+}
+
+export async function getFloorZonesLayout(restaurantId: string) {
+  const restaurant = await prisma.restaurant.findUnique({
+    where: { id: restaurantId },
+    select: { floorZonesLayout: true },
+  });
+  return Array.isArray(restaurant?.floorZonesLayout)
+    ? restaurant.floorZonesLayout
+    : null;
+}
+
+export async function saveFloorPlanLayout(
+  restaurantId: string,
+  userId: string,
+  input: FloorLayoutSaveInput
+) {
+  const ownedTables = await prisma.table.findMany({
+    where: { restaurantId, isActive: true },
+    select: { id: true },
+  });
+  const ownedIds = new Set(ownedTables.map((t) => t.id));
+
+  await prisma.$transaction(async (tx) => {
+    await tx.restaurant.update({
+      where: { id: restaurantId },
+      data: { floorZonesLayout: input.zones },
+    });
+
+    for (const item of input.tables) {
+      if (!ownedIds.has(item.id)) continue;
+      await tx.table.update({
+        where: { id: item.id },
+        data: {
+          posX: item.posX,
+          posY: item.posY,
+          rotation: item.rotation,
+          shape: item.shape,
+          isPlaced: item.isPlaced,
+          ...(item.zone ? { zone: item.zone } : {}),
+        },
+      });
+    }
+
+    await recordStaffActivitySafe(tx, {
+      restaurantId,
+      userId,
+      action: `Saved 2D floor plan layout (${input.tables.length} tables, ${input.zones.length} zones)`,
+      entityType: "Restaurant",
+      entityId: restaurantId,
+    });
+  });
+
+  return { saved: true };
 }

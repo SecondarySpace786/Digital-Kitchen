@@ -247,7 +247,11 @@ export async function updateOrderStatus(
 }
 
 export async function getFloorMapData(restaurantId: string) {
-  const [tables, serviceRequests] = await Promise.all([
+  const [restaurantMeta, tables, serviceRequests] = await Promise.all([
+    prisma.restaurant.findUnique({
+      where: { id: restaurantId },
+      select: { floorZonesLayout: true },
+    }),
     prisma.table.findMany({
       where: { restaurantId, isActive: true },
       orderBy: [{ zone: "asc" }, { number: "asc" }],
@@ -283,12 +287,20 @@ export async function getFloorMapData(restaurantId: string) {
   ]);
 
   return {
+    zonesLayout: Array.isArray(restaurantMeta?.floorZonesLayout)
+      ? restaurantMeta.floorZonesLayout
+      : null,
     tables: tables.map((t) => ({
       id: t.id,
       number: t.number,
       name: t.name,
       capacity: t.capacity,
       zone: t.zone,
+      posX: t.posX,
+      posY: t.posY,
+      rotation: t.rotation,
+      shape: t.shape,
+      isPlaced: t.isPlaced,
       status:
         t.orders.length > 0 && t.status === "AVAILABLE"
           ? "OCCUPIED"

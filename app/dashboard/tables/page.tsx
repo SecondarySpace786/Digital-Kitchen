@@ -1,7 +1,7 @@
 import React, { Suspense } from "react";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
 import { requireTenantPageSession } from "@/lib/tenant";
-import { listTables } from "@/services/table.service";
+import { getFloorZonesLayout, listTables } from "@/services/table.service";
 import { listStaffMembers } from "@/services/staff.service";
 import { TablesManager } from "@/features/tables/TablesManager";
 
@@ -16,25 +16,31 @@ async function TablesContent() {
   let tablesData: {
     tables: Awaited<ReturnType<typeof listTables>>;
     waiters: Array<{ id: string; name: string; role: string }>;
+    zonesLayout: Awaited<ReturnType<typeof getFloorZonesLayout>>;
   } | null = null;
   let dbFailed = false;
 
   if (session.restaurantId && session.restaurantSlug) {
     try {
-      const [tables, staff] = await Promise.all([
+      const [tables, staff, zonesLayout] = await Promise.all([
         listTables(session.restaurantId),
         listStaffMembers(session.restaurantId),
+        getFloorZonesLayout(session.restaurantId),
       ]);
 
       const waiters = staff
         .filter(
-          (s) =>
+          (s: { id: string; name: string; role: string; isActive: boolean }) =>
             s.isActive &&
             (s.role === "WAITER" || s.role === "MANAGER" || s.role === "OWNER")
         )
-        .map((s) => ({ id: s.id, name: s.name, role: s.role }));
+        .map((s: { id: string; name: string; role: string }) => ({
+          id: s.id,
+          name: s.name,
+          role: s.role,
+        }));
 
-      tablesData = { tables, waiters };
+      tablesData = { tables, waiters, zonesLayout };
     } catch (error) {
       console.warn("[TABLES_PAGE_FALLBACK]", error);
       dbFailed = true;
@@ -68,6 +74,7 @@ async function TablesContent() {
       restaurantName={session.restaurantName ?? "Restaurant"}
       restaurantSlug={session.restaurantSlug}
       initialTables={tablesData.tables}
+      initialZonesLayout={tablesData.zonesLayout}
       waiters={tablesData.waiters}
       canManage={canManage}
     />
