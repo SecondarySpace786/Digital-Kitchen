@@ -83,7 +83,7 @@ export function FloorMapManager({
       ? (initialZonesLayout as FloorZoneBoundary[])
       : null
   );
-  const [viewMode, setViewMode] = useState<"floorplan" | "cards">("floorplan");
+  const [viewMode, setViewMode] = useState<"floorplan" | "cards">("cards");
   const [refreshing, setRefreshing] = useState(false);
   const [updatingReqId, setUpdatingReqId] = useState<string | null>(null);
   const [clearingAll, setClearingAll] = useState(false);

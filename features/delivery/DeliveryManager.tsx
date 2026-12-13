@@ -1365,7 +1365,7 @@ export function DeliveryManager({
         }
       >
         {selectedDelivery && (
-          <div className="space-y-4 text-xs">
+          <div className="max-h-[74vh] overflow-y-auto pr-1 space-y-4 text-xs">
             <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-1">
               <p className="font-bold text-zinc-900">
                 {selectedDelivery.customerName} ·{" "}

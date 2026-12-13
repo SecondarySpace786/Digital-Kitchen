@@ -21,6 +21,9 @@ interface AssistantMessage {
   text: string;
   metrics?: AssistantMetric[];
   details?: AssistantDetail[];
+  qrDataUrl?: string;
+  qrLink?: string;
+  qrLabel?: string;
   action?: { label: string; href: string };
 }
 
@@ -147,6 +150,9 @@ export function DashboardAiAssistant({
           text: data.reply,
           metrics: data.metrics,
           details: data.details,
+          qrDataUrl: data.qrDataUrl,
+          qrLink: data.qrLink,
+          qrLabel: data.qrLabel,
           action: data.action,
         },
       ]);
@@ -272,6 +278,48 @@ export function DashboardAiAssistant({
                           </span>
                         </div>
                       ))}
+                    </div>
+                  )}
+
+                  {msg.qrDataUrl && (
+                    <div className="flex w-full items-center gap-3 rounded-xl border border-zinc-200 bg-white p-2.5">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={msg.qrDataUrl}
+                        alt={msg.qrLabel || "QR Code"}
+                        className="h-20 w-20 shrink-0 rounded-lg border border-zinc-200 bg-white p-1"
+                      />
+                      <div className="min-w-0 flex-1 space-y-1.5 text-[11px]">
+                        <p className="font-bold text-zinc-900">
+                          {msg.qrLabel || "Direct QR Code"}
+                        </p>
+                        {msg.qrLink && (
+                          <p className="truncate font-mono text-[10px] text-zinc-500">
+                            {msg.qrLink}
+                          </p>
+                        )}
+                        {msg.qrLink && (
+                          <div className="flex flex-wrap gap-1.5">
+                            <a
+                              href={msg.qrLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center rounded-lg bg-zinc-900 px-2 py-1 text-[10px] font-semibold text-white hover:bg-zinc-800"
+                            >
+                              Open Link
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void navigator.clipboard.writeText(msg.qrLink!);
+                              }}
+                              className="inline-flex items-center rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[10px] font-semibold text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+                            >
+                              Copy Link
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
 

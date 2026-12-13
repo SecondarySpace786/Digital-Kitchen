@@ -5,6 +5,8 @@ import {
   CheckCircle2,
   ChefHat,
   Clock,
+  LayoutGrid,
+  List,
   Printer,
   Receipt,
   RefreshCw,
@@ -164,6 +166,8 @@ export function LiveOrdersManager({
   });
 
   const [page, setPage] = useState(1);
+  const [viewMode, setViewMode] = useState<"card" | "list">("card");
+  const [cardCols, setCardCols] = useState<2 | 3 | 4>(2);
   const ORDERS_PER_PAGE = 6;
   const pendingCount = orders.filter(
     (o) => o.status === "PENDING_APPROVAL"
@@ -203,35 +207,89 @@ export function LiveOrdersManager({
         </div>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
-        {(
-          [
-            { key: "ACTIVE", label: "Active Orders" },
-            {
-              key: "PENDING_APPROVAL",
-              label: `Needs Approval (${pendingCount})`,
-            },
-            { key: "ALL", label: "All History" },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            onClick={() => {
-              setFilter(tab.key);
-              setPage(1);
-            }}
-            className={cn(
-              "inline-flex h-9 items-center justify-center rounded-xl border px-2 sm:px-4 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer",
-              filter === tab.key
-                ? "border-zinc-900 bg-zinc-900 text-white"
-                : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
+      {/* Filter Tabs & View Controls */}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+          {(
+            [
+              { key: "ACTIVE", label: "Active Orders" },
+              {
+                key: "PENDING_APPROVAL",
+                label: `Needs Approval (${pendingCount})`,
+              },
+              { key: "ALL", label: "All History" },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => {
+                setFilter(tab.key);
+                setPage(1);
+              }}
+              className={cn(
+                "inline-flex h-9 items-center justify-center rounded-xl border px-2 sm:px-4 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer",
+                filter === tab.key
+                  ? "border-zinc-900 bg-zinc-900 text-white"
+                  : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
+          {viewMode === "card" && (
+            <div className="inline-flex items-center gap-1 rounded-xl border border-zinc-200 bg-white p-0.5 text-[11px] font-semibold">
+              <span className="px-2 text-zinc-400">Cols</span>
+              {([2, 3, 4] as const).map((cols) => (
+                <button
+                  key={cols}
+                  type="button"
+                  onClick={() => setCardCols(cols)}
+                  className={cn(
+                    "h-7 w-7 rounded-lg transition-colors cursor-pointer",
+                    cardCols === cols
+                      ? "bg-amber-600 text-white"
+                      : "text-zinc-600 hover:bg-zinc-100"
+                  )}
+                >
+                  {cols}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="inline-flex rounded-xl border border-zinc-200 bg-white p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode("card")}
+              className={cn(
+                "inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold cursor-pointer",
+                viewMode === "card"
+                  ? "bg-zinc-900 text-white"
+                  : "text-zinc-600 hover:text-zinc-900"
+              )}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              Cards
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              className={cn(
+                "inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold cursor-pointer",
+                viewMode === "list"
+                  ? "bg-zinc-900 text-white"
+                  : "text-zinc-600 hover:text-zinc-900"
+              )}
+            >
+              <List className="h-3.5 w-3.5" />
+              List
+            </button>
+          </div>
+        </div>
       </div>
 
       {visibleOrders.length === 0 ? (
@@ -244,8 +302,143 @@ export function LiveOrdersManager({
             Orders placed from table QR menus will appear here automatically.
           </p>
         </div>
+      ) : viewMode === "list" ? (
+        <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white shadow-xs">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-zinc-200 bg-zinc-50 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              <tr>
+                <th className="px-4 py-2.5">Order</th>
+                <th className="px-4 py-2.5">Table / Guest</th>
+                <th className="px-4 py-2.5">Items</th>
+                <th className="px-4 py-2.5">Status</th>
+                <th className="px-4 py-2.5 text-right">Total</th>
+                <th className="px-4 py-2.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-100">
+              {paginatedOrders.map((order) => {
+                const badge = STATUS_BADGE[order.status] ?? {
+                  label: order.status,
+                  variant: "neutral" as const,
+                };
+                return (
+                  <tr key={order.id} className="hover:bg-zinc-50/70">
+                    <td className="px-4 py-2.5 font-mono font-bold text-zinc-900 whitespace-nowrap">
+                      {order.orderNumber}
+                      <p className="font-sans text-[10px] font-normal text-zinc-400">
+                        {formatRelativeTime(order.createdAt)}
+                      </p>
+                    </td>
+                    <td className="px-4 py-2.5 whitespace-nowrap">
+                      <span className="font-semibold text-zinc-800">
+                        Table {order.table.number}
+                      </span>
+                      {order.guestName && (
+                        <p className="text-[11px] text-zinc-500">{order.guestName}</p>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5 max-w-xs truncate text-zinc-600">
+                      {order.items
+                        .map((i) => `${i.quantity}× ${i.nameSnapshot}`)
+                        .join(", ")}
+                    </td>
+                    <td className="px-4 py-2.5 whitespace-nowrap">
+                      <Badge variant={badge.variant}>{badge.label}</Badge>
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-bold text-zinc-900 whitespace-nowrap">
+                      {formatCurrency(order.totalAmount, currency)}
+                    </td>
+                    <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2 text-[11px]"
+                          onClick={() =>
+                            printThermalKot(
+                              order,
+                              restaurantInfo?.name ?? "TableOS Kitchen"
+                            )
+                          }
+                        >
+                          KOT
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2 text-[11px]"
+                          onClick={() =>
+                            printThermalCustomerBill(
+                              order,
+                              restaurantInfo ?? { name: "TableOS Restaurant", currency }
+                            )
+                          }
+                        >
+                          Bill
+                        </Button>
+                        {order.status === "PENDING_APPROVAL" && (
+                          <Button
+                            size="sm"
+                            className="h-7 px-2 text-[11px]"
+                            isLoading={updatingId === order.id}
+                            disabled={updatingId !== null}
+                            onClick={() => void changeStatus(order.id, "APPROVED")}
+                          >
+                            Approve
+                          </Button>
+                        )}
+                        {order.status === "APPROVED" && (
+                          <Button
+                            size="sm"
+                            className="h-7 px-2 text-[11px]"
+                            isLoading={updatingId === order.id}
+                            disabled={updatingId !== null}
+                            onClick={() => void changeStatus(order.id, "PREPARING")}
+                          >
+                            Prepare
+                          </Button>
+                        )}
+                        {order.status === "PREPARING" && (
+                          <Button
+                            size="sm"
+                            className="h-7 px-2 text-[11px]"
+                            isLoading={updatingId === order.id}
+                            disabled={updatingId !== null}
+                            onClick={() => void changeStatus(order.id, "READY")}
+                          >
+                            Ready
+                          </Button>
+                        )}
+                        {order.status === "READY" && (
+                          <Button
+                            size="sm"
+                            className="h-7 px-2 text-[11px]"
+                            isLoading={updatingId === order.id}
+                            disabled={updatingId !== null}
+                            onClick={() => void changeStatus(order.id, "SERVED")}
+                          >
+                            Served
+                          </Button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div
+          className={cn(
+            "grid grid-cols-1 gap-4",
+            cardCols === 2
+              ? "lg:grid-cols-2"
+              : cardCols === 3
+              ? "md:grid-cols-2 xl:grid-cols-3"
+              : "md:grid-cols-2 xl:grid-cols-4"
+          )}
+        >
           {paginatedOrders.map((order) => {
             const badge = STATUS_BADGE[order.status] ?? {
               label: order.status,

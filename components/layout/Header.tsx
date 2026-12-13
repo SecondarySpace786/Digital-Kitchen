@@ -22,8 +22,8 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Dropdown, type DropdownItem } from "@/components/ui/Dropdown";
+import { GlobalHeaderSearch } from "@/components/layout/GlobalHeaderSearch";
 import { NotificationBell } from "@/components/layout/NotificationBell";
-import { ShiftClockPill } from "@/components/layout/ShiftClockPill";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { useToast } from "@/components/ui/ToastProvider";
 
@@ -208,9 +208,7 @@ export function Header({
           {role}
         </Badge>
 
-        <div className="hidden md:inline-flex">
-          <ShiftClockPill disabled={isGuestMode} />
-        </div>
+        <GlobalHeaderSearch />
 
         <Dropdown
           align="right"

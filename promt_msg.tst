@@ -1,49 +1,46 @@
-Issue: Auto-Refresh Functionality Not Working
+AI Assistant Capabilities
 
-Problem Description: The table status updates (Available, Occupied, Cleaning, etc.) do not reflect in real-time across the application. When an order is booked, cancelled, or completed, the table status remains unchanged on the UI until a manual refresh is triggered (either by clicking the 'Refresh' button or reloading the page).
+• Integrate a comprehensive AI Assistant capable of answering queries in English, Urdu, and Roman Urdu regarding all restaurant operations.
 
-Expected Behavior: The application should automatically sync and update state changes across all pages and sections without requiring manual intervention. We need a reliable mechanism (such as WebSockets, server-sent events, or an effective polling interval) that updates the UI within milliseconds of any backend state change.
+• Table Operations: Provide real-time status of tables (occupied, available, cleaning, reserved), total table count, and generate specific QR codes or direct links for any table upon request (e.g., T-09, VIP-1).
 
-Requirements for Developer (Anti Gravity):
+• Staff & Roles: Provide details on active staff, waiter assignments, names, phone numbers, and instructions/roles for adding new team members.
 
-1. Investigate and fix the current 5-second auto-refresh logic to ensure it operates reliably.
+• Orders & Deliveries: Monitor active orders, stock status (in-stock vs. out-of-stock), delivery status, and generate delivery QR codes or links.
 
-2. Implement real-time or near-real-time state synchronization across all modules and sections of the software.
+• Financials & Customers: Retrieve payment summaries, search customer records by name, phone, or email to provide detailed history, and handle bookings/waitlists along with their respective QR codes/links.
 
-3. Ensure that any change in table status immediately reflects on the dashboard and operational views without forcing the user to manually click refresh.
+• Feedback & Reviews: Provide insights on guest reviews and supply review QR codes or links.
 
-Default View State
+• Fallback Behavior: If a query is outside the scope of the restaurant software or data, the assistant must return a polite default message stating it cannot assist with that request.
 
-Ensure that upon opening the 'Tables & QR Codes' section, it displays the 'Cards' view by default instead of defaulting directly to the Floor Map edit mode.
+Default UI Views
 
-Floor Map Default Mode
+• Live Floor Map: Ensure the interface defaults to the 'Cards' view upon navigation or refresh instead of the visual map layout.
 
-• When navigating to the Floor Map, it should default to 'Live View' where editing is locked.
+• Floor Plan: Ensure the interface defaults to the 'Cards' view upon navigation or refresh.
+Delivery Details Modal Scrolling
 
-• Enable 'Edit Layout' only upon clicking a specific action button (e.g., 'Edit Layout' toggle), preventing accidental changes during daily operations.
-Custom Zoom Limit
+• The delivery details popup/modal must include vertical scrolling (scrollable container) to prevent content overflow when displaying long histories or detailed timelines.
 
-• Remove the minimum zoom restriction (currently at 40%) so users can freely zoom in or out to any percentage (e.g., from 10% up to maximum).
-Reserved Status on Floor Map
+• Ensure all sections—including internal notes, status timelines, and live chat—remain accessible without requiring manual browser zoom adjustments.
 
-• Add the 'Reserved' status indicator to the floor map view so it is consistent with the card view.
-Reserved Status in Legend
+Orders View & Layout Customization
 
-• Add 'Reserved' to the status legend bar at the top of the floor map view along with its designated color indicator.
-QR Code Live Status Validation
+• The 'Orders' section must support both 'Card' and 'List' view formats.
 
-• Upon QR code scan, the system must check the table's live status before opening the order interface.
+• Card View: By default, display two cards per row (at least 2 per page). Allow users to adjust the layout to display up to three or four cards per row as needed.
 
-• If the table is already 'Occupied' or 'Reserved', prevent ordering and display a clear warning message to the customer indicating the table is unavailable.
-Real-Time Waiter Call Synchronization
+• List View: Provide a compact, linear list view alternative for detailed scanning.
 
-• The 'open waiter calls' counter must update dynamically in real time without requiring a manual page refresh.
+• Ensure smooth switching between these view modes to accommodate different operational needs.
 
-• Calls should increment immediately when a customer submits a request (e.g., call waiter, water, cutlery, or bill).
+Global Header Search Bar
 
-• Calls must automatically remove from the counter as soon as they are marked complete or resolved.
-Universal Real-Time Sync
+• Placement: Integrate into the top header, replacing the current 'Clock In' button.
 
-• All data synchronization and state updates across the entire application must occur automatically in real time (within 2-3 seconds).
+• Keyboard Shortcuts: Triggerable via `Ctrl+K` and `Ctrl+/`.
 
-• Eliminate the need for manual button refreshes or page reloads for updates to reflect accurately.
+• Search Scope: Universal search covering table numbers, customer names, table orders, and delivery orders to provide comprehensive results.
+
+• Header Layout: Maintain the Owner badge, dark mode toggle, notification bell, and Tools menu while relocating the 'Clock In' action into the Tools menu.

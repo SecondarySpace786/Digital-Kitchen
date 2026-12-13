@@ -1,5 +1,6 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { isValidPhoneNumber, parsePhoneNumber } from "libphonenumber-js";
+import QRCode from "qrcode";
 import { z } from "zod";
 import { handleApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
@@ -35,6 +36,26 @@ function buildPhoneSearchVariants(raw: string): string[] {
     // Ignore parse errors
   }
   return Array.from(variants).filter(Boolean);
+}
+
+function detectLang(q: string): "ur" | "ro" | "en" {
+  if (/[\u0600-\u06FF]/.test(q)) return "ur";
+  if (
+    /\b(kya|kia|kitne|kitni|kitna|konsa|konsi|kaun|kon|dikhao|batao|banao|karo|chahiye|chye|khali|masroof|safai|aaj|kal|abhi|mera|meri|mere|hain|hai|nahi|ni|ho|hisab|kamai|reviews|tabsara)\b/i.test(
+      q
+    )
+  ) {
+    return "ro";
+  }
+  return "en";
+}
+
+async function generateQrDataUrl(url: string): Promise<string | undefined> {
+  try {
+    return await QRCode.toDataURL(url, { width: 240, margin: 2 });
+  } catch {
+    return undefined;
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -135,6 +156,7 @@ export async function POST(request: NextRequest) {
           capacity: true,
           status: true,
           qrCodeToken: true,
+          assignedWaiter: { select: { name: true, phone: true } },
         },
       }),
       prisma.user.findMany({
@@ -143,8 +165,13 @@ export async function POST(request: NextRequest) {
         select: {
           name: true,
           role: true,
+          phone: true,
           isActive: true,
           assignedStation: { select: { name: true } },
+          assignedTables: {
+            where: { isActive: true },
+            select: { number: true },
+          },
         },
       }),
       prisma.kitchenStation.findMany({
@@ -203,6 +230,10 @@ export async function POST(request: NextRequest) {
       Boolean(t.qrCodeToken)
     ).length;
     const q = question.toLowerCase();
+    const lang = detectLang(question);
+    const origin =
+      process.env.NEXT_PUBLIC_APP_URL?.trim()?.replace(/\/+$/, "") ||
+      request.nextUrl.origin;
 
     // 0A-0. Direct Delivery Code Lookup (e.g., DLV-1234 or delivery queries in EN/Urdu/Roman Urdu)
     const dlvMatch = question.match(/#?(dlv-[a-z0-9-]+)/i);
@@ -252,8 +283,21 @@ export async function POST(request: NextRequest) {
       const activeDeliv = recentDeliveries.filter(
         (d) => !["DELIVERED", "CANCELLED", "FAILED"].includes(d.status)
       ).length;
+      const wantsQr = /\b(qr|link|url|code|menu)\b/.test(q);
+      const deliveryLink = restaurant?.slug
+        ? `${origin}/delivery/${restaurant.slug}`
+        : undefined;
+      const qrDataUrl =
+        wantsQr && deliveryLink
+          ? await generateQrDataUrl(deliveryLink)
+          : undefined;
       return NextResponse.json({
-        reply: `Delivery summary: ${recentDeliveries.length} recent delivery order(s) (${activeDeliv} active).`,
+        reply:
+          lang === "ro"
+            ? `Delivery summary: ${recentDeliveries.length} recent delivery orders hain (${activeDeliv} active).`
+            : lang === "ur"
+            ? `ڈلیوری خلاصہ: حالیہ ${recentDeliveries.length} ڈلیوری آرڈرز ہیں (${activeDeliv} فعال)۔`
+            : `Delivery summary: ${recentDeliveries.length} recent delivery order(s) (${activeDeliv} active).`,
         metrics: [
           { label: "Recent Deliveries", value: String(recentDeliveries.length) },
           { label: "Active Dispatches", value: String(activeDeliv) },
@@ -265,6 +309,13 @@ export async function POST(request: NextRequest) {
             d.rider ? ` · Rider: ${d.rider.name}` : ""
           }`,
         })),
+        ...(qrDataUrl
+          ? {
+              qrDataUrl,
+              qrLink: deliveryLink,
+              qrLabel: "Online Delivery QR Code",
+            }
+          : {}),
         action: { label: "Open Delivery Manager", href: "/dashboard/delivery" },
       });
     }
@@ -566,50 +617,118 @@ export async function POST(request: NextRequest) {
 
     // 1. Team & Staff Roles
     if (
-      /\b(team|staff|member|members|role|roles|kaun|kon|employee|worker|waiter|chef|manager|cashier)\b/.test(
+      /\b(team|staff|member|members|role|roles|kaun|kon|employee|worker|waiter|chef|manager|cashier|add staff)\b/.test(
         q
-      )
+      ) ||
+      /اسٹاف|ویٹر|ملازم|ٹیم/.test(question)
     ) {
       const activeStaff = staffList.filter((s) => s.isActive).length;
       return NextResponse.json({
-        reply: `Your team has ${staffList.length} member(s) (${activeStaff} active). Here are their roles and assignments:`,
+        reply:
+          lang === "ro"
+            ? `Aapki team mein ${staffList.length} members hain (${activeStaff} active). Naya staff add karne ke liye Team & Roles mein "Add Staff Member" par click karke MANAGER, WAITER, KITCHEN, ya CASHIER role select karein.`
+            : lang === "ur"
+            ? `آپ کی ٹیم میں ${staffList.length} ارکان ہیں (${activeStaff} فعال)۔ نیا عملہ شامل کرنے کے لیے Team & Roles میں جا کر کردار منتخب کریں۔`
+            : `Your team has ${staffList.length} member(s) (${activeStaff} active). To add a new member, open Team & Roles → Add Staff Member and assign MANAGER, WAITER, KITCHEN, or CASHIER.`,
         metrics: [
           { label: "Total Team", value: String(staffList.length) },
           { label: "Active Accounts", value: String(activeStaff) },
         ],
         details: staffList.map((s) => ({
-          title: s.name,
+          title: `${s.name}${s.phone ? ` (${s.phone})` : ""}`,
           badge: s.role,
-          subtitle: s.assignedStation
-            ? `Station: ${s.assignedStation.name}`
-            : s.isActive
-            ? "Active"
-            : "Inactive",
+          subtitle: [
+            s.assignedStation ? `Station: ${s.assignedStation.name}` : null,
+            s.assignedTables.length > 0
+              ? `Tables: ${s.assignedTables.map((t) => t.number).join(", ")}`
+              : null,
+            s.isActive ? "Active" : "Inactive",
+          ]
+            .filter(Boolean)
+            .join(" · "),
         })),
         action: { label: "Manage Team & Roles", href: "/dashboard/staff" },
       });
     }
 
-    // 2. Tables & QR Codes
+    // 2. Specific Table Lookup & QR Generation (e.g. T-09, VIP-1) + All Tables
+    const specificTableMatch = question.match(/\b((?:t|vip)[-\s]?\d{1,3})\b/i);
+    if (specificTableMatch) {
+      const rawToken = specificTableMatch[1].toUpperCase().replace(/\s+/g, "-");
+      const normalizedAlt = rawToken.includes("-")
+        ? rawToken
+        : rawToken.replace(/^([A-Z]+)(\d+)$/, "$1-$2");
+      const matched = tablesList.find(
+        (t) =>
+          t.number.toUpperCase() === rawToken ||
+          t.number.toUpperCase() === normalizedAlt ||
+          t.number.toUpperCase().replace("-", "") === rawToken.replace("-", "")
+      );
+      if (matched) {
+        const tableLink = restaurant?.slug
+          ? `${origin}/r/${restaurant.slug}/t/${matched.qrCodeToken}`
+          : undefined;
+        const qrDataUrl = tableLink
+          ? await generateQrDataUrl(tableLink)
+          : undefined;
+        return NextResponse.json({
+          reply: `Table ${matched.number} (${matched.zone}, ${matched.capacity} seats) is currently ${matched.status.replaceAll("_", " ")}.${
+            matched.assignedWaiter
+              ? ` Assigned waiter: ${matched.assignedWaiter.name}.`
+              : ""
+          }`,
+          metrics: [
+            { label: "Table", value: matched.number },
+            { label: "Status", value: matched.status.replaceAll("_", " ") },
+            { label: "Zone", value: matched.zone },
+            { label: "Capacity", value: `${matched.capacity} seats` },
+          ],
+          ...(qrDataUrl
+            ? {
+                qrDataUrl,
+                qrLink: tableLink,
+                qrLabel: `Table ${matched.number} QR Code`,
+              }
+            : {}),
+          action: { label: "Open Tables & QR", href: "/dashboard/tables" },
+        });
+      }
+    }
+
     if (
-      /\b(qr|table|tables|seat|seating|khali|occupied|available|zone|laga)\b/.test(
+      /\b(qr|table|tables|seat|seating|khali|occupied|available|cleaning|reserved|zone|laga)\b/.test(
         q
-      )
+      ) ||
+      /میز|ٹیبل|کیو آر/.test(question)
     ) {
       const availableCount = tablesList.filter(
         (t) => t.status === "AVAILABLE"
       ).length;
+      const cleaningCount = tablesList.filter(
+        (t) => t.status === "NEEDS_CLEANING"
+      ).length;
+      const reservedCount = tablesList.filter(
+        (t) => t.status === "RESERVED"
+      ).length;
       return NextResponse.json({
-        reply: `You have ${totalTables} active tables, and ${qrActiveTables} have active QR codes assigned. Currently ${occupiedTables} occupied and ${availableCount} available:`,
+        reply:
+          lang === "ro"
+            ? `Total ${totalTables} tables hain: ${availableCount} available, ${occupiedTables} occupied, ${cleaningCount} cleaning, ${reservedCount} reserved. Kisi specific table ka QR chahiye toh uska number likhein (jaise T-01 ya VIP-1).`
+            : lang === "ur"
+            ? `کل ${totalTables} میزیں ہیں: ${availableCount} دستیاب، ${occupiedTables} مصروف، ${cleaningCount} صفائی، ${reservedCount} ریزرو۔`
+            : `You have ${totalTables} active tables: ${availableCount} available, ${occupiedTables} occupied, ${cleaningCount} cleaning, and ${reservedCount} reserved. Ask for any table number (e.g. "T-01 QR") to generate its QR code.`,
         metrics: [
           { label: "Tables with QR", value: `${qrActiveTables}/${totalTables}` },
-          { label: "Available Now", value: String(availableCount) },
-          { label: "Occupied Now", value: String(occupiedTables) },
+          { label: "Available", value: String(availableCount) },
+          { label: "Occupied", value: String(occupiedTables) },
+          { label: "Cleaning / Reserved", value: `${cleaningCount} / ${reservedCount}` },
         ],
         details: tablesList.slice(0, 12).map((t) => ({
           title: `Table ${t.number} (${t.zone})`,
-          badge: t.qrCodeToken ? "QR Active" : "No QR",
-          subtitle: `${t.capacity} seats · ${t.status}`,
+          badge: t.status.replaceAll("_", " "),
+          subtitle: `${t.capacity} seats${
+            t.assignedWaiter ? ` · Waiter: ${t.assignedWaiter.name}` : ""
+          }`,
         })),
         action: { label: "Open Tables & QR", href: "/dashboard/tables" },
       });
@@ -701,6 +820,34 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    // 7B. Menu Stock Status (In-Stock vs Out-of-Stock)
+    if (
+      /\b(stock|out of stock|in stock|unavailable|khatam)\b/.test(q) ||
+      /اسٹاک|ختم/.test(question)
+    ) {
+      const outOfStockItems = await prisma.menuItem.findMany({
+        where: { restaurantId: session.restaurantId, isAvailable: false },
+        select: { name: true, category: { select: { name: true } } },
+        take: 10,
+      });
+      const outCount = await prisma.menuItem.count({
+        where: { restaurantId: session.restaurantId, isAvailable: false },
+      });
+      return NextResponse.json({
+        reply: `Menu stock status: ${menuCount} dish(es) are in stock and ${outCount} dish(es) are currently marked out of stock.`,
+        metrics: [
+          { label: "In Stock", value: String(menuCount) },
+          { label: "Out of Stock", value: String(outCount) },
+        ],
+        details: outOfStockItems.map((i) => ({
+          title: i.name,
+          badge: "Out of Stock",
+          subtitle: i.category.name,
+        })),
+        action: { label: "Manage Menu Stock", href: "/dashboard/menu" },
+      });
+    }
+
     // 8. Customers / Repeat Visits
     if (/\b(customer|customers|guest|repeat|visit|visits|loyalty|points)\b/.test(q)) {
       return NextResponse.json({
@@ -713,15 +860,67 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // 9. Bookings & Waitlist
-    if (/\b(book|booking|bookings|waitlist|reserve|reservation|queue)\b/.test(q)) {
+    // 9. Bookings & Waitlist + Booking QR
+    if (
+      /\b(book|booking|bookings|waitlist|reserve|reservation|queue)\b/.test(q) ||
+      /بکنگ|ویٹ لسٹ/.test(question)
+    ) {
+      const bookingLink = restaurant?.slug
+        ? `${origin}/book/${restaurant.slug}`
+        : undefined;
+      const qrDataUrl = bookingLink
+        ? await generateQrDataUrl(bookingLink)
+        : undefined;
       return NextResponse.json({
         reply: `There are ${activeBookingsCount} active booking/waitlist entries, with ${waitlistCount} party/parties currently in the live waitlist.`,
         metrics: [
           { label: "Active Bookings", value: String(activeBookingsCount) },
           { label: "Live Waitlist", value: String(waitlistCount) },
         ],
+        ...(qrDataUrl
+          ? {
+              qrDataUrl,
+              qrLink: bookingLink,
+              qrLabel: "Booking & Waitlist QR",
+            }
+          : {}),
         action: { label: "Open Bookings", href: "/dashboard/bookings" },
+      });
+    }
+
+    // 9A. Guest Reviews & Feedback + Reviews QR
+    if (
+      /\b(review|reviews|rating|ratings|feedback|tabsara)\b/.test(q) ||
+      /ریویو|تبصرہ/.test(question)
+    ) {
+      const reviewAgg = await prisma.review.aggregate({
+        where: { restaurantId: session.restaurantId },
+        _avg: { rating: true },
+        _count: { id: true },
+      });
+      const avgRating = reviewAgg._avg.rating
+        ? Number(reviewAgg._avg.rating).toFixed(1)
+        : "—";
+      const reviewLink = restaurant?.slug
+        ? `${origin}/reviews/${restaurant.slug}`
+        : undefined;
+      const qrDataUrl = reviewLink
+        ? await generateQrDataUrl(reviewLink)
+        : undefined;
+      return NextResponse.json({
+        reply: `Guest feedback summary: ${reviewAgg._count.id} total review(s) with an average rating of ${avgRating} / 5.`,
+        metrics: [
+          { label: "Average Rating", value: String(avgRating) },
+          { label: "Total Reviews", value: String(reviewAgg._count.id) },
+        ],
+        ...(qrDataUrl
+          ? {
+              qrDataUrl,
+              qrLink: reviewLink,
+              qrLabel: "Guest Reviews QR",
+            }
+          : {}),
+        action: { label: "Open Guest Reviews", href: "/dashboard/reviews" },
       });
     }
 
@@ -757,20 +956,37 @@ export async function POST(request: NextRequest) {
     const nameLookupRes = await runEntityLookup(question);
     if (nameLookupRes) return nameLookupRes;
 
-    // Default Overview
+    // 11. Explicit Overview / Summary intent
+    if (
+      /\b(overview|summary|dashboard|report|status|hisab|aaj)\b/.test(q) ||
+      /خلاصہ|ڈیش بورڈ/.test(question)
+    ) {
+      return NextResponse.json({
+        reply: `Live workspace overview for ${restaurant?.name ?? "your restaurant"}:`,
+        metrics: [
+          {
+            label: "Today's Revenue",
+            value: formatCurrency(todayRevenue, currency),
+          },
+          { label: "Pending Orders", value: String(pendingOrders) },
+          { label: "Tables & QR", value: `${qrActiveTables}/${totalTables}` },
+          { label: "Team Members", value: String(staffList.length) },
+        ],
+        details: [],
+        action: { label: "View Overview", href: "/dashboard" },
+      });
+    }
+
+    // 12. Polite Out-of-Scope Fallback
     return NextResponse.json({
-      reply: `Live workspace overview for ${restaurant?.name ?? "your restaurant"}:`,
-      metrics: [
-        {
-          label: "Today's Revenue",
-          value: formatCurrency(todayRevenue, currency),
-        },
-        { label: "Pending Orders", value: String(pendingOrders) },
-        { label: "Tables & QR", value: `${qrActiveTables}/${totalTables}` },
-        { label: "Team Members", value: String(staffList.length) },
-      ],
+      reply:
+        lang === "ro"
+          ? "Maaf kijiye, main sirf TableOS restaurant software aur aapke restaurant ke live data (tables, QR codes, orders, deliveries, staff, payments, customers, bookings, reviews) ke baray mein madad kar sakta hoon."
+          : lang === "ur"
+          ? "معذرت، میں صرف TableOS ریسٹورنٹ سافٹ ویئر اور آپ کے ریسٹورنٹ کے ڈیٹا (میزیں، آرڈرز، ڈلیوری، اسٹاف، ادائیگیاں، کسٹمرز، بکنگ، ریویوز) کے بارے میں مدد کر سکتا ہوں۔"
+          : "I'm sorry, I cannot assist with that request. I can only help with TableOS restaurant operations — including tables & QR codes, orders, deliveries, menu stock, staff, payments, customers, bookings, and reviews.",
+      metrics: [],
       details: [],
-      action: { label: "View Overview", href: "/dashboard" },
     });
   } catch (error) {
     return handleApiError(error);
