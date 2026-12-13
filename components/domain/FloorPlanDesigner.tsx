@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
+  ChevronDown,
   Edit3,
   Eye,
   Layers,
@@ -109,6 +110,7 @@ export function FloorPlanDesigner({
   const [future, setFuture] = useState<FloorPlanSnapshot[]>([]);
   const [savingLayout, setSavingLayout] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [legendOpen, setLegendOpen] = useState(false);
 
   const tables = useMemo(() => {
     if (!draftTables) return initialResolved.tables;
@@ -572,8 +574,8 @@ export function FloorPlanDesigner({
   return (
     <div className="space-y-3">
       {/* Top Designer Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-zinc-200 bg-white p-3 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2 rounded-2xl border border-zinc-200 bg-white p-2.5 sm:p-3 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => setPaletteOpen((p) => !p)}
@@ -619,29 +621,49 @@ export function FloorPlanDesigner({
             </div>
           )}
 
-          {/* Live Status Legend */}
-          <div className="hidden xl:flex items-center gap-3 px-2 text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
-            <span className="inline-flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-              Available
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
-              Occupied
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
-              Cleaning
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-full bg-sky-500" />
-              Reserved
-            </span>
+          {/* Compact Status Legend Dropdown */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setLegendOpen((p) => !p)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-2.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 whitespace-nowrap transition-colors cursor-pointer dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+              title="Table Status Legend"
+            >
+              <span className="inline-flex items-center -space-x-0.5">
+                <span className="h-2 w-2 rounded-full bg-emerald-500 ring-1 ring-white dark:ring-zinc-800" />
+                <span className="h-2 w-2 rounded-full bg-red-500 ring-1 ring-white dark:ring-zinc-800" />
+                <span className="h-2 w-2 rounded-full bg-amber-500 ring-1 ring-white dark:ring-zinc-800" />
+                <span className="h-2 w-2 rounded-full bg-sky-500 ring-1 ring-white dark:ring-zinc-800" />
+              </span>
+              <span>Status</span>
+              <ChevronDown className="h-3 w-3 text-zinc-400" />
+            </button>
+
+            {legendOpen && (
+              <div className="absolute left-0 z-30 mt-1.5 w-44 rounded-xl border border-zinc-200 bg-white p-2 shadow-lg dark:border-zinc-700 dark:bg-zinc-900 space-y-1 text-xs">
+                <div className="flex items-center gap-2 rounded-lg px-2 py-1 text-zinc-700 dark:text-zinc-200">
+                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                  <span>Available</span>
+                </div>
+                <div className="flex items-center gap-2 rounded-lg px-2 py-1 text-zinc-700 dark:text-zinc-200">
+                  <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
+                  <span>Occupied</span>
+                </div>
+                <div className="flex items-center gap-2 rounded-lg px-2 py-1 text-zinc-700 dark:text-zinc-200">
+                  <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+                  <span>Cleaning</span>
+                </div>
+                <div className="flex items-center gap-2 rounded-lg px-2 py-1 text-zinc-700 dark:text-zinc-200">
+                  <span className="h-2.5 w-2.5 rounded-full bg-sky-500" />
+                  <span>Reserved</span>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
         {/* Right Controls: Undo, Redo, Auto Arrange, Reset, Save, Zoom */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5 shrink-0">
           {mode === "edit" && canManage && (
             <>
               <Button
