@@ -250,7 +250,7 @@ export function FloorPlanDesigner({
     const rect = el.getBoundingClientRect();
     const scaleX = rect.width / maxX;
     const scaleY = rect.height / maxY;
-    const nextZoom = Math.max(0.4, Math.min(1.25, Math.min(scaleX, scaleY)));
+    const nextZoom = Math.max(0.1, Math.min(2.0, Math.min(scaleX, scaleY)));
     setZoom(Number(nextZoom.toFixed(2)));
     setPan({ x: 12, y: 12 });
   }, [zones]);
@@ -522,8 +522,8 @@ export function FloorPlanDesigner({
       } else {
         const scale = dist / pinchRef.current.dist;
         const next = Math.max(
-          0.4,
-          Math.min(1.8, Number((pinchRef.current.startZoom * scale).toFixed(2)))
+          0.1,
+          Math.min(2.5, Number((pinchRef.current.startZoom * scale).toFixed(2)))
         );
         setZoom(next);
       }
@@ -633,6 +633,10 @@ export function FloorPlanDesigner({
               <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
               Cleaning
             </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-full bg-sky-500" />
+              Reserved
+            </span>
           </div>
         </div>
 
@@ -693,7 +697,7 @@ export function FloorPlanDesigner({
           <div className="inline-flex items-center rounded-xl border border-zinc-200 bg-zinc-50 p-0.5 dark:border-zinc-700 dark:bg-zinc-800">
             <button
               type="button"
-              onClick={() => setZoom((z) => Math.max(0.4, Number((z - 0.1).toFixed(2))))}
+              onClick={() => setZoom((z) => Math.max(0.1, Number((z - 0.1).toFixed(2))))}
               aria-label="Zoom out"
               className="rounded-lg p-1.5 text-zinc-600 hover:bg-white dark:text-zinc-300 dark:hover:bg-zinc-700 cursor-pointer"
             >
@@ -704,7 +708,7 @@ export function FloorPlanDesigner({
             </span>
             <button
               type="button"
-              onClick={() => setZoom((z) => Math.min(1.8, Number((z + 0.1).toFixed(2))))}
+              onClick={() => setZoom((z) => Math.min(2.5, Number((z + 0.1).toFixed(2))))}
               aria-label="Zoom in"
               className="rounded-lg p-1.5 text-zinc-600 hover:bg-white dark:text-zinc-300 dark:hover:bg-zinc-700 cursor-pointer"
             >
@@ -1048,6 +1052,10 @@ export function FloorPlanDesigner({
             <span className="inline-flex items-center gap-1">
               <span className="h-2 w-2 rounded-full bg-amber-500" />
               Cleaning
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-sky-500" />
+              Reserved
             </span>
           </div>
         </div>

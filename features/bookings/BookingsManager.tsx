@@ -192,7 +192,7 @@ export function BookingsManager({
         return;
       }
       void refreshBookings(false);
-    }, 5000);
+    }, 2500);
     return () => {
       clearInterval(timer);
       abortControllerRef.current?.abort();

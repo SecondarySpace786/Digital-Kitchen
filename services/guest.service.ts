@@ -430,6 +430,14 @@ export async function placeGuestOrder(
 ) {
   const { restaurant, table } = await resolveActiveTableByToken(slug, qrToken);
 
+  if (table.status === "OCCUPIED" || table.status === "RESERVED") {
+    throw new AppError(
+      `Table ${table.tableNumber} is currently ${table.status.toLowerCase()} and unavailable for new QR ordering.`,
+      409,
+      "TABLE_UNAVAILABLE"
+    );
+  }
+
   const menuItemIds = input.items
     .map((i) => i.menuItemId)
     .filter((id): id is string => Boolean(id));

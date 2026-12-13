@@ -291,7 +291,7 @@ export function DeliveryManager({
         return;
       }
       void refreshData(rangeRef.current, true);
-    }, 5000);
+    }, 2500);
     return () => clearInterval(timer);
   }, [refreshData]);
 

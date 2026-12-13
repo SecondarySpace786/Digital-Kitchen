@@ -128,22 +128,36 @@ export function TablesManager({
     if (refreshing) return;
     setRefreshing(true);
     try {
-      const [res] = await Promise.all([
-        fetch("/api/tables", { cache: "no-store" }),
-        new Promise((r) => setTimeout(r, 400)),
-      ]);
+      const res = await fetch("/api/tables/layout", { cache: "no-store" });
       if (res.ok) {
-        const body = (await res.json()) as { tables?: TableRow[] };
-        if (Array.isArray(body.tables)) setTables(body.tables);
+        const json = await res.json();
+        if (Array.isArray(json.tables)) setTables(json.tables);
+        if (Array.isArray(json.zonesLayout)) setZonesLayout(json.zonesLayout);
       }
-      router.refresh();
-      toast({ variant: "success", title: "Tables refreshed" });
-    } catch {
-      toast({ variant: "error", title: "Could not refresh tables" });
     } finally {
       setRefreshing(false);
     }
   };
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState !== "visible"
+      ) {
+        return;
+      }
+      fetch("/api/tables/layout", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => {
+          if (!json) return;
+          if (Array.isArray(json.tables)) setTables(json.tables);
+          if (Array.isArray(json.zonesLayout)) setZonesLayout(json.zonesLayout);
+        })
+        .catch(() => {});
+    }, 2500);
+    return () => clearInterval(timer);
+  }, []);
 
   const zones = Array.from(new Set(tables.map((t) => t.zone))).sort();
   const tableNumberOptions = Array.from(
@@ -517,7 +531,7 @@ export function TablesManager({
           savedZones={zonesLayout}
           zoneFilter={zoneFilter}
           canManage={canManage}
-          defaultMode="edit"
+          defaultMode="live"
           onOpenQr={(t) => {
             const match = tables.find((row) => row.id === t.id);
             if (match) setQrTable(match);

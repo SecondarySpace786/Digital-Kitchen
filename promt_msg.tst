@@ -1,95 +1,49 @@
-Act as a senior React/Next.js developer and expert UI/UX designer. Implement a premium, fully functional, interactive 2D Restaurant Floor Plan Designer within my existing TableOS restaurant management system.
+Issue: Auto-Refresh Functionality Not Working
 
-Use the attached reference screenshot as the primary visual design reference. I do not want a basic card-based grid. I want a professional, architectural-style restaurant seating planner with realistic top-down table and chair illustrations.
+Problem Description: The table status updates (Available, Occupied, Cleaning, etc.) do not reflect in real-time across the application. When an order is booked, cancelled, or completed, the table status remains unchanged on the UI until a manual refresh is triggered (either by clicking the 'Refresh' button or reloading the page).
 
-### 1. Integration & View Toggle
+Expected Behavior: The application should automatically sync and update state changes across all pages and sections without requiring manual intervention. We need a reliable mechanism (such as WebSockets, server-sent events, or an effective polling interval) that updates the UI within milliseconds of any backend state change.
 
-- Add a Floor Map toggle button next to the existing All Zones dropdown in the Tables & QR page.
-- Allow users to switch between the existing Card View and the new Interactive Floor Plan View.
-- Preserve all existing functionality.
+Requirements for Developer (Anti Gravity):
 
-### 2. Premium Floor Plan Design
+1. Investigate and fix the current 5-second auto-refresh logic to ensure it operates reliably.
 
-- Create an architectural-style canvas with subtle grid lines.
-- Display restaurant zones using clearly defined boundaries and zone labels.
-- Render realistic top-down SVG table and chair illustrations.
-- Support round, square and rectangular tables.
-- Display the correct number of chairs according to each table's actual seating capacity.
-- Support both existing light and dark themes.
+2. Implement real-time or near-real-time state synchronization across all modules and sections of the software.
 
-### 3. Asset Palette
+3. Ensure that any change in table status immediately reflects on the dashboard and operational views without forcing the user to manually click refresh.
 
-- Add a collapsible Asset Palette on the left side of the floor plan.
-- Include existing restaurant tables and table types with different seating capacities.
-- Allow users to drag existing unplaced tables onto the canvas.
-- Provide an option to create new tables using the existing table creation workflow.
-- Prevent duplicate table records and duplicate placements.
+Default View State
 
-### 4. Automatic Alignment & Smart Placement
+Ensure that upon opening the 'Tables & QR Codes' section, it displays the 'Cards' view by default instead of defaulting directly to the Floor Map edit mode.
 
-- Automatically place newly created tables in the next available position within their assigned zone.
-- Implement intelligent snap-to-grid positioning.
-- Prevent table and chair overlapping through collision detection.
-- Maintain consistent spacing between tables.
-- Automatically expand the layout when additional space is required.
-- Preserve manually positioned tables when new tables are added.
+Floor Map Default Mode
 
-### 5. Interactive Layout Editing
+• When navigating to the Floor Map, it should default to 'Live View' where editing is locked.
 
-- Implement smooth drag-and-drop functionality.
-- Allow table rotation and position adjustment.
-- Add zoom-in, zoom-out, pan and fit-to-screen controls.
-- Support editable zone boundaries.
-- Allow users to switch between Edit Layout and Live View modes.
-- Provide Undo, Redo, Auto Arrange, Reset Layout and Save Layout controls.
-- Require confirmation before resetting an existing saved layout.
+• Enable 'Edit Layout' only upon clicking a specific action button (e.g., 'Edit Layout' toggle), preventing accidental changes during daily operations.
+Custom Zoom Limit
 
-### 6. Live Table Status
+• Remove the minimum zoom restriction (currently at 40%) so users can freely zoom in or out to any percentage (e.g., from 10% up to maximum).
+Reserved Status on Floor Map
 
-Display real-time table statuses using clear visual indicators:
+• Add the 'Reserved' status indicator to the floor map view so it is consistent with the card view.
+Reserved Status in Legend
 
-- Green: Available
-- Red: Occupied
-- Yellow: Cleaning
+• Add 'Reserved' to the status legend bar at the top of the floor map view along with its designated color indicator.
+QR Code Live Status Validation
 
-Use the existing application status values and live data sources. Keep table statuses synchronized between Tables & QR, Live Floor Map and other relevant modules.
+• Upon QR code scan, the system must check the table's live status before opening the order interface.
 
-### 7. Table Interaction
+• If the table is already 'Occupied' or 'Reserved', prevent ordering and display a clear warning message to the customer indicating the table is unavailable.
+Real-Time Waiter Call Synchronization
 
-Clicking a table should open its management details, including:
+• The 'open waiter calls' counter must update dynamically in real time without requiring a manual page refresh.
 
-- Table number
-- Seating capacity
-- Assigned zone
-- Current status
-- QR code
-- Edit table
-- Existing relevant table management actions
+• Calls should increment immediately when a customer submits a request (e.g., call waiter, water, cutlery, or bill).
 
-### 8. Database Persistence
+• Calls must automatically remove from the counter as soon as they are marked complete or resolved.
+Universal Real-Time Sync
 
-- Save table coordinates, rotation, shape and zone layout using the existing Prisma and PostgreSQL database architecture.
-- Restore saved positions after refreshing the page or logging in again.
-- Maintain restaurant-level data isolation.
-- Do not use hardcoded sample tables in the production implementation.
-- Integrate actual restaurant tables and existing zone data.
+• All data synchronization and state updates across the entire application must occur automatically in real time (within 2-3 seconds).
 
-### 9. Mobile Responsiveness
-
-- Ensure the entire floor planner works properly on desktop, tablet and mobile.
-- Support touch-based dragging, pinch-to-zoom and panning.
-- Make the Asset Palette collapsible on smaller screens.
-- Prevent horizontal overflow outside the floor plan canvas.
-- Ensure all buttons, icons, dropdowns and labels are properly aligned.
-
-### 10. Existing System Protection
-
-Before making changes, analyze the existing project structure, Prisma schema, table management APIs, Live Floor Map and Tables & QR components.
-
-Reuse existing components, APIs and business logic wherever possible.
-
-Do not remove, break or unnecessarily modify existing QR code generation, table management, orders, reservations, live status updates or other restaurant operations.
-
-Use clean, reusable, maintainable TypeScript components and validate the final implementation with TypeScript checks and a production build.
-
-The final result must look like a high-end commercial restaurant floor planning application, visually similar to the attached reference image, but more polished, responsive and fully functional.
+• Eliminate the need for manual button refreshes or page reloads for updates to reflect accurately.

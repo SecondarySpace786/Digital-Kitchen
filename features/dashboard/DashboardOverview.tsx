@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -84,6 +84,24 @@ export function DashboardOverview({ data }: DashboardOverviewProps) {
     setRefreshing(false);
     toast({ variant: "success", title: "Dashboard refreshed" });
   };
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState !== "visible"
+      ) {
+        return;
+      }
+      router.refresh();
+    }, 2500);
+    const onLiveSync = () => router.refresh();
+    window.addEventListener("tableos-live-sync", onLiveSync);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("tableos-live-sync", onLiveSync);
+    };
+  }, [router]);
   const maxDayRevenue = Math.max(
     1,
     ...analytics.revenue7Days.map((d) => d.revenue)

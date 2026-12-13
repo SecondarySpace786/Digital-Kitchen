@@ -95,8 +95,14 @@ export function KitchenStationsManager({
 
   useEffect(() => {
     const timer = setInterval(() => {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState !== "visible"
+      ) {
+        return;
+      }
       void refreshOrders();
-    }, 5000);
+    }, 2500);
     return () => clearInterval(timer);
   }, [refreshOrders]);
 

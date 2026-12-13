@@ -89,7 +89,6 @@ export function FloorMapManager({
   const [clearingAll, setClearingAll] = useState(false);
 
   const refreshFloor = async () => {
-    setRefreshing(true);
     try {
       const res = await fetch("/api/floor-map", { cache: "no-store" });
       if (res.ok) {
@@ -100,16 +99,27 @@ export function FloorMapManager({
           setZonesLayout(json.zonesLayout as FloorZoneBoundary[]);
         }
       }
-    } finally {
-      setRefreshing(false);
+    } catch {
+      // Ignore transient poll errors
     }
   };
 
   useEffect(() => {
     const timer = setInterval(() => {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState !== "visible"
+      ) {
+        return;
+      }
       void refreshFloor();
-    }, 5000);
-    return () => clearInterval(timer);
+    }, 2500);
+    const onLiveSync = () => void refreshFloor();
+    window.addEventListener("tableos-live-sync", onLiveSync);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("tableos-live-sync", onLiveSync);
+    };
   }, []);
 
   const handleRequest = async (
@@ -135,6 +145,9 @@ export function FloorMapManager({
         return;
       }
       await refreshFloor();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("tableos-live-sync"));
+      }
       toast({
         variant: "success",
         title:
@@ -166,6 +179,9 @@ export function FloorMapManager({
         return;
       }
       await refreshFloor();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("tableos-live-sync"));
+      }
       toast({
         variant: "success",
         title: "All assistance alerts cleared",
@@ -235,7 +251,14 @@ export function FloorMapManager({
             variant="outline"
             size="sm"
             isLoading={refreshing}
-            onClick={() => void refreshFloor()}
+            onClick={async () => {
+              setRefreshing(true);
+              try {
+                await refreshFloor();
+              } finally {
+                setRefreshing(false);
+              }
+            }}
             leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
           >
             Refresh Floor

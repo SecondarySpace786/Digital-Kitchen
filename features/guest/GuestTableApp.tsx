@@ -356,14 +356,20 @@ export function GuestTableApp({
   }, [slug, token, toast]);
 
   useEffect(() => {
-    if (data.activeOrders.length === 0 && data.serviceRequests.length === 0) {
-      return;
-    }
     const timer = setInterval(() => {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState !== "visible"
+      ) {
+        return;
+      }
       void refreshLiveStatus();
-    }, 5000);
+    }, 2500);
     return () => clearInterval(timer);
-  }, [data.activeOrders.length, data.serviceRequests.length, refreshLiveStatus]);
+  }, [refreshLiveStatus]);
+
+  const isTableUnavailable =
+    data.table.status === "OCCUPIED" || data.table.status === "RESERVED";
 
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -684,6 +690,14 @@ export function GuestTableApp({
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (cart.length === 0) return;
+    if (isTableUnavailable) {
+      toast({
+        variant: "error",
+        title: "Table Unavailable",
+        description: `Table ${data.table.tableNumber} is currently ${data.table.status.toLowerCase()} and cannot accept new orders.`,
+      });
+      return;
+    }
 
     setSubmittingOrder(true);
     try {
@@ -973,6 +987,22 @@ export function GuestTableApp({
       <main className="mx-auto max-w-3xl px-4 py-4">
         {activeTab === "menu" && (
           <div className="space-y-4">
+            {isTableUnavailable && (
+              <div className="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-xs text-rose-950 shadow-xs">
+                <p className="font-bold text-rose-800 text-sm">
+                  Table {data.table.tableNumber} Unavailable (
+                  {data.table.status === "OCCUPIED" ? "Occupied" : "Reserved"})
+                </p>
+                <p className="mt-1 leading-relaxed text-rose-800">
+                  This table is currently marked as{" "}
+                  <strong>
+                    {data.table.status === "OCCUPIED" ? "Occupied" : "Reserved"}
+                  </strong>
+                  . New QR ordering is disabled right now — please check with
+                  restaurant staff or scan an available table.
+                </p>
+              </div>
+            )}
             {/* Search & Dietary Filters */}
             <div className="space-y-2.5">
               <div className="relative">

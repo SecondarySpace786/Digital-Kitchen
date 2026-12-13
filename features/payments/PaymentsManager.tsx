@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { CreditCard, MessageCircle, Receipt, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -81,6 +81,26 @@ export function PaymentsManager({
       setRefreshing(false);
     }
   };
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState !== "visible"
+      ) {
+        return;
+      }
+      fetch("/api/payments", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => {
+          if (!json) return;
+          setBills(json.bills ?? []);
+          setPayments(json.payments ?? []);
+        })
+        .catch(() => {});
+    }, 2500);
+    return () => clearInterval(timer);
+  }, []);
 
   const openPayModal = (bill: BillSummaryRow) => {
     setSelectedBill(bill);

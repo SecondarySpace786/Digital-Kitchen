@@ -93,11 +93,20 @@ export function NotificationBell() {
       void fetchNotifications();
     }, 500);
     const pollTimer = setInterval(() => {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState !== "visible"
+      ) {
+        return;
+      }
       void fetchNotifications();
-    }, 5000);
+    }, 2500);
+    const onLiveSync = () => void fetchNotifications();
+    window.addEventListener("tableos-live-sync", onLiveSync);
     return () => {
       clearTimeout(initialTimer);
       clearInterval(pollTimer);
+      window.removeEventListener("tableos-live-sync", onLiveSync);
     };
   }, [fetchNotifications]);
 
