@@ -8,6 +8,7 @@ import {
   Edit3,
   ExternalLink,
   LayoutGrid,
+  List,
   Map as MapIcon,
   Plus,
   Printer,
@@ -15,6 +16,7 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
+import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
@@ -95,7 +97,13 @@ export function TablesManager({
       : null
   );
   const [zoneFilter, setZoneFilter] = useState("ALL");
-  const [viewMode, setViewMode] = useState<"cards" | "floorplan">("cards");
+  const [statusFilter, setStatusFilter] = useState<
+    "ALL" | TableRow["status"]
+  >("ALL");
+  const [viewMode, setViewMode] = useState<"cards" | "list" | "floorplan">(
+    "cards"
+  );
+  const [cardCols, setCardCols] = useState<2 | 3 | 4>(4);
 
   // Create/Edit modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -425,10 +433,11 @@ export function TablesManager({
     win.document.close();
   }
 
-  const visibleTables =
-    zoneFilter === "ALL"
-      ? tables
-      : tables.filter((t) => t.zone === zoneFilter);
+  const visibleTables = tables.filter((t) => {
+    if (zoneFilter !== "ALL" && t.zone !== zoneFilter) return false;
+    if (statusFilter !== "ALL" && t.status !== statusFilter) return false;
+    return true;
+  });
 
   return (
     <div className="space-y-6">
@@ -476,6 +485,19 @@ export function TablesManager({
             </button>
             <button
               type="button"
+              onClick={() => setViewMode("list")}
+              className={cn(
+                "inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition-colors cursor-pointer",
+                viewMode === "list"
+                  ? "bg-zinc-900 text-white"
+                  : "text-zinc-600 hover:text-zinc-900"
+              )}
+            >
+              <List className="h-3.5 w-3.5" />
+              List
+            </button>
+            <button
+              type="button"
               onClick={() => setViewMode("floorplan")}
               className={cn(
                 "inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition-colors cursor-pointer",
@@ -515,6 +537,57 @@ export function TablesManager({
           </Button>
         </div>
       </div>
+
+      {viewMode !== "floorplan" && (
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: "ALL", label: `All Tables  (${tables.length})` },
+                { id: "AVAILABLE", label: "Available" },
+                { id: "OCCUPIED", label: "Occupied" },
+                { id: "RESERVED", label: "Reserved" },
+                { id: "NEEDS_CLEANING", label: "Cleaning" },
+              ] as const
+            ).map((st) => (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => setStatusFilter(st.id)}
+                className={cn(
+                  "h-8 rounded-xl border px-3 text-xs font-semibold transition-colors cursor-pointer",
+                  statusFilter === st.id
+                    ? "border-zinc-900 bg-zinc-900 text-white"
+                    : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50"
+                )}
+              >
+                {st.label}
+              </button>
+            ))}
+          </div>
+
+          {viewMode === "cards" && (
+            <div className="inline-flex self-end items-center gap-1 rounded-xl border border-zinc-200 bg-white p-0.5 text-[11px] font-semibold">
+              <span className="px-2 text-zinc-400">Cols</span>
+              {([2, 3, 4] as const).map((cols) => (
+                <button
+                  key={cols}
+                  type="button"
+                  onClick={() => setCardCols(cols)}
+                  className={cn(
+                    "h-7 w-7 rounded-lg transition-colors cursor-pointer",
+                    cardCols === cols
+                      ? "bg-amber-600 text-white"
+                      : "text-zinc-600 hover:bg-zinc-100"
+                  )}
+                >
+                  {cols}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {viewMode === "floorplan" ? (
         <FloorPlanDesigner
@@ -599,8 +672,94 @@ export function TablesManager({
             </Button>
           )}
         </div>
+      ) : viewMode === "list" ? (
+        <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white shadow-xs">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-zinc-200 bg-zinc-50 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              <tr>
+                <th className="px-4 py-2.5">Table</th>
+                <th className="px-4 py-2.5">Zone</th>
+                <th className="px-4 py-2.5">Seats</th>
+                <th className="px-4 py-2.5">Status</th>
+                <th className="px-4 py-2.5">QR Link</th>
+                <th className="px-4 py-2.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-100">
+              {visibleTables.map((table) => (
+                <tr key={table.id} className="hover:bg-zinc-50/70">
+                  <td className="px-4 py-2.5 font-bold text-zinc-900 whitespace-nowrap">
+                    Table {table.number}
+                    {table.name && (
+                      <p className="text-[11px] font-normal text-zinc-500">
+                        {table.name}
+                      </p>
+                    )}
+                  </td>
+                  <td className="px-4 py-2.5 text-zinc-700 whitespace-nowrap">
+                    {table.zone}
+                  </td>
+                  <td className="px-4 py-2.5 text-zinc-700 whitespace-nowrap">
+                    {table.capacity}
+                  </td>
+                  <td className="px-4 py-2.5 whitespace-nowrap">
+                    <Badge
+                      variant={
+                        table.status === "AVAILABLE"
+                          ? "success"
+                          : table.status === "OCCUPIED"
+                          ? "danger"
+                          : table.status === "NEEDS_CLEANING"
+                          ? "warning"
+                          : "info"
+                      }
+                    >
+                      {table.status.replaceAll("_", " ")}
+                    </Badge>
+                  </td>
+                  <td className="px-4 py-2.5 font-mono text-[11px] text-zinc-500 max-w-[200px] truncate">
+                    /r/{restaurantSlug}/t/{table.qrCodeToken}
+                  </td>
+                  <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                    <div className="inline-flex items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2 text-[11px]"
+                        onClick={() => setQrTable(table)}
+                        leftIcon={<QrCode className="h-3 w-3" />}
+                      >
+                        QR
+                      </Button>
+                      {canManage && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2 text-[11px]"
+                          onClick={() => openEditModal(table)}
+                          leftIcon={<Edit3 className="h-3 w-3" />}
+                        >
+                          Edit
+                        </Button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div
+          className={cn(
+            "grid grid-cols-1 gap-4",
+            cardCols === 2
+              ? "sm:grid-cols-2"
+              : cardCols === 3
+              ? "sm:grid-cols-2 lg:grid-cols-3"
+              : "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+          )}
+        >
           {visibleTables.map((table) => (
             <div key={table.id} className="flex flex-col">
               <TableCard

@@ -38,18 +38,6 @@ function buildPhoneSearchVariants(raw: string): string[] {
   return Array.from(variants).filter(Boolean);
 }
 
-function detectLang(q: string): "ur" | "ro" | "en" {
-  if (/[\u0600-\u06FF]/.test(q)) return "ur";
-  if (
-    /\b(kya|kia|kitne|kitni|kitna|konsa|konsi|kaun|kon|dikhao|batao|banao|karo|chahiye|chye|khali|masroof|safai|aaj|kal|abhi|mera|meri|mere|hain|hai|nahi|ni|ho|hisab|kamai|reviews|tabsara)\b/i.test(
-      q
-    )
-  ) {
-    return "ro";
-  }
-  return "en";
-}
-
 async function generateQrDataUrl(url: string): Promise<string | undefined> {
   try {
     return await QRCode.toDataURL(url, { width: 240, margin: 2 });
@@ -230,7 +218,6 @@ export async function POST(request: NextRequest) {
       Boolean(t.qrCodeToken)
     ).length;
     const q = question.toLowerCase();
-    const lang = detectLang(question);
     const origin =
       process.env.NEXT_PUBLIC_APP_URL?.trim()?.replace(/\/+$/, "") ||
       request.nextUrl.origin;
@@ -292,12 +279,7 @@ export async function POST(request: NextRequest) {
           ? await generateQrDataUrl(deliveryLink)
           : undefined;
       return NextResponse.json({
-        reply:
-          lang === "ro"
-            ? `Delivery summary: ${recentDeliveries.length} recent delivery orders hain (${activeDeliv} active).`
-            : lang === "ur"
-            ? `ڈلیوری خلاصہ: حالیہ ${recentDeliveries.length} ڈلیوری آرڈرز ہیں (${activeDeliv} فعال)۔`
-            : `Delivery summary: ${recentDeliveries.length} recent delivery order(s) (${activeDeliv} active).`,
+        reply: `Delivery summary: ${recentDeliveries.length} recent delivery order(s) (${activeDeliv} active).`,
         metrics: [
           { label: "Recent Deliveries", value: String(recentDeliveries.length) },
           { label: "Active Dispatches", value: String(activeDeliv) },
@@ -624,12 +606,7 @@ export async function POST(request: NextRequest) {
     ) {
       const activeStaff = staffList.filter((s) => s.isActive).length;
       return NextResponse.json({
-        reply:
-          lang === "ro"
-            ? `Aapki team mein ${staffList.length} members hain (${activeStaff} active). Naya staff add karne ke liye Team & Roles mein "Add Staff Member" par click karke MANAGER, WAITER, KITCHEN, ya CASHIER role select karein.`
-            : lang === "ur"
-            ? `آپ کی ٹیم میں ${staffList.length} ارکان ہیں (${activeStaff} فعال)۔ نیا عملہ شامل کرنے کے لیے Team & Roles میں جا کر کردار منتخب کریں۔`
-            : `Your team has ${staffList.length} member(s) (${activeStaff} active). To add a new member, open Team & Roles → Add Staff Member and assign MANAGER, WAITER, KITCHEN, or CASHIER.`,
+        reply: `Your team has ${staffList.length} member(s) (${activeStaff} active). To add a new member, open Team & Roles → Add Staff Member and assign MANAGER, WAITER, KITCHEN, or CASHIER.`,
         metrics: [
           { label: "Total Team", value: String(staffList.length) },
           { label: "Active Accounts", value: String(activeStaff) },
@@ -711,12 +688,7 @@ export async function POST(request: NextRequest) {
         (t) => t.status === "RESERVED"
       ).length;
       return NextResponse.json({
-        reply:
-          lang === "ro"
-            ? `Total ${totalTables} tables hain: ${availableCount} available, ${occupiedTables} occupied, ${cleaningCount} cleaning, ${reservedCount} reserved. Kisi specific table ka QR chahiye toh uska number likhein (jaise T-01 ya VIP-1).`
-            : lang === "ur"
-            ? `کل ${totalTables} میزیں ہیں: ${availableCount} دستیاب، ${occupiedTables} مصروف، ${cleaningCount} صفائی، ${reservedCount} ریزرو۔`
-            : `You have ${totalTables} active tables: ${availableCount} available, ${occupiedTables} occupied, ${cleaningCount} cleaning, and ${reservedCount} reserved. Ask for any table number (e.g. "T-01 QR") to generate its QR code.`,
+        reply: `You have ${totalTables} active tables: ${availableCount} available, ${occupiedTables} occupied, ${cleaningCount} cleaning, and ${reservedCount} reserved. Ask for any table number (e.g. "T-01 QR") to generate its QR code.`,
         metrics: [
           { label: "Tables with QR", value: `${qrActiveTables}/${totalTables}` },
           { label: "Available", value: String(availableCount) },
@@ -980,11 +952,7 @@ export async function POST(request: NextRequest) {
     // 12. Polite Out-of-Scope Fallback
     return NextResponse.json({
       reply:
-        lang === "ro"
-          ? "Maaf kijiye, main sirf TableOS restaurant software aur aapke restaurant ke live data (tables, QR codes, orders, deliveries, staff, payments, customers, bookings, reviews) ke baray mein madad kar sakta hoon."
-          : lang === "ur"
-          ? "معذرت، میں صرف TableOS ریسٹورنٹ سافٹ ویئر اور آپ کے ریسٹورنٹ کے ڈیٹا (میزیں، آرڈرز، ڈلیوری، اسٹاف، ادائیگیاں، کسٹمرز، بکنگ، ریویوز) کے بارے میں مدد کر سکتا ہوں۔"
-          : "I'm sorry, I cannot assist with that request. I can only help with TableOS restaurant operations — including tables & QR codes, orders, deliveries, menu stock, staff, payments, customers, bookings, and reviews.",
+        "I'm sorry, I cannot assist with that request. I can only help with TableOS restaurant operations — including tables & QR codes, orders, deliveries, menu stock, staff, payments, customers, bookings, and reviews.",
       metrics: [],
       details: [],
     });

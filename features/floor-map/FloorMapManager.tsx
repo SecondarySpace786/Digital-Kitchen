@@ -5,6 +5,7 @@ import {
   BellRing,
   Check,
   LayoutGrid,
+  List,
   Map as MapIcon,
   Navigation,
   RefreshCw,
@@ -83,7 +84,13 @@ export function FloorMapManager({
       ? (initialZonesLayout as FloorZoneBoundary[])
       : null
   );
-  const [viewMode, setViewMode] = useState<"floorplan" | "cards">("cards");
+  const [viewMode, setViewMode] = useState<"floorplan" | "cards" | "list">(
+    "cards"
+  );
+  const [cardCols, setCardCols] = useState<2 | 3 | 4>(3);
+  const [statusFilter, setStatusFilter] = useState<
+    "ALL" | "AVAILABLE" | "OCCUPIED" | "RESERVED" | "NEEDS_CLEANING"
+  >("ALL");
   const [refreshing, setRefreshing] = useState(false);
   const [updatingReqId, setUpdatingReqId] = useState<string | null>(null);
   const [clearingAll, setClearingAll] = useState(false);
@@ -222,19 +229,6 @@ export function FloorMapManager({
           <div className="inline-flex rounded-xl border border-zinc-200 bg-zinc-50 p-0.5">
             <button
               type="button"
-              onClick={() => setViewMode("floorplan")}
-              className={cn(
-                "inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition-colors cursor-pointer",
-                viewMode === "floorplan"
-                  ? "bg-zinc-900 text-white"
-                  : "text-zinc-600 hover:text-zinc-900"
-              )}
-            >
-              <MapIcon className="h-3.5 w-3.5" />
-              Floor Plan
-            </button>
-            <button
-              type="button"
               onClick={() => setViewMode("cards")}
               className={cn(
                 "inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition-colors cursor-pointer",
@@ -245,6 +239,32 @@ export function FloorMapManager({
             >
               <LayoutGrid className="h-3.5 w-3.5" />
               Cards
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              className={cn(
+                "inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition-colors cursor-pointer",
+                viewMode === "list"
+                  ? "bg-zinc-900 text-white"
+                  : "text-zinc-600 hover:text-zinc-900"
+              )}
+            >
+              <List className="h-3.5 w-3.5" />
+              List
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("floorplan")}
+              className={cn(
+                "inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition-colors cursor-pointer",
+                viewMode === "floorplan"
+                  ? "bg-zinc-900 text-white"
+                  : "text-zinc-600 hover:text-zinc-900"
+              )}
+            >
+              <MapIcon className="h-3.5 w-3.5" />
+              Floor Plan
             </button>
           </div>
           <Button
@@ -376,6 +396,58 @@ export function FloorMapManager({
         </div>
       )}
 
+      {/* Status Filter Bar & Column Controls for Card/List */}
+      {viewMode !== "floorplan" && (
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: "ALL", label: `All Tables (${tables.length})` },
+                { id: "AVAILABLE", label: "Available" },
+                { id: "OCCUPIED", label: "Occupied" },
+                { id: "RESERVED", label: "Reserved" },
+                { id: "NEEDS_CLEANING", label: "Cleaning" },
+              ] as const
+            ).map((st) => (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => setStatusFilter(st.id)}
+                className={cn(
+                  "h-8 rounded-xl border px-3 text-xs font-semibold transition-colors cursor-pointer",
+                  statusFilter === st.id
+                    ? "border-zinc-900 bg-zinc-900 text-white"
+                    : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50"
+                )}
+              >
+                {st.label}
+              </button>
+            ))}
+          </div>
+
+          {viewMode === "cards" && (
+            <div className="inline-flex self-end items-center gap-1 rounded-xl border border-zinc-200 bg-white p-0.5 text-[11px] font-semibold">
+              <span className="px-2 text-zinc-400">Cols</span>
+              {([2, 3, 4] as const).map((cols) => (
+                <button
+                  key={cols}
+                  type="button"
+                  onClick={() => setCardCols(cols)}
+                  className={cn(
+                    "h-7 w-7 rounded-lg transition-colors cursor-pointer",
+                    cardCols === cols
+                      ? "bg-amber-600 text-white"
+                      : "text-zinc-600 hover:bg-zinc-100"
+                  )}
+                >
+                  {cols}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Visual Floor Grid / Interactive 2D Floor Plan */}
       {viewMode === "floorplan" ? (
         <FloorPlanDesigner
@@ -442,9 +514,98 @@ export function FloorMapManager({
             Add tables in the Tables &amp; QR section to monitor them here.
           </p>
         </div>
+      ) : viewMode === "list" ? (
+        <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white shadow-xs">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-zinc-200 bg-zinc-50 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              <tr>
+                <th className="px-4 py-2.5">Table</th>
+                <th className="px-4 py-2.5">Zone</th>
+                <th className="px-4 py-2.5">Seats</th>
+                <th className="px-4 py-2.5">Status</th>
+                <th className="px-4 py-2.5">Waiter</th>
+                <th className="px-4 py-2.5 text-right">Active Orders</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-100">
+              {tables
+                .filter((t) => {
+                  const eff =
+                    t.activeOrders.length > 0 && t.status === "AVAILABLE"
+                      ? "OCCUPIED"
+                      : t.status;
+                  return statusFilter === "ALL" || eff === statusFilter;
+                })
+                .map((t) => {
+                  const eff =
+                    t.activeOrders.length > 0 && t.status === "AVAILABLE"
+                      ? "OCCUPIED"
+                      : t.status;
+                  const activeBill = t.activeOrders.reduce(
+                    (s, o) => s + o.totalAmount,
+                    0
+                  );
+                  return (
+                    <tr key={t.id} className="hover:bg-zinc-50/70">
+                      <td className="px-4 py-2.5 font-bold text-zinc-900 whitespace-nowrap">
+                        Table {t.number}
+                      </td>
+                      <td className="px-4 py-2.5 text-zinc-600 whitespace-nowrap">
+                        {t.zone}
+                      </td>
+                      <td className="px-4 py-2.5 text-zinc-600 whitespace-nowrap">
+                        {t.capacity}
+                      </td>
+                      <td className="px-4 py-2.5 whitespace-nowrap">
+                        <Badge
+                          variant={
+                            eff === "AVAILABLE"
+                              ? "success"
+                              : eff === "OCCUPIED"
+                              ? "danger"
+                              : eff === "NEEDS_CLEANING"
+                              ? "warning"
+                              : "info"
+                          }
+                        >
+                          {eff.replaceAll("_", " ")}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-2.5 text-zinc-600 whitespace-nowrap">
+                        {t.assignedWaiter?.name ?? "Unassigned"}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-semibold text-zinc-900 whitespace-nowrap">
+                        {t.activeOrders.length}
+                        {activeBill > 0
+                          ? ` (${formatCurrency(activeBill, currency)})`
+                          : ""}
+                      </td>
+                    </tr>
+                  );
+                })}
+            </tbody>
+          </table>
+        </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {tables.map((t) => {
+        <div
+          className={cn(
+            "grid grid-cols-1 gap-4",
+            cardCols === 2
+              ? "sm:grid-cols-2"
+              : cardCols === 3
+              ? "sm:grid-cols-2 lg:grid-cols-3"
+              : "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+          )}
+        >
+          {tables
+            .filter((t) => {
+              const eff =
+                t.activeOrders.length > 0 && t.status === "AVAILABLE"
+                  ? "OCCUPIED"
+                  : t.status;
+              return statusFilter === "ALL" || eff === statusFilter;
+            })
+            .map((t) => {
             const effectiveStatus =
               t.activeOrders.length > 0 && t.status === "AVAILABLE"
                 ? "OCCUPIED"

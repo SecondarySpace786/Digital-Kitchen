@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import type { UserRole } from "@prisma/client";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Header } from "@/components/layout/Header";
+import { DashboardFooter } from "@/components/layout/DashboardFooter";
 import { DashboardAiAssistant } from "@/components/layout/DashboardAiAssistant";
 
 interface DashboardShellProps {
@@ -55,7 +56,13 @@ export function DashboardShell({
           restaurantName={restaurantName}
           onOpenMobileSidebar={() => setMobileOpen(true)}
         />
-        <main className="flex-1 px-4 pt-6 pb-24 sm:px-6 lg:px-8">{children}</main>
+        <main className="flex-1 px-4 pt-6 pb-16 sm:px-6 lg:px-8">{children}</main>
+        {variant === "restaurant" && (
+          <DashboardFooter
+            restaurantName={restaurantName}
+            restaurantSlug={restaurantSlug}
+          />
+        )}
       </div>
       {variant === "restaurant" && (
         <DashboardAiAssistant restaurantName={restaurantName} />

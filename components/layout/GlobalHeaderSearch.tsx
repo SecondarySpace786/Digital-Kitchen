@@ -63,8 +63,13 @@ export function GlobalHeaderSearch() {
 
   useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const t = setTimeout(() => inputRef.current?.focus(), 40);
-    return () => clearTimeout(t);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      clearTimeout(t);
+    };
   }, [open]);
 
   useEffect(() => {
@@ -114,7 +119,7 @@ export function GlobalHeaderSearch() {
       >
         <Search className="h-3.5 w-3.5 text-amber-600 shrink-0" />
         <span className="hidden md:inline text-zinc-500">
-          Search tables, orders...
+          Search table...
         </span>
         <kbd className="hidden lg:inline-flex items-center rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-zinc-500">
           Ctrl+K
@@ -124,13 +129,13 @@ export function GlobalHeaderSearch() {
       {open && (
         <div
           onClick={() => setOpen(false)}
-          className="fixed inset-0 z-50 flex items-start justify-center bg-zinc-950/50 p-4 pt-16 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-white/45 p-4 backdrop-blur-md dark:bg-zinc-900/45"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl"
+            className="w-full max-w-xl overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
           >
-            <div className="flex items-center gap-2.5 border-b border-zinc-200 px-4 py-3">
+            <div className="flex items-center gap-2.5 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
               <Search className="h-4 w-4 text-amber-600 shrink-0" />
               <input
                 ref={inputRef}
@@ -144,8 +149,8 @@ export function GlobalHeaderSearch() {
                     setLoading(false);
                   }
                 }}
-                placeholder="Search table # (T-01), order # (ORD-...), delivery (DLV-...), or customer..."
-                className="min-w-0 flex-1 bg-transparent text-xs sm:text-sm text-zinc-900 outline-none placeholder:text-zinc-400"
+                placeholder="Search table..."
+                className="min-w-0 flex-1 bg-transparent text-xs sm:text-sm text-zinc-900 outline-none placeholder:text-zinc-400 dark:text-zinc-100"
               />
               {loading && (
                 <Loader2 className="h-4 w-4 animate-spin text-zinc-400 shrink-0" />

@@ -39,7 +39,7 @@ const QUICK_QUESTIONS = [
 const WELCOME_MESSAGE: AssistantMessage = {
   id: "welcome",
   sender: "bot",
-  text: "Ask about today's sales, delivery orders (DLV-...), order # (ORD-...), tables, or staff in English, Urdu, or Roman Urdu.",
+  text: "Assalam-o-Alaikum! I am your digital assistant. Tell me, how can I help you today?",
 };
 
 export function DashboardAiAssistant({
