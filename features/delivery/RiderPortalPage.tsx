@@ -37,7 +37,7 @@ export function RiderPortalPage({
   const [chatDeliveryId, setChatDeliveryId] = useState<string | null>(null);
   const [replyInput, setReplyInput] = useState("");
   const [sendingReply, setSendingReply] = useState(false);
-  const [podDelivery, setPodDelivery] = useState<RiderPortalDelivery | null>(
+  const [podDelivery, setPodDelivery] = useState<RiderDeliveryRow | null>(
     null
   );
   const [podRecipient, setPodRecipient] = useState("");

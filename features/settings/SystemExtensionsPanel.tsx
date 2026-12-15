@@ -105,10 +105,22 @@ export function SystemExtensionsPanel() {
   }, []);
 
   useEffect(() => {
-    if (activeTab === "audit") {
-      void loadAuditLogs();
-    }
-  }, [activeTab, loadAuditLogs]);
+    if (activeTab !== "audit") return;
+    let cancelled = false;
+    fetch("/api/restaurant/audit-logs", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.logs) {
+          setLogs(data.logs);
+        }
+      })
+      .catch(() => {
+        // ignore in preview mode
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab]);
 
   function saveHardware(next: HardwareConfig) {
     setHw(next);
@@ -138,7 +150,7 @@ export function SystemExtensionsPanel() {
   async function testWebhook() {
     if (!wh.url.trim()) {
       toast({
-        variant: "warning",
+        variant: "error",
         title: "Enter a Webhook URL first",
       });
       return;
@@ -164,7 +176,7 @@ export function SystemExtensionsPanel() {
         });
       } else {
         toast({
-          variant: "warning",
+          variant: "error",
           title: `Endpoint responded with HTTP ${res.status}`,
         });
       }

@@ -117,7 +117,7 @@ export function StaffManager({
 
   async function handleDeleteMember(row: StaffRow) {
     if (row.role === "OWNER") {
-      toast({ variant: "warning", title: "Owner account cannot be deleted" });
+      toast({ variant: "error", title: "Owner account cannot be deleted" });
       return;
     }
     if (!window.confirm(`Remove staff member "${row.name}"?`)) return;

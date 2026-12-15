@@ -1426,7 +1426,7 @@ export function DeliveryManager({
                         activeRiders[0];
                       if (!available) {
                         toast({
-                          variant: "warning",
+                          variant: "info",
                           title: "No active riders available",
                         });
                         return;
