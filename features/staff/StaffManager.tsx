@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { UserRole } from "@prisma/client";
-import { Edit3, Plus, RefreshCw, UserPlus } from "lucide-react";
+import { BarChart3, Clock, DollarSign, Edit3, Plus, RefreshCw, ShoppingBag, Trash2, UserPlus, Utensils } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
@@ -73,6 +73,74 @@ export function StaffManager({
   const [isActive, setIsActive] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [perfModalOpen, setPerfModalOpen] = useState(false);
+  const [perfLoading, setPerfLoading] = useState(false);
+  const [perfData, setPerfData] = useState<{
+    member: { id: string; name: string; email: string; role: string; isActive: boolean };
+    currency: string;
+    metrics: {
+      ordersHandled: number;
+      tablesServed: number;
+      totalRevenueHandled: number;
+      avgOrderValue: number;
+      totalShifts: number;
+      totalShiftHours: number;
+    };
+    recentLogs: Array<{ id: string; action: string; entityType: string; createdAt: string }>;
+  } | null>(null);
+
+  async function openPerformanceModal(row: StaffRow) {
+    setPerfModalOpen(true);
+    setPerfLoading(true);
+    setPerfData(null);
+    try {
+      const res = await fetch(`/api/staff/${row.id}/performance`);
+      const data = await res.json();
+      if (!res.ok) {
+        toast({
+          variant: "error",
+          title: "Could not load performance",
+          description: data.error?.message ?? "Please retry.",
+        });
+        setPerfModalOpen(false);
+        return;
+      }
+      setPerfData(data);
+    } catch {
+      toast({ variant: "error", title: "Network error loading metrics" });
+      setPerfModalOpen(false);
+    } finally {
+      setPerfLoading(false);
+    }
+  }
+
+  async function handleDeleteMember(row: StaffRow) {
+    if (row.role === "OWNER") {
+      toast({ variant: "warning", title: "Owner account cannot be deleted" });
+      return;
+    }
+    if (!window.confirm(`Remove staff member "${row.name}"?`)) return;
+    setDeletingId(row.id);
+    try {
+      const res = await fetch(`/api/staff/${row.id}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) {
+        toast({
+          variant: "error",
+          title: "Delete failed",
+          description: data.error?.message ?? "Could not delete member.",
+        });
+        return;
+      }
+      setStaff((prev) => prev.filter((s) => s.id !== row.id));
+      toast({ variant: "success", title: `${row.name} removed` });
+    } catch {
+      toast({ variant: "error", title: "Network error" });
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   const handleRefreshStaff = async () => {
     if (refreshing) return;
@@ -231,15 +299,38 @@ export function StaffManager({
       header: "",
       className: "text-right",
       render: (row) => (
-        <Button
-          size="sm"
-          variant="ghost"
-          className="h-8 px-2 text-xs"
-          leftIcon={<Edit3 className="h-3.5 w-3.5" />}
-          onClick={() => openEditModal(row)}
-        >
-          Edit
-        </Button>
+        <div className="inline-flex items-center justify-end gap-1">
+          <button
+            type="button"
+            onClick={() => openPerformanceModal(row)}
+            title="Performance Details"
+            aria-label={`View performance details for ${row.name}`}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700 cursor-pointer"
+          >
+            <BarChart3 className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => openEditModal(row)}
+            title="Edit Staff Member"
+            aria-label={`Edit ${row.name}`}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition-colors hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer"
+          >
+            <Edit3 className="h-3.5 w-3.5" />
+          </button>
+          {row.role !== "OWNER" && (
+            <button
+              type="button"
+              disabled={deletingId === row.id}
+              onClick={() => handleDeleteMember(row)}
+              title="Delete Staff Member"
+              aria-label={`Delete ${row.name}`}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-white text-rose-500 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50 cursor-pointer"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
       ),
     },
   ];
@@ -520,6 +611,118 @@ export function StaffManager({
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Staff Performance Details Modal */}
+      <Modal
+        open={perfModalOpen}
+        onClose={() => setPerfModalOpen(false)}
+        size="lg"
+        title={
+          perfData
+            ? `Performance · ${perfData.member.name}`
+            : "Staff Performance Metrics"
+        }
+        description={
+          perfData
+            ? `${perfData.member.role} · ${perfData.member.email}`
+            : "Loading order handling, tables served, and shift metrics..."
+        }
+      >
+        {perfLoading || !perfData ? (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-4">
+            {[1, 2, 3, 4].map((n) => (
+              <div
+                key={n}
+                className="h-20 animate-pulse rounded-2xl bg-zinc-100"
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-3.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                  <ShoppingBag className="h-3.5 w-3.5 text-amber-600" />
+                  Orders Handled
+                </div>
+                <p className="mt-1.5 text-2xl font-bold text-zinc-900">
+                  {perfData.metrics.ordersHandled}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-3.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                  <Utensils className="h-3.5 w-3.5 text-emerald-600" />
+                  Tables Served
+                </div>
+                <p className="mt-1.5 text-2xl font-bold text-zinc-900">
+                  {perfData.metrics.tablesServed}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-3.5 col-span-2 sm:col-span-1">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                  <DollarSign className="h-3.5 w-3.5 text-indigo-600" />
+                  Revenue Handled
+                </div>
+                <p className="mt-1.5 text-xl font-bold text-zinc-900">
+                  {perfData.currency}{" "}
+                  {perfData.metrics.totalRevenueHandled.toLocaleString(undefined, {
+                    maximumFractionDigits: 0,
+                  })}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-zinc-200 bg-white p-3.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                  Avg Order Value
+                </p>
+                <p className="mt-1 text-lg font-bold text-zinc-900">
+                  {perfData.currency}{" "}
+                  {perfData.metrics.avgOrderValue.toLocaleString(undefined, {
+                    maximumFractionDigits: 0,
+                  })}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-zinc-200 bg-white p-3.5 col-span-1 sm:col-span-2">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                  <Clock className="h-3.5 w-3.5 text-zinc-500" />
+                  Shifts &amp; Hours Logged
+                </div>
+                <p className="mt-1 text-lg font-bold text-zinc-900">
+                  {perfData.metrics.totalShifts} shifts ·{" "}
+                  {perfData.metrics.totalShiftHours} hrs
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-zinc-600 mb-2.5">
+                Recent Staff Activity
+              </p>
+              {perfData.recentLogs.length === 0 ? (
+                <p className="text-xs text-zinc-400">
+                  No recent logged actions for this staff member yet.
+                </p>
+              ) : (
+                <div className="max-h-44 overflow-y-auto divide-y divide-zinc-100">
+                  {perfData.recentLogs.map((log) => (
+                    <div
+                      key={log.id}
+                      className="flex items-center justify-between py-2 text-xs"
+                    >
+                      <span className="font-medium text-zinc-800">
+                        {log.action.replace(/_/g, " ")}{" "}
+                        <span className="text-zinc-400">({log.entityType})</span>
+                      </span>
+                      <span className="text-[11px] text-zinc-400">
+                        {formatRelativeTime(log.createdAt)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

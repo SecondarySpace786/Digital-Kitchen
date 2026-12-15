@@ -13,6 +13,7 @@ import {
   ChefHat,
   CreditCard,
   CalendarCheck,
+  HelpCircle,
   Info,
   MessageSquareHeart,
   Truck,
@@ -109,6 +110,11 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     href: "/dashboard/settings",
     icon: Settings,
     roles: ["OWNER", "MANAGER"],
+  },
+  {
+    label: "FAQ & Help",
+    href: "/dashboard/faq",
+    icon: HelpCircle,
   },
   {
     label: "About TableOS",

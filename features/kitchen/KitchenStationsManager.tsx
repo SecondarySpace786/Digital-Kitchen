@@ -66,6 +66,12 @@ export function KitchenStationsManager({
   >("ACTIVE");
   const [refreshingOrders, setRefreshingOrders] = useState(false);
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingStation, setEditingStation] = useState<KitchenStationRow | null>(
@@ -396,6 +402,16 @@ export function KitchenStationsManager({
                 const isApproved = order.status === "APPROVED";
                 const isPreparing = order.status === "PREPARING";
                 const isReady = order.status === "READY";
+                const elapsedSec = Math.max(
+                  0,
+                  Math.floor((nowMs - new Date(order.createdAt).getTime()) / 1000)
+                );
+                const mins = Math.floor(elapsedSec / 60);
+                const secs = elapsedSec % 60;
+                const timerText = `${String(mins).padStart(2, "0")}:${String(
+                  secs
+                ).padStart(2, "0")}`;
+                const priorityLabel = (order.priority || "NORMAL").toUpperCase();
 
                 return (
                   <div
@@ -413,13 +429,25 @@ export function KitchenStationsManager({
                     <div>
                       <div className="flex items-start justify-between gap-2 border-b border-zinc-100 pb-3">
                         <div>
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span className="text-base font-extrabold text-zinc-900">
                               Table {order.table.number}
                             </span>
                             <span className="text-xs text-zinc-400">
                               ({order.table.zone})
                             </span>
+                            <Badge
+                              variant={
+                                priorityLabel === "RUSH" ||
+                                priorityLabel === "HIGH" ||
+                                priorityLabel === "VIP"
+                                  ? "danger"
+                                  : "neutral"
+                              }
+                              className="text-[9px] px-1.5 py-0"
+                            >
+                              {priorityLabel}
+                            </Badge>
                           </div>
                           <p className="font-mono text-[11px] font-semibold text-zinc-500">
                             {order.orderNumber}
@@ -441,9 +469,19 @@ export function KitchenStationsManager({
                               ? "Cooking"
                               : "Ready"}
                           </Badge>
-                          <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-zinc-400">
+                          <div
+                            className={cn(
+                              "mt-1 inline-flex items-center justify-end gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold",
+                              mins >= 20
+                                ? "bg-rose-100 text-rose-700"
+                                : mins >= 10
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-emerald-100 text-emerald-700"
+                            )}
+                            title={`Placed ${formatRelativeTime(order.createdAt)}`}
+                          >
                             <Clock className="h-3 w-3" />
-                            <span>{formatRelativeTime(order.createdAt)}</span>
+                            <span>{timerText}</span>
                           </div>
                         </div>
                       </div>

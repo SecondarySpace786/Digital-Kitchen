@@ -1,79 +1,64 @@
-Global Search Modal Overlay Updates
+FAQ Section Structure
 
-• Positioning: Center the search modal on the screen.
+• Navigation: Accessible via side menu or header profile menu.
 
-• Backdrop Styling: Apply a subtle, light-colored blur to the background instead of a dark overlay.
+• Categories: Tables & QR, Orders, Kitchen Display, Payments.
 
-• Interaction Restrictions: Disable scrolling and page interactions in the background while the search modal is active.
+• Content Format: Clean question-and-answer format with search functionality.
 
-• Dismissal: Enable closing the modal via the 'X' button or by clicking anywhere outside the modal area.
-Placeholder and Text Updates
+Kitchen Display:
+• Priority tags for orders
 
-• Search Bar Text: Simplify the placeholder to a brief prompt like 'Search table...' and remove the detailed examples.
+• Preparation timer for each order
 
-• Subtext Removal: Delete the explanatory subtext below the search box.
-Placeholder Update
+Customer Re-engagement:
+Inactive Customer Tracking
 
-• Search Bar Text: Simplify the placeholder to 'Search table...'
+• Customizable, manual date filters per customer (e.g., 30 or 60 days) to track dormant accounts.
 
-• Subtext: Maintain the explanatory subtext below the search box.
+• Automatic triggers to identify and re-engage inactive customers.
 
-Restaurant Management Software - Custom Footer Design Prompt
+Event-Specific Messaging
 
-Create a balanced, functional footer for the restaurant management dashboard that aligns with the platform's aesthetic—not overly complex, but feature-rich.
+• Customizable event triggers for occasions like birthdays and anniversaries.
 
-Design & Layout
+• Tailored message templates to send personalized invitations and offers.
 
-• Theme & Styling: Match the application's clean, modern UI. Include a distinct, stylish toggle for switching between Light and Dark mode.
+Booking WhatsApp QR Automation:
+• Trigger: Automatic WhatsApp message upon booking confirmation.
 
-• Branding: Place the restaurant logo prominently on the left side of the footer.
+• Recipient: WhatsApp only (no email).
 
-• Search Capability: Integrate a functional search bar within the footer to allow quick lookups from the bottom of the page.
+• Content: Assigned table QR code and direct menu link for pre-ordering.
+• Customer Status Check: When customers check their booking status via phone number, display their assigned table number with a direct trigger to access their table's specific QR code and pre-order menu.
 
-Navigation Links
+Staff Performance Metrics:
+• Performance/Details Button: Add a button with an analytics chart icon next to the edit action for each staff member.
 
-Include direct links to key workspace modules:
+• Detailed Activity View: Clicking this button opens a modal showing comprehensive performance metrics, including orders handled, tables served, and financial metrics.
 
-• Live Floor Map
+• Action Icons: Use only standard icons (pen for edit, trash bin for delete) without text labels in the Team & Roles table for a cleaner UI.
 
-• Orders
+System Extensions:
+• Audit Logs: Track staff activities to ensure security and accountability.
 
-• Delivery
+• Hardware Integration: Enable direct connections for receipt printers and cash drawers.
 
-• Tables & QR Codes
+• Webhooks: Support automated data transmission to external apps and accounting software.
 
-• Menu & Combos
+Menu Category Workflows:
+• Dynamic Fields: Hide or disable non-applicable fields (like Spice Level) when non-savory categories (e.g., Ice Cream) are selected.
 
-• Kitchen Display
+• Category-Specific Options: Tailor add-ons and variants based on Category (e.g., dessert toppings instead of savory modifiers).
 
-Tone & Balance
+Delivery Enhancements:
+• Auto-Dispatch Rules: Automated rider assignment based on proximity and status.
 
-Ensure the layout remains structured and clear, providing utility without cluttering the screen.
+• Geofenced Delivery Zones: Custom zones with specific pricing rules.
 
-View Controls
+• Proof of Delivery (POD): Digital signature or photo capture upon completion.
 
-• Add a view toggle supporting Card and List views.
+• Live Customer Tracking: Real-time tracking link for customers to view rider progress.
 
-• Card View: Display 2 cards per row by default, with options to adjust to 3 or 4 cards per row.
-
-Status Filter Bar
-
-• Include quick filter buttons for All Tables, Available, Occupied, Reserved, and Cleaning.
-QR Code Link functionality
-
-Each table gets a unique QR code pointing to `/r/digital-restaurant/t/[code]`.
-
-View Controls
-
-• Add a view toggle supporting Card and List views.
-
-• Card View: Display 2 cards per row by default, with options to adjust to 3 or 4 cards per row.
-
-Status Filter Bar
-
-• Include quick filter buttons for All Tables, Available, Occupied, Reserved, and Cleaning.
-
-AI Assistant Integration
-• Default Greeting: The AI Assistant should begin with a welcoming prompt such as: "Assalam-o-Alaikum! I am your digital assistant. Tell me, how can I help you today?"
-
-• Language Scope: Configure the assistant to process and output responses in English to maintain consistency.
+Platform Responsiveness & UI Integrity:
+• Multi-Device Adaptability: Ensure 100% responsiveness across mobile, tablet, laptop, PC, and large screens. • Layout Integrity: Prevent text overlapping, clipping, or overflow. • UI Consistency: Maintain a clean, decent design alignment on every viewport size. • New Feature Validation: All newly added modules must adhere to these responsive standards.

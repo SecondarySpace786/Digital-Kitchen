@@ -89,6 +89,8 @@ export async function getRiderPortalData(riderCode: string) {
 export const riderStatusUpdateSchema = z.object({
   deliveryId: z.string().min(1),
   status: z.enum(["PICKED_UP", "ON_THE_WAY", "DELIVERED", "FAILED"]),
+  podRecipient: z.string().trim().max(120).optional(),
+  podNote: z.string().trim().max(300).optional(),
 });
 
 export async function updateDeliveryStatusByRider(
@@ -118,12 +120,26 @@ export async function updateDeliveryStatusByRider(
   }
 
   const now = new Date();
+  const podSummary =
+    input.status === "DELIVERED" && (input.podRecipient || input.podNote)
+      ? `[POD] Received by ${input.podRecipient || "Customer"}${
+          input.podNote ? ` — ${input.podNote}` : ""
+        }`
+      : null;
+
   await prisma.$transaction(async (tx) => {
     await tx.delivery.update({
       where: { id: delivery.id },
       data: {
         status: input.status as DeliveryStatus,
         ...(input.status === "DELIVERED" ? { actualDeliveryAt: now } : {}),
+        ...(podSummary
+          ? {
+              notes: delivery.notes
+                ? `${delivery.notes}\n${podSummary}`
+                : podSummary,
+            }
+          : {}),
       },
     });
 
@@ -131,7 +147,9 @@ export async function updateDeliveryStatusByRider(
       data: {
         deliveryId: delivery.id,
         status: input.status as DeliveryStatus,
-        note: `Updated by rider ${rider.name}`,
+        note: podSummary
+          ? `Updated by rider ${rider.name} · ${podSummary}`
+          : `Updated by rider ${rider.name}`,
       },
     });
 

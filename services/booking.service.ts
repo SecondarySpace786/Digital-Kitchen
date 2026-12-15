@@ -174,6 +174,8 @@ export async function getPublicBookingInfo(
     guestName: string;
     partySize: number;
     tableNumber: string | null;
+    tableQrToken: string | null;
+    tableMenuUrl: string | null;
     queuePosition: number | null;
     reservedFor: string | null;
     createdAt: string;
@@ -193,6 +195,18 @@ export async function getPublicBookingInfo(
 
     if (latest) {
       const idx = activeWaitlist.findIndex((w) => w.id === latest.id);
+      let tableQrToken: string | null = null;
+      if (latest.tableNumber) {
+        const assignedTable = await prisma.table.findFirst({
+          where: {
+            restaurantId: restaurant.id,
+            number: latest.tableNumber,
+            isActive: true,
+          },
+          select: { qrCodeToken: true },
+        });
+        tableQrToken = assignedTable?.qrCodeToken ?? null;
+      }
       myBooking = {
         id: latest.id,
         type: latest.type,
@@ -200,6 +214,10 @@ export async function getPublicBookingInfo(
         guestName: latest.guestName,
         partySize: latest.partySize,
         tableNumber: latest.tableNumber,
+        tableQrToken,
+        tableMenuUrl: tableQrToken
+          ? `/r/${restaurant.slug}/t/${tableQrToken}`
+          : null,
         queuePosition: idx >= 0 ? idx + 1 : null,
         reservedFor: latest.reservedFor ? latest.reservedFor.toISOString() : null,
         createdAt: latest.createdAt.toISOString(),
@@ -489,7 +507,7 @@ export async function updateRestaurantBooking(
 ) {
   const existing = await prisma.tableBooking.findFirst({
     where: { id: bookingId, restaurantId },
-    include: { restaurant: { select: { name: true } } },
+    include: { restaurant: { select: { name: true, slug: true } } },
   });
   if (!existing) {
     throw new NotFoundError("Booking not found.");
@@ -504,6 +522,49 @@ export async function updateRestaurantBooking(
         : {}),
     },
   });
+
+  if (input.status === "CONFIRMED" && existing.guestPhone) {
+    let preOrderUrl = "";
+    const baseUrl =
+      process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ??
+      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "");
+
+    if (updated.tableNumber) {
+      const assignedTable = await prisma.table.findFirst({
+        where: {
+          restaurantId,
+          number: updated.tableNumber,
+          isActive: true,
+        },
+        select: { qrCodeToken: true },
+      });
+      if (assignedTable?.qrCodeToken) {
+        const relative = `/r/${existing.restaurant.slug}/t/${assignedTable.qrCodeToken}`;
+        preOrderUrl = baseUrl ? `${baseUrl}${relative}` : relative;
+      }
+    }
+    if (!preOrderUrl) {
+      const relative = `/r/${existing.restaurant.slug}`;
+      preOrderUrl = baseUrl ? `${baseUrl}${relative}` : relative;
+    }
+
+    const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(
+      preOrderUrl
+    )}`;
+
+    void sendWhatsAppAlert(
+      `✅ Booking CONFIRMED at ${existing.restaurant.name}!\n` +
+        `Guest: ${existing.guestName} (${existing.partySize} guests)\n` +
+        `${
+          updated.tableNumber
+            ? `Assigned Table: ${updated.tableNumber}\n`
+            : ""
+        }` +
+        `Pre-order Menu & Table Link:\n${preOrderUrl}\n` +
+        `Table QR Code:\n${qrImageUrl}`,
+      existing.guestPhone
+    );
+  }
 
   if (input.status === "READY" && existing.guestPhone) {
     void sendWhatsAppAlert(

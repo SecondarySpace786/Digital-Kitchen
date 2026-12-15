@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ClipboardList,
   Clock,
+  HelpCircle,
   LogIn,
   LogOut,
   Menu,
@@ -151,6 +152,12 @@ export function Header({
       label: "Delivery Dispatch",
       icon: <Truck className="h-4 w-4 text-amber-600" />,
       onClick: () => router.push("/dashboard/delivery"),
+    },
+    {
+      id: "tool-faq",
+      label: "FAQ & Help Center",
+      icon: <HelpCircle className="h-4 w-4 text-amber-600" />,
+      onClick: () => router.push("/dashboard/faq"),
     },
     ...(role === "OWNER" || role === "MANAGER"
       ? [

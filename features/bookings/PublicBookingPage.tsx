@@ -11,9 +11,12 @@ import {
   Info,
   MapPin,
   Phone,
+  QrCode,
   RefreshCw,
   Star,
   Users,
+  UtensilsCrossed,
+  X,
 } from "lucide-react";
 import { BilingualGuideModal } from "@/components/ui/BilingualGuideModal";
 import { Button } from "@/components/ui/Button";
@@ -63,6 +66,8 @@ interface PublicBookingData {
     guestName: string;
     partySize: number;
     tableNumber: string | null;
+    tableQrToken?: string | null;
+    tableMenuUrl?: string | null;
     queuePosition: number | null;
     reservedFor: string | null;
     createdAt: string;
@@ -86,6 +91,7 @@ export function PublicBookingPage({
 }) {
   const { toast } = useToast();
   const [data, setData] = useState(initialData);
+  const [showBookingQrModal, setShowBookingQrModal] = useState(false);
   const [mode, setMode] = useState<"RESERVATION" | "WAITLIST">("RESERVATION");
   const [guestName, setGuestName] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
@@ -501,6 +507,77 @@ export function PublicBookingPage({
                     ).toLocaleString()}`
                     : "Booking active — staff will confirm shortly."}
             </p>
+            {(data.myBooking.tableNumber || data.myBooking.tableMenuUrl) && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-emerald-200/80 pt-3">
+                {data.myBooking.tableNumber && (
+                  <span className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-900 border border-emerald-200">
+                    Assigned Table: {data.myBooking.tableNumber}
+                  </span>
+                )}
+                {data.myBooking.tableMenuUrl && (
+                  <>
+                    <Link
+                      href={data.myBooking.tableMenuUrl}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-800 transition-colors"
+                    >
+                      <UtensilsCrossed className="h-3.5 w-3.5" />
+                      Pre-Order Menu
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setShowBookingQrModal(true)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 transition-colors cursor-pointer"
+                    >
+                      <QrCode className="h-3.5 w-3.5" />
+                      View Table QR
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {showBookingQrModal && data.myBooking?.tableMenuUrl && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+            <div className="w-full max-w-sm rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl text-center">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-bold text-zinc-900">
+                  Table {data.myBooking.tableNumber ?? ""} QR & Pre-Order
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowBookingQrModal(false)}
+                  className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="text-xs text-zinc-500 mb-4">
+                Scan this QR code when you arrive or tap below to browse the menu and pre-order for your table.
+              </p>
+              <div className="mx-auto inline-flex rounded-2xl border border-zinc-200 bg-white p-3 shadow-xs">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(
+                    typeof window !== "undefined"
+                      ? `${window.location.origin}${data.myBooking.tableMenuUrl}`
+                      : data.myBooking.tableMenuUrl
+                  )}`}
+                  alt="Assigned Table QR Code"
+                  className="h-48 w-48 rounded-lg"
+                />
+              </div>
+              <div className="mt-4 flex flex-col gap-2">
+                <Link
+                  href={data.myBooking.tableMenuUrl}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 transition-colors"
+                >
+                  <UtensilsCrossed className="h-4 w-4" />
+                  Open Pre-Order Menu
+                </Link>
+              </div>
+            </div>
           </div>
         )}
 

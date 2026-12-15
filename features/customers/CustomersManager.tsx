@@ -5,12 +5,14 @@ import {
   Award,
   Calendar,
   Eye,
+  Gift,
   Mail,
   MessageCircle,
   Phone,
   RefreshCw,
   Repeat,
   Search,
+  Send,
   Sparkles,
   UserCheck,
   Users,
@@ -20,6 +22,31 @@ import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { cn, formatCurrency, formatRelativeTime } from "@/lib/utils";
 import type { CustomerDirectoryRow } from "@/services/customer.service";
+
+const EVENT_TEMPLATES = {
+  REENGAGE: {
+    label: "We Miss You (Inactive)",
+    template:
+      "Assalam-o-Alaikum {name}! We miss hosting you at our restaurant. Show this message on your next visit for a special 15% comeback treat (You have {points} loyalty pts!).",
+  },
+  BIRTHDAY: {
+    label: "Birthday Celebration",
+    template:
+      "Happy Birthday {name}! Celebrate your special day with us and enjoy a complimentary dessert + priority table reservation!",
+  },
+  ANNIVERSARY: {
+    label: "Anniversary Dinner",
+    template:
+      "Happy Anniversary {name}! Let us reserve your favorite table for a memorable dinner tonight with a special welcome treat.",
+  },
+  CUSTOM: {
+    label: "Custom Event / Offer",
+    template:
+      "Hi {name}! You have {points} loyalty points waiting. Visit us this week for an exclusive chef's special!",
+  },
+} as const;
+
+type EventKey = keyof typeof EVENT_TEMPLATES;
 
 export function CustomersManager({
   currency,
@@ -32,13 +59,35 @@ export function CustomersManager({
 }) {
   const [customers, setCustomers] = useState(initialCustomers);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<"ALL" | "REPEAT" | "REWARD_READY">(
-    "ALL"
-  );
+  const [filter, setFilter] = useState<
+    "ALL" | "REPEAT" | "REWARD_READY" | "INACTIVE"
+  >("ALL");
+  const [inactiveDays, setInactiveDays] = useState(30);
+  const [nowMs] = useState(() => Date.now());
   const [page, setPage] = useState(1);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedCustomer, setSelectedCustomer] =
     useState<CustomerDirectoryRow | null>(null);
+  const [eventModalCustomer, setEventModalCustomer] =
+    useState<CustomerDirectoryRow | null>(null);
+  const [eventType, setEventType] = useState<EventKey>("REENGAGE");
+  const [eventMessage, setEventMessage] = useState<string>(
+    EVENT_TEMPLATES.REENGAGE.template
+  );
+
+  const openEventModal = (customer: CustomerDirectoryRow, defaultKey: EventKey) => {
+    setEventModalCustomer(customer);
+    setEventType(defaultKey);
+    const name = customer.name || "Valued Guest";
+    setEventMessage(
+      EVENT_TEMPLATES[defaultKey].template
+        .replaceAll("{name}", name)
+        .replaceAll("{points}", String(customer.loyaltyPoints))
+    );
+  };
+
+  const getInactiveDaysCount = (lastVisitIso: string) =>
+    Math.max(0, Math.floor((nowMs - new Date(lastVisitIso).getTime()) / 86400000));
 
   const refreshCustomers = async () => {
     setRefreshing(true);
@@ -60,6 +109,13 @@ export function CustomersManager({
     return customers.filter((c) => {
       if (filter === "REPEAT" && c.totalVisits < 2) return false;
       if (filter === "REWARD_READY" && c.loyaltyPoints < 50) return false;
+      if (
+        filter === "INACTIVE" &&
+        Math.floor((nowMs - new Date(c.lastVisitAt).getTime()) / 86400000) <
+          inactiveDays
+      ) {
+        return false;
+      }
       if (!q) return true;
       return (
         (c.name ?? "").toLowerCase().includes(q) ||
@@ -67,8 +123,13 @@ export function CustomersManager({
         (c.phone ?? "").toLowerCase().includes(q)
       );
     });
-  }, [customers, search, filter]);
+  }, [customers, search, filter, inactiveDays, nowMs]);
 
+  const inactiveCount = customers.filter(
+    (c) =>
+      Math.floor((nowMs - new Date(c.lastVisitAt).getTime()) / 86400000) >=
+      inactiveDays
+  ).length;
   const repeatCount = customers.filter((c) => c.totalVisits >= 2).length;
   const totalVisitsSum = customers.reduce((s, c) => s + c.totalVisits, 0);
   const totalPointsSum = customers.reduce((s, c) => s + c.loyaltyPoints, 0);
@@ -155,12 +216,13 @@ export function CustomersManager({
           />
         </div>
 
-        <div className="grid w-full grid-cols-3 gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-4">
           {(
             [
               { key: "ALL", label: `All (${customers.length})` },
               { key: "REPEAT", label: `Repeat Visitors (${repeatCount})` },
               { key: "REWARD_READY", label: "50+ Loyalty Pts" },
+              { key: "INACTIVE", label: `Dormant (${inactiveCount})` },
             ] as const
           ).map((tab) => (
             <button
@@ -180,6 +242,49 @@ export function CustomersManager({
               {tab.label}
             </button>
           ))}
+        </div>
+
+        {/* Inactive Threshold & Dormant Auto-Trigger */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-zinc-700">
+              Dormant Threshold:
+            </span>
+            {[30, 60, 90].map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => {
+                  setInactiveDays(d);
+                  setFilter("INACTIVE");
+                  setPage(1);
+                }}
+                className={cn(
+                  "rounded-lg border px-2 py-0.5 text-[11px] font-semibold cursor-pointer",
+                  inactiveDays === d
+                    ? "border-amber-600 bg-amber-50 text-amber-800"
+                    : "border-zinc-200 text-zinc-600 hover:bg-zinc-50"
+                )}
+              >
+                {d}d
+              </button>
+            ))}
+            <input
+              type="number"
+              min={1}
+              max={365}
+              value={inactiveDays}
+              onChange={(e) => setInactiveDays(Math.max(1, Number(e.target.value) || 30))}
+              aria-label="Custom dormant days"
+              className="h-7 w-16 rounded-lg border border-zinc-200 px-2 text-center text-[11px] font-semibold text-zinc-800"
+            />
+            <span className="text-[11px] text-zinc-500">days</span>
+          </div>
+          {inactiveCount > 0 && (
+            <span className="text-[11px] font-semibold text-amber-700">
+              {inactiveCount} dormant customer(s) ready for re-engagement
+            </span>
+          )}
         </div>
       </div>
 
@@ -234,6 +339,11 @@ export function CustomersManager({
                           Reward Ready
                         </Badge>
                       )}
+                      {getInactiveDaysCount(customer.lastVisitAt) >= inactiveDays && (
+                        <Badge variant="danger">
+                          Dormant {getInactiveDaysCount(customer.lastVisitAt)}d
+                        </Badge>
+                      )}
                     </div>
 
                     {customer.email && (
@@ -280,6 +390,21 @@ export function CustomersManager({
                         WhatsApp
                       </a>
                     )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        openEventModal(
+                          customer,
+                          getInactiveDaysCount(customer.lastVisitAt) >= inactiveDays
+                            ? "REENGAGE"
+                            : "BIRTHDAY"
+                        )
+                      }
+                      leftIcon={<Gift className="h-3.5 w-3.5 text-amber-600" />}
+                    >
+                      Event
+                    </Button>
                     <Button
                       size="sm"
                       variant="outline"
@@ -400,6 +525,92 @@ export function CustomersManager({
                   ))}
                 </div>
               )}
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Event-Specific & Re-Engagement Messaging Modal */}
+      <Modal
+        open={eventModalCustomer !== null}
+        onClose={() => setEventModalCustomer(null)}
+        title={`Send Event / Re-engagement Offer`}
+        description={
+          eventModalCustomer
+            ? `Personalize message for ${eventModalCustomer.name || "Guest"}`
+            : undefined
+        }
+      >
+        {eventModalCustomer && (
+          <div className="space-y-4 text-xs">
+            <div className="grid grid-cols-2 gap-2">
+              {(Object.keys(EVENT_TEMPLATES) as EventKey[]).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setEventType(key);
+                    const name = eventModalCustomer.name || "Valued Guest";
+                    setEventMessage(
+                      EVENT_TEMPLATES[key].template
+                        .replaceAll("{name}", name)
+                        .replaceAll(
+                          "{points}",
+                          String(eventModalCustomer.loyaltyPoints)
+                        )
+                    );
+                  }}
+                  className={cn(
+                    "rounded-xl border px-3 py-2 text-left text-[11px] font-semibold cursor-pointer",
+                    eventType === key
+                      ? "border-amber-600 bg-amber-50 text-amber-950"
+                      : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                  )}
+                >
+                  {EVENT_TEMPLATES[key].label}
+                </button>
+              ))}
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-[11px] font-bold uppercase text-zinc-600">
+                Personalized Message
+              </label>
+              <textarea
+                rows={4}
+                value={eventMessage}
+                onChange={(e) => setEventMessage(e.target.value)}
+                className="w-full rounded-xl border border-zinc-200 p-3 text-xs text-zinc-900 outline-none focus:border-amber-500"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {eventModalCustomer.email && (
+                <a
+                  href={`mailto:${encodeURIComponent(
+                    eventModalCustomer.email
+                  )}?subject=${encodeURIComponent(
+                    EVENT_TEMPLATES[eventType].label
+                  )}&body=${encodeURIComponent(eventMessage)}`}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-800 hover:bg-zinc-50"
+                >
+                  <Mail className="h-3.5 w-3.5" />
+                  Send Email
+                </a>
+              )}
+              <a
+                href={`https://wa.me/${
+                  eventModalCustomer.phone
+                    ? eventModalCustomer.phone.replace(/\D/g, "")
+                    : ""
+                }?text=${encodeURIComponent(eventMessage)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-emerald-700"
+              >
+                <Send className="h-3.5 w-3.5" />
+                Send via WhatsApp
+              </a>
             </div>
           </div>
         )}

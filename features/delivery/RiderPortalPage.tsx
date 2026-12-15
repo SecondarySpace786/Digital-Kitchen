@@ -37,6 +37,11 @@ export function RiderPortalPage({
   const [chatDeliveryId, setChatDeliveryId] = useState<string | null>(null);
   const [replyInput, setReplyInput] = useState("");
   const [sendingReply, setSendingReply] = useState(false);
+  const [podDelivery, setPodDelivery] = useState<RiderPortalDelivery | null>(
+    null
+  );
+  const [podRecipient, setPodRecipient] = useState("");
+  const [podNote, setPodNote] = useState("");
   const inFlightRef = useRef(false);
 
   const refreshPortal = useCallback(
@@ -82,7 +87,8 @@ export function RiderPortalPage({
 
   const updateStatus = async (
     deliveryId: string,
-    status: "PICKED_UP" | "ON_THE_WAY" | "DELIVERED" | "FAILED"
+    status: "PICKED_UP" | "ON_THE_WAY" | "DELIVERED" | "FAILED",
+    pod?: { podRecipient?: string; podNote?: string }
   ) => {
     setUpdatingId(deliveryId);
     try {
@@ -91,7 +97,12 @@ export function RiderPortalPage({
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ deliveryId, status }),
+          body: JSON.stringify({
+            deliveryId,
+            status,
+            ...(pod?.podRecipient ? { podRecipient: pod.podRecipient } : {}),
+            ...(pod?.podNote ? { podNote: pod.podNote } : {}),
+          }),
         }
       );
       if (res.ok) {
@@ -294,7 +305,11 @@ export function RiderPortalPage({
                     size="sm"
                     variant="primary"
                     isLoading={updatingId === d.id}
-                    onClick={() => void updateStatus(d.id, "DELIVERED")}
+                    onClick={() => {
+                      setPodDelivery(d);
+                      setPodRecipient(d.customerName);
+                      setPodNote("Handed to customer");
+                    }}
                     leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
                   >
                     Mark Delivered
@@ -417,6 +432,106 @@ export function RiderPortalPage({
                 <Send className="h-4 w-4" />
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Proof of Delivery (POD) Modal */}
+      {podDelivery && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-zinc-900">
+                  Proof of Delivery (POD)
+                </h3>
+                <p className="text-[11px] text-zinc-500">
+                  Order #{podDelivery.orderNumber} · {podDelivery.customerName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPodDelivery(null)}
+                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-zinc-700">
+                  Received By (Signature / Name)
+                </label>
+                <input
+                  type="text"
+                  value={podRecipient}
+                  onChange={(e) => setPodRecipient(e.target.value)}
+                  placeholder="Customer name or recipient"
+                  className="h-9 w-full rounded-xl border border-zinc-200 px-3 text-xs outline-none focus:border-amber-500"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-zinc-700">
+                  Delivery Confirmation Note
+                </label>
+                <div className="flex flex-wrap gap-1.5 mb-1.5">
+                  {[
+                    "Handed to customer",
+                    "Left at front door",
+                    "Received by guard/reception",
+                    "Cash collected",
+                  ].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setPodNote(preset)}
+                      className={cn(
+                        "rounded-full border px-2.5 py-0.5 text-[11px] font-medium cursor-pointer",
+                        podNote === preset
+                          ? "border-amber-500 bg-amber-50 text-amber-800"
+                          : "border-zinc-200 text-zinc-600"
+                      )}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="text"
+                  value={podNote}
+                  onChange={(e) => setPodNote(e.target.value)}
+                  placeholder="Optional delivery note..."
+                  className="h-9 w-full rounded-xl border border-zinc-200 px-3 text-xs outline-none focus:border-amber-500"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setPodDelivery(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                isLoading={updatingId === podDelivery.id}
+                leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                onClick={async () => {
+                  const target = podDelivery;
+                  await updateStatus(target.id, "DELIVERED", {
+                    podRecipient: podRecipient.trim(),
+                    podNote: podNote.trim(),
+                  });
+                  setPodDelivery(null);
+                }}
+              >
+                Confirm Delivery
+              </Button>
+            </div>
           </div>
         </div>
       )}

@@ -1146,7 +1146,19 @@ export function MenuManager({
               </label>
               <select
                 value={itemCategoryId}
-                onChange={(e) => setItemCategoryId(e.target.value)}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setItemCategoryId(nextId);
+                  const nextCat =
+                    categories.find((c) => c.id === nextId)?.name ?? "";
+                  if (
+                    /ice\s*cream|dessert|cake|beverage|drink|coffee|tea|shake|smoothie|sweet|bakery|juice|pastry/i.test(
+                      nextCat
+                    )
+                  ) {
+                    setItemSpice("NONE");
+                  }
+                }}
                 required
                 className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm"
               >
@@ -1176,24 +1188,40 @@ export function MenuManager({
               </select>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-600">
-                Spice Level
-              </label>
-              <select
-                value={itemSpice}
-                onChange={(e) =>
-                  setItemSpice(e.target.value as MenuItemRow["spiceLevel"])
-                }
-                className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm"
-              >
-                <option value="NONE">None</option>
-                <option value="MILD">Mild</option>
-                <option value="MEDIUM">Medium</option>
-                <option value="HOT">Hot</option>
-                <option value="EXTRA_HOT">Extra Hot</option>
-              </select>
-            </div>
+            {(() => {
+              const selectedCatName =
+                categories.find((c) => c.id === itemCategoryId)?.name ?? "";
+              const isNonSavory =
+                /ice\s*cream|dessert|cake|beverage|drink|coffee|tea|shake|smoothie|sweet|bakery|juice|pastry/i.test(
+                  selectedCatName
+                );
+              return (
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-600">
+                    Spice Level
+                  </label>
+                  {isNonSavory ? (
+                    <div className="flex h-10 w-full items-center rounded-xl border border-dashed border-zinc-200 bg-zinc-50 px-3 text-xs font-medium text-zinc-500">
+                      N/A for {selectedCatName || "this category"}
+                    </div>
+                  ) : (
+                    <select
+                      value={itemSpice}
+                      onChange={(e) =>
+                        setItemSpice(e.target.value as MenuItemRow["spiceLevel"])
+                      }
+                      className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm"
+                    >
+                      <option value="NONE">None</option>
+                      <option value="MILD">Mild</option>
+                      <option value="MEDIUM">Medium</option>
+                      <option value="HOT">Hot</option>
+                      <option value="EXTRA_HOT">Extra Hot</option>
+                    </select>
+                  )}
+                </div>
+              );
+            })()}
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -1398,6 +1426,77 @@ export function MenuManager({
                 + Add Modifier
               </Button>
             </div>
+            {(() => {
+              const catName =
+                categories.find((c) => c.id === itemCategoryId)?.name ?? "";
+              const isDessert =
+                /ice\s*cream|dessert|cake|sweet|bakery|pastry/i.test(catName);
+              const isBeverage =
+                /beverage|drink|coffee|tea|shake|smoothie|juice/i.test(catName);
+              const suggestedGroup = isDessert
+                ? "Toppings"
+                : isBeverage
+                  ? "Drink Customizations"
+                  : "Add-ons";
+              const quickChips = isDessert
+                ? [
+                    "Sprinkles",
+                    "Hot Fudge",
+                    "Whipped Cream",
+                    "Caramel Drizzle",
+                    "Crushed Nuts",
+                    "Extra Scoop",
+                  ]
+                : isBeverage
+                  ? [
+                      "Oat Milk",
+                      "Extra Espresso Shot",
+                      "Less Ice",
+                      "Sugar-Free Syrup",
+                      "Whipped Cream",
+                    ]
+                  : [
+                      "Extra Cheese",
+                      "Garlic Mayo Dip",
+                      "Grilled Jalapeños",
+                      "Double Patty",
+                      "Truffle Fries",
+                    ];
+              return (
+                <div className="flex flex-wrap items-center gap-1.5 pb-1">
+                  <span className="text-[11px] font-medium text-zinc-400">
+                    Suggested ({catName || "Menu"}):
+                  </span>
+                  {quickChips.map((chip) => {
+                    const exists = itemModifiers.some(
+                      (m) => m.name.toLowerCase() === chip.toLowerCase()
+                    );
+                    return (
+                      <button
+                        key={chip}
+                        type="button"
+                        disabled={exists}
+                        onClick={() =>
+                          setItemModifiers((prev) => [
+                            ...prev,
+                            {
+                              groupName: suggestedGroup,
+                              name: chip,
+                              priceDelta: "1.50",
+                              isRequired: false,
+                              maxSelect: "1",
+                            },
+                          ])
+                        }
+                        className="rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-[11px] font-medium text-zinc-700 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 disabled:opacity-40 cursor-pointer"
+                      >
+                        + {chip}
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })()}
             {itemModifiers.map((mod, idx) => (
               <div key={idx} className="flex flex-wrap items-center gap-2">
                 <PresetSelectField

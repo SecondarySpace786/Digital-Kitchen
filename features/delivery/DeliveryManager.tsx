@@ -1241,7 +1241,7 @@ export function DeliveryManager({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <p className="text-xs font-semibold uppercase tracking-wide text-zinc-600">
-                Area-Based Delivery Charges (Optional)
+                Geofenced Delivery Zones &amp; Area Pricing
               </p>
               <button
                 type="button"
@@ -1413,9 +1413,33 @@ export function DeliveryManager({
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-[11px] font-semibold text-zinc-600">
-                  Assign / Reassign Rider
-                </label>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label className="block text-[11px] font-semibold text-zinc-600">
+                    Assign / Reassign Rider
+                  </label>
+                  <button
+                    type="button"
+                    disabled={savingDelivery || activeRiders.length === 0}
+                    onClick={() => {
+                      const available =
+                        activeRiders.find((r) => r.availability === "AVAILABLE") ??
+                        activeRiders[0];
+                      if (!available) {
+                        toast({
+                          variant: "warning",
+                          title: "No active riders available",
+                        });
+                        return;
+                      }
+                      void updateDelivery(selectedDelivery.id, {
+                        riderId: available.id,
+                      });
+                    }}
+                    className="text-[11px] font-bold text-amber-700 hover:underline disabled:opacity-40 cursor-pointer"
+                  >
+                    Auto-Assign Best
+                  </button>
+                </div>
                 <select
                   disabled={savingDelivery}
                   value={selectedDelivery.rider?.id ?? ""}
@@ -1484,6 +1508,26 @@ export function DeliveryManager({
                   }
                 >
                   Save Note
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-9 shrink-0 whitespace-nowrap"
+                  onClick={() => {
+                    const url =
+                      typeof window !== "undefined"
+                        ? `${window.location.origin}/track/${selectedDelivery.orderId}`
+                        : `/track/${selectedDelivery.orderId}`;
+                    if (typeof navigator !== "undefined" && navigator.clipboard) {
+                      void navigator.clipboard.writeText(url);
+                    }
+                    toast({
+                      variant: "success",
+                      title: "Live tracking link copied",
+                    });
+                  }}
+                >
+                  Copy Tracking Link
                 </Button>
               </div>
             </div>

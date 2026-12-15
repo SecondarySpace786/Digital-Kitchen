@@ -9,6 +9,7 @@ import { SecurityAndPlanPanel } from "@/features/settings/SecurityAndPlanPanel";
 import { AppearanceSettingsPanel } from "@/features/settings/AppearanceSettingsPanel";
 import { AiSettingsPanel } from "@/features/settings/AiSettingsPanel";
 import { DataBackupPanel } from "@/features/settings/DataBackupPanel";
+import { SystemExtensionsPanel } from "@/features/settings/SystemExtensionsPanel";
 
 async function SettingsContent() {
   const session = await requireTenantPageSession(["OWNER", "MANAGER"]);
@@ -43,6 +44,7 @@ async function SettingsContent() {
           initialAiMenuEnabled={true}
         />
         <DataBackupPanel />
+        <SystemExtensionsPanel />
       </div>
     );
   }
@@ -90,6 +92,7 @@ async function SettingsContent() {
         initialAiMenuEnabled={settings.aiMenuEnabled}
       />
       <DataBackupPanel />
+      <SystemExtensionsPanel />
     </div>
   );
 }
