@@ -1938,7 +1938,7 @@ export function DeliveryManager({
         description="Customers can scan this QR code to open your online delivery menu directly."
       >
         <div className="space-y-4">
-          <div className="flex flex-col items-center rounded-2xl border border-zinc-200 bg-[#f8f7f4] p-6">
+          <div className="flex flex-col items-center rounded-2xl border border-zinc-200 bg-canvas p-6">
             {deliveryQrDataUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img

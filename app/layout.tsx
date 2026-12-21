@@ -1,12 +1,18 @@
-import type { Metadata } from "next";
-import { Geist_Mono, Poppins } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Fraunces, Geist_Mono, Instrument_Sans } from "next/font/google";
 import { AppProviders } from "@/components/providers/AppProviders";
 import "./globals.css";
 
-const poppins = Poppins({
-  variable: "--font-poppins",
+const uiSans = Instrument_Sans({
+  variable: "--font-ui",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800", "900"],
+  display: "swap",
+});
+
+const displaySerif = Fraunces({
+  variable: "--font-serif-display",
+  subsets: ["latin"],
+  axes: ["SOFT", "opsz"],
   display: "swap",
 });
 
@@ -21,6 +27,16 @@ export const metadata: Metadata = {
     "Multi-tenant Smart Restaurant Management & Digital Dining Platform with QR ordering, KDS, live floor maps, and flexible payments.",
 };
 
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f3f4f7" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0d15" },
+  ],
+};
+
+/** Applies the saved theme before first paint so there is no light/dark flash. */
+const themeBootScript = `(function(){try{var d=document.documentElement;var m=localStorage.getItem("tableos_theme")||"light";var c=localStorage.getItem("tableos_color_theme")||"default";var dark=m==="dark"||(m==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);d.classList.toggle("dark",dark);d.style.colorScheme=dark?"dark":"light";d.setAttribute("data-theme",c);}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -29,9 +45,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${poppins.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
+      className={`${uiSans.variable} ${displaySerif.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#f8f7f4] font-sans text-zinc-900">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+      </head>
+      <body className="min-h-full bg-canvas font-sans text-zinc-900">
         <AppProviders>{children}</AppProviders>
       </body>
     </html>

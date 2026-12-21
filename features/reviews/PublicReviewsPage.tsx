@@ -252,7 +252,7 @@ export function PublicReviewsPage({
 
   if (!isDashboard && restaurant.publicReviewsEnabled === false) {
     return (
-      <div className="min-h-screen bg-[#f8f7f4] px-4 py-8 text-zinc-900">
+      <div className="min-h-screen bg-canvas px-4 py-8 text-zinc-900">
         <div className="mx-auto max-w-2xl space-y-5">
           <div>{renderBackButton()}</div>
           <div className="rounded-3xl border border-zinc-200 bg-white p-10 text-center shadow-xs">
@@ -274,7 +274,7 @@ export function PublicReviewsPage({
       className={
         isDashboard
           ? "space-y-6 text-zinc-900"
-          : "min-h-screen bg-[#f8f7f4] px-4 py-8 text-zinc-900"
+          : "min-h-screen bg-canvas px-4 py-8 text-zinc-900"
       }
     >
       <div className={isDashboard ? "space-y-6" : "mx-auto max-w-4xl space-y-6"}>

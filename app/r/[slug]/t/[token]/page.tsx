@@ -30,7 +30,7 @@ async function GuestTableContent({
 
   if (!data) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f8f7f4] p-4">
+      <div className="flex min-h-screen items-center justify-center bg-canvas p-4">
         <div className="w-full max-w-md rounded-3xl border border-zinc-200 bg-white p-8 text-center shadow-sm">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
             <QrCode className="h-6 w-6" />
@@ -57,7 +57,7 @@ export default function GuestTablePage({
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#f8f7f4] p-4">
+        <div className="min-h-screen bg-canvas p-4">
           <div className="mx-auto max-w-3xl space-y-3">
             <div className="h-20 animate-pulse rounded-2xl bg-white border border-zinc-200" />
             <div className="h-44 animate-pulse rounded-2xl bg-white border border-zinc-200" />

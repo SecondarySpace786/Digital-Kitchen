@@ -48,7 +48,7 @@ export function LoginForm() {
       });
 
       if (!result || result.error) {
-        setFormError("Invalid email or password, or your account is inactive.");
+        setFormError("That email and password don't match an active account. Check both and try again.");
         toast({
           variant: "error",
           title: "Sign in failed",
@@ -83,7 +83,7 @@ export function LoginForm() {
       )}
 
       <Input
-        label="Work Email"
+        label="Work email"
         type="email"
         name="email"
         autoComplete="email"
@@ -100,7 +100,7 @@ export function LoginForm() {
         type={showPassword ? "text" : "password"}
         name="password"
         autoComplete="current-password"
-        placeholder="Enter your password"
+        placeholder="Your password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         error={fieldErrors.password}
@@ -110,7 +110,7 @@ export function LoginForm() {
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
             aria-label={showPassword ? "Hide password" : "Show password"}
-            className="text-zinc-400 hover:text-zinc-700 cursor-pointer"
+            className="rounded text-zinc-400 hover:text-zinc-700"
           >
             {showPassword ? (
               <EyeOff className="h-4 w-4" />
@@ -129,16 +129,16 @@ export function LoginForm() {
         isLoading={isSubmitting}
         rightIcon={<ArrowRight className="h-4 w-4" />}
       >
-        Sign in to Workspace
+        Sign in
       </Button>
 
-      <p className="pt-2 text-center text-xs text-zinc-500">
+      <p className="pt-3 text-center text-[13px] text-zinc-500">
         New restaurant on TableOS?{" "}
         <Link
           href="/register"
-          className="font-semibold text-amber-700 hover:text-amber-800 underline underline-offset-2"
+          className="font-semibold text-zinc-900 underline decoration-amber-400 decoration-2 underline-offset-4 hover:decoration-amber-500"
         >
-          Create a restaurant workspace
+          Create a workspace
         </Link>
       </p>
     </form>

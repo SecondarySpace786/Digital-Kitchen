@@ -31,7 +31,7 @@ export default function AdminPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#f8f7f4] p-8">
+        <div className="min-h-screen bg-canvas p-8">
           <div className="h-32 animate-pulse rounded-2xl bg-white border border-zinc-200" />
         </div>
       }

@@ -476,7 +476,7 @@ export function PublicDeliveryPage({
 
   if (confirmation) {
     return (
-      <div className="min-h-screen bg-[#f8f7f4] px-4 py-8 text-zinc-900">
+      <div className="min-h-screen bg-canvas px-4 py-8 text-zinc-900">
         <div className="mx-auto max-w-xl space-y-5 rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs">
           <div className="flex items-center gap-3">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
@@ -567,7 +567,7 @@ export function PublicDeliveryPage({
   }
 
   return (
-    <div className="min-h-screen bg-[#f8f7f4] pb-28 text-zinc-900">
+    <div className="min-h-screen bg-canvas pb-28 text-zinc-900">
       <div className="mx-auto max-w-5xl px-4 py-6 space-y-6">
         {/* Restaurant Header */}
         <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs">

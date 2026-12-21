@@ -12,6 +12,9 @@ export interface InputProps
   rightElement?: React.ReactNode;
 }
 
+export const inputBaseClasses =
+  "h-10 w-full rounded-xl border bg-white px-3.5 text-sm text-zinc-900 shadow-xs placeholder:text-zinc-400 transition-[border-color,box-shadow] duration-150 focus:outline-none focus:ring-4 disabled:cursor-not-allowed disabled:bg-zinc-50 disabled:text-zinc-500";
+
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   (
     {
@@ -29,16 +32,21 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ) => {
     const generatedId = React.useId();
     const inputId = id ?? generatedId;
+    const messageId = `${inputId}-message`;
 
     return (
       <div className="w-full space-y-1.5">
         {label && (
           <label
             htmlFor={inputId}
-            className="block text-xs font-semibold uppercase tracking-wide text-zinc-600"
+            className="block text-[13px] font-medium text-zinc-700"
           >
             {label}
-            {required && <span className="ml-1 text-rose-500">*</span>}
+            {required && (
+              <span className="ml-0.5 text-rose-500" aria-hidden="true">
+                *
+              </span>
+            )}
           </label>
         )}
         <div className="relative flex items-center">
@@ -52,14 +60,14 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             id={inputId}
             required={required}
             aria-invalid={Boolean(error)}
+            aria-describedby={error || hint ? messageId : undefined}
             className={cn(
-              "h-10 w-full rounded-xl border bg-white px-3.5 text-sm text-zinc-900 placeholder:text-zinc-400 transition-colors focus:outline-none focus:ring-2",
+              inputBaseClasses,
               leftIcon && "pl-10",
               rightElement && "pr-10",
               error
-                ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
-                : "border-zinc-200 focus:border-zinc-900 focus:ring-zinc-900/10",
-              "disabled:bg-zinc-50 disabled:text-zinc-500 disabled:cursor-not-allowed",
+                ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/15"
+                : "border-zinc-200 hover:border-zinc-300 focus:border-amber-500 focus:ring-amber-500/15",
               className
             )}
             {...props}
@@ -69,9 +77,13 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           )}
         </div>
         {error ? (
-          <p className="text-xs font-medium text-rose-600">{error}</p>
+          <p id={messageId} className="text-xs font-medium text-rose-600">
+            {error}
+          </p>
         ) : hint ? (
-          <p className="text-xs text-zinc-500">{hint}</p>
+          <p id={messageId} className="text-xs text-zinc-500">
+            {hint}
+          </p>
         ) : null}
       </div>
     );

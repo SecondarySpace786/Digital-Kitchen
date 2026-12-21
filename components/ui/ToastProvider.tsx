@@ -1,10 +1,10 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useState } from "react";
-import { CheckCircle2, AlertCircle, Info, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type ToastVariant = "success" | "error" | "info";
+type ToastVariant = "success" | "error" | "info" | "warning";
 
 interface ToastItem {
   id: string;
@@ -17,7 +17,19 @@ interface ToastContextValue {
   toast: (opts: Omit<ToastItem, "id">) => void;
 }
 
+const TOAST_DURATION_MS = 4500;
+
 const ToastContext = createContext<ToastContextValue | null>(null);
+
+const VARIANT_STYLE: Record<
+  ToastVariant,
+  { icon: React.ComponentType<{ className?: string }>; iconClass: string; bar: string }
+> = {
+  success: { icon: CheckCircle2, iconClass: "text-emerald-500", bar: "bg-emerald-500" },
+  error: { icon: XCircle, iconClass: "text-rose-500", bar: "bg-rose-500" },
+  warning: { icon: AlertTriangle, iconClass: "text-orange-500", bar: "bg-orange-500" },
+  info: { icon: Info, iconClass: "text-sky-500", bar: "bg-sky-500" },
+};
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -30,7 +42,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     ({ title, description, variant }: Omit<ToastItem, "id">) => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       setToasts((prev) => [...prev.slice(-3), { id, title, description, variant }]);
-      window.setTimeout(() => dismiss(id), 4500);
+      window.setTimeout(() => dismiss(id), TOAST_DURATION_MS);
     },
     [dismiss]
   );
@@ -40,43 +52,42 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:inset-x-auto sm:right-4 sm:items-end"
       >
-        {toasts.map((item) => (
-          <div
-            key={item.id}
-            className={cn(
-              "pointer-events-auto flex items-start gap-3 rounded-xl border bg-white p-4 shadow-lg transition-all",
-              item.variant === "success" && "border-emerald-200",
-              item.variant === "error" && "border-rose-200",
-              item.variant === "info" && "border-zinc-200"
-            )}
-          >
-            {item.variant === "success" && (
-              <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
-            )}
-            {item.variant === "error" && (
-              <AlertCircle className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
-            )}
-            {item.variant === "info" && (
-              <Info className="h-5 w-5 text-sky-600 shrink-0 mt-0.5" />
-            )}
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-zinc-900">{item.title}</p>
-              {item.description && (
-                <p className="mt-0.5 text-xs text-zinc-600">{item.description}</p>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => dismiss(item.id)}
-              className="rounded-md p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 cursor-pointer"
-              aria-label="Dismiss notification"
+        {toasts.map((item) => {
+          const style = VARIANT_STYLE[item.variant] ?? VARIANT_STYLE.info;
+          const Icon = style.icon;
+          return (
+            <div
+              key={item.id}
+              role={item.variant === "error" ? "alert" : "status"}
+              className="pointer-events-auto relative flex w-full max-w-sm items-start gap-3 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-3.5 pr-3 shadow-xl animate-toast-in"
             >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        ))}
+              <Icon className={cn("mt-0.5 h-5 w-5 shrink-0", style.iconClass)} />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-zinc-900">{item.title}</p>
+                {item.description && (
+                  <p className="mt-0.5 text-[13px] leading-snug text-zinc-600">
+                    {item.description}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => dismiss(item.id)}
+                className="rounded-md p-1 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-600"
+                aria-label="Dismiss notification"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+              <span
+                aria-hidden="true"
+                className={cn("absolute bottom-0 left-0 h-0.5 w-full origin-left opacity-60", style.bar)}
+                style={{ animation: `toast-timer ${TOAST_DURATION_MS}ms linear both` }}
+              />
+            </div>
+          );
+        })}
       </div>
     </ToastContext.Provider>
   );

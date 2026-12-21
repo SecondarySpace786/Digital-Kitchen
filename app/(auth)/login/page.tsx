@@ -1,105 +1,64 @@
 import React, { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { ArrowRight, Sparkles, Utensils } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { getDevPinLength, isPinAuthMode } from "@/lib/auth-mode";
 import { LoginForm } from "@/features/auth/LoginForm";
 import { PinLoginForm } from "@/features/auth/PinLoginForm";
+import { AuthShell } from "@/features/auth/AuthShell";
+import { Skeleton } from "@/components/ui/Skeleton";
 
-async function LoginCardContent() {
+async function LoginContent() {
   await connection();
-  const pinMode = isPinAuthMode();
-  const defaultPinLength = getDevPinLength();
 
-  if (pinMode) {
+  if (isPinAuthMode()) {
     return (
-      <>
-        <div className="mb-5 text-center">
-          <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-amber-800">
-            Staff Access
-          </span>
-          <h1 className="mt-2.5 text-xl font-bold tracking-tight text-zinc-900">
-            Enter Workspace PIN
-          </h1>
-          <p className="mt-1 text-sm text-zinc-500">
-            Unlock your floor map, kitchen display, and restaurant controls.
-          </p>
-        </div>
-        <PinLoginForm defaultPinLength={defaultPinLength} />
-        <div className="mt-5 border-t border-zinc-200 pt-4">
+      <AuthShell
+        title="Enter your staff PIN"
+        description="Unlock the floor map, kitchen display and restaurant controls."
+      >
+        <PinLoginForm defaultPinLength={getDevPinLength()} />
+        <div className="mt-6 border-t border-zinc-200 pt-5">
           <Link
             href="/dashboard"
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-900 transition-colors hover:bg-amber-100"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-800 shadow-xs transition-colors hover:border-zinc-300 hover:bg-zinc-50"
           >
-            <Sparkles className="h-4 w-4 text-amber-600" />
-            Continue as Guest (Full Access)
+            Continue as guest
             <ArrowRight className="h-4 w-4" />
           </Link>
-          <p className="mt-2 text-center text-[11px] text-zinc-500">
-            Access Floor Map, Orders, Kitchen, Menu &amp; Tables without signing in.
+          <p className="mt-2 text-center text-xs text-zinc-500">
+            Opens the workspace without signing in.
           </p>
         </div>
-      </>
+      </AuthShell>
     );
   }
 
   return (
-    <>
-      <div className="mb-6">
-        <h1 className="text-xl font-bold tracking-tight text-zinc-900">
-          Sign in to your restaurant
-        </h1>
-        <p className="mt-1 text-sm text-zinc-500">
-          Access your floor map, kitchen stations, and live orders.
-        </p>
-      </div>
+    <AuthShell
+      title="Welcome back"
+      description="Sign in to run today's service."
+    >
       <LoginForm />
-    </>
+    </AuthShell>
   );
 }
 
 export default function LoginPage() {
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-[#f8f7f4] px-4 py-10 sm:px-6">
-      <div className="mx-auto w-full max-w-md">
-        <Link
-          href="/"
-          className="mb-7 flex items-center justify-center gap-2.5"
-        >
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-900 text-amber-400 shadow-xs">
-            <Utensils className="h-5 w-5" />
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-canvas p-6">
+          <div className="w-full max-w-sm space-y-4">
+            <Skeleton className="h-9 w-48" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-12 w-full" />
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xl font-bold tracking-tight text-zinc-900">
-              TableOS
-            </span>
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-800">
-              Restaurant OS
-            </span>
-          </div>
-        </Link>
-
-        <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
-          <Suspense
-            fallback={
-              <div className="space-y-4">
-                <div className="mx-auto h-6 w-40 animate-pulse rounded-lg bg-zinc-100" />
-                <div className="mx-auto h-12 w-56 animate-pulse rounded-xl bg-zinc-100" />
-                <div className="grid grid-cols-3 gap-2.5">
-                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => (
-                    <div
-                      key={i}
-                      className="h-13 animate-pulse rounded-xl bg-zinc-100"
-                    />
-                  ))}
-                </div>
-              </div>
-            }
-          >
-            <LoginCardContent />
-          </Suspense>
         </div>
-      </div>
-    </div>
+      }
+    >
+      <LoginContent />
+    </Suspense>
   );
 }

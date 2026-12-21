@@ -180,7 +180,7 @@ export function BilingualGuideModal({
         </div>
 
         {/* Scrollable Sections */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-[#f8f7f4]">
+        <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-canvas">
           {guide.sections.map((sec, idx) => {
             const title = lang === "en" ? sec.titleEn : sec.titleRo;
             const summary = lang === "en" ? sec.summaryEn : sec.summaryRo;

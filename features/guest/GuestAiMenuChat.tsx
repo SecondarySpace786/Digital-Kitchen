@@ -279,7 +279,7 @@ export function GuestAiMenuChat({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex h-[82vh] sm:h-[580px] w-full max-w-md flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-zinc-200 bg-[#f8f7f4] shadow-2xl"
+            className="flex h-[82vh] sm:h-[580px] w-full max-w-md flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-zinc-200 bg-canvas shadow-2xl"
           >
             {/* Chat Header */}
             <div className="flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-3.5">

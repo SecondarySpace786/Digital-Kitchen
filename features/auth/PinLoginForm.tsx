@@ -220,7 +220,7 @@ export function PinLoginForm({ defaultPinLength = 4 }: PinLoginFormProps) {
                     ? "border-zinc-900 bg-zinc-900/[0.04]"
                     : isCurrent
                       ? "border-zinc-400 bg-white ring-2 ring-amber-500/20"
-                      : "border-zinc-200 bg-[#f8f7f4]"
+                      : "border-zinc-200 bg-canvas"
               )}
             >
               {isFilled ? (

@@ -274,7 +274,7 @@ export function PublicDeliveryTrackPage({
   );
 
   return (
-    <div className="min-h-screen bg-[#f8f7f4] px-4 py-8 text-zinc-900">
+    <div className="min-h-screen bg-canvas px-4 py-8 text-zinc-900">
       <div className="mx-auto max-w-2xl space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
@@ -521,7 +521,7 @@ export function PublicDeliveryTrackPage({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex h-[78vh] sm:h-[520px] w-full max-w-md flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-zinc-200 bg-[#f8f7f4] shadow-2xl"
+            className="flex h-[78vh] sm:h-[520px] w-full max-w-md flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-zinc-200 bg-canvas shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-3.5">
               <div>

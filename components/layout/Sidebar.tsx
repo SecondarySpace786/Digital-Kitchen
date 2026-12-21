@@ -3,14 +3,9 @@
 import React from "react";
 import Link from "next/link";
 import type { UserRole } from "@prisma/client";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Store,
-  X,
-  Utensils,
-} from "lucide-react";
+import { ExternalLink, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { Navigation } from "@/components/layout/Navigation";
+import { BrandMark, BrandWordmark } from "@/components/layout/BrandMark";
 import { cn } from "@/lib/utils";
 
 interface SidebarProps {
@@ -22,8 +17,13 @@ interface SidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
   variant?: "restaurant" | "admin";
+  isPinMode?: boolean;
 }
 
+/**
+ * The ink rail. It stays dark in every theme so the working canvas reads as
+ * the brightest surface and navigation recedes.
+ */
 export function Sidebar({
   restaurantName,
   restaurantSlug,
@@ -33,129 +33,147 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
   variant = "restaurant",
+  isPinMode = false,
 }: SidebarProps) {
-  const sidebarContent = (isMobile: boolean) => (
-    <div className="flex h-full flex-col bg-white border-r border-zinc-200">
-      {/* Brand header */}
-      <div
-        className={cn(
-          "flex h-16 items-center justify-between border-b border-zinc-100 px-4",
-          !isMobile && collapsed && "justify-center px-2"
-        )}
-      >
-        <Link
-          href={variant === "admin" ? "/admin" : "/dashboard"}
-          className="flex items-center gap-2.5 min-w-0"
-        >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-amber-400 shadow-xs">
-            <Utensils className="h-4.5 w-4.5" />
-          </div>
-          {(isMobile || !collapsed) && (
-            <div className="min-w-0">
-              <p className="text-sm font-bold tracking-tight text-zinc-900 truncate">
-                TableOS
-              </p>
-              <p className="text-[11px] font-medium text-zinc-500 truncate">
-                {variant === "admin" ? "Platform Control" : "Restaurant OS"}
-              </p>
-            </div>
+  const workspaceName =
+    variant === "admin" ? "Platform control" : restaurantName ?? "My restaurant";
+  const initial = workspaceName.trim().charAt(0).toUpperCase() || "R";
+
+  const sidebarContent = (isMobile: boolean) => {
+    const compact = !isMobile && collapsed;
+    return (
+      <div className="flex h-full flex-col bg-[var(--sidebar)] text-white">
+        {/* Brand */}
+        <div
+          className={cn(
+            "flex h-16 shrink-0 items-center justify-between px-4",
+            compact && "justify-center px-0"
           )}
-        </Link>
+        >
+          <Link
+            href={variant === "admin" ? "/admin" : "/dashboard"}
+            className="flex min-w-0 items-center gap-2.5 rounded-lg"
+            aria-label="TableOS home"
+          >
+            <BrandMark />
+            {!compact && <BrandWordmark className="text-white" />}
+          </Link>
+          {isMobile && (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              aria-label="Close navigation"
+              className="rounded-lg p-1.5 text-white/60 hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          )}
+        </div>
 
-        {isMobile ? (
-          <button
-            type="button"
-            onClick={onCloseMobile}
-            aria-label="Close navigation drawer"
-            className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 cursor-pointer lg:hidden"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="hidden lg:inline-flex rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 cursor-pointer"
-          >
-            {collapsed ? (
-              <ChevronRight className="h-4 w-4" />
-            ) : (
-              <ChevronLeft className="h-4 w-4" />
+        {/* Workspace */}
+        <div className={cn("px-3 pb-2", compact && "px-2")}>
+          <div
+            className={cn(
+              "flex items-center gap-2.5 rounded-xl border border-white/[0.08] bg-white/[0.04] p-2",
+              compact && "justify-center p-1.5"
             )}
-          </button>
-        )}
-      </div>
-
-      {/* Tenant badge */}
-      {(isMobile || !collapsed) && (
-        <div className="mx-3 mt-4 rounded-xl border border-zinc-200/80 bg-[#f8f7f4] p-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-800">
-              <Store className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-zinc-900">
-                {variant === "admin"
-                  ? "Super Admin Workspace"
-                  : restaurantName ?? "My Restaurant"}
-              </p>
-              <p className="truncate font-mono text-[11px] text-zinc-500">
-                {variant === "admin"
-                  ? "Global SaaS Scope"
-                  : restaurantSlug
-                  ? `/r/${restaurantSlug}`
-                  : "Tenant isolated"}
-              </p>
-            </div>
+            title={compact ? workspaceName : undefined}
+          >
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10 text-sm font-semibold text-white">
+              {initial}
+            </span>
+            {!compact && (
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] font-semibold text-white">
+                  {workspaceName}
+                </p>
+                <p className="flex items-center gap-1.5 text-[11px] text-white/50">
+                  <span className="relative flex h-1.5 w-1.5">
+                    <span className="absolute inset-0 rounded-full bg-emerald-400 animate-live-ping" />
+                    <span className="relative h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  </span>
+                  {variant === "admin" ? "All tenants" : "Live workspace"}
+                </p>
+              </div>
+            )}
           </div>
         </div>
-      )}
 
-      {/* Navigation links */}
-      <div className="flex-1 overflow-y-auto px-3 py-4">
-        <Navigation
-          role={role}
-          collapsed={!isMobile && collapsed}
-          onNavigate={isMobile ? onCloseMobile : undefined}
-          variant={variant}
-        />
-      </div>
+        {/* Navigation */}
+        <div className={cn("flex-1 overflow-y-auto px-3 py-3", compact && "px-2")}>
+          <Navigation
+            role={role}
+            collapsed={compact}
+            onNavigate={isMobile ? onCloseMobile : undefined}
+            variant={variant}
+          />
+        </div>
 
-      {/* Footer note */}
-      {(isMobile || !collapsed) && (
-        <div className="border-t border-zinc-100 p-4">
-          <div className="rounded-xl bg-zinc-50 p-3 text-xs">
-            <p className="font-semibold text-zinc-800">PIN Access Mode</p>
-            <p className="mt-0.5 text-zinc-500">
-              Temporary PIN login active. Set AUTH_MODE=traditional to restore full registration.
+        {/* Footer */}
+        <div className={cn("shrink-0 space-y-2 border-t border-white/[0.08] p-3", compact && "px-2")}>
+          {!compact && variant === "restaurant" && restaurantSlug && (
+            <Link
+              href={`/delivery/${restaurantSlug}`}
+              target="_blank"
+              className="flex items-center justify-between rounded-lg px-3 py-2 text-[12px] font-medium text-white/60 transition-colors hover:bg-white/[0.05] hover:text-white"
+            >
+              Open online store
+              <ExternalLink className="h-3.5 w-3.5" />
+            </Link>
+          )}
+          {!compact && isPinMode && (
+            <p className="rounded-lg bg-amber-400/10 px-3 py-2 text-[11px] leading-snug text-amber-200">
+              Quick PIN sign-in is on. Set AUTH_MODE=traditional for full accounts.
             </p>
-          </div>
+          )}
+          {!isMobile && (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={collapsed ? "Expand sidebar  [" : "Collapse sidebar  ["}
+              className={cn(
+                "flex h-9 w-full items-center gap-3 rounded-lg px-3 text-[13px] font-medium text-white/50 transition-colors hover:bg-white/[0.05] hover:text-white",
+                compact && "justify-center px-0"
+              )}
+            >
+              {collapsed ? (
+                <PanelLeftOpen className="h-[18px] w-[18px]" />
+              ) : (
+                <>
+                  <PanelLeftClose className="h-[18px] w-[18px]" />
+                  Collapse
+                </>
+              )}
+            </button>
+          )}
         </div>
-      )}
-    </div>
-  );
+      </div>
+    );
+  };
 
   return (
     <>
-      {/* Desktop persistent sidebar */}
       <aside
         className={cn(
-          "hidden lg:block shrink-0 transition-all duration-200",
-          collapsed ? "w-20" : "w-68"
+          "hidden shrink-0 transition-[width] duration-200 ease-out lg:block",
+          collapsed ? "w-[72px]" : "w-64"
         )}
       >
         <div className="sticky top-0 h-screen">{sidebarContent(false)}</div>
       </aside>
 
-      {/* Mobile drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-zinc-950/45 backdrop-blur-xs"
+            className="fixed inset-0 bg-zinc-950/50 backdrop-blur-[2px] animate-fade-in"
             onClick={onCloseMobile}
+            aria-hidden="true"
           />
-          <aside className="relative z-10 w-72 max-w-[85vw] h-full shadow-2xl">
+          <aside
+            className="relative z-10 h-full w-72 max-w-[85vw] shadow-2xl animate-slide-in-left"
+            aria-label="Navigation drawer"
+          >
             {sidebarContent(true)}
           </aside>
         </div>

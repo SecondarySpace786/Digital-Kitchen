@@ -31,10 +31,22 @@ export function createEmptyDashboardOverview(): DashboardOverviewData {
     recentActivity: [],
     stations: [],
     tablesPreview: [],
+    live: {
+      ordersByStatus: { PENDING_APPROVAL: 0, APPROVED: 0, PREPARING: 0, READY: 0 },
+      activeOrders: [],
+      tableStatusCounts: { AVAILABLE: 0, OCCUPIED: 0, RESERVED: 0, NEEDS_CLEANING: 0 },
+      bookings: { today: 0, seated: 0, waitlist: 0, upcoming: [] },
+      deliveries: { active: 0, deliveredToday: 0, avgMinutes: null },
+      reviews: { average: null, count30d: 0 },
+      customers: { total: 0, newToday: 0 },
+      staffOnShift: 0,
+      avgTicketMinutes: null,
+    },
     analytics: {
       revenue7Days: [],
       topDishes: [],
       peakHourLabel: "No orders yet",
+      hourlyOrdersToday: Array.from({ length: 24 }, () => 0),
       zReport: {
         ordersToday: 0,
         grossSales: 0,

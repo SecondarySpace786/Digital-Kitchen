@@ -1,4 +1,5 @@
 import React from "react";
+import { Inbox } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface DataTableColumn<T> {
@@ -17,6 +18,8 @@ export interface DataTableProps<T> {
   emptyAction?: React.ReactNode;
   isLoading?: boolean;
   className?: string;
+  /** Drops the outer card chrome when the table sits inside another panel. */
+  bare?: boolean;
 }
 
 export function DataTable<T>({
@@ -28,23 +31,18 @@ export function DataTable<T>({
   emptyAction,
   isLoading = false,
   className,
+  bare = false,
 }: DataTableProps<T>) {
+  const frame = bare
+    ? ""
+    : "overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xs";
+
   if (isLoading) {
     return (
-      <div
-        className={cn(
-          "overflow-hidden rounded-2xl border border-zinc-200 bg-white",
-          className
-        )}
-      >
-        <div className="divide-y divide-zinc-100 p-4 space-y-3">
-          {[1, 2, 3, 4].map((row) => (
-            <div
-              key={row}
-              className="h-10 w-full animate-pulse rounded-lg bg-zinc-100"
-            />
-          ))}
-        </div>
+      <div className={cn(frame, "space-y-2.5 p-4", className)} aria-busy="true">
+        {[1, 2, 3, 4].map((row) => (
+          <div key={row} className="skeleton h-10 w-full" />
+        ))}
       </div>
     );
   }
@@ -53,12 +51,16 @@ export function DataTable<T>({
     return (
       <div
         className={cn(
-          "flex flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-300 bg-white px-6 py-12 text-center",
+          "flex flex-col items-center justify-center px-6 py-12 text-center",
+          !bare && "rounded-2xl border border-dashed border-zinc-300 bg-white",
           className
         )}
       >
-        <p className="text-sm font-semibold text-zinc-900">{emptyTitle}</p>
-        <p className="mt-1 max-w-sm text-xs text-zinc-500">
+        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-zinc-100 text-zinc-400">
+          <Inbox className="h-5 w-5" />
+        </span>
+        <p className="mt-3 text-sm font-semibold text-zinc-900">{emptyTitle}</p>
+        <p className="mt-1 max-w-sm text-xs leading-relaxed text-zinc-500">
           {emptyDescription}
         </p>
         {emptyAction && <div className="mt-4">{emptyAction}</div>}
@@ -67,21 +69,17 @@ export function DataTable<T>({
   }
 
   return (
-    <div
-      className={cn(
-        "overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xs",
-        className
-      )}
-    >
+    <div className={cn(frame, className)}>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left text-sm">
           <thead>
-            <tr className="border-b border-zinc-100 bg-zinc-50/70">
+            <tr className="border-b border-zinc-200 bg-zinc-50/70">
               {columns.map((col) => (
                 <th
                   key={col.key}
+                  scope="col"
                   className={cn(
-                    "px-4 py-3 text-xs font-semibold uppercase tracking-wider text-zinc-500",
+                    "whitespace-nowrap px-4 py-2.5 text-xs font-medium text-zinc-500",
                     col.className
                   )}
                 >
@@ -99,7 +97,7 @@ export function DataTable<T>({
                 {columns.map((col) => (
                   <td
                     key={col.key}
-                    className={cn("px-4 py-3.5 text-zinc-700", col.className)}
+                    className={cn("px-4 py-3 text-zinc-700", col.className)}
                   >
                     {col.render(row)}
                   </td>

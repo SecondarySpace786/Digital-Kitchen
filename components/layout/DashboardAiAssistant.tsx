@@ -176,7 +176,7 @@ export function DashboardAiAssistant({
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Open Dashboard AI Assistant"
-        className="fixed bottom-5 right-5 z-30 inline-flex items-center gap-2 rounded-full bg-zinc-900 px-4 py-2.5 text-xs font-bold text-amber-400 shadow-lg border border-zinc-700 hover:bg-zinc-800 transition-all cursor-pointer"
+        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900 px-4 py-2.5 text-xs font-semibold text-white shadow-xl transition-[transform,background-color] hover:-translate-y-0.5 hover:bg-zinc-800 lg:right-5 lg:bottom-5"
       >
         <Sparkles className="h-4 w-4" />
         AI Assistant
@@ -189,7 +189,7 @@ export function DashboardAiAssistant({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex h-[64vh] max-h-[500px] sm:h-[480px] w-full max-w-md flex-col overflow-hidden rounded-2xl sm:rounded-3xl border border-zinc-200 bg-[#f8f7f4] shadow-2xl"
+            className="flex h-[64vh] max-h-[500px] sm:h-[480px] w-full max-w-md flex-col overflow-hidden rounded-2xl sm:rounded-3xl border border-zinc-200 bg-canvas shadow-2xl"
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-3.5">

@@ -814,7 +814,7 @@ export function GuestTableApp({
   };
 
   return (
-    <div className="min-h-screen bg-[#f8f7f4] pb-28 text-zinc-900">
+    <div className="min-h-screen bg-canvas pb-28 text-zinc-900">
       {/* Sticky Top Restaurant & Table Header */}
       <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">

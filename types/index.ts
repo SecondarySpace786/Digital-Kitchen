@@ -58,6 +58,50 @@ export interface DashboardOverviewData {
     status: "AVAILABLE" | "OCCUPIED" | "RESERVED" | "NEEDS_CLEANING";
     assignedWaiterName: string | null;
   }>;
+  live: {
+    ordersByStatus: Record<
+      "PENDING_APPROVAL" | "APPROVED" | "PREPARING" | "READY",
+      number
+    >;
+    activeOrders: Array<{
+      id: string;
+      orderNumber: string;
+      orderType: "DINE_IN" | "DELIVERY" | "TAKEAWAY";
+      status: string;
+      priority: "NORMAL" | "HIGH" | "RUSH";
+      totalAmount: number;
+      createdAt: string;
+      tableNumber: string | null;
+      guestName: string | null;
+      itemsCount: number;
+    }>;
+    tableStatusCounts: Record<
+      "AVAILABLE" | "OCCUPIED" | "RESERVED" | "NEEDS_CLEANING",
+      number
+    >;
+    bookings: {
+      today: number;
+      seated: number;
+      waitlist: number;
+      upcoming: Array<{
+        id: string;
+        guestName: string;
+        partySize: number;
+        reservedFor: string | null;
+        status: string;
+        tableNumber: string | null;
+      }>;
+    };
+    deliveries: {
+      active: number;
+      deliveredToday: number;
+      avgMinutes: number | null;
+    };
+    reviews: { average: number | null; count30d: number };
+    customers: { total: number; newToday: number };
+    staffOnShift: number;
+    avgTicketMinutes: number | null;
+  };
   analytics: {
     revenue7Days: Array<{
       dateLabel: string;
@@ -70,6 +114,8 @@ export interface DashboardOverviewData {
       revenue: number;
     }>;
     peakHourLabel: string;
+    /** 24 buckets, index = local hour of day. */
+    hourlyOrdersToday: number[];
     zReport: {
       ordersToday: number;
       grossSales: number;

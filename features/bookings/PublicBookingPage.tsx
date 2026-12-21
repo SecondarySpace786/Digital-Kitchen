@@ -353,7 +353,7 @@ export function PublicBookingPage({
   };
 
   return (
-    <div className="min-h-screen bg-[#f8f7f4] px-4 py-8">
+    <div className="min-h-screen bg-canvas px-4 py-8">
       <div className="mx-auto max-w-xl space-y-5">
         {/* Restaurant Header */}
         <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs">
