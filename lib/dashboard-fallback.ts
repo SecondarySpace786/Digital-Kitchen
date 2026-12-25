@@ -17,6 +17,8 @@ export function createEmptyDashboardOverview(): DashboardOverviewData {
       subscriptionTier: "STARTER",
       subscriptionStatus: "ACTIVE",
       wifiSsid: null,
+      openingTime: null,
+      closingTime: null,
     },
     metrics: {
       totalTables: 0,
@@ -31,6 +33,15 @@ export function createEmptyDashboardOverview(): DashboardOverviewData {
     recentActivity: [],
     stations: [],
     tablesPreview: [],
+    live: {
+      alerts: { pendingApproval: 0, ready: 0 },
+      hourlyOrders: Array<number>(24).fill(0),
+      bookings: { today: 0, waitlist: 0, upcoming: [] },
+      deliveries: { active: 0, deliveredToday: 0 },
+      reviews: { average: null, count30d: 0 },
+      customers: { total: 0, newToday: 0 },
+      staffOnShift: 0,
+    },
     analytics: {
       revenue7Days: [],
       topDishes: [],

@@ -46,7 +46,6 @@ async function AuthenticatedDashboardLayout({
       restaurantName={session.restaurantName}
       restaurantSlug={session.restaurantSlug}
       title="Restaurant Operations"
-      subtitle="Isolated tenant workspace"
     >
       {children}
     </DashboardShell>

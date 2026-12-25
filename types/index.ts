@@ -23,6 +23,8 @@ export interface DashboardOverviewData {
     subscriptionTier: string;
     subscriptionStatus: string;
     wifiSsid: string | null;
+    openingTime: string | null;
+    closingTime: string | null;
   };
   metrics: {
     totalTables: number;
@@ -58,6 +60,27 @@ export interface DashboardOverviewData {
     status: "AVAILABLE" | "OCCUPIED" | "RESERVED" | "NEEDS_CLEANING";
     assignedWaiterName: string | null;
   }>;
+  live: {
+    alerts: { pendingApproval: number; ready: number };
+    /** Today's orders, indexed by hour of day in the restaurant's time zone. */
+    hourlyOrders: number[];
+    bookings: {
+      today: number;
+      waitlist: number;
+      upcoming: Array<{
+        id: string;
+        guestName: string;
+        partySize: number;
+        reservedFor: string;
+        status: "WAITING" | "CONFIRMED" | "READY" | "SEATED" | "CANCELLED";
+        tableNumber: string | null;
+      }>;
+    };
+    deliveries: { active: number; deliveredToday: number };
+    reviews: { average: number | null; count30d: number };
+    customers: { total: number; newToday: number };
+    staffOnShift: number;
+  };
   analytics: {
     revenue7Days: Array<{
       dateLabel: string;

@@ -1,0 +1,46 @@
+export function safeTimeZone(timeZone: string): string {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone });
+    return timeZone;
+  } catch {
+    return "UTC";
+  }
+}
+
+export function getZonedParts(date: Date, timeZone: string) {
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: safeTimeZone(timeZone),
+    hourCycle: "h23",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+  });
+  const parts = Object.fromEntries(
+    formatter.formatToParts(date).map((part) => [part.type, Number(part.value)])
+  );
+  return {
+    year: parts.year,
+    month: parts.month,
+    day: parts.day,
+    hour: parts.hour,
+    minute: parts.minute,
+    second: parts.second,
+  };
+}
+
+function offsetMs(date: Date, timeZone: string) {
+  const p = getZonedParts(date, timeZone);
+  const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+  return asUtc - Math.floor(date.getTime() / 1000) * 1000;
+}
+
+/** Instant at which the given wall-clock day begins in the time zone. */
+export function startOfZonedDay(date: Date, timeZone: string, dayOffset = 0): Date {
+  const { year, month, day } = getZonedParts(date, timeZone);
+  const midnightUtc = Date.UTC(year, month - 1, day + dayOffset);
+  const guess = midnightUtc - offsetMs(new Date(midnightUtc), timeZone);
+  return new Date(midnightUtc - offsetMs(new Date(guess), timeZone));
+}

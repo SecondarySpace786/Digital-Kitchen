@@ -16,7 +16,6 @@ interface DashboardShellProps {
   restaurantSlug: string | null;
   variant?: "restaurant" | "admin";
   title?: string;
-  subtitle?: string;
 }
 
 export function DashboardShell({
@@ -28,7 +27,6 @@ export function DashboardShell({
   restaurantSlug,
   variant = "restaurant",
   title,
-  subtitle,
 }: DashboardShellProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -49,11 +47,10 @@ export function DashboardShell({
       <div className="flex min-w-0 flex-1 flex-col">
         <Header
           title={title}
-          subtitle={subtitle}
           userName={userName}
           userEmail={userEmail}
           role={role}
-          restaurantName={restaurantName}
+          variant={variant}
           onOpenMobileSidebar={() => setMobileOpen(true)}
         />
         <main className="flex-1 px-4 pt-6 pb-16 sm:px-6 lg:px-8">{children}</main>

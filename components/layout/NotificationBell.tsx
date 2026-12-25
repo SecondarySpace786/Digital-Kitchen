@@ -119,8 +119,15 @@ export function NotificationBell() {
         setOpen(false);
       }
     }
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
     document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
   }, []);
 
   const persistReadIds = (nextSet: Set<string>) => {
@@ -161,7 +168,7 @@ export function NotificationBell() {
   const unreadCount = items.filter((n) => !readIds.has(n.id)).length;
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="sm:relative">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
@@ -178,7 +185,7 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border border-zinc-200 bg-white shadow-xl z-50 overflow-hidden">
+        <div className="absolute inset-x-3 top-full z-50 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl animate-pop-in sm:inset-x-auto sm:right-0 sm:mt-2 sm:w-96">
           <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-3">
             <div>
               <p className="text-xs font-bold text-zinc-900">

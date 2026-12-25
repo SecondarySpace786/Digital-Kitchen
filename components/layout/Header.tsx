@@ -1,12 +1,11 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import React from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import type { UserRole } from "@prisma/client";
 import {
   ChefHat,
-  ChevronDown,
   ClipboardList,
   Clock,
   HelpCircle,
@@ -14,9 +13,8 @@ import {
   LogOut,
   Menu,
   Moon,
+  Plus,
   Settings,
-  SlidersHorizontal,
-  Sparkles,
   Sun,
   Truck,
   User as UserIcon,
@@ -25,150 +23,99 @@ import { Badge } from "@/components/ui/Badge";
 import { Dropdown, type DropdownItem } from "@/components/ui/Dropdown";
 import { GlobalHeaderSearch } from "@/components/layout/GlobalHeaderSearch";
 import { NotificationBell } from "@/components/layout/NotificationBell";
+import {
+  getVisibleNavItems,
+  isNavItemActive,
+  NAV_SECTION_LABELS,
+} from "@/components/layout/Navigation";
+import { useStaffShift } from "@/components/layout/useStaffShift";
 import { useTheme } from "@/components/providers/ThemeProvider";
-import { useToast } from "@/components/ui/ToastProvider";
+import { cn } from "@/lib/utils";
 
 interface HeaderProps {
   title?: string;
-  subtitle?: string;
   userName: string;
   userEmail: string;
   role: UserRole;
-  restaurantName: string | null;
+  variant?: "restaurant" | "admin";
   onOpenMobileSidebar: () => void;
 }
 
+const QUICK_ACTIONS = [
+  { href: "/dashboard/orders", label: "Live Orders", icon: ClipboardList },
+  { href: "/dashboard/kitchen", label: "Kitchen Display", icon: ChefHat },
+  { href: "/dashboard/delivery", label: "Delivery Dispatch", icon: Truck },
+  { href: "/dashboard/faq", label: "Help Center", icon: HelpCircle, separatorBefore: true },
+  { href: "/dashboard/settings", label: "Workspace Settings", icon: Settings },
+];
+
+const iconButton =
+  "inline-flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer";
+
 export function Header({
   title = "Dashboard",
-  subtitle,
   userName,
   userEmail,
   role,
-  restaurantName,
+  variant = "restaurant",
   onOpenMobileSidebar,
 }: HeaderProps) {
   const router = useRouter();
-  const { toast } = useToast();
+  const pathname = usePathname();
   const { resolvedTheme, toggleTheme } = useTheme();
   const isGuestMode = userEmail === "guest@tableos.local";
-  const [activeShiftInAt, setActiveShiftInAt] = useState<string | null>(null);
-  const [shiftBusy, setShiftBusy] = useState(false);
+  const shift = useStaffShift(!isGuestMode);
 
-  useEffect(() => {
-    if (isGuestMode) return;
-    let active = true;
-    const loadShift = () => {
-      fetch("/api/staff/shifts", { cache: "no-store" })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (active && data) {
-            setActiveShiftInAt(data.activeShift?.clockInAt ?? null);
-          }
-        })
-        .catch(() => {});
-    };
-    loadShift();
-    window.addEventListener("tableos-shift-updated", loadShift);
-    return () => {
-      active = false;
-      window.removeEventListener("tableos-shift-updated", loadShift);
-    };
-  }, [isGuestMode]);
+  const pages = getVisibleNavItems(role, variant);
+  const currentPage = pages.find((item) => isNavItemActive(pathname, item.href));
+  const ThemeIcon = resolvedTheme === "dark" ? Sun : Moon;
+  const themeLabel = resolvedTheme === "dark" ? "Light Mode" : "Dark Mode";
 
-  const handleShiftToggleFromMenu = async () => {
-    if (shiftBusy || isGuestMode) return;
-    setShiftBusy(true);
-    const action = activeShiftInAt ? "CLOCK_OUT" : "CLOCK_IN";
-    try {
-      const res = await fetch("/api/staff/shifts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        toast({
-          variant: "error",
-          title: "Shift update failed",
-          description: data?.error?.message ?? "Could not update shift.",
-        });
-        return;
-      }
-      setActiveShiftInAt(
-        action === "CLOCK_IN" ? data.shift?.clockInAt ?? null : null
-      );
-      window.dispatchEvent(new CustomEvent("tableos-shift-updated"));
-      toast({
-        variant: "success",
-        title: action === "CLOCK_IN" ? "Clocked In" : "Clocked Out",
-      });
-    } finally {
-      setShiftBusy(false);
-    }
-  };
+  const quickActions: DropdownItem[] = QUICK_ACTIONS.filter((action) =>
+    pages.some((page) => page.href === action.href)
+  ).map(({ href, label, icon: Icon, separatorBefore }) => ({
+    id: href,
+    label,
+    separatorBefore,
+    icon: <Icon className="h-4 w-4 text-amber-600" />,
+    onClick: () => router.push(href),
+  }));
 
-  const quickToolItems: DropdownItem[] = [
-    ...(!isGuestMode
-      ? [
+  const accountItems: DropdownItem[] = [
+    ...(isGuestMode
+      ? []
+      : [
           {
-            id: "tool-shift",
-            label: activeShiftInAt ? "Clock Out (On Shift)" : "Clock In (Start Shift)",
+            id: "shift",
+            label: shift.isClockedIn ? "Clock Out" : "Clock In",
+            hint: shift.isClockedIn ? "On shift" : undefined,
             icon: <Clock className="h-4 w-4 text-emerald-600" />,
-            disabled: shiftBusy,
-            onClick: () => {
-              void handleShiftToggleFromMenu();
-            },
+            disabled: shift.busy,
+            onClick: () => void shift.toggle(),
           },
-        ]
-      : []),
+        ]),
     {
-      id: "tool-theme",
-      label:
-        resolvedTheme === "dark"
-          ? "Switch to Light Mode"
-          : "Switch to Dark Mode",
-      icon:
-        resolvedTheme === "dark" ? (
-          <Sun className="h-4 w-4 text-amber-500" />
-        ) : (
-          <Moon className="h-4 w-4 text-zinc-700" />
-        ),
+      id: "theme",
+      label: themeLabel,
+      icon: <ThemeIcon className="h-4 w-4 text-zinc-500" />,
       onClick: toggleTheme,
     },
-    {
-      id: "tool-orders",
-      label: "Live Orders",
-      icon: <ClipboardList className="h-4 w-4 text-amber-600" />,
-      onClick: () => router.push("/dashboard/orders"),
-    },
-    {
-      id: "tool-kitchen",
-      label: "Kitchen Display",
-      icon: <ChefHat className="h-4 w-4 text-amber-600" />,
-      onClick: () => router.push("/dashboard/kitchen"),
-    },
-    {
-      id: "tool-delivery",
-      label: "Delivery Dispatch",
-      icon: <Truck className="h-4 w-4 text-amber-600" />,
-      onClick: () => router.push("/dashboard/delivery"),
-    },
-    {
-      id: "tool-faq",
-      label: "FAQ & Help Center",
-      icon: <HelpCircle className="h-4 w-4 text-amber-600" />,
-      onClick: () => router.push("/dashboard/faq"),
-    },
-    ...(role === "OWNER" || role === "MANAGER"
-      ? [
-          {
-            id: "tool-settings",
-            label: "Workspace Settings",
-            icon: <Settings className="h-4 w-4 text-zinc-600" />,
-            onClick: () => router.push("/dashboard/settings"),
-          },
-        ]
-      : []),
+    isGuestMode
+      ? {
+          id: "staff-login",
+          label: "Staff Login",
+          icon: <LogIn className="h-4 w-4" />,
+          separatorBefore: true,
+          onClick: () => router.push("/login"),
+        }
+      : {
+          id: "sign-out",
+          label: "Sign Out",
+          icon: <LogOut className="h-4 w-4" />,
+          danger: true,
+          separatorBefore: true,
+          onClick: () => void signOut({ callbackUrl: "/login" }),
+        },
   ];
 
   const initials = userName
@@ -179,128 +126,78 @@ export function Header({
     .join("");
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-zinc-200/80 bg-white/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
-      <div className="flex items-center gap-3 min-w-0">
-        <button
-          type="button"
-          onClick={onOpenMobileSidebar}
-          aria-label="Open navigation menu"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 cursor-pointer lg:hidden"
-        >
-          <Menu className="h-4.5 w-4.5" />
-        </button>
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-zinc-200/80 bg-white/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+      <button
+        type="button"
+        onClick={onOpenMobileSidebar}
+        aria-label="Open navigation menu"
+        className={cn(iconButton, "shrink-0 lg:hidden")}
+      >
+        <Menu className="h-4.5 w-4.5" />
+      </button>
 
-        <div className="min-w-0">
-          <div className="flex items-center gap-2.5">
-            <h1 className="truncate text-sm font-bold tracking-tight text-zinc-900 sm:text-base">
-              {title}
-            </h1>
-            {restaurantName && (
-              <Badge variant="warning" className="hidden sm:inline-flex">
-                <Sparkles className="h-3 w-3" />
-                {restaurantName}
-              </Badge>
-            )}
-          </div>
-          {subtitle && (
-            <p className="hidden truncate text-xs text-zinc-500 sm:block">
-              {subtitle}
-            </p>
+      <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
+        <ol className="flex min-w-0 items-center gap-1.5 text-[13px]">
+          {currentPage && (
+            <>
+              <li className="hidden shrink-0 text-zinc-500 sm:block">
+                {NAV_SECTION_LABELS[currentPage.section]}
+              </li>
+              <li className="hidden text-zinc-400 sm:block" aria-hidden="true">
+                /
+              </li>
+            </>
           )}
-        </div>
-      </div>
+          <li className="truncate font-semibold text-zinc-900" aria-current="page">
+            {currentPage?.label ?? title}
+          </li>
+        </ol>
+      </nav>
 
-      <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-        <Badge variant="neutral" className="hidden md:inline-flex font-mono">
-          {role}
-        </Badge>
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <GlobalHeaderSearch role={role} variant={variant} />
 
-        <GlobalHeaderSearch />
+        {quickActions.length > 0 && (
+          <Dropdown
+            trigger={
+              <span className={iconButton} title="Quick actions">
+                <Plus className="h-4 w-4" />
+                <span className="sr-only">Quick actions</span>
+              </span>
+            }
+            items={quickActions}
+          />
+        )}
 
-        <Dropdown
-          align="right"
-          trigger={
-            <div
-              title="Quick Tools"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-2.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-amber-600" />
-              <span className="hidden sm:inline">Tools</span>
-              <ChevronDown className="h-3 w-3 text-zinc-400" />
-            </div>
-          }
-          items={quickToolItems}
-        />
-
-        <NotificationBell />
+        {variant === "restaurant" && <NotificationBell />}
 
         <button
           type="button"
           onClick={toggleTheme}
-          aria-label={
-            resolvedTheme === "dark"
-              ? "Switch to light mode"
-              : "Switch to dark mode"
-          }
-          title={
-            resolvedTheme === "dark"
-              ? "Switch to light mode"
-              : "Switch to dark mode"
-          }
-          className="hidden md:inline-flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer"
+          aria-label={`Switch to ${themeLabel}`}
+          title={`Switch to ${themeLabel}`}
+          className={cn(iconButton, "hidden md:inline-flex")}
         >
-          {resolvedTheme === "dark" ? (
-            <Sun className="h-4 w-4 text-amber-400" />
-          ) : (
-            <Moon className="h-4 w-4 text-zinc-700" />
-          )}
+          <ThemeIcon className={cn("h-4 w-4", resolvedTheme === "dark" && "text-amber-400")} />
         </button>
 
         <Dropdown
-          align="right"
           trigger={
-            <div className="flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-2 sm:px-2.5 py-1.5 hover:bg-zinc-50 transition-colors">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-xs font-bold text-amber-400">
-                {initials || <UserIcon className="h-3.5 w-3.5" />}
-              </div>
-              <div className="hidden text-left sm:block">
-                <p className="max-w-32 truncate text-xs font-semibold text-zinc-900">
-                  {userName}
-                </p>
-                <p className="max-w-32 truncate text-[11px] text-zinc-500">
-                  {userEmail}
-                </p>
-              </div>
-              <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-900 text-xs font-bold text-amber-400">
+              {initials || <UserIcon className="h-4 w-4" />}
+              <span className="sr-only">Account menu</span>
+            </span>
+          }
+          header={
+            <div className="max-w-56">
+              <p className="truncate text-sm font-semibold text-zinc-900">{userName}</p>
+              <p className="truncate text-xs text-zinc-500">{userEmail}</p>
+              <Badge variant="neutral" className="mt-1.5 font-mono">
+                {isGuestMode ? `GUEST · ${role}` : role}
+              </Badge>
             </div>
           }
-          items={[
-            {
-              id: "role-info",
-              label: isGuestMode ? `Guest Mode (${role})` : `Role: ${role}`,
-              icon: <UserIcon className="h-4 w-4 text-zinc-400" />,
-              onClick: () => {},
-              disabled: true,
-            },
-            isGuestMode
-              ? {
-                  id: "staff-login",
-                  label: "Staff Login",
-                  icon: <LogIn className="h-4 w-4" />,
-                  onClick: () => {
-                    router.push("/login");
-                  },
-                }
-              : {
-                  id: "sign-out",
-                  label: "Logout",
-                  icon: <LogOut className="h-4 w-4" />,
-                  danger: true,
-                  onClick: () => {
-                    void signOut({ callbackUrl: "/login" });
-                  },
-                },
-          ]}
+          items={accountItems}
         />
       </div>
     </header>

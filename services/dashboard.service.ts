@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { NotFoundError } from "@/lib/errors";
+import { getLiveOperationsSnapshot } from "@/services/dashboard-live.service";
 import type { DashboardOverviewData } from "@/types";
 
 /**
@@ -23,6 +24,8 @@ export async function getRestaurantDashboardOverview(
       subscriptionTier: true,
       subscriptionStatus: true,
       wifiSsid: true,
+      openingTime: true,
+      closingTime: true,
       kitchenStations: {
         orderBy: { sortOrder: "asc" },
         select: {
@@ -42,8 +45,6 @@ export async function getRestaurantDashboardOverview(
       },
       tables: {
         where: { isActive: true },
-        orderBy: { number: "asc" },
-        take: 8,
         include: {
           assignedWaiter: { select: { name: true } },
         },
@@ -83,6 +84,7 @@ export async function getRestaurantDashboardOverview(
       status: { in: ["OPEN", "ACKNOWLEDGED"] },
     },
   });
+  const live = await getLiveOperationsSnapshot(restaurantId, restaurant.timezone);
   const sevenDaysAgo = new Date(startOfDay);
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
 
@@ -282,7 +284,10 @@ export async function getRestaurantDashboardOverview(
       userRole: log.user.role,
     })),
     stations: kitchenStations,
-    tablesPreview: tablesPreview.map((table) => ({
+    live,
+    tablesPreview: tablesPreview
+      .sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true }))
+      .map((table) => ({
       id: table.id,
       number: table.number,
       name: table.name,

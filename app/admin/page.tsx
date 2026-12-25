@@ -17,7 +17,6 @@ async function AdminAuthenticatedContent() {
       restaurantSlug={null}
       variant="admin"
       title="Platform Super Admin"
-      subtitle="Multi-tenant SaaS registry & health"
     >
       <AdminOverview
         metrics={data.metrics}

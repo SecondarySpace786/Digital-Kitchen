@@ -9,18 +9,22 @@ import {
   ClipboardList,
   DollarSign,
   QrCode,
-  Users,
   UtensilsCrossed,
   ArrowUpRight,
   BarChart3,
-  CheckCircle2,
-  Circle,
   Clock,
   Flame,
   Printer,
   Receipt,
   RefreshCw,
 } from "lucide-react";
+import { FloorSnapshotCard } from "@/features/dashboard/FloorSnapshotCard";
+import { GuestsTeamCard } from "@/features/dashboard/GuestsTeamCard";
+import { HourlyRhythmCard } from "@/features/dashboard/HourlyRhythmCard";
+import { LiveOrderAlerts } from "@/features/dashboard/LiveOrderAlerts";
+import { ReservationsCard } from "@/features/dashboard/ReservationsCard";
+import { WelcomeHeader } from "@/features/dashboard/WelcomeHeader";
+import { getZonedParts } from "@/lib/timezone";
 import { DashboardCard } from "@/components/ui/DashboardCard";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { Badge } from "@/components/ui/Badge";
@@ -74,7 +78,8 @@ export function DashboardOverview({ data }: DashboardOverviewProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [refreshing, setRefreshing] = useState(false);
-  const { restaurant, metrics, recentActivity, stations, analytics } = data;
+  const [now, setNow] = useState(() => Date.now());
+  const { restaurant, metrics, recentActivity, stations, analytics, live } = data;
 
   const handleRefreshOverview = async () => {
     if (refreshing) return;
@@ -93,6 +98,7 @@ export function DashboardOverview({ data }: DashboardOverviewProps) {
       ) {
         return;
       }
+      setNow(Date.now());
       router.refresh();
     }, 2500);
     const onLiveSync = () => router.refresh();
@@ -147,100 +153,48 @@ export function DashboardOverview({ data }: DashboardOverviewProps) {
     win.document.close();
   };
 
-  const setupSteps = [
-    {
-      label: `Configure Guest Wi-Fi (${
-        restaurant.wifiSsid ? restaurant.wifiSsid : "Not set"
-      })`,
-      done: Boolean(restaurant.wifiSsid),
-      href: "/dashboard/settings",
-    },
-    {
-      label: `Kitchen stations configured (${metrics.kitchenStationsCount} active)`,
-      done: metrics.kitchenStationsCount > 0,
-      href: "/dashboard/kitchen",
-    },
-    {
-      label: `Dining tables & QR codes (${metrics.totalTables} active)`,
-      done: metrics.totalTables > 0,
-      href: "/dashboard/tables",
-    },
-    {
-      label: `Menu catalog (${metrics.menuItemsCount} dishes)`,
-      done: metrics.menuItemsCount > 0,
-      href: "/dashboard/menu",
-    },
-  ];
-
   return (
     <div className="space-y-6">
-      {/* Workspace banner */}
-      <section className="flex flex-col gap-4 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3 min-w-0">
-          {restaurant.logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={restaurant.logoUrl}
-              alt={restaurant.name}
-              className="h-10 w-10 shrink-0 rounded-xl border border-zinc-200 object-cover"
-            />
-          ) : (
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-amber-400">
-              <UtensilsCrossed className="h-4.5 w-4.5" />
-            </div>
-          )}
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <h2 className="truncate text-base sm:text-lg font-bold text-zinc-900">
-                {restaurant.name}
-              </h2>
-              <Badge variant="success">{restaurant.subscriptionStatus}</Badge>
-              <Badge variant="neutral" className="font-mono">
-                {restaurant.subscriptionTier}
-              </Badge>
-            </div>
-            <p className="mt-0.5 truncate text-[11px] sm:text-xs text-zinc-500">
-              Tenant URL:{" "}
-              <span className="font-mono font-medium text-zinc-800">
-                /r/{restaurant.slug}
-              </span>{" "}
-              · {restaurant.currency} · {restaurant.timezone}
-            </p>
+      <WelcomeHeader
+        restaurantName={restaurant.name}
+        timeZone={restaurant.timezone}
+        now={now}
+        actions={
+          <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center sm:gap-2 shrink-0">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={refreshing}
+              onClick={() => void handleRefreshOverview()}
+              className="h-9 justify-center px-2.5 text-[11px] sm:text-xs"
+              leftIcon={
+                <RefreshCw
+                  className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
+                />
+              }
+            >
+              {refreshing ? "..." : "Refresh"}
+            </Button>
+            <Link
+              href="/dashboard/kitchen"
+              className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold text-zinc-800 hover:bg-zinc-50 whitespace-nowrap transition-colors"
+            >
+              <span className="sm:hidden">Stations</span>
+              <span className="hidden sm:inline">Kitchen Stations</span>
+              <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+            </Link>
+            <Link
+              href="/dashboard/settings"
+              className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-zinc-900 px-2.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold text-white hover:bg-zinc-800 whitespace-nowrap transition-colors"
+            >
+              <span className="sm:hidden">Settings</span>
+              <span className="hidden sm:inline">Workspace Settings</span>
+            </Link>
           </div>
-        </div>
+        }
+      />
 
-        <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center sm:gap-2 shrink-0">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={refreshing}
-            onClick={() => void handleRefreshOverview()}
-            className="h-9 justify-center px-2.5 text-[11px] sm:text-xs"
-            leftIcon={
-              <RefreshCw
-                className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
-              />
-            }
-          >
-            {refreshing ? "..." : "Refresh"}
-          </Button>
-          <Link
-            href="/dashboard/kitchen"
-            className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold text-zinc-800 hover:bg-zinc-50 whitespace-nowrap transition-colors"
-          >
-            <span className="sm:hidden">Stations</span>
-            <span className="hidden sm:inline">Kitchen Stations</span>
-            <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
-          </Link>
-          <Link
-            href="/dashboard/settings"
-            className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-zinc-900 px-2.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold text-white hover:bg-zinc-800 whitespace-nowrap transition-colors"
-          >
-            <span className="sm:hidden">Settings</span>
-            <span className="hidden sm:inline">Workspace Settings</span>
-          </Link>
-        </div>
-      </section>
+      <LiveOrderAlerts {...live.alerts} />
 
       {/* KPI Metrics Grid */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -460,10 +414,29 @@ export function DashboardOverview({ data }: DashboardOverviewProps) {
         </div>
       </section>
 
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-12">
+        <FloorSnapshotCard
+          className="lg:col-span-2 xl:col-span-5"
+          tables={data.tablesPreview}
+        />
+        <HourlyRhythmCard
+          className="xl:col-span-4"
+          hourlyOrders={live.hourlyOrders}
+          openingTime={restaurant.openingTime}
+          closingTime={restaurant.closingTime}
+          currentHour={getZonedParts(new Date(now), restaurant.timezone).hour}
+        />
+        <ReservationsCard
+          className="xl:col-span-3"
+          bookings={live.bookings}
+          timeZone={restaurant.timezone}
+        />
+      </section>
+
       {/* Main Split Grid */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Left 2 cols: Recent Staff Activity */}
-        <div className="space-y-3 lg:col-span-2">
+        <div className="min-w-0 space-y-3 lg:col-span-2">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold uppercase tracking-wider text-zinc-600">
               Recent Staff & Workspace Activity
@@ -479,41 +452,9 @@ export function DashboardOverview({ data }: DashboardOverviewProps) {
           />
         </div>
 
-        {/* Right col: Setup Checklist + Kitchen Stations */}
+        {/* Right col: Guests & Team + Kitchen Stations */}
         <div className="space-y-6">
-          <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-zinc-900">
-                Onboarding Checklist
-              </h3>
-              <Users className="h-4 w-4 text-zinc-400" />
-            </div>
-            <ul className="mt-4 space-y-3">
-              {setupSteps.map((step) => (
-                <li key={step.label}>
-                  <Link
-                    href={step.href}
-                    className="flex items-start gap-2.5 rounded-xl p-2 -mx-2 hover:bg-zinc-50 transition-colors"
-                  >
-                    {step.done ? (
-                      <CheckCircle2 className="h-4.5 w-4.5 text-emerald-600 shrink-0 mt-0.5" />
-                    ) : (
-                      <Circle className="h-4.5 w-4.5 text-zinc-300 shrink-0 mt-0.5" />
-                    )}
-                    <span
-                      className={
-                        step.done
-                          ? "text-xs font-medium text-zinc-800"
-                          : "text-xs text-zinc-500"
-                      }
-                    >
-                      {step.label}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <GuestsTeamCard live={live} />
 
           <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
             <div className="flex items-center justify-between">

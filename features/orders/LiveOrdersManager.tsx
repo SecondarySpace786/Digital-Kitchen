@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   CheckCircle2,
   ChefHat,
@@ -73,6 +74,12 @@ const STATUS_BADGE: Record<
   CANCELLED: { label: "Cancelled", variant: "danger" },
 };
 
+type OrderFilter = "ACTIVE" | "PENDING_APPROVAL" | "READY" | "ALL";
+
+function toOrderFilter(status: string | null): OrderFilter | null {
+  return status === "PENDING_APPROVAL" || status === "READY" ? status : null;
+}
+
 export function LiveOrdersManager({
   initialOrders,
   currency,
@@ -84,9 +91,17 @@ export function LiveOrdersManager({
 }) {
   const { toast } = useToast();
   const [orders, setOrders] = useState<LiveOrderRow[]>(initialOrders);
-  const [filter, setFilter] = useState<"ACTIVE" | "PENDING_APPROVAL" | "ALL">(
-    "ACTIVE"
-  );
+  const linkedFilter = toOrderFilter(useSearchParams().get("status"));
+  const [filter, setFilter] = useState<OrderFilter>(linkedFilter ?? "ACTIVE");
+  const [seenLinkedFilter, setSeenLinkedFilter] = useState(linkedFilter);
+  const [page, setPage] = useState(1);
+  if (linkedFilter !== seenLinkedFilter) {
+    setSeenLinkedFilter(linkedFilter);
+    if (linkedFilter) {
+      setFilter(linkedFilter);
+      setPage(1);
+    }
+  }
   const [refreshing, setRefreshing] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
@@ -158,14 +173,13 @@ export function LiveOrdersManager({
   };
 
   const visibleOrders = orders.filter((o) => {
-    if (filter === "PENDING_APPROVAL") return o.status === "PENDING_APPROVAL";
+    if (filter === "PENDING_APPROVAL" || filter === "READY") return o.status === filter;
     if (filter === "ACTIVE") {
       return !["COMPLETED", "CANCELLED"].includes(o.status);
     }
     return true;
   });
 
-  const [page, setPage] = useState(1);
   const [viewMode, setViewMode] = useState<"card" | "list">("card");
   const [cardCols, setCardCols] = useState<2 | 3 | 4>(2);
   const ORDERS_PER_PAGE = 6;
@@ -209,7 +223,12 @@ export function LiveOrdersManager({
 
       {/* Filter Tabs & View Controls */}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+        <div
+          className={cn(
+            "grid gap-2 sm:flex sm:flex-wrap",
+            filter === "READY" ? "grid-cols-2" : "grid-cols-3"
+          )}
+        >
           {(
             [
               { key: "ACTIVE", label: "Active Orders" },
@@ -217,6 +236,9 @@ export function LiveOrdersManager({
                 key: "PENDING_APPROVAL",
                 label: `Needs Approval (${pendingCount})`,
               },
+              ...(filter === "READY"
+                ? [{ key: "READY", label: "Ready to Serve" } as const]
+                : []),
               { key: "ALL", label: "All History" },
             ] as const
           ).map((tab) => (
@@ -226,6 +248,7 @@ export function LiveOrdersManager({
               onClick={() => {
                 setFilter(tab.key);
                 setPage(1);
+                window.history.replaceState(null, "", "/dashboard/orders");
               }}
               className={cn(
                 "inline-flex h-9 items-center justify-center rounded-xl border px-2 sm:px-4 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer",
