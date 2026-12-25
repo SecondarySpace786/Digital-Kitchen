@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useLiveData, useSyncedState } from "@/components/realtime/hooks";
+import { TOPICS } from "@/lib/realtime/topics";
 import {
   ChefHat,
   ClipboardList,
@@ -73,40 +74,40 @@ const activityColumns: DataTableColumn<ActivityRow>[] = [
   },
 ];
 
-export function DashboardOverview({ data }: DashboardOverviewProps) {
-  const router = useRouter();
+export function DashboardOverview({ data: initialData }: DashboardOverviewProps) {
   const { toast } = useToast();
+  const [data, setData] = useSyncedState(initialData);
   const [refreshing, setRefreshing] = useState(false);
+  const refresh = useLiveData(TOPICS.overview, async () => {
+    const res = await fetch("/api/dashboard/overview", { cache: "no-store" });
+    if (!res.ok) throw new Error("Overview request failed.");
+    setData(await res.json());
+  });
   const [now, setNow] = useState(() => Date.now());
   const { restaurant, metrics, recentActivity, stations, analytics, live } = data;
 
   const handleRefreshOverview = async () => {
     if (refreshing) return;
     setRefreshing(true);
-    router.refresh();
-    await new Promise((r) => setTimeout(r, 400));
-    setRefreshing(false);
-    toast({ variant: "success", title: "Dashboard refreshed" });
+    try {
+      await refresh();
+      toast({ variant: "success", title: "Dashboard refreshed" });
+    } catch {
+      toast({ variant: "error", title: "Could not refresh the dashboard" });
+    } finally {
+      setRefreshing(false);
+    }
   };
 
+  // Reservations and service periods change with the clock, not with a database write.
   useEffect(() => {
     const timer = setInterval(() => {
-      if (
-        typeof document !== "undefined" &&
-        document.visibilityState !== "visible"
-      ) {
-        return;
-      }
+      if (document.visibilityState !== "visible") return;
       setNow(Date.now());
-      router.refresh();
-    }, 2500);
-    const onLiveSync = () => router.refresh();
-    window.addEventListener("tableos-live-sync", onLiveSync);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener("tableos-live-sync", onLiveSync);
-    };
-  }, [router]);
+      void refresh().catch(() => {});
+    }, 60_000);
+    return () => clearInterval(timer);
+  }, [refresh]);
   const maxDayRevenue = Math.max(
     1,
     ...analytics.revenue7Days.map((d) => d.revenue)

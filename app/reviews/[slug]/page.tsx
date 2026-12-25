@@ -1,3 +1,4 @@
+import { RealtimeProvider } from "@/components/realtime/RealtimeProvider";
 import React, { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -22,13 +23,15 @@ async function ReviewsContent({
   }
 
   return (
-    <PublicReviewsPage
-      restaurant={data.restaurant}
-      stats={data.stats}
-      reviews={data.reviews}
-      backFrom={query.from}
-      backToken={query.token}
-    />
+    <RealtimeProvider url={`/api/realtime?${new URLSearchParams({ slug })}`} closeWhenHidden>
+      <PublicReviewsPage
+        restaurant={data.restaurant}
+        stats={data.stats}
+        reviews={data.reviews}
+        backFrom={query.from}
+        backToken={query.token}
+      />
+    </RealtimeProvider>
   );
 }
 

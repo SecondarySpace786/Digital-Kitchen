@@ -1,16 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLiveData } from "@/components/realtime/hooks";
 import { useToast } from "@/components/ui/ToastProvider";
+import { TOPICS } from "@/lib/realtime/topics";
 
 const SHIFT_EVENT = "tableos-shift-updated";
 const SHIFT_CHANNEL = "tableos-shift";
+const SHIFT_RELOAD = "tableos-shift-reload";
 
 /** The signed-in staff member's open shift, with clock in/out. */
 export function useStaffShift(enabled: boolean) {
   const { toast } = useToast();
   const [clockInAt, setClockInAt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useLiveData(TOPICS.shifts, () => window.dispatchEvent(new Event(SHIFT_RELOAD)));
 
   useEffect(() => {
     if (!enabled) return;
@@ -34,19 +38,16 @@ export function useStaffShift(enabled: boolean) {
       load();
       otherTabs?.postMessage(null);
     };
-    // Also catches changes made on another device.
-    const onTabVisible = () => document.visibilityState === "visible" && load();
-
     if (otherTabs) otherTabs.onmessage = load;
     window.addEventListener(SHIFT_EVENT, onChangedHere);
-    document.addEventListener("visibilitychange", onTabVisible);
+    window.addEventListener(SHIFT_RELOAD, load);
     load();
 
     return () => {
       latestRequest++;
       otherTabs?.close();
       window.removeEventListener(SHIFT_EVENT, onChangedHere);
-      document.removeEventListener("visibilitychange", onTabVisible);
+      window.removeEventListener(SHIFT_RELOAD, load);
     };
   }, [enabled]);
 

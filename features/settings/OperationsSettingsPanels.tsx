@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useMarkFormClean } from "@/components/realtime/LiveFormBoundary";
 import {
   Bell,
   CalendarClock,
@@ -92,6 +93,7 @@ export function OperationsSettingsPanels({
   initial: OperationsSettingsData;
 }) {
   const router = useRouter();
+  const markClean = useMarkFormClean();
   const { toast } = useToast();
 
   // 1. Receipt & Printer
@@ -230,6 +232,7 @@ export function OperationsSettingsPanels({
         description:
           "Thermal receipt, booking rules, WhatsApp alerts, and payment wallets updated.",
       });
+      markClean();
       router.refresh();
     } catch {
       toast({

@@ -12,7 +12,11 @@ export async function getRestaurantDashboardOverview(
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
 
-  const restaurant = await prisma.restaurant.findUnique({
+  const sevenDaysAgo = new Date(startOfDay);
+  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+
+  // Independent queries run together: each round trip to the database is costly.
+  const restaurantQuery = prisma.restaurant.findUnique({
     where: { id: restaurantId },
     select: {
       id: true,
@@ -26,73 +30,68 @@ export async function getRestaurantDashboardOverview(
       wifiSsid: true,
       openingTime: true,
       closingTime: true,
-      kitchenStations: {
-        orderBy: { sortOrder: "asc" },
-        select: {
-          id: true,
-          name: true,
-          code: true,
-          color: true,
-          isActive: true,
-        },
-      },
-      activityLogs: {
-        orderBy: { createdAt: "desc" },
-        take: 8,
-        include: {
-          user: { select: { name: true, role: true } },
-        },
-      },
-      tables: {
-        where: { isActive: true },
-        include: {
-          assignedWaiter: { select: { name: true } },
-        },
-      },
-      _count: {
-        select: {
-          menuItems: true,
-        },
-      },
     },
   });
-
-  if (!restaurant) {
-    throw new NotFoundError("Restaurant workspace not found.");
-  }
-
-  const totalTables = await prisma.table.count({
-    where: { restaurantId, isActive: true },
-  });
-  const occupiedTables = await prisma.table.count({
-    where: { restaurantId, isActive: true, status: "OCCUPIED" },
-  });
-  const staffCount = await prisma.user.count({
-    where: { restaurantId, isActive: true },
-  });
-  const activeOrdersCount = await prisma.order.count({
-    where: {
-      restaurantId,
-      status: {
-        in: ["PENDING_APPROVAL", "APPROVED", "PREPARING", "READY"],
-      },
-    },
-  });
-  const openRequestsCount = await prisma.serviceRequest.count({
-    where: {
-      restaurantId,
-      status: { in: ["OPEN", "ACKNOWLEDGED"] },
-    },
-  });
-  const live = await getLiveOperationsSnapshot(restaurantId, restaurant.timezone);
-  const sevenDaysAgo = new Date(startOfDay);
-  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
 
   const [
+    restaurant,
+    live,
+    kitchenStations,
+    recentLogs,
+    tablesPreview,
+    menuItemsCount,
+    staffCount,
+    activeOrdersCount,
+    openRequestsCount,
     revenueAgg,
     paymentsLast7Days,
     ordersLast7Days,
   ] = await Promise.all([
+    restaurantQuery,
+    restaurantQuery.then((found) =>
+      getLiveOperationsSnapshot(restaurantId, found?.timezone ?? "UTC")
+    ),
+    prisma.kitchenStation.findMany({
+      where: { restaurantId },
+      orderBy: { sortOrder: "asc" },
+      select: {
+        id: true,
+        name: true,
+        code: true,
+        color: true,
+        isActive: true,
+      },
+    }),
+    prisma.staffActivityLog.findMany({
+      where: { restaurantId },
+      orderBy: { createdAt: "desc" },
+      take: 8,
+      include: {
+        user: { select: { name: true, role: true } },
+      },
+    }),
+    prisma.table.findMany({
+      where: { restaurantId, isActive: true },
+      include: {
+        assignedWaiter: { select: { name: true } },
+      },
+    }),
+    prisma.menuItem.count({ where: { restaurantId } }),
+    prisma.user.count({ where: { restaurantId, isActive: true } }),
+    prisma.order.count({
+      where: {
+        restaurantId,
+        status: {
+          in: ["PENDING_APPROVAL", "APPROVED", "PREPARING", "READY"],
+        },
+      },
+    }),
+    prisma.serviceRequest.count({
+      where: {
+        restaurantId,
+        status: { in: ["OPEN", "ACKNOWLEDGED"] },
+      },
+    }),
     prisma.payment.aggregate({
       where: {
         restaurantId,
@@ -141,6 +140,10 @@ export async function getRestaurantDashboardOverview(
       },
     }),
   ]);
+
+  if (!restaurant) {
+    throw new NotFoundError("Restaurant workspace not found.");
+  }
 
   const dayMap = new Map<
     string,
@@ -251,20 +254,12 @@ export async function getRestaurantDashboardOverview(
     });
   }
 
-  const {
-    kitchenStations,
-    activityLogs: recentLogs,
-    tables: tablesPreview,
-    _count,
-    ...restaurantInfo
-  } = restaurant;
-
   return {
-    restaurant: restaurantInfo,
+    restaurant,
     metrics: {
-      totalTables,
-      occupiedTables,
-      menuItemsCount: _count.menuItems,
+      totalTables: tablesPreview.length,
+      occupiedTables: tablesPreview.filter((table) => table.status === "OCCUPIED").length,
+      menuItemsCount,
       staffCount,
       kitchenStationsCount: kitchenStations.length,
       activeOrdersCount,

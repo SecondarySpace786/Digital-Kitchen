@@ -1,6 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useLiveData } from "@/components/realtime/hooks";
+import { RefreshButton } from "@/components/realtime/RefreshButton";
+import { TOPICS } from "@/lib/realtime/topics";
 import {
   BellRing,
   Check,
@@ -8,7 +11,6 @@ import {
   List,
   Map as MapIcon,
   Navigation,
-  RefreshCw,
   Trash2,
   Users,
 } from "lucide-react";
@@ -91,11 +93,10 @@ export function FloorMapManager({
   const [statusFilter, setStatusFilter] = useState<
     "ALL" | "AVAILABLE" | "OCCUPIED" | "RESERVED" | "NEEDS_CLEANING"
   >("ALL");
-  const [refreshing, setRefreshing] = useState(false);
   const [updatingReqId, setUpdatingReqId] = useState<string | null>(null);
   const [clearingAll, setClearingAll] = useState(false);
 
-  const refreshFloor = async () => {
+  const loadFloor = async () => {
     try {
       const res = await fetch("/api/floor-map", { cache: "no-store" });
       if (res.ok) {
@@ -111,23 +112,7 @@ export function FloorMapManager({
     }
   };
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (
-        typeof document !== "undefined" &&
-        document.visibilityState !== "visible"
-      ) {
-        return;
-      }
-      void refreshFloor();
-    }, 2500);
-    const onLiveSync = () => void refreshFloor();
-    window.addEventListener("tableos-live-sync", onLiveSync);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener("tableos-live-sync", onLiveSync);
-    };
-  }, []);
+  const refreshFloor = useLiveData(TOPICS.floor, loadFloor);
 
   const handleRequest = async (
     requestId: string,
@@ -267,22 +252,7 @@ export function FloorMapManager({
               Floor Plan
             </button>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            isLoading={refreshing}
-            onClick={async () => {
-              setRefreshing(true);
-              try {
-                await refreshFloor();
-              } finally {
-                setRefreshing(false);
-              }
-            }}
-            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-          >
-            Refresh Floor
-          </Button>
+          <RefreshButton onRefresh={refreshFloor} label="Refresh Floor" />
         </div>
       </div>
 

@@ -12,6 +12,8 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
+import { useLiveData } from "@/components/realtime/hooks";
+import { TOPICS } from "@/lib/realtime/topics";
 import { playNotificationChime } from "@/lib/sound";
 import { buildWhatsAppShareUrl } from "@/lib/whatsapp";
 import { cn, formatRelativeTime } from "@/lib/utils";
@@ -47,12 +49,6 @@ export function NotificationBell() {
   });
 
   const fetchNotifications = useCallback(async () => {
-    if (
-      typeof document !== "undefined" &&
-      document.visibilityState !== "visible"
-    ) {
-      return;
-    }
     try {
       const res = await fetch("/api/notifications", { cache: "no-store" });
       if (!res.ok) return;
@@ -84,30 +80,17 @@ export function NotificationBell() {
         }
       }
     } catch {
-      // Ignore silent background polling errors
+      // Ignore background sync errors
     }
   }, [muted]);
+
+  useLiveData(TOPICS.notifications, fetchNotifications);
 
   useEffect(() => {
     const initialTimer = setTimeout(() => {
       void fetchNotifications();
     }, 500);
-    const pollTimer = setInterval(() => {
-      if (
-        typeof document !== "undefined" &&
-        document.visibilityState !== "visible"
-      ) {
-        return;
-      }
-      void fetchNotifications();
-    }, 2500);
-    const onLiveSync = () => void fetchNotifications();
-    window.addEventListener("tableos-live-sync", onLiveSync);
-    return () => {
-      clearTimeout(initialTimer);
-      clearInterval(pollTimer);
-      window.removeEventListener("tableos-live-sync", onLiveSync);
-    };
+    return () => clearTimeout(initialTimer);
   }, [fetchNotifications]);
 
   useEffect(() => {

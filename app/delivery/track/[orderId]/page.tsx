@@ -1,3 +1,4 @@
+import { RealtimeProvider } from "@/components/realtime/RealtimeProvider";
 import React, { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -19,7 +20,9 @@ async function TrackingContent({
     notFound();
   }
 
-  return <PublicDeliveryTrackPage initialData={data} orderId={orderId} />;
+  return <RealtimeProvider url={`/api/realtime?${new URLSearchParams({ order: orderId })}`} closeWhenHidden>
+      <PublicDeliveryTrackPage initialData={data} orderId={orderId} />
+    </RealtimeProvider>;
 }
 
 export default function DeliveryTrackingRoute({

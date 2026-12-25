@@ -1,3 +1,4 @@
+import { RealtimeProvider } from "@/components/realtime/RealtimeProvider";
 import React, { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -19,7 +20,9 @@ async function PublicDeliveryContent({
     notFound();
   }
 
-  return <PublicDeliveryPage initialData={data} />;
+  return <RealtimeProvider url={`/api/realtime?${new URLSearchParams({ slug })}`} closeWhenHidden>
+      <PublicDeliveryPage initialData={data} />
+    </RealtimeProvider>;
 }
 
 export default function PublicDeliveryRoute({

@@ -18,10 +18,12 @@ import {
   MessageCircle,
   Printer,
   QrCode,
-  RefreshCw,
   Users,
   X,
 } from "lucide-react";
+import { useLiveData } from "@/components/realtime/hooks";
+import { RefreshButton } from "@/components/realtime/RefreshButton";
+import { TOPICS } from "@/lib/realtime/topics";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -55,21 +57,18 @@ export function BookingsManager({
   const { toast } = useToast();
   const [bookings, setBookings] = useState(initialBookings);
   const [filter, setFilter] = useState<"ACTIVE" | "ALL">("ACTIVE");
-  const [refreshing, setRefreshing] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState("");
   const [syncWarning, setSyncWarning] = useState<string | null>(null);
 
   const isMountedRef = useRef(true);
-  const inFlightRef = useRef(false);
-  const abortControllerRef = useRef<AbortController | null>(null);
+  const manualRef = useRef(false);
 
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
-      abortControllerRef.current?.abort();
     };
   }, []);
 
@@ -80,32 +79,13 @@ export function BookingsManager({
   );
   const bookingUrl = `/book/${restaurantSlug}`;
 
-  const refreshBookings = useCallback(
-    async (isManual = false) => {
-      if (inFlightRef.current) {
-        return;
-      }
-      if (
-        !isManual &&
-        typeof navigator !== "undefined" &&
-        navigator.onLine === false
-      ) {
-        return;
-      }
-
-      inFlightRef.current = true;
-      if (isMountedRef.current) {
-        setRefreshing(true);
-      }
-
-      const controller = new AbortController();
-      abortControllerRef.current = controller;
+  const loadBookings = useCallback(
+    async () => {
+      const isManual = manualRef.current;
+      manualRef.current = false;
 
       try {
-        const res = await fetch("/api/bookings", {
-          cache: "no-store",
-          signal: controller.signal,
-        });
+        const res = await fetch("/api/bookings", { cache: "no-store" });
 
         const contentType = res.headers.get("content-type") ?? "";
         const isJson = contentType.includes("application/json");
@@ -154,10 +134,7 @@ export function BookingsManager({
           setBookings(data.bookings);
           setSyncWarning(null);
         }
-      } catch (err) {
-        if (err instanceof DOMException && err.name === "AbortError") {
-          return;
-        }
+      } catch {
         const netMsg =
           "Temporary connection issue while syncing bookings. Retrying automatically.";
         if (isMountedRef.current) {
@@ -170,34 +147,16 @@ export function BookingsManager({
             description: "Could not reach /api/bookings. Please try again.",
           });
         }
-      } finally {
-        inFlightRef.current = false;
-        if (abortControllerRef.current === controller) {
-          abortControllerRef.current = null;
-        }
-        if (isMountedRef.current) {
-          setRefreshing(false);
-        }
       }
     },
     [toast]
   );
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (
-        typeof document !== "undefined" &&
-        document.visibilityState !== "visible"
-      ) {
-        return;
-      }
-      void refreshBookings(false);
-    }, 2500);
-    return () => {
-      clearInterval(timer);
-      abortControllerRef.current?.abort();
-    };
-  }, [refreshBookings]);
+  const refreshBookings = useLiveData(TOPICS.bookings, loadBookings);
+  const retryBookings = () => {
+    manualRef.current = true;
+    return refreshBookings();
+  };
 
   useEffect(() => {
     if (!qrOpen || typeof window === "undefined") return;
@@ -241,7 +200,7 @@ export function BookingsManager({
         });
         return;
       }
-      await refreshBookings(false);
+      await refreshBookings();
       toast({
         variant: "success",
         title: `Booking marked ${status}`,
@@ -300,16 +259,10 @@ export function BookingsManager({
           >
             QR Code
           </Button>
-          <Button
-            size="sm"
-            variant="outline"
+          <RefreshButton
+            onRefresh={retryBookings}
             className="h-9 justify-center px-2.5 sm:px-3.5 text-[11px] sm:text-xs whitespace-nowrap"
-            isLoading={refreshing}
-            onClick={() => void refreshBookings(true)}
-            leftIcon={<RefreshCw className="h-3.5 w-3.5 shrink-0" />}
-          >
-            Refresh
-          </Button>
+          />
         </div>
       </div>
 
@@ -318,7 +271,7 @@ export function BookingsManager({
           <span>{syncWarning}</span>
           <button
             type="button"
-            onClick={() => void refreshBookings(true)}
+            onClick={() => void retryBookings()}
             className="shrink-0 font-semibold text-amber-800 underline hover:text-amber-950 cursor-pointer"
           >
             Retry now

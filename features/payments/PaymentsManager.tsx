@@ -1,7 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { CreditCard, MessageCircle, Receipt, RefreshCw } from "lucide-react";
+import React, { useState } from "react";
+import { useLiveData } from "@/components/realtime/hooks";
+import { RefreshButton } from "@/components/realtime/RefreshButton";
+import { TOPICS } from "@/lib/realtime/topics";
+import { CreditCard, MessageCircle, Receipt } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -64,43 +67,16 @@ export function PaymentsManager({
   const [splitLabel, setSplitLabel] = useState("");
   const [payerEmail, setPayerEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
   const [paymentsPage, setPaymentsPage] = useState(1);
   const PAYMENTS_PER_PAGE = 3;
 
-  const refreshData = async () => {
-    setRefreshing(true);
-    try {
-      const res = await fetch("/api/payments", { cache: "no-store" });
-      if (res.ok) {
-        const json = await res.json();
-        setBills(json.bills ?? []);
-        setPayments(json.payments ?? []);
-      }
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (
-        typeof document !== "undefined" &&
-        document.visibilityState !== "visible"
-      ) {
-        return;
-      }
-      fetch("/api/payments", { cache: "no-store" })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((json) => {
-          if (!json) return;
-          setBills(json.bills ?? []);
-          setPayments(json.payments ?? []);
-        })
-        .catch(() => {});
-    }, 2500);
-    return () => clearInterval(timer);
-  }, []);
+  const refreshData = useLiveData(TOPICS.payments, async () => {
+    const res = await fetch("/api/payments", { cache: "no-store" });
+    if (!res.ok) return;
+    const json = await res.json();
+    setBills(json.bills ?? []);
+    setPayments(json.payments ?? []);
+  });
 
   const openPayModal = (bill: BillSummaryRow) => {
     setSelectedBill(bill);
@@ -153,6 +129,9 @@ export function PaymentsManager({
   };
 
   const openBills = bills.filter((b) => b.remainingAmount > 0);
+  const latestBill = selectedBill && bills.find((b) => b.id === selectedBill.id);
+  const billChanged =
+    !!selectedBill && latestBill?.remainingAmount !== selectedBill.remainingAmount;
 
   const totalPaymentPages = Math.max(
     1,
@@ -176,16 +155,7 @@ export function PaymentsManager({
             and JazzCash with split billing and tips.
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="ml-auto shrink-0"
-          isLoading={refreshing}
-          onClick={() => void refreshData()}
-          leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-        >
-          Refresh
-        </Button>
+        <RefreshButton onRefresh={refreshData} />
       </div>
 
       {/* Open Bills */}
@@ -341,6 +311,23 @@ export function PaymentsManager({
                 {formatCurrency(selectedBill.remainingAmount, currency)}
               </span>
             </p>
+
+            {billChanged && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+                This bill changed while you were working.{" "}
+                {latestBill ? (
+                  <button
+                    type="button"
+                    onClick={() => openPayModal(latestBill)}
+                    className="cursor-pointer font-semibold underline"
+                  >
+                    Load the new balance
+                  </button>
+                ) : (
+                  "It is no longer open."
+                )}
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-2">
               <div>

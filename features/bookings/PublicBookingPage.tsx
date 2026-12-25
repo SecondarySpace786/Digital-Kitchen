@@ -18,6 +18,8 @@ import {
   UtensilsCrossed,
   X,
 } from "lucide-react";
+import { useLiveData } from "@/components/realtime/hooks";
+import { TOPICS } from "@/lib/realtime/topics";
 import { BilingualGuideModal } from "@/components/ui/BilingualGuideModal";
 import { Button } from "@/components/ui/Button";
 import { PUBLIC_BOOKING_GUIDE } from "@/config/system-guides";
@@ -140,7 +142,6 @@ export function PublicBookingPage({
 
   const phoneQueryRef = useRef("");
   const hasMountedFilterRef = useRef(false);
-  const inFlightRef = useRef(false);
 
   useEffect(() => {
     phoneQueryRef.current = lookupPhone || guestPhone;
@@ -149,11 +150,9 @@ export function PublicBookingPage({
   const refreshStatus = useCallback(
     async (
       phoneQuery?: string,
-      opts?: { partySize?: number; reservedFor?: string }
+      opts?: { partySize?: number; reservedFor?: string; silent?: boolean }
     ) => {
-      if (inFlightRef.current) return;
-      inFlightRef.current = true;
-      setChecking(true);
+      if (!opts?.silent) setChecking(true);
       try {
         const params = new URLSearchParams();
         if (phoneQuery?.trim()) params.set("phone", phoneQuery.trim());
@@ -175,8 +174,7 @@ export function PublicBookingPage({
       } catch {
         // Ignore transient network errors during background refresh
       } finally {
-        inFlightRef.current = false;
-        setChecking(false);
+        if (!opts?.silent) setChecking(false);
       }
     },
     [data.restaurant.slug]
@@ -211,22 +209,13 @@ export function PublicBookingPage({
     };
   }, [data.restaurant.slug, requestedGuests, reservedFor, mode]);
 
-  // Background status poll every 15s (only while tab is visible).
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (
-        typeof document !== "undefined" &&
-        document.visibilityState !== "visible"
-      ) {
-        return;
-      }
-      void refreshStatus(phoneQueryRef.current, {
-        partySize: requestedGuests,
-        reservedFor: mode === "RESERVATION" ? reservedFor : undefined,
-      });
-    }, 15000);
-    return () => clearInterval(timer);
-  }, [refreshStatus, requestedGuests, mode, reservedFor]);
+  useLiveData(TOPICS.publicBooking, () =>
+    refreshStatus(phoneQueryRef.current, {
+      partySize: requestedGuests,
+      reservedFor: mode === "RESERVATION" ? reservedFor : undefined,
+      silent: true,
+    })
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

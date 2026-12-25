@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useState } from "react";
 import {
   Bike,
   CheckCircle2,
@@ -13,6 +13,8 @@ import {
   Truck,
   X,
 } from "lucide-react";
+import { useLiveData } from "@/components/realtime/hooks";
+import { TOPICS } from "@/lib/realtime/topics";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -42,12 +44,9 @@ export function RiderPortalPage({
   );
   const [podRecipient, setPodRecipient] = useState("");
   const [podNote, setPodNote] = useState("");
-  const inFlightRef = useRef(false);
 
   const refreshPortal = useCallback(
     async (silent = false) => {
-      if (inFlightRef.current) return;
-      inFlightRef.current = true;
       if (!silent) setRefreshing(true);
       try {
         const [res] = await Promise.all([
@@ -65,25 +64,13 @@ export function RiderPortalPage({
       } catch {
         if (!silent) toast({ variant: "error", title: "Could not refresh" });
       } finally {
-        inFlightRef.current = false;
         if (!silent) setRefreshing(false);
       }
     },
     [riderCode, toast]
   );
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (
-        typeof document !== "undefined" &&
-        document.visibilityState !== "visible"
-      ) {
-        return;
-      }
-      void refreshPortal(true);
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [refreshPortal]);
+  useLiveData(TOPICS.rider, () => refreshPortal(true));
 
   const updateStatus = async (
     deliveryId: string,

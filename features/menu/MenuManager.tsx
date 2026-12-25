@@ -14,6 +14,8 @@ import {
   Trash2,
   UtensilsCrossed,
 } from "lucide-react";
+import { useLiveRouterRefresh, useSyncedState } from "@/components/realtime/hooks";
+import { TOPICS } from "@/lib/realtime/topics";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ImageUploadField } from "@/components/ui/ImageUploadField";
@@ -245,9 +247,9 @@ export function MenuManager({
   const [activeTab, setActiveTab] = useState<"items" | "categories" | "combos">(
     "items"
   );
-  const [categories, setCategories] = useState(initialCategories);
-  const [items, setItems] = useState(initialItems);
-  const [combos, setCombos] = useState(initialCombos);
+  const [categories, setCategories] = useSyncedState(initialCategories);
+  const [items, setItems] = useSyncedState(initialItems);
+  const [combos, setCombos] = useSyncedState(initialCombos);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState("ALL");
@@ -305,14 +307,10 @@ export function MenuManager({
     Array<{ menuItemId: string; quantity: number }>
   >([]);
   const [comboSaving, setComboSaving] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
+  const { refresh: refreshPage, refreshing } = useLiveRouterRefresh(TOPICS.menu);
 
   const handleRefreshMenu = async () => {
-    if (refreshing) return;
-    setRefreshing(true);
-    router.refresh();
-    await new Promise((r) => setTimeout(r, 400));
-    setRefreshing(false);
+    await refreshPage();
     toast({ variant: "success", title: "Menu refreshed" });
   };
 

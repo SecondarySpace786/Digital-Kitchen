@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { CountryCode } from "libphonenumber-js";
@@ -23,6 +23,8 @@ import {
   Utensils,
   X,
 } from "lucide-react";
+import { useLiveData } from "@/components/realtime/hooks";
+import { TOPICS } from "@/lib/realtime/topics";
 import { BilingualGuideModal } from "@/components/ui/BilingualGuideModal";
 import { Button } from "@/components/ui/Button";
 import { PUBLIC_DELIVERY_GUIDE } from "@/config/system-guides";
@@ -84,7 +86,6 @@ export function PublicDeliveryPage({
 
   const [refreshing, setRefreshing] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
-  const inFlightRef = useRef(false);
 
   const [trackCode, setTrackCode] = useState("");
   const [trackingLookup, setTrackingLookup] = useState(false);
@@ -92,8 +93,6 @@ export function PublicDeliveryPage({
 
   const refreshMenu = useCallback(
     async (silent = false) => {
-      if (inFlightRef.current) return;
-      inFlightRef.current = true;
       if (!silent) setRefreshing(true);
       try {
         const [res] = await Promise.all([
@@ -115,25 +114,13 @@ export function PublicDeliveryPage({
           toast({ variant: "error", title: "Could not refresh menu" });
         }
       } finally {
-        inFlightRef.current = false;
         if (!silent) setRefreshing(false);
       }
     },
     [initialData.restaurant.slug, toast]
   );
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (
-        typeof document !== "undefined" &&
-        document.visibilityState !== "visible"
-      ) {
-        return;
-      }
-      void refreshMenu(true);
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [refreshMenu]);
+  useLiveData(TOPICS.publicMenu, () => refreshMenu(true));
 
   const handleTrackLookup = async (e: React.FormEvent) => {
     e.preventDefault();

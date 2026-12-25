@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useLiveData } from "@/components/realtime/hooks";
+import { TOPICS } from "@/lib/realtime/topics";
 import QRCode from "qrcode";
 import {
   Download,
@@ -87,7 +88,6 @@ export function TablesManager({
   waiters: WaiterOption[];
   canManage: boolean;
 }) {
-  const router = useRouter();
   const { toast } = useToast();
 
   const [tables, setTables] = useState(initialTables);
@@ -132,40 +132,23 @@ export function TablesManager({
   const [regenerating, setRegenerating] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
+  const refreshTables = useLiveData(TOPICS.tables, async () => {
+    const res = await fetch("/api/tables/layout", { cache: "no-store" });
+    if (!res.ok) return;
+    const json = await res.json();
+    if (Array.isArray(json.tables)) setTables(json.tables);
+    if (Array.isArray(json.zonesLayout)) setZonesLayout(json.zonesLayout);
+  });
+
   const handleRefreshTables = async () => {
     if (refreshing) return;
     setRefreshing(true);
     try {
-      const res = await fetch("/api/tables/layout", { cache: "no-store" });
-      if (res.ok) {
-        const json = await res.json();
-        if (Array.isArray(json.tables)) setTables(json.tables);
-        if (Array.isArray(json.zonesLayout)) setZonesLayout(json.zonesLayout);
-      }
+      await refreshTables();
     } finally {
       setRefreshing(false);
     }
   };
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (
-        typeof document !== "undefined" &&
-        document.visibilityState !== "visible"
-      ) {
-        return;
-      }
-      fetch("/api/tables/layout", { cache: "no-store" })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((json) => {
-          if (!json) return;
-          if (Array.isArray(json.tables)) setTables(json.tables);
-          if (Array.isArray(json.zonesLayout)) setZonesLayout(json.zonesLayout);
-        })
-        .catch(() => {});
-    }, 2500);
-    return () => clearInterval(timer);
-  }, []);
 
   const zones = Array.from(new Set(tables.map((t) => t.zone))).sort();
   const tableNumberOptions = Array.from(
@@ -311,7 +294,7 @@ export function TablesManager({
         title: editingTable ? "Table updated" : "Table created",
         description: `Table ${saved.number} (${saved.zone})`,
       });
-      router.refresh();
+      await refreshTables();
     } finally {
       setIsSaving(false);
     }
@@ -325,7 +308,7 @@ export function TablesManager({
     }
     setTables((prev) => prev.filter((t) => t.id !== table.id));
     toast({ variant: "info", title: `Removed table ${table.number}` });
-    router.refresh();
+    await refreshTables();
   }
 
   async function handleRegenerateQr() {
@@ -643,14 +626,7 @@ export function TablesManager({
               });
             }
           }}
-          onLayoutSaved={async () => {
-            const res = await fetch("/api/tables/layout", { cache: "no-store" });
-            if (res.ok) {
-              const json = await res.json();
-              if (Array.isArray(json.tables)) setTables(json.tables);
-              if (Array.isArray(json.zonesLayout)) setZonesLayout(json.zonesLayout);
-            }
-          }}
+          onLayoutSaved={refreshTables}
         />
       ) : visibleTables.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-12 text-center">

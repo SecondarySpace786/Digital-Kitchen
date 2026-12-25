@@ -9,7 +9,6 @@ import {
   Mail,
   MessageCircle,
   Phone,
-  RefreshCw,
   Repeat,
   Search,
   Send,
@@ -17,6 +16,9 @@ import {
   UserCheck,
   Users,
 } from "lucide-react";
+import { useLiveData } from "@/components/realtime/hooks";
+import { RefreshButton } from "@/components/realtime/RefreshButton";
+import { TOPICS } from "@/lib/realtime/topics";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -65,7 +67,6 @@ export function CustomersManager({
   const [inactiveDays, setInactiveDays] = useState(30);
   const [nowMs] = useState(() => Date.now());
   const [page, setPage] = useState(1);
-  const [refreshing, setRefreshing] = useState(false);
   const [selectedCustomer, setSelectedCustomer] =
     useState<CustomerDirectoryRow | null>(null);
   const [eventModalCustomer, setEventModalCustomer] =
@@ -89,20 +90,10 @@ export function CustomersManager({
   const getInactiveDaysCount = (lastVisitIso: string) =>
     Math.max(0, Math.floor((nowMs - new Date(lastVisitIso).getTime()) / 86400000));
 
-  const refreshCustomers = async () => {
-    setRefreshing(true);
-    try {
-      const res = await fetch("/api/customers", { cache: "no-store" });
-      if (res.ok) {
-        const data = (await res.json()) as {
-          customers: CustomerDirectoryRow[];
-        };
-        setCustomers(data.customers ?? []);
-      }
-    } finally {
-      setRefreshing(false);
-    }
-  };
+  const refreshCustomers = useLiveData(TOPICS.customers, async () => {
+    const res = await fetch("/api/customers", { cache: "no-store" });
+    if (res.ok) setCustomers((await res.json()).customers ?? []);
+  });
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -148,16 +139,7 @@ export function CustomersManager({
             spending.
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="ml-auto shrink-0"
-          isLoading={refreshing}
-          onClick={() => void refreshCustomers()}
-          leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-        >
-          Refresh
-        </Button>
+        <RefreshButton onRefresh={refreshCustomers} className="ml-auto shrink-0" />
       </div>
 
       {/* KPI Summary */}

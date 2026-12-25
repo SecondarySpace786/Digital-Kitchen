@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import {
   BarChart3,
@@ -24,6 +24,8 @@ import {
   Truck,
   UserCheck,
 } from "lucide-react";
+import { useLiveData } from "@/components/realtime/hooks";
+import { TOPICS } from "@/lib/realtime/topics";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ImageUploadField } from "@/components/ui/ImageUploadField";
@@ -130,28 +132,20 @@ export function DeliveryManager({
   const [chatReply, setChatReply] = useState("");
   const [sendingChat, setSendingChat] = useState(false);
 
+  const loadChat = async () => {
+    const id = selectedDelivery?.id;
+    if (!id) return;
+    const res = await fetch(`/api/delivery/${id}/chat`, { cache: "no-store" });
+    if (!res.ok) return;
+    const body = await res.json();
+    if (Array.isArray(body.messages)) setChatMessages(body.messages);
+  };
+  const refreshChat = useLiveData(TOPICS.deliveryChat, loadChat);
+  const selectedDeliveryId = selectedDelivery?.id;
+
   useEffect(() => {
-    if (!selectedDelivery) return;
-    let active = true;
-    const loadChat = () => {
-      fetch(`/api/delivery/${selectedDelivery.id}/chat?t=${Date.now()}`, {
-        cache: "no-store",
-      })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((body) => {
-          if (active && body && Array.isArray(body.messages)) {
-            setChatMessages(body.messages);
-          }
-        })
-        .catch(() => {});
-    };
-    loadChat();
-    const timer = setInterval(loadChat, 5000);
-    return () => {
-      active = false;
-      clearInterval(timer);
-    };
-  }, [selectedDelivery]);
+    void refreshChat().catch(() => {});
+  }, [selectedDeliveryId, refreshChat]);
 
   const handleSendRiderReply = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -237,69 +231,53 @@ export function DeliveryManager({
   );
   const [savingSettings, setSavingSettings] = useState(false);
 
-  const inFlightRef = useRef(false);
   const rangeRef = useRef(range);
+  const settingsDirtyRef = useRef(false);
 
-  useEffect(() => {
-    rangeRef.current = range;
-  }, [range]);
+  const loadData = async () => {
+    const res = await fetch(`/api/delivery?range=${rangeRef.current}`, { cache: "no-store" });
+    if (!res.ok) throw new Error("Delivery data request failed.");
+    const fresh = (await res.json()) as DeliveryWorkspaceData;
+    setData(fresh);
+    setSelectedDelivery(
+      (current) => current && (fresh.deliveries.find((d) => d.id === current.id) ?? current)
+    );
+    if (!settingsDirtyRef.current) applySettings(fresh.settings);
+  };
 
-  const refreshData = useCallback(
-    async (nextRange?: "daily" | "weekly" | "monthly" | "all", silent = false) => {
-      const activeRange = nextRange ?? rangeRef.current;
-      if (inFlightRef.current) return;
-      inFlightRef.current = true;
-      if (!silent) setRefreshing(true);
-      try {
-        const [res] = await Promise.all([
-          fetch(`/api/delivery?range=${activeRange}&t=${Date.now()}`, {
-            cache: "no-store",
-          }),
-          silent ? Promise.resolve() : new Promise((r) => setTimeout(r, 400)),
-        ]);
-        if (res.ok) {
-          const fresh = (await res.json()) as DeliveryWorkspaceData;
-          setData(fresh);
-          if (selectedDelivery) {
-            const updatedSel = fresh.deliveries.find(
-              (d) => d.id === selectedDelivery.id
-            );
-            if (updatedSel) setSelectedDelivery(updatedSel);
-          }
-          if (!silent) {
-            toast({ variant: "success", title: "Delivery data refreshed" });
-          }
-        }
-      } catch {
-        if (!silent) {
-          toast({ variant: "error", title: "Could not refresh deliveries" });
-        }
-      } finally {
-        inFlightRef.current = false;
-        if (!silent) setRefreshing(false);
-      }
-    },
-    [selectedDelivery, toast]
-  );
+  const applySettings = (settings: DeliveryWorkspaceData["settings"]) => {
+    setSetEnabled(settings.isEnabled);
+    setSetDefaultFee(String(settings.defaultFee));
+    setSetMinOrder(String(settings.minOrderAmount));
+    setSetFreeThreshold(
+      settings.freeDeliveryThreshold ? String(settings.freeDeliveryThreshold) : ""
+    );
+    setSetEstMins(String(settings.estimatedMinutes));
+    setSetHours(settings.availableHours);
+    setSetAreaFees((settings.areaFees ?? []).map((af) => ({ area: af.area, fee: String(af.fee) })));
+    setSetPayOpts(settings.paymentOptions);
+  };
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (
-        typeof document !== "undefined" &&
-        document.visibilityState !== "visible"
-      ) {
-        return;
-      }
-      void refreshData(rangeRef.current, true);
-    }, 2500);
-    return () => clearInterval(timer);
-  }, [refreshData]);
+  const refreshData = useLiveData(TOPICS.delivery, loadData);
+
+  const handleManualRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await refreshData();
+      toast({ variant: "success", title: "Delivery data refreshed" });
+    } catch {
+      toast({ variant: "error", title: "Could not refresh deliveries" });
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const handleRangeChange = (
     next: "daily" | "weekly" | "monthly" | "all"
   ) => {
     setRange(next);
-    void refreshData(next);
+    rangeRef.current = next;
+    void refreshData().catch(() => {});
   };
 
   const filteredDeliveries = useMemo(() => {
@@ -514,6 +492,7 @@ export function DeliveryManager({
         });
         return;
       }
+      settingsDirtyRef.current = false;
       await refreshData();
       toast({
         variant: "success",
@@ -585,7 +564,7 @@ export function DeliveryManager({
             variant="outline"
             className="h-9 justify-center whitespace-nowrap"
             disabled={refreshing}
-            onClick={() => void refreshData(range, false)}
+            onClick={() => void handleManualRefresh()}
             leftIcon={
               <RefreshCw
                 className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
@@ -1164,6 +1143,12 @@ export function DeliveryManager({
       {activeTab === "settings" && canManage && (
         <form
           onSubmit={handleSaveSettings}
+          onChange={() => {
+            settingsDirtyRef.current = true;
+          }}
+          onClick={(e) => {
+            if ((e.target as HTMLElement).closest("button")) settingsDirtyRef.current = true;
+          }}
           className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-5 max-w-3xl"
         >
           <div className="flex items-center justify-between gap-4 rounded-xl border border-zinc-200 bg-zinc-50/70 px-4 py-3">

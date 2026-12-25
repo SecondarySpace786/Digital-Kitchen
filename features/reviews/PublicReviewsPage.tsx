@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -20,6 +20,8 @@ import {
   ThumbsUp,
   Utensils,
 } from "lucide-react";
+import { useLiveData } from "@/components/realtime/hooks";
+import { TOPICS } from "@/lib/realtime/topics";
 import { BilingualGuideModal } from "@/components/ui/BilingualGuideModal";
 import { useToast } from "@/components/ui/ToastProvider";
 import { PUBLIC_REVIEWS_GUIDE } from "@/config/system-guides";
@@ -99,12 +101,8 @@ export function PublicReviewsPage({
   );
   const [currentPage, setCurrentPage] = useState(1);
 
-  const inFlightRef = useRef(false);
-
   const handleRefresh = useCallback(
     async (silent = false) => {
-      if (inFlightRef.current) return;
-      inFlightRef.current = true;
       if (!silent) setRefreshing(true);
       try {
         const endpoint = isDashboard
@@ -150,25 +148,13 @@ export function PublicReviewsPage({
           });
         }
       } finally {
-        inFlightRef.current = false;
         if (!silent) setRefreshing(false);
       }
     },
     [isDashboard, restaurant.slug, toast]
   );
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (
-        typeof document !== "undefined" &&
-        document.visibilityState !== "visible"
-      ) {
-        return;
-      }
-      void handleRefresh(true);
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [handleRefresh]);
+  useLiveData(TOPICS.reviews, () => handleRefresh(true));
 
   const timingsLabel = formatRestaurantTimings(restaurant);
   const openNow = isRestaurantOpenNow(

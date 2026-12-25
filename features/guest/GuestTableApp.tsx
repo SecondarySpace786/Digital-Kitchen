@@ -21,6 +21,8 @@ import {
   Wifi,
   X,
 } from "lucide-react";
+import { useLiveData } from "@/components/realtime/hooks";
+import { TOPICS } from "@/lib/realtime/topics";
 import { BilingualGuideModal } from "@/components/ui/BilingualGuideModal";
 import { Button } from "@/components/ui/Button";
 import { GUEST_TABLE_APP_GUIDE } from "@/config/system-guides";
@@ -309,8 +311,7 @@ export function GuestTableApp({
     return () => clearInterval(id);
   }, [data.activeOrders.length]);
 
-  const refreshLiveStatus = useCallback(async () => {
-    setRefreshing(true);
+  const loadLiveStatus = async () => {
     try {
       const res = await fetch(`/api/public/r/${slug}/t/${token}`, {
         cache: "no-store",
@@ -349,24 +350,20 @@ export function GuestTableApp({
         setData(fresh);
       }
     } catch {
-      // Ignore silent background polling errors
+      // Ignore silent background sync errors
+    }
+  };
+
+  const syncLiveStatus = useLiveData(TOPICS.guestTable, loadLiveStatus);
+
+  const refreshLiveStatus = async () => {
+    setRefreshing(true);
+    try {
+      await syncLiveStatus();
     } finally {
       setRefreshing(false);
     }
-  }, [slug, token, toast]);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (
-        typeof document !== "undefined" &&
-        document.visibilityState !== "visible"
-      ) {
-        return;
-      }
-      void refreshLiveStatus();
-    }, 2500);
-    return () => clearInterval(timer);
-  }, [refreshLiveStatus]);
+  };
 
   const isTableUnavailable =
     data.table.status === "OCCUPIED" || data.table.status === "RESERVED";
@@ -615,6 +612,8 @@ export function GuestTableApp({
     },
     [slug, token]
   );
+
+  useLiveData(TOPICS.loyalty, () => refreshLoyalty(guestEmail));
 
   useEffect(() => {
     let active = true;

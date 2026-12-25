@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useMarkFormClean } from "@/components/realtime/LiveFormBoundary";
 import {
   Building2,
   ChevronDown,
@@ -73,6 +74,7 @@ export function RestaurantSettingsForm({
   initialSettings: RestaurantSettingsData;
 }) {
   const router = useRouter();
+  const markClean = useMarkFormClean();
   const { toast } = useToast();
 
   const [name, setName] = useState(initialSettings.name);
@@ -204,6 +206,7 @@ export function RestaurantSettingsForm({
         title: "Settings updated",
         description: "Workspace profile, taxes, and Wi-Fi credentials saved.",
       });
+      markClean();
       router.refresh();
     } catch {
       toast({

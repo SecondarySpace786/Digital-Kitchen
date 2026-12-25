@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { UserRole } from "@prisma/client";
 import { BarChart3, Clock, DollarSign, Edit3, Plus, RefreshCw, ShoppingBag, Trash2, UserPlus, Utensils } from "lucide-react";
+import { useLiveRouterRefresh, useSyncedState } from "@/components/realtime/hooks";
+import { TOPICS } from "@/lib/realtime/topics";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
@@ -55,7 +57,7 @@ export function StaffManager({
   const router = useRouter();
   const { toast } = useToast();
 
-  const [staff, setStaff] = useState(initialStaff);
+  const [staff, setStaff] = useSyncedState(initialStaff);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<StaffRow | null>(null);
 
@@ -72,7 +74,7 @@ export function StaffManager({
   const [assignedStationId, setAssignedStationId] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
+  const { refresh: refreshPage, refreshing } = useLiveRouterRefresh(TOPICS.staff);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [perfModalOpen, setPerfModalOpen] = useState(false);
   const [perfLoading, setPerfLoading] = useState(false);
@@ -143,11 +145,7 @@ export function StaffManager({
   }
 
   const handleRefreshStaff = async () => {
-    if (refreshing) return;
-    setRefreshing(true);
-    router.refresh();
-    await new Promise((r) => setTimeout(r, 400));
-    setRefreshing(false);
+    await refreshPage();
     toast({ variant: "success", title: "Staff directory refreshed" });
   };
 

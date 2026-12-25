@@ -1,6 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useLiveData } from "@/components/realtime/hooks";
+import { RefreshButton } from "@/components/realtime/RefreshButton";
+import { TOPICS } from "@/lib/realtime/topics";
 import { useSearchParams } from "next/navigation";
 import {
   CheckCircle2,
@@ -10,7 +13,6 @@ import {
   List,
   Printer,
   Receipt,
-  RefreshCw,
   UtensilsCrossed,
   XCircle,
 } from "lucide-react";
@@ -102,34 +104,12 @@ export function LiveOrdersManager({
       setPage(1);
     }
   }
-  const [refreshing, setRefreshing] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-  const refreshOrders = async () => {
-    setRefreshing(true);
-    try {
-      const res = await fetch("/api/orders", { cache: "no-store" });
-      if (res.ok) {
-        const json = await res.json();
-        setOrders(json.orders ?? []);
-      }
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (
-        typeof document !== "undefined" &&
-        document.visibilityState !== "visible"
-      ) {
-        return;
-      }
-      void refreshOrders();
-    }, 2500);
-    return () => clearInterval(timer);
-  }, []);
+  const refreshOrders = useLiveData(TOPICS.orders, async () => {
+    const res = await fetch("/api/orders", { cache: "no-store" });
+    if (res.ok) setOrders((await res.json()).orders ?? []);
+  });
 
   const changeStatus = async (orderId: string, status: string) => {
     if (updatingId) return;
@@ -209,15 +189,7 @@ export function LiveOrdersManager({
           {pendingCount > 0 && (
             <Badge variant="warning">{pendingCount} Waiting Approval</Badge>
           )}
-          <Button
-            variant="outline"
-            size="sm"
-            isLoading={refreshing}
-            onClick={() => void refreshOrders()}
-            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-          >
-            Refresh
-          </Button>
+          <RefreshButton onRefresh={refreshOrders} />
         </div>
       </div>
 

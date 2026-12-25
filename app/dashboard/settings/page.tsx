@@ -2,6 +2,9 @@ import React, { Suspense } from "react";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
 import { createEmptyRestaurantSettings } from "@/lib/dashboard-fallback";
 import { requireTenantPageSession } from "@/lib/tenant";
+import { LiveFormBoundary } from "@/components/realtime/LiveFormBoundary";
+import { LiveRefreshBar } from "@/components/realtime/LiveRefreshBar";
+import { TOPICS } from "@/lib/realtime/topics";
 import { getRestaurantSettings } from "@/services/restaurant.service";
 import { RestaurantSettingsForm } from "@/features/settings/RestaurantSettingsForm";
 import { OperationsSettingsPanels } from "@/features/settings/OperationsSettingsPanels";
@@ -49,33 +52,40 @@ async function SettingsContent() {
     );
   }
 
+  const revision = new Date(settings.updatedAt).toISOString();
+
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <RestaurantSettingsForm initialSettings={settings} />
-      <OperationsSettingsPanels
-        initial={{
-          taxLabel: settings.taxLabel,
-          taxRegistrationNumber: settings.taxRegistrationNumber,
-          receiptFooterNote: settings.receiptFooterNote,
-          showWifiOnBill: settings.showWifiOnBill,
-          reservationSlotMinutes: settings.reservationSlotMinutes,
-          onlineBookingEnabled: settings.onlineBookingEnabled,
-          waitlistEnabled: settings.waitlistEnabled,
-          maxBookingPartySize: settings.maxBookingPartySize,
-          whatsappAlertPhone: settings.whatsappAlertPhone,
-          alertNewOrder: settings.alertNewOrder,
-          alertWaiterCall: settings.alertWaiterCall,
-          alertNewBooking: settings.alertNewBooking,
-          soundAlertsEnabled: settings.soundAlertsEnabled,
-          acceptedPaymentMethods: settings.acceptedPaymentMethods,
-          bankAccountTitle: settings.bankAccountTitle,
-          bankIban: settings.bankIban,
-          easypaisaNumber: settings.easypaisaNumber,
-          jazzcashNumber: settings.jazzcashNumber,
-          publicReviewsEnabled: settings.publicReviewsEnabled,
-          reviewsPerPage: settings.reviewsPerPage,
-        }}
-      />
+      <LiveRefreshBar topics={TOPICS.settings} label="Refresh Settings" />
+      <LiveFormBoundary revision={revision}>
+        <RestaurantSettingsForm initialSettings={settings} />
+      </LiveFormBoundary>
+      <LiveFormBoundary revision={revision}>
+        <OperationsSettingsPanels
+          initial={{
+            taxLabel: settings.taxLabel,
+            taxRegistrationNumber: settings.taxRegistrationNumber,
+            receiptFooterNote: settings.receiptFooterNote,
+            showWifiOnBill: settings.showWifiOnBill,
+            reservationSlotMinutes: settings.reservationSlotMinutes,
+            onlineBookingEnabled: settings.onlineBookingEnabled,
+            waitlistEnabled: settings.waitlistEnabled,
+            maxBookingPartySize: settings.maxBookingPartySize,
+            whatsappAlertPhone: settings.whatsappAlertPhone,
+            alertNewOrder: settings.alertNewOrder,
+            alertWaiterCall: settings.alertWaiterCall,
+            alertNewBooking: settings.alertNewBooking,
+            soundAlertsEnabled: settings.soundAlertsEnabled,
+            acceptedPaymentMethods: settings.acceptedPaymentMethods,
+            bankAccountTitle: settings.bankAccountTitle,
+            bankIban: settings.bankIban,
+            easypaisaNumber: settings.easypaisaNumber,
+            jazzcashNumber: settings.jazzcashNumber,
+            publicReviewsEnabled: settings.publicReviewsEnabled,
+            reviewsPerPage: settings.reviewsPerPage,
+          }}
+        />
+      </LiveFormBoundary>
       <SecurityAndPlanPanel
         plan={{
           tier: settings.subscriptionTier,

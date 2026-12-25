@@ -1,6 +1,10 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useLiveData, useLiveRouterRefresh, useSyncedState } from "@/components/realtime/hooks";
+import { RefreshButton } from "@/components/realtime/RefreshButton";
+import { TOPICS } from "@/lib/realtime/topics";
+import type { Topic } from "@/lib/realtime/topics";
 import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
@@ -10,7 +14,6 @@ import {
   Flame,
   Layers,
   Plus,
-  RefreshCw,
   Trash2,
   UtensilsCrossed,
 } from "lucide-react";
@@ -45,6 +48,8 @@ const COLOR_PRESETS = [
   "#eab308",
 ];
 
+const STATION_TOPICS: Topic[] = ["KitchenStation"];
+
 export function KitchenStationsManager({
   initialStations,
   initialOrders = [],
@@ -59,12 +64,11 @@ export function KitchenStationsManager({
   const { toast } = useToast();
 
   const [activeTab, setActiveTab] = useState<"kds" | "stations">("kds");
-  const [stations, setStations] = useState(initialStations);
+  const [stations, setStations] = useSyncedState(initialStations);
   const [orders, setOrders] = useState<LiveOrderRow[]>(initialOrders);
   const [kdsFilter, setKdsFilter] = useState<
     "ACTIVE" | "APPROVED" | "PREPARING" | "READY"
   >("ACTIVE");
-  const [refreshingOrders, setRefreshingOrders] = useState(false);
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -86,31 +90,12 @@ export function KitchenStationsManager({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const refreshOrders = useCallback(async () => {
-    setRefreshingOrders(true);
-    try {
-      const res = await fetch("/api/orders", { cache: "no-store" });
-      if (res.ok) {
-        const json = await res.json();
-        setOrders(json.orders ?? []);
-      }
-    } finally {
-      setRefreshingOrders(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (
-        typeof document !== "undefined" &&
-        document.visibilityState !== "visible"
-      ) {
-        return;
-      }
-      void refreshOrders();
-    }, 2500);
-    return () => clearInterval(timer);
-  }, [refreshOrders]);
+  const refreshOrders = useLiveData(TOPICS.kitchen, async () => {
+    const res = await fetch("/api/orders", { cache: "no-store" });
+    if (res.ok) setOrders((await res.json()).orders ?? []);
+  });
+  const { refresh: refreshStations, refreshing: refreshingStations } =
+    useLiveRouterRefresh(STATION_TOPICS);
 
   const changeOrderStatus = async (orderId: string, status: string) => {
     if (updatingOrderId) return;
@@ -317,26 +302,21 @@ export function KitchenStationsManager({
         </div>
 
         {activeTab === "kds" ? (
-          <Button
-            size="sm"
-            variant="outline"
-            isLoading={refreshingOrders}
-            onClick={() => void refreshOrders()}
-            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-          >
-            Refresh Tickets
-          </Button>
+          <RefreshButton onRefresh={refreshOrders} label="Refresh Tickets" />
         ) : (
-          canManage && (
-            <Button
-              variant="secondary"
-              size="sm"
-              leftIcon={<Plus className="h-4 w-4" />}
-              onClick={openCreateModal}
-            >
-              Add Station
-            </Button>
-          )
+          <div className="flex items-center gap-2">
+            <RefreshButton onRefresh={refreshStations} busy={refreshingStations} />
+            {canManage && (
+              <Button
+                variant="secondary"
+                size="sm"
+                leftIcon={<Plus className="h-4 w-4" />}
+                onClick={openCreateModal}
+              >
+                Add Station
+              </Button>
+            )}
+          </div>
         )}
       </div>
 

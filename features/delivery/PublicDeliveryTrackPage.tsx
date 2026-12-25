@@ -18,6 +18,8 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { useLiveData } from "@/components/realtime/hooks";
+import { TOPICS } from "@/lib/realtime/topics";
 import { Badge } from "@/components/ui/Badge";
 import { BilingualGuideModal } from "@/components/ui/BilingualGuideModal";
 import { Button } from "@/components/ui/Button";
@@ -94,7 +96,6 @@ export function PublicDeliveryTrackPage({
   });
   const [retryingPayment, setRetryingPayment] = useState(false);
   const chatScrollRef = useRef<HTMLDivElement>(null);
-  const inFlightRef = useRef(false);
 
   const fetchChatMessages = useCallback(async () => {
     try {
@@ -111,29 +112,11 @@ export function PublicDeliveryTrackPage({
     }
   }, [orderId]);
 
+  const refreshChat = useLiveData(TOPICS.deliveryChat, () => chatOpen && fetchChatMessages());
+
   useEffect(() => {
-    if (!chatOpen) return;
-    let active = true;
-    const load = () => {
-      fetch(
-        `/api/public/delivery/track/${encodeURIComponent(orderId)}/chat?t=${Date.now()}`,
-        { cache: "no-store" }
-      )
-        .then((res) => (res.ok ? res.json() : null))
-        .then((body: { messages?: ChatMessageItem[] } | null) => {
-          if (active && body && Array.isArray(body.messages)) {
-            setChatMessages(body.messages);
-          }
-        })
-        .catch(() => {});
-    };
-    load();
-    const timer = setInterval(load, 5000);
-    return () => {
-      active = false;
-      clearInterval(timer);
-    };
-  }, [chatOpen, orderId]);
+    if (chatOpen) void refreshChat();
+  }, [chatOpen, refreshChat]);
 
   useEffect(() => {
     if (!chatOpen) return;
@@ -167,8 +150,6 @@ export function PublicDeliveryTrackPage({
 
   const refreshTracking = useCallback(
     async (silent = false) => {
-      if (inFlightRef.current) return;
-      inFlightRef.current = true;
       if (!silent) setRefreshing(true);
       try {
         const [res] = await Promise.all([
@@ -185,25 +166,13 @@ export function PublicDeliveryTrackPage({
       } catch {
         // Ignore transient poll errors
       } finally {
-        inFlightRef.current = false;
         if (!silent) setRefreshing(false);
       }
     },
     [orderId]
   );
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (
-        typeof document !== "undefined" &&
-        document.visibilityState !== "visible"
-      ) {
-        return;
-      }
-      void refreshTracking(true);
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [refreshTracking]);
+  useLiveData(TOPICS.tracking, () => refreshTracking(true));
 
   useEffect(() => {
     if (typeof window === "undefined") return;

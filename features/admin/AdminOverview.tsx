@@ -5,6 +5,9 @@ import { Building2, CheckCircle2, ClipboardList, Users } from "lucide-react";
 import { DashboardCard } from "@/components/ui/DashboardCard";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { Badge } from "@/components/ui/Badge";
+import { useLiveRouterRefresh } from "@/components/realtime/hooks";
+import { RefreshButton } from "@/components/realtime/RefreshButton";
+import { TOPICS } from "@/lib/realtime/topics";
 
 interface TenantRow {
   id: string;
@@ -73,8 +76,14 @@ const tenantColumns: DataTableColumn<TenantRow>[] = [
 ];
 
 export function AdminOverview({ metrics, restaurants }: AdminOverviewProps) {
+  const { refresh, refreshing } = useLiveRouterRefresh(TOPICS.admin);
+
   return (
     <div className="space-y-6">
+      <div className="flex justify-end">
+        <RefreshButton onRefresh={refresh} busy={refreshing} />
+      </div>
+
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <DashboardCard
           title="Total Restaurants"

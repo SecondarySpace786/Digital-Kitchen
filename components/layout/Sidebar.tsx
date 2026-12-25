@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import { Navigation } from "@/components/layout/Navigation";
 import { MobileDrawer } from "@/components/layout/MobileDrawer";
-import { LiveStatusDot } from "@/components/ui/LiveStatusDot";
+import { useConnectionStatus } from "@/components/realtime/hooks";
+import { connectionLabel, LiveStatusDot } from "@/components/ui/LiveStatusDot";
 import { cn } from "@/lib/utils";
 
 interface SidebarProps {
@@ -33,6 +34,7 @@ function WorkspaceCard({
   variant,
 }: Pick<SidebarProps, "restaurantName" | "variant">) {
   const isAdmin = variant === "admin";
+  const status = useConnectionStatus();
 
   return (
     <div className="mx-3 mt-4 shrink-0 rounded-xl border border-zinc-200/80 bg-[#f8f7f4] p-3 transition-opacity duration-200 starting:opacity-0">
@@ -45,8 +47,10 @@ function WorkspaceCard({
             {isAdmin ? "Super Admin Workspace" : restaurantName ?? "My Restaurant"}
           </p>
           <p className="flex items-center gap-1.5 text-[11px] text-zinc-500">
-            <LiveStatusDot className="h-1.5 w-1.5" />
-            <span className="truncate">{isAdmin ? "Global SaaS Scope" : "Live workspace"}</span>
+            <LiveStatusDot status={status} className="h-1.5 w-1.5" />
+            <span className="truncate">
+              {isAdmin && status === "connected" ? "Global SaaS Scope" : connectionLabel(status)}
+            </span>
           </p>
         </div>
       </div>

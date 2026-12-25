@@ -1,0 +1,54 @@
+import type { Prisma } from "@prisma/client";
+
+export type Topic = Prisma.ModelName;
+
+const ORDERS: Topic[] = ["Order", "OrderItem", "Payment", "Table"];
+const MENU: Topic[] = ["MenuCategory", "MenuItem", "ComboDeal", "Restaurant"];
+const DELIVERY: Topic[] = [
+  "Delivery",
+  "DeliveryStatusHistory",
+  "DeliveryRider",
+  "DeliverySettings",
+  "Order",
+  "Payment",
+];
+
+/** The changes each screen needs to hear about. */
+export const TOPICS = {
+  overview: [
+    ...ORDERS,
+    "ServiceRequest",
+    "TableBooking",
+    "MenuItem",
+    "KitchenStation",
+    "User",
+    "StaffShift",
+    "StaffActivityLog",
+    "Review",
+    "Customer",
+    "Restaurant",
+  ],
+  orders: [...ORDERS, "Restaurant"],
+  kitchen: [...ORDERS, "KitchenStation", "Restaurant"],
+  floor: ["Table", "ServiceRequest", "Order", "TableBooking", "Restaurant"],
+  payments: [...ORDERS, "DigitalReceipt"],
+  bookings: ["TableBooking", "Table"],
+  customers: ["Customer", "LoyaltyTransaction", "Order"],
+  reviews: ["Review", "Restaurant"],
+  menu: [...MENU, "KitchenStation"],
+  tables: ["Table", "Restaurant", "User"],
+  staff: ["User", "StaffShift", "KitchenStation"],
+  shifts: ["StaffShift", "User"],
+  notifications: ["Order", "ServiceRequest", "Payment", "TableBooking"],
+  settings: ["Restaurant"],
+  audit: ["StaffActivityLog"],
+  delivery: [...DELIVERY, "MenuItem"],
+  deliveryChat: ["DeliveryMessage"],
+  admin: ["Restaurant", "User", "Order"],
+  guestTable: [...ORDERS, ...MENU, "ServiceRequest", "LoyaltyTransaction", "Customer", "GameSession"],
+  publicMenu: [...MENU, "DeliverySettings"],
+  publicBooking: ["TableBooking", "Table", "Restaurant"],
+  tracking: DELIVERY,
+  rider: [...DELIVERY, "DeliveryMessage"],
+  loyalty: ["LoyaltyTransaction", "Customer"],
+} satisfies Record<string, Topic[]>;

@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, type OrderStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { sendDigitalReceiptEmail } from "@/lib/email";
 import { sendWhatsAppAlert } from "@/lib/whatsapp";
@@ -16,7 +16,7 @@ export const LOYALTY_REWARD_THRESHOLD = 50;
 export const LOYALTY_DISCOUNT_PERCENT = 15;
 
 async function resolveActiveTableByToken(slug: string, qrToken: string) {
-  const restaurant = await prisma.restaurant.findFirst({
+  const restaurantQuery = prisma.restaurant.findFirst({
     where: { slug, isActive: true },
     select: {
       id: true,
@@ -47,15 +47,11 @@ async function resolveActiveTableByToken(slug: string, qrToken: string) {
     },
   });
 
-  if (!restaurant) {
-    throw new NotFoundError("Restaurant not found or currently inactive.");
-  }
-
-  const table = await prisma.table.findFirst({
+  const tableQuery = prisma.table.findFirst({
     where: {
-      restaurantId: restaurant.id,
       qrCodeToken: qrToken,
       isActive: true,
+      restaurant: { slug, isActive: true },
     },
     select: {
       id: true,
@@ -66,6 +62,11 @@ async function resolveActiveTableByToken(slug: string, qrToken: string) {
     },
   });
 
+  const [restaurant, table] = await Promise.all([restaurantQuery, tableQuery]);
+
+  if (!restaurant) {
+    throw new NotFoundError("Restaurant not found or currently inactive.");
+  }
   if (!table) {
     throw new NotFoundError("This table QR code is invalid or no longer active.");
   }
@@ -190,16 +191,38 @@ function serializeOrder(order: {
  * Loads full customer-facing restaurant menu, combos, table metadata, Wi-Fi info,
  * and live orders/service requests for a scanned QR table token.
  */
+function groupBy<T>(rows: T[], keyOf: (row: T) => string | null) {
+  const grouped = new Map<string | null, T[]>();
+  for (const row of rows) {
+    const key = keyOf(row);
+    const list = grouped.get(key);
+    if (list) list.push(row);
+    else grouped.set(key, [row]);
+  }
+  return grouped;
+}
+
 export async function getGuestTableExperience(slug: string, qrToken: string) {
   const { restaurant, table } = await resolveActiveTableByToken(slug, qrToken);
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
 
+  const availableItem = { restaurantId: restaurant.id, isAvailable: true };
+  const openOrder = {
+    restaurantId: restaurant.id,
+    tableId: table.id,
+    status: { notIn: ["COMPLETED", "CANCELLED"] as OrderStatus[] },
+  };
+
   const [
     categories,
     items,
+    variants,
+    modifiers,
     combos,
-    activeOrders,
+    openOrders,
+    orderItems,
+    orderPayments,
     serviceRequests,
     reviews,
     reviewAgg,
@@ -216,13 +239,19 @@ export async function getGuestTableExperience(slug: string, qrToken: string) {
         },
       }),
       prisma.menuItem.findMany({
-        where: { restaurantId: restaurant.id, isAvailable: true },
+        where: availableItem,
         orderBy: [{ isFeatured: "desc" }, { sortOrder: "asc" }, { name: "asc" }],
         include: {
           category: { select: { id: true, name: true } },
-          variants: { orderBy: { sortOrder: "asc" } },
-          modifiers: { orderBy: { sortOrder: "asc" } },
         },
+      }),
+      prisma.menuItemVariant.findMany({
+        where: { menuItem: availableItem },
+        orderBy: { sortOrder: "asc" },
+      }),
+      prisma.menuItemModifier.findMany({
+        where: { menuItem: availableItem },
+        orderBy: { sortOrder: "asc" },
       }),
       prisma.comboDeal.findMany({
         where: { restaurantId: restaurant.id, isActive: true },
@@ -236,24 +265,17 @@ export async function getGuestTableExperience(slug: string, qrToken: string) {
         },
       }),
       prisma.order.findMany({
-        where: {
-          restaurantId: restaurant.id,
-          tableId: table.id,
-          status: { notIn: ["COMPLETED", "CANCELLED"] },
-        },
+        where: openOrder,
         orderBy: { createdAt: "desc" },
-        include: {
-          items: {
-            orderBy: { createdAt: "asc" },
-            include: {
-              menuItem: { select: { prepTimeMinutes: true } },
-            },
-          },
-          payments: {
-            where: { status: "SUCCEEDED" },
-            orderBy: { createdAt: "desc" },
-          },
-        },
+      }),
+      prisma.orderItem.findMany({
+        where: { order: openOrder },
+        orderBy: { createdAt: "asc" },
+        include: { menuItem: { select: { prepTimeMinutes: true } } },
+      }),
+      prisma.payment.findMany({
+        where: { order: openOrder, status: "SUCCEEDED" },
+        orderBy: { createdAt: "desc" },
       }),
       prisma.serviceRequest.findMany({
         where: {
@@ -308,6 +330,16 @@ export async function getGuestTableExperience(slug: string, qrToken: string) {
       }),
     ]);
 
+  const variantsByItem = groupBy(variants, (v) => v.menuItemId);
+  const modifiersByItem = groupBy(modifiers, (m) => m.menuItemId);
+  const itemsByOrder = groupBy(orderItems, (item) => item.orderId);
+  const paymentsByOrder = groupBy(orderPayments, (payment) => payment.orderId);
+  const activeOrders = openOrders.map((order) => ({
+    ...order,
+    items: itemsByOrder.get(order.id) ?? [],
+    payments: paymentsByOrder.get(order.id) ?? [],
+  }));
+
   const todayItemCountMap = new Map<string, number>();
   for (const grp of todayOrderItemGroups) {
     if (grp.menuItemId) {
@@ -355,13 +387,13 @@ export async function getGuestTableExperience(slug: string, qrToken: string) {
       isGlutenFree: item.isGlutenFree,
       isFeatured: item.isFeatured,
       todayOrdersCount: todayItemCountMap.get(item.id) ?? 0,
-      variants: item.variants.map((v) => ({
+      variants: (variantsByItem.get(item.id) ?? []).map((v) => ({
         id: v.id,
         name: v.name,
         priceDelta: Number(v.priceDelta),
         isDefault: v.isDefault,
       })),
-      modifiers: item.modifiers.map((m) => ({
+      modifiers: (modifiersByItem.get(item.id) ?? []).map((m) => ({
         id: m.id,
         groupName: m.groupName,
         name: m.name,

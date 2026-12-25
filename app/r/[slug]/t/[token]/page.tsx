@@ -1,3 +1,4 @@
+import { RealtimeProvider } from "@/components/realtime/RealtimeProvider";
 import React, { Suspense } from "react";
 import { connection } from "next/server";
 import { QrCode } from "lucide-react";
@@ -46,7 +47,9 @@ async function GuestTableContent({
     );
   }
 
-  return <GuestTableApp initialData={data} slug={slug} token={token} />;
+  return <RealtimeProvider url={`/api/realtime?${new URLSearchParams({ slug, token })}`} closeWhenHidden>
+      <GuestTableApp initialData={data} slug={slug} token={token} />
+    </RealtimeProvider>;
 }
 
 export default function GuestTablePage({

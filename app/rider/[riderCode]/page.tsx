@@ -1,3 +1,4 @@
+import { RealtimeProvider } from "@/components/realtime/RealtimeProvider";
 import React, { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -19,7 +20,9 @@ async function RiderPortalContent({
     notFound();
   }
 
-  return <RiderPortalPage initialData={data} riderCode={riderCode} />;
+  return <RealtimeProvider url={`/api/realtime?${new URLSearchParams({ rider: riderCode })}`} closeWhenHidden>
+      <RiderPortalPage initialData={data} riderCode={riderCode} />
+    </RealtimeProvider>;
 }
 
 export default function RiderPortalRoute({

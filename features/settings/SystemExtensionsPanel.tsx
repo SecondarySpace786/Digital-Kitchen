@@ -9,6 +9,8 @@ import {
   Webhook,
   Zap,
 } from "lucide-react";
+import { useLiveData } from "@/components/realtime/hooks";
+import { TOPICS } from "@/lib/realtime/topics";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -103,6 +105,12 @@ export function SystemExtensionsPanel() {
       setLogsLoading(false);
     }
   }, []);
+
+  useLiveData(TOPICS.audit, async () => {
+    if (activeTab !== "audit") return;
+    const res = await fetch("/api/restaurant/audit-logs", { cache: "no-store" });
+    if (res.ok) setLogs((await res.json()).logs ?? []);
+  });
 
   useEffect(() => {
     if (activeTab !== "audit") return;

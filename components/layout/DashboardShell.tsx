@@ -1,5 +1,6 @@
 "use client";
 
+import { RealtimeProvider } from "@/components/realtime/RealtimeProvider";
 import React, { useCallback, useState } from "react";
 import type { UserRole } from "@prisma/client";
 import { Sidebar } from "@/components/layout/Sidebar";
@@ -34,6 +35,7 @@ export function DashboardShell({
   const closeMobile = useCallback(() => setMobileOpen(false), []);
 
   return (
+    <RealtimeProvider>
     <div className="flex min-h-screen bg-[#f8f7f4] text-zinc-900">
       <Sidebar
         restaurantName={restaurantName}
@@ -67,5 +69,6 @@ export function DashboardShell({
         <DashboardAiAssistant restaurantName={restaurantName} />
       )}
     </div>
+    </RealtimeProvider>
   );
 }

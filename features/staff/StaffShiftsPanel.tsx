@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Clock, Download, FileSpreadsheet, LogIn, LogOut, Timer } from "lucide-react";
+import { useLiveData } from "@/components/realtime/hooks";
+import { TOPICS } from "@/lib/realtime/topics";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -45,6 +47,8 @@ export function StaffShiftsPanel() {
       // Ignore transient error
     }
   }, []);
+
+  useLiveData(TOPICS.shifts, loadShifts);
 
   useEffect(() => {
     let active = true;
