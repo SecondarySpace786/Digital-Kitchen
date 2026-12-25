@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
 
 const SHIFT_EVENT = "tableos-shift-updated";
+const SHIFT_CHANNEL = "tableos-shift";
 
 /** The signed-in staff member's open shift, with clock in/out. */
 export function useStaffShift(enabled: boolean) {
@@ -13,20 +14,39 @@ export function useStaffShift(enabled: boolean) {
 
   useEffect(() => {
     if (!enabled) return;
-    let active = true;
+    let latestRequest = 0;
     const load = () => {
+      const request = ++latestRequest;
       fetch("/api/staff/shifts", { cache: "no-store" })
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
-          if (active && data) setClockInAt(data.activeShift?.clockInAt ?? null);
+          // A slow, older response must not overwrite a newer one.
+          if (data && request === latestRequest) {
+            setClockInAt(data.activeShift?.clockInAt ?? null);
+          }
         })
         .catch(() => {});
     };
+
+    const otherTabs =
+      "BroadcastChannel" in window ? new BroadcastChannel(SHIFT_CHANNEL) : null;
+    const onChangedHere = () => {
+      load();
+      otherTabs?.postMessage(null);
+    };
+    // Also catches changes made on another device.
+    const onTabVisible = () => document.visibilityState === "visible" && load();
+
+    if (otherTabs) otherTabs.onmessage = load;
+    window.addEventListener(SHIFT_EVENT, onChangedHere);
+    document.addEventListener("visibilitychange", onTabVisible);
     load();
-    window.addEventListener(SHIFT_EVENT, load);
+
     return () => {
-      active = false;
-      window.removeEventListener(SHIFT_EVENT, load);
+      latestRequest++;
+      otherTabs?.close();
+      window.removeEventListener(SHIFT_EVENT, onChangedHere);
+      document.removeEventListener("visibilitychange", onTabVisible);
     };
   }, [enabled]);
 
@@ -47,6 +67,7 @@ export function useStaffShift(enabled: boolean) {
           title: "Shift update failed",
           description: data?.error?.message ?? "Could not update shift.",
         });
+        window.dispatchEvent(new CustomEvent(SHIFT_EVENT));
         return;
       }
       setClockInAt(action === "CLOCK_IN" ? data.shift?.clockInAt ?? null : null);
@@ -55,10 +76,17 @@ export function useStaffShift(enabled: boolean) {
         variant: "success",
         title: action === "CLOCK_IN" ? "Clocked In" : "Clocked Out",
       });
+    } catch {
+      toast({
+        variant: "error",
+        title: "Shift update failed",
+        description: "Check your connection and try again.",
+      });
+      window.dispatchEvent(new CustomEvent(SHIFT_EVENT));
     } finally {
       setBusy(false);
     }
   };
 
-  return { isClockedIn: clockInAt !== null, busy, toggle };
+  return { clockInAt, isClockedIn: clockInAt !== null, busy, toggle };
 }

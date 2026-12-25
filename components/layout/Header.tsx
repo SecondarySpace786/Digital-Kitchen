@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Dropdown, type DropdownItem } from "@/components/ui/Dropdown";
 import { GlobalHeaderSearch } from "@/components/layout/GlobalHeaderSearch";
 import { NotificationBell } from "@/components/layout/NotificationBell";
+import { ShiftStatusBadge } from "@/components/layout/ShiftStatusBadge";
 import {
   getVisibleNavItems,
   isNavItemActive,
@@ -156,6 +157,8 @@ export function Header({
 
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         <GlobalHeaderSearch role={role} variant={variant} />
+
+        <ShiftStatusBadge clockInAt={shift.clockInAt} />
 
         {quickActions.length > 0 && (
           <Dropdown
