@@ -2,7 +2,8 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Bot, Send, Sparkles, X } from "lucide-react";
+import { ArrowRight, Bot, Send, X } from "lucide-react";
+import { AiAssistantLauncher } from "@/components/layout/AiAssistantLauncher";
 
 interface AssistantMetric {
   label: string;
@@ -172,15 +173,7 @@ export function DashboardAiAssistant({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label="Open Dashboard AI Assistant"
-        className="fixed bottom-5 right-5 z-30 inline-flex items-center gap-2 rounded-full bg-zinc-900 px-4 py-2.5 text-xs font-bold text-amber-400 shadow-lg border border-zinc-700 hover:bg-zinc-800 transition-all cursor-pointer"
-      >
-        <Sparkles className="h-4 w-4" />
-        AI Assistant
-      </button>
+      {!open && <AiAssistantLauncher onOpen={() => setOpen(true)} />}
 
       {open && (
         <div
