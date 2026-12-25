@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useCallback, useMemo, useState } from "react";
+import { SmartEmailInput } from "@/components/ui/SmartEmailInput";
+import { resolveEmail } from "@/lib/email-address";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { CountryCode } from "libphonenumber-js";
@@ -384,7 +386,7 @@ export function PublicDeliveryPage({
         body: JSON.stringify({
           customerName: customerName.trim(),
           customerPhone: normalizedPhone,
-          customerEmail: customerEmail.trim(),
+          customerEmail: resolveEmail(customerEmail),
           houseNumber: houseNumber.trim(),
           street: street.trim(),
           area: area.trim(),
@@ -1247,12 +1249,11 @@ export function PublicDeliveryPage({
                       )}
                     </div>
 
-                    <input
-                      type="email"
+                    <SmartEmailInput
                       value={customerEmail}
-                      onChange={(e) => setCustomerEmail(e.target.value)}
+                      onChange={setCustomerEmail}
                       placeholder="Email (optional)"
-                      className="h-10 w-full rounded-xl border border-zinc-200 px-3 outline-none focus:border-amber-500"
+                      className="h-10"
                     />
 
                     <div className="grid grid-cols-2 gap-2">

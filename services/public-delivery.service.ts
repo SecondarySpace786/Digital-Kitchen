@@ -501,7 +501,7 @@ export async function createPublicDeliveryOrder(
   if (input.customerEmail) {
     const appBaseUrl =
       process.env.NEXT_PUBLIC_APP_URL?.trim()?.replace(/\/+$/, "") || "";
-    void sendOrderConfirmationEmail({
+    await sendOrderConfirmationEmail({
       to: input.customerEmail,
       restaurantName: restaurant.name,
       currency: restaurant.currency,

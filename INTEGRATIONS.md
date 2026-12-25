@@ -28,9 +28,12 @@ Used for digital payment receipts, itemized order confirmations, and table reser
 ```env
 RESEND_API_KEY="re_..."
 EMAIL_FROM="TableOS <receipts@yourdomain.com>"
+# Optional delivery status: add a Resend webhook for /api/webhooks/resend
+# (email.delivered, email.bounced, email.failed) and set its signing secret.
+RESEND_WEBHOOK_SECRET="whsec_..."
 ```
 
-- **Templates:** Responsive HTML templates in `lib/email.ts` include order ID, itemized quantities/prices, subtotal, tax, delivery fee, and total amount.
+- **Templates:** The payment receipt lives in `lib/receipt/template.ts`; order and booking templates in `lib/email.ts` include order ID, itemized quantities/prices, subtotal, tax, delivery fee, and total amount.
 - **Failure safety:** Email errors are logged (`[EMAIL_*_FAILED]`) and never block order, booking, or payment completion.
 
 ---

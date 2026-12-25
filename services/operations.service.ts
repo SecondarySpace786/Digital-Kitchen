@@ -9,7 +9,10 @@ import { prisma } from "@/lib/prisma";
 import { AppError, NotFoundError } from "@/lib/errors";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { PIN_DEV_USER_ID } from "@/lib/auth-mode";
-import { sendDigitalReceiptEmail } from "@/lib/email";
+import {
+  emailReceiptAfterPayment,
+  readReceiptDelivery,
+} from "@/services/receipt.service";
 import { sendWhatsAppAlert } from "@/lib/whatsapp";
 
 /**
@@ -392,6 +395,10 @@ export async function listPaymentsAndBills(restaurantId: string) {
             table: { select: { number: true } },
           },
         },
+        receipts: {
+          take: 1,
+          select: { recipientEmail: true, payload: true, emailedAt: true },
+        },
       },
     }),
   ]);
@@ -424,6 +431,7 @@ export async function listPaymentsAndBills(restaurantId: string) {
       status: p.status,
       splitLabel: p.splitLabel,
       payerEmail: p.payerEmail,
+      delivery: p.receipts[0] ? readReceiptDelivery(p.receipts[0]) : null,
       createdAt: p.createdAt.toISOString(),
     })),
   };
@@ -457,11 +465,22 @@ export async function recordTablePayment(
     throw new AppError("Payment amount must be greater than zero.", 400, "INVALID_AMOUNT");
   }
 
-  const alreadyPaid = order.payments.reduce((sum, p) => sum + Number(p.amount), 0);
   const totalPaid = Number((input.amount + input.tipAmount).toFixed(2));
   const receiptNumber = `RCP-${Date.now().toString(36).toUpperCase().slice(-7)}`;
 
+  const recipientEmail = (input.payerEmail ?? order.guestEmail) || null;
+
   const result = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
+    const paid = await tx.payment.aggregate({
+      where: { orderId: order.id, status: "SUCCEEDED" },
+      _sum: { amount: true },
+    });
+    const alreadyPaid = Number(paid._sum.amount ?? 0);
+    if (alreadyPaid >= Number(order.totalAmount) - 0.01) {
+      throw new AppError("This order has already been fully paid.", 400, "ALREADY_PAID");
+    }
+
     const payment = await tx.payment.create({
       data: {
         restaurantId,
@@ -474,17 +493,17 @@ export async function recordTablePayment(
         isTestMode: true,
         status: "SUCCEEDED",
         splitLabel: input.splitLabel || null,
-        payerEmail: input.payerEmail || order.guestEmail || null,
+        payerEmail: recipientEmail,
       },
     });
 
-    await tx.digitalReceipt.create({
+    const receipt = await tx.digitalReceipt.create({
       data: {
         restaurantId,
         orderId: order.id,
         paymentId: payment.id,
         receiptNumber,
-        recipientEmail: input.payerEmail || order.guestEmail || null,
+        recipientEmail,
         payload: {
           orderNumber: order.orderNumber,
           amount: input.amount,
@@ -529,30 +548,12 @@ export async function recordTablePayment(
 
     return {
       paymentId: payment.id,
+      receiptId: receipt.id,
       receiptNumber,
-      recipientEmail: input.payerEmail || order.guestEmail || null,
     };
   });
 
-  let emailSent = false;
-  let emailReason: string | undefined;
-  if (result.recipientEmail) {
-    const emailRes = await sendDigitalReceiptEmail({
-      to: result.recipientEmail,
-      restaurantName: order.restaurant.name,
-      currency: order.restaurant.currency,
-      receiptNumber: result.receiptNumber,
-      orderNumber: order.orderNumber,
-      amount: input.amount,
-      tipAmount: input.tipAmount,
-      totalPaid,
-      method: input.method,
-      splitLabel: input.splitLabel || null,
-      tableNumber: order.table?.number ?? null,
-    });
-    emailSent = emailRes.sent;
-    emailReason = emailRes.reason;
-  }
+  const delivery = await emailReceiptAfterPayment(result.receiptId, recipientEmail);
 
   const paymentTemplate = process.env.WHATSAPP_TEMPLATE_PAYMENT?.trim();
   void sendWhatsAppAlert(
@@ -576,7 +577,6 @@ export async function recordTablePayment(
   return {
     paymentId: result.paymentId,
     receiptNumber: result.receiptNumber,
-    emailSent,
-    emailReason,
+    delivery,
   };
 }

@@ -1,3 +1,11 @@
+import {
+  escapeHtml,
+  labelValueTable,
+  table,
+  type RenderedEmail,
+  type Row,
+} from "@/lib/receipt/template";
+import { safeTimeZone } from "@/lib/timezone";
 import { formatCurrency } from "@/lib/utils";
 
 export interface EmailOrderItem {
@@ -5,23 +13,6 @@ export interface EmailOrderItem {
   quantity: number;
   unitPrice: number;
   totalPrice?: number;
-}
-
-export interface ReceiptEmailParams {
-  to: string;
-  restaurantName: string;
-  currency: string;
-  receiptNumber: string;
-  orderNumber: string;
-  amount: number;
-  tipAmount: number;
-  totalPaid: number;
-  method: string;
-  splitLabel?: string | null;
-  tableNumber?: string | null;
-  subtotal?: number;
-  taxAmount?: number;
-  items?: EmailOrderItem[];
 }
 
 export interface OrderConfirmationEmailParams {
@@ -51,6 +42,7 @@ export interface ReservationConfirmationEmailParams {
   guestName: string;
   partySize: number;
   reservedFor?: string | null;
+  timeZone: string;
   tableNumber?: string | null;
   queuePosition?: number | null;
   notes?: string | null;
@@ -59,26 +51,28 @@ export interface ReservationConfirmationEmailParams {
 export interface EmailSendResult {
   sent: boolean;
   reason?: string;
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+  messageId?: string;
 }
 
 export function isEmailConfigured(): boolean {
   return Boolean(process.env.RESEND_API_KEY?.trim());
 }
 
-function getEmailFromAddress(): string {
-  return (
+function getEmailFromAddress(displayName?: string): string {
+  const configured =
     process.env.EMAIL_FROM?.trim() ||
     process.env.RESEND_FROM_EMAIL?.trim() ||
-    "TableOS <onboarding@resend.dev>"
-  );
+    "TableOS <onboarding@resend.dev>";
+  const name = displayName?.replace(/["<>,\r\n\\]/g, "").trim();
+  if (!name) return configured;
+  const address = configured.match(/<([^>]+)>/)?.[1] ?? configured;
+  return `"${name}" <${address}>`;
+}
+
+const FONT = "'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+
+function paragraph(html: string): string {
+  return `<div style="padding-bottom:14px;font:14px/21px ${FONT};color:#25211e">${html}</div>`;
 }
 
 function renderEmailShell(params: {
@@ -86,30 +80,22 @@ function renderEmailShell(params: {
   title: string;
   subtitle: string;
   bodyHtml: string;
-  footerNote?: string;
 }): string {
-  return `
-    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px 16px; background: #f8f7f4; color: #18181b;">
-      <div style="background: #ffffff; border: 1px solid #e4e4e7; border-radius: 16px; padding: 24px;">
-        <p style="margin: 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #d97706;">
-          ${escapeHtml(params.restaurantName)}
-        </p>
-        <h1 style="margin: 6px 0 0; font-size: 20px; font-weight: 800; color: #18181b;">
-          ${escapeHtml(params.title)}
-        </h1>
-        <p style="margin: 4px 0 18px; font-size: 13px; color: #71717a;">
-          ${params.subtitle}
-        </p>
-        ${params.bodyHtml}
-        <p style="margin: 22px 0 0; font-size: 11px; color: #a1a1aa; text-align: center;">
-          ${escapeHtml(
-            params.footerNote ??
-              `Thank you for choosing ${params.restaurantName}!`
-          )}
-        </p>
-      </div>
-    </div>
-  `;
+  const restaurantName = escapeHtml(params.restaurantName);
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(params.title)}</title></head>
+<body style="margin:0;padding:0;background:#f5f1eb">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse"><tr><td align="center" bgcolor="#f5f1eb" style="padding:24px 12px;background:#f5f1eb">
+<!--[if mso]><table role="presentation" width="560" cellspacing="0" cellpadding="0" border="0"><tr><td><![endif]-->
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#fffefa" style="max-width:560px;background:#fffefa;border-radius:16px;text-align:left"><tr><td style="padding:24px 20px">
+<div style="font:bold 12px/18px ${FONT};letter-spacing:1.5px;text-transform:uppercase;color:#b45309">${restaurantName}</div>
+<h1 style="margin:6px 0 0;font:bold 20px/28px ${FONT};color:#25211e">${escapeHtml(params.title)}</h1>
+<div style="padding:4px 0 18px;font:13px/19px ${FONT};color:#74665a">${escapeHtml(params.subtitle)}</div>
+${params.bodyHtml}
+<div style="padding-top:22px;font:12px/19px ${FONT};color:#74665a;text-align:center">Thank you for choosing ${restaurantName}!</div>
+</td></tr></table>
+<!--[if mso]></td></tr></table><![endif]-->
+</td></tr></table></body></html>`;
 }
 
 function renderItemsTable(items: EmailOrderItem[], currency: string): string {
@@ -117,40 +103,152 @@ function renderItemsTable(items: EmailOrderItem[], currency: string): string {
   const rows = items
     .map((item) => {
       const lineTotal = item.totalPrice ?? item.unitPrice * item.quantity;
-      return `
-        <tr>
-          <td style="padding: 8px 0; border-bottom: 1px solid #f4f4f5; color: #18181b;">
-            <strong>${item.quantity}&times;</strong> ${escapeHtml(item.name)}
-          </td>
-          <td style="padding: 8px 0; border-bottom: 1px solid #f4f4f5; text-align: right; color: #52525b;">
-            ${escapeHtml(formatCurrency(item.unitPrice, currency))}
-          </td>
-          <td style="padding: 8px 0; border-bottom: 1px solid #f4f4f5; text-align: right; font-weight: 600; color: #18181b;">
-            ${escapeHtml(formatCurrency(lineTotal, currency))}
-          </td>
-        </tr>
-      `;
+      return `<tr><td valign="top" style="padding:8px 12px 8px 0;border-bottom:1px solid #eee7de;font:14px/21px ${FONT};color:#25211e;word-break:break-word"><strong>${item.quantity}&times;</strong> ${escapeHtml(item.name)}<div style="font:12px/18px ${FONT};color:#74665a">${escapeHtml(formatCurrency(item.unitPrice, currency))} each</div></td><td align="right" valign="top" style="padding:8px 0;border-bottom:1px solid #eee7de;font:bold 14px/21px ${FONT};color:#25211e;white-space:nowrap">${escapeHtml(formatCurrency(lineTotal, currency))}</td></tr>`;
     })
     .join("");
-
-  return `
-    <table style="width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 14px;">
-      <thead>
-        <tr>
-          <th style="text-align: left; padding: 6px 0; border-bottom: 1px solid #e4e4e7; font-size: 11px; text-transform: uppercase; color: #71717a;">Item</th>
-          <th style="text-align: right; padding: 6px 0; border-bottom: 1px solid #e4e4e7; font-size: 11px; text-transform: uppercase; color: #71717a;">Price</th>
-          <th style="text-align: right; padding: 6px 0; border-bottom: 1px solid #e4e4e7; font-size: 11px; text-transform: uppercase; color: #71717a;">Total</th>
-        </tr>
-      </thead>
-      <tbody>${rows}</tbody>
-    </table>
-  `;
+  return `<div style="padding-bottom:10px">${table(rows)}</div>`;
 }
 
-async function sendResendEmail(params: {
+const textLines = (rows: Row[]) => rows.map(([label, value]) => `${label}: ${value}`);
+
+const toSubject = (value: string) => value.replace(/[\r\n]+/g, " ");
+
+export function renderOrderConfirmationEmail(
+  params: OrderConfirmationEmailParams
+): RenderedEmail {
+  const money = (amount: number) => formatCurrency(amount, params.currency);
+  const subtitle = `Order #${params.orderNumber} (ID: ${params.orderId}) · ${params.orderType.replaceAll("_", " ")}`;
+  const intro = "we have received your order and our kitchen is on it.";
+
+  const detailRows: Row[] = [];
+  if (params.deliveryAddress) detailRows.push(["Delivery address", params.deliveryAddress]);
+  if (params.tableNumber) detailRows.push(["Table", params.tableNumber]);
+
+  const totalRows: Row[] = [["Subtotal", money(params.subtotal)]];
+  if (params.taxAmount > 0) totalRows.push(["Tax", money(params.taxAmount)]);
+  if (params.deliveryFee && params.deliveryFee > 0) {
+    totalRows.push(["Delivery fee", money(params.deliveryFee)]);
+  }
+  totalRows.push(
+    ["Payment method", params.paymentMethod.replaceAll("_", " ")],
+    ["Total amount", money(params.totalAmount)]
+  );
+
+  const trackButton = params.trackingUrl
+    ? `<table role="presentation" align="center" cellspacing="0" cellpadding="0" border="0" style="margin:18px auto 0"><tr><td align="center" bgcolor="#26221f" style="border-radius:10px;background:#26221f"><a href="${escapeHtml(params.trackingUrl)}" style="display:inline-block;padding:12px 22px;font:bold 14px/18px ${FONT};color:#ffffff;text-decoration:none">Track Your Order</a></td></tr></table>`
+    : "";
+
+  const bodyHtml = [
+    paragraph(`Hi <strong>${escapeHtml(params.customerName)}</strong>, ${intro}`),
+    detailRows.length ? labelValueTable(detailRows) : "",
+    renderItemsTable(params.items, params.currency),
+    labelValueTable(totalRows),
+    trackButton,
+  ].join("");
+
+  const text = [
+    `${params.restaurantName} — Order Confirmation`,
+    subtitle,
+    "",
+    `Hi ${params.customerName}, ${intro}`,
+    "",
+    ...textLines(detailRows),
+    ...params.items.map((item) => {
+      const lineTotal = item.totalPrice ?? item.unitPrice * item.quantity;
+      return `- ${item.quantity} x ${item.name} @ ${money(item.unitPrice)} = ${money(lineTotal)}`;
+    }),
+    "",
+    ...textLines(totalRows),
+    ...(params.trackingUrl ? ["", `Track your order: ${params.trackingUrl}`] : []),
+    "",
+    `Thank you for choosing ${params.restaurantName}!`,
+  ].join("\n");
+
+  return {
+    subject: toSubject(`Order Confirmed #${params.orderNumber} — ${params.restaurantName}`),
+    html: renderEmailShell({
+      restaurantName: params.restaurantName,
+      title: "Order Confirmation",
+      subtitle,
+      bodyHtml,
+    }),
+    text,
+  };
+}
+
+export function renderReservationConfirmationEmail(
+  params: ReservationConfirmationEmailParams
+): RenderedEmail {
+  const isWaitlist = params.type === "WAITLIST";
+  const title = isWaitlist ? "Waitlist Confirmation" : "Reservation Confirmation";
+  const subtitle = `Booking Ref: ${params.bookingId} · ${isWaitlist ? "Waitlist" : "Table Reservation"}`;
+  const booking = isWaitlist ? "waitlist spot" : "table reservation";
+
+  const rows: Row[] = [
+    ["Party size", `${params.partySize} ${params.partySize === 1 ? "Guest" : "Guests"}`],
+  ];
+  if (params.reservedFor) {
+    const reservedFor = new Intl.DateTimeFormat("en-US", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: safeTimeZone(params.timeZone),
+    }).format(new Date(params.reservedFor));
+    rows.push(["Date & time", reservedFor]);
+  }
+  if (params.tableNumber) rows.push(["Table", `Table ${params.tableNumber}`]);
+  if (typeof params.queuePosition === "number") {
+    rows.push(["Queue position", `#${params.queuePosition}`]);
+  }
+  if (params.notes) rows.push(["Notes", params.notes]);
+
+  const bodyHtml =
+    paragraph(
+      `Hi <strong>${escapeHtml(params.guestName)}</strong>, your ${booking} at <strong>${escapeHtml(params.restaurantName)}</strong> is confirmed.`
+    ) + labelValueTable(rows);
+
+  const text = [
+    `${params.restaurantName} — ${title}`,
+    subtitle,
+    "",
+    `Hi ${params.guestName}, your ${booking} at ${params.restaurantName} is confirmed.`,
+    "",
+    ...textLines(rows),
+    "",
+    `Thank you for choosing ${params.restaurantName}!`,
+  ].join("\n");
+
+  return {
+    subject: toSubject(
+      `${isWaitlist ? "Waitlist Confirmed" : "Reservation Confirmed"} — ${params.restaurantName}`
+    ),
+    html: renderEmailShell({
+      restaurantName: params.restaurantName,
+      title,
+      subtitle,
+      bodyHtml,
+    }),
+    text,
+  };
+}
+
+function toFailureReason(status: number, message: string): string {
+  if (status === 429) return "RATE_LIMITED";
+  if (status === 403 && /testing emails|not verified/i.test(message)) {
+    return "SENDER_NOT_VERIFIED";
+  }
+  if (status === 422 && /\bto\b|recipient/i.test(message)) return "INVALID_RECIPIENT";
+  return "PROVIDER_ERROR";
+}
+
+const maskEmails = (value: string) => value.replace(/[^\s@()<>"']+@/g, "***@");
+
+/** Never throws, so sending mail can never undo the action that triggered it. */
+export async function sendEmail(params: {
   to: string;
   subject: string;
   html: string;
+  text?: string;
+  fromName?: string;
   logTag: string;
 }): Promise<EmailSendResult> {
   const apiKey = process.env.RESEND_API_KEY?.trim();
@@ -171,98 +269,33 @@ async function sendResendEmail(params: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: getEmailFromAddress(),
+        from: getEmailFromAddress(params.fromName),
         to: [to],
         subject: params.subject,
         html: params.html,
+        text: params.text,
       }),
+      signal: AbortSignal.timeout(10_000),
     });
 
+    const body = (await res.json().catch(() => ({}))) as {
+      id?: string;
+      message?: string;
+    };
     if (!res.ok) {
-      const errText = await res.text().catch(() => "");
-      console.warn(`[${params.logTag}_FAILED]`, res.status, errText);
-      return { sent: false, reason: "PROVIDER_ERROR" };
+      const message = body.message ?? "";
+      console.warn(`[${params.logTag}_FAILED]`, res.status, maskEmails(message));
+      return { sent: false, reason: toFailureReason(res.status, message) };
     }
 
-    return { sent: true };
+    return { sent: true, messageId: body.id };
   } catch (error) {
-    console.warn(`[${params.logTag}_ERROR]`, error);
+    console.warn(
+      `[${params.logTag}_ERROR]`,
+      error instanceof Error ? error.message : "Unknown error"
+    );
     return { sent: false, reason: "NETWORK_ERROR" };
   }
-}
-
-/**
- * Sends a digital payment receipt via Resend REST API when RESEND_API_KEY is
- * configured. Never throws so payment recording always succeeds cleanly.
- */
-export async function sendDigitalReceiptEmail(
-  params: ReceiptEmailParams
-): Promise<EmailSendResult> {
-  const subtitle = `Receipt #${escapeHtml(params.receiptNumber)} &middot; Order ${escapeHtml(params.orderNumber)}${
-    params.tableNumber ? ` &middot; Table ${escapeHtml(params.tableNumber)}` : ""
-  }`;
-
-  const bodyHtml = `
-    ${params.items?.length ? renderItemsTable(params.items, params.currency) : ""}
-    <div style="border-top: 1px solid #f4f4f5; border-bottom: 1px solid #f4f4f5; padding: 14px 0; font-size: 13px;">
-      ${
-        typeof params.subtotal === "number"
-          ? `<div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-              <span style="color: #52525b;">Subtotal</span>
-              <strong>${escapeHtml(formatCurrency(params.subtotal, params.currency))}</strong>
-            </div>`
-          : ""
-      }
-      ${
-        typeof params.taxAmount === "number" && params.taxAmount > 0
-          ? `<div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-              <span style="color: #52525b;">Tax</span>
-              <strong>${escapeHtml(formatCurrency(params.taxAmount, params.currency))}</strong>
-            </div>`
-          : ""
-      }
-      <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-        <span style="color: #52525b;">Bill Payment </span>
-        <strong>${escapeHtml(formatCurrency(params.amount, params.currency))}</strong>
-      </div>
-      ${
-        params.tipAmount > 0
-          ? `<div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-              <span style="color: #52525b;">Tip</span>
-              <strong>${escapeHtml(formatCurrency(params.tipAmount, params.currency))}</strong>
-            </div>`
-          : ""
-      }
-      <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-        <span style="color: #52525b;">Payment Method </span>
-        <strong>${escapeHtml(params.method.replaceAll("_", " "))}</strong>
-      </div>
-      ${
-        params.splitLabel
-          ? `<div style="display: flex; justify-content: space-between;">
-              <span style="color: #52525b;">Split Label</span>
-              <strong>${escapeHtml(params.splitLabel)}</strong>
-            </div>`
-          : ""
-      }
-    </div>
-    <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 14px; font-size: 16px;">
-      <span style="font-weight: 700;">Total Paid </span>
-      <strong style="color: #059669;">${escapeHtml(formatCurrency(params.totalPaid, params.currency))}</strong>
-    </div>
-  `;
-
-  return sendResendEmail({
-    to: params.to,
-    subject: `Receipt ${params.receiptNumber} — ${params.restaurantName}`,
-    html: renderEmailShell({
-      restaurantName: params.restaurantName,
-      title: "Digital Payment Receipt",
-      subtitle,
-      bodyHtml,
-    }),
-    logTag: "EMAIL_RECEIPT",
-  });
 }
 
 /**
@@ -272,79 +305,9 @@ export async function sendDigitalReceiptEmail(
 export async function sendOrderConfirmationEmail(
   params: OrderConfirmationEmailParams
 ): Promise<EmailSendResult> {
-  const subtitle = `Order #${escapeHtml(params.orderNumber)} (ID: ${escapeHtml(
-    params.orderId
-  )}) &middot; ${escapeHtml(params.orderType.replaceAll("_", " "))}`;
-
-  const bodyHtml = `
-    <p style="margin: 0 0 14px; font-size: 13px; color: #3f3f46;">
-      Hi <strong>${escapeHtml(params.customerName)}</strong>, we have received your order and our kitchen is on it.
-    </p>
-    ${
-      params.deliveryAddress
-        ? `<p style="margin: 0 0 14px; font-size: 12px; color: #52525b; background: #fafafa; padding: 10px 12px; border-radius: 10px;">
-            <strong>Delivery Address:</strong> ${escapeHtml(params.deliveryAddress)}
-          </p>`
-        : ""
-    }
-    ${
-      params.tableNumber
-        ? `<p style="margin: 0 0 14px; font-size: 12px; color: #52525b;">
-            <strong>Table:</strong> ${escapeHtml(params.tableNumber)}
-          </p>`
-        : ""
-    }
-    ${renderItemsTable(params.items, params.currency)}
-    <div style="border-top: 1px solid #f4f4f5; padding-top: 12px; font-size: 13px;">
-      <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-        <span style="color: #52525b;">Subtotal</span>
-        <strong>${escapeHtml(formatCurrency(params.subtotal, params.currency))}</strong>
-      </div>
-      ${
-        params.taxAmount > 0
-          ? `<div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-              <span style="color: #52525b;">Tax</span>
-              <strong>${escapeHtml(formatCurrency(params.taxAmount, params.currency))}</strong>
-            </div>`
-          : ""
-      }
-      ${
-        typeof params.deliveryFee === "number" && params.deliveryFee > 0
-          ? `<div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-              <span style="color: #52525b;">Delivery Fee</span>
-              <strong>${escapeHtml(formatCurrency(params.deliveryFee, params.currency))}</strong>
-            </div>`
-          : ""
-      }
-      <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-        <span style="color: #52525b;">Payment Method</span>
-        <strong>${escapeHtml(params.paymentMethod.replaceAll("_", " "))}</strong>
-      </div>
-      <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid #e4e4e7; font-size: 16px;">
-        <span style="font-weight: 700;">Total Amount</span>
-        <strong style="color: #059669;">${escapeHtml(formatCurrency(params.totalAmount, params.currency))}</strong>
-      </div>
-    </div>
-    ${
-      params.trackingUrl
-        ? `<div style="margin-top: 18px; text-align: center;">
-            <a href="${escapeHtml(params.trackingUrl)}" style="display: inline-block; background: #18181b; color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 600; padding: 10px 18px; border-radius: 10px;">
-              Track Your Order
-            </a>
-          </div>`
-        : ""
-    }
-  `;
-
-  return sendResendEmail({
+  return sendEmail({
+    ...renderOrderConfirmationEmail(params),
     to: params.to,
-    subject: `Order Confirmed #${params.orderNumber} — ${params.restaurantName}`,
-    html: renderEmailShell({
-      restaurantName: params.restaurantName,
-      title: "Order Confirmation",
-      subtitle,
-      bodyHtml,
-    }),
     logTag: "EMAIL_ORDER_CONFIRMATION",
   });
 }
@@ -356,65 +319,9 @@ export async function sendOrderConfirmationEmail(
 export async function sendReservationConfirmationEmail(
   params: ReservationConfirmationEmailParams
 ): Promise<EmailSendResult> {
-  const isWaitlist = params.type === "WAITLIST";
-  const subtitle = `Booking Ref: ${escapeHtml(params.bookingId)} &middot; ${
-    isWaitlist ? "Waitlist" : "Table Reservation"
-  }`;
-
-  const bodyHtml = `
-    <p style="margin: 0 0 14px; font-size: 13px; color: #3f3f46;">
-      Hi <strong>${escapeHtml(params.guestName)}</strong>, your ${
-        isWaitlist ? "waitlist spot" : "table reservation"
-      } at <strong>${escapeHtml(params.restaurantName)}</strong> is confirmed.
-    </p>
-    <div style="border-top: 1px solid #f4f4f5; border-bottom: 1px solid #f4f4f5; padding: 14px 0; font-size: 13px;">
-      <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-        <span style="color: #52525b;">Party Size</span>
-        <strong>${params.partySize} ${params.partySize === 1 ? "Guest" : "Guests"}</strong>
-      </div>
-      ${
-        params.reservedFor
-          ? `<div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-              <span style="color: #52525b;">Date &amp; Time</span>
-              <strong>${escapeHtml(new Date(params.reservedFor).toLocaleString())}</strong>
-            </div>`
-          : ""
-      }
-      ${
-        params.tableNumber
-          ? `<div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-              <span style="color: #52525b;">Table</span>
-              <strong>Table ${escapeHtml(params.tableNumber)}</strong>
-            </div>`
-          : ""
-      }
-      ${
-        typeof params.queuePosition === "number"
-          ? `<div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-              <span style="color: #52525b;">Queue Position</span>
-              <strong>#${params.queuePosition}</strong>
-            </div>`
-          : ""
-      }
-      ${
-        params.notes
-          ? `<div style="margin-top: 8px; color: #52525b;">
-              <strong>Notes:</strong> ${escapeHtml(params.notes)}
-            </div>`
-          : ""
-      }
-    </div>
-  `;
-
-  return sendResendEmail({
+  return sendEmail({
+    ...renderReservationConfirmationEmail(params),
     to: params.to,
-    subject: `${isWaitlist ? "Waitlist Confirmed" : "Reservation Confirmed"} — ${params.restaurantName}`,
-    html: renderEmailShell({
-      restaurantName: params.restaurantName,
-      title: isWaitlist ? "Waitlist Confirmation" : "Reservation Confirmation",
-      subtitle,
-      bodyHtml,
-    }),
     logTag: "EMAIL_RESERVATION",
   });
 }

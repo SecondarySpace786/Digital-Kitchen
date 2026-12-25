@@ -1,6 +1,6 @@
 import { Prisma, type OrderStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { sendDigitalReceiptEmail } from "@/lib/email";
+import { emailReceiptAfterPayment } from "@/services/receipt.service";
 import { sendWhatsAppAlert } from "@/lib/whatsapp";
 import { AppError, NotFoundError } from "@/lib/errors";
 import type {
@@ -1145,21 +1145,28 @@ export async function submitGuestPayment(
     throw new AppError("This order is already settled or cancelled.", 400, "ORDER_SETTLED");
   }
 
-  const alreadyPaid = order.payments.reduce((sum, p) => sum + Number(p.amount), 0);
-  const remainingBefore = Number(Math.max(0, Number(order.totalAmount) - alreadyPaid).toFixed(2));
-
-  if (remainingBefore <= 0.01) {
-    throw new AppError("This order has already been fully paid.", 400, "ALREADY_PAID");
-  }
-
-  const appliedAmount = Number(Math.min(input.amount, remainingBefore).toFixed(2));
   const tipAmount = Number(input.tipAmount.toFixed(2));
-  const totalPaid = Number((appliedAmount + tipAmount).toFixed(2));
   const receiptNumber = `RCP-${Date.now().toString(36).toUpperCase().slice(-7)}`;
-  const payerEmail = input.payerEmail || order.guestEmail || null;
+  const payerEmail = (input.payerEmail ?? order.guestEmail) || null;
 
   const result = await prisma.$transaction(
     async (tx) => {
+      // Row lock: two simultaneous requests cannot both pay the same balance.
+      await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
+      const paid = await tx.payment.aggregate({
+        where: { orderId: order.id, status: "SUCCEEDED" },
+        _sum: { amount: true },
+      });
+      const alreadyPaid = Number(paid._sum.amount ?? 0);
+      const remainingBefore = Number(
+        Math.max(0, Number(order.totalAmount) - alreadyPaid).toFixed(2)
+      );
+      if (remainingBefore <= 0.01) {
+        throw new AppError("This order has already been fully paid.", 400, "ALREADY_PAID");
+      }
+      const appliedAmount = Number(Math.min(input.amount, remainingBefore).toFixed(2));
+      const totalPaid = Number((appliedAmount + tipAmount).toFixed(2));
+
       const payment = await tx.payment.create({
         data: {
           restaurantId: restaurant.id,
@@ -1173,7 +1180,6 @@ export async function submitGuestPayment(
           status: "SUCCEEDED",
           splitLabel: input.splitLabel || null,
           payerEmail,
-          receiptSentAt: payerEmail ? new Date() : null,
         },
       });
 
@@ -1184,7 +1190,6 @@ export async function submitGuestPayment(
           paymentId: payment.id,
           receiptNumber,
           recipientEmail: payerEmail,
-          emailedAt: payerEmail ? new Date() : null,
           payload: {
             restaurantName: restaurant.name,
             tableNumber: table.tableNumber,
@@ -1241,25 +1246,7 @@ export async function submitGuestPayment(
     { timeout: 15000, maxWait: 10000 }
   );
 
-  let emailSent = false;
-  let emailReason: string | undefined;
-  if (result.payerEmail) {
-    const emailRes = await sendDigitalReceiptEmail({
-      to: result.payerEmail,
-      restaurantName: restaurant.name,
-      currency: restaurant.currency,
-      receiptNumber: result.receiptNumber,
-      orderNumber: result.orderNumber,
-      amount: result.amount,
-      tipAmount: result.tipAmount,
-      totalPaid: result.totalPaid,
-      method: result.method,
-      splitLabel: result.splitLabel,
-      tableNumber: table.tableNumber,
-    });
-    emailSent = emailRes.sent;
-    emailReason = emailRes.reason;
-  }
+  const delivery = await emailReceiptAfterPayment(result.receiptId, result.payerEmail);
 
-  return { ...result, emailSent, emailReason };
+  return { ...result, delivery };
 }

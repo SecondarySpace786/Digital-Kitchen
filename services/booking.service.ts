@@ -255,6 +255,7 @@ export async function createPublicBooking(
       maxBookingPartySize: true,
       whatsappAlertPhone: true,
       alertNewBooking: true,
+      timezone: true,
     },
   });
   if (!restaurant) {
@@ -457,6 +458,7 @@ export async function createPublicBooking(
       guestName: input.guestName,
       partySize: input.partySize,
       reservedFor: booking.reservedFor ? booking.reservedFor.toISOString() : null,
+      timeZone: restaurant.timezone,
       tableNumber: booking.tableNumber,
       queuePosition,
       notes: input.notes || null,

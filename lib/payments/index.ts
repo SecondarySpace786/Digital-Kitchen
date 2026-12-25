@@ -1,4 +1,3 @@
-import { sendDigitalReceiptEmail } from "@/lib/email";
 import { payfastGateway, safepayGateway } from "@/lib/payments/local-gateways";
 import { stripeGateway } from "@/lib/payments/stripe";
 import type {
@@ -8,6 +7,7 @@ import type {
 } from "@/lib/payments/types";
 import { prisma } from "@/lib/prisma";
 import { sendWhatsAppAlert } from "@/lib/whatsapp";
+import { emailReceiptAfterPayment } from "@/services/receipt.service";
 
 const GATEWAYS: Record<PaymentProviderId, PaymentGateway> = {
   stripe: stripeGateway,
@@ -96,13 +96,6 @@ export async function recordVerifiedGatewayPayment(params: {
           whatsappAlertPhone: true,
         },
       },
-      items: {
-        select: {
-          nameSnapshot: true,
-          quantity: true,
-          unitPrice: true,
-        },
-      },
       delivery: { select: { id: true } },
     },
   });
@@ -126,7 +119,7 @@ export async function recordVerifiedGatewayPayment(params: {
   const receiptNumber = `RCP-${Date.now().toString(36).toUpperCase().slice(-7)}`;
   const recipientEmail = params.payerEmail || order.guestEmail || null;
 
-  const updated = await prisma.$transaction(async (tx) => {
+  const { updated, receiptId } = await prisma.$transaction(async (tx) => {
     const payment = existingPayment
       ? await tx.payment.update({
           where: { id: existingPayment.id },
@@ -135,9 +128,6 @@ export async function recordVerifiedGatewayPayment(params: {
             providerReference: params.providerReference,
             ...(params.eventId ? { providerEventId: params.eventId } : {}),
             ...(recipientEmail ? { payerEmail: recipientEmail } : {}),
-            ...(params.status === "SUCCEEDED"
-              ? { receiptSentAt: new Date() }
-              : {}),
           },
         })
       : await tx.payment.create({
@@ -154,7 +144,6 @@ export async function recordVerifiedGatewayPayment(params: {
             isTestMode: params.isTestMode,
             status: params.status,
             payerEmail: recipientEmail,
-            receiptSentAt: params.status === "SUCCEEDED" ? new Date() : null,
           },
         });
 
@@ -170,15 +159,15 @@ export async function recordVerifiedGatewayPayment(params: {
       });
     }
 
+    let createdReceiptId: string | null = null;
     if (params.status === "SUCCEEDED") {
-      await tx.digitalReceipt.create({
+      const receipt = await tx.digitalReceipt.create({
         data: {
           restaurantId: order.restaurantId,
           orderId: order.id,
           paymentId: payment.id,
           receiptNumber,
           recipientEmail,
-          emailedAt: recipientEmail ? new Date() : null,
           payload: {
             orderNumber: order.orderNumber,
             amount: amountToSave,
@@ -189,33 +178,15 @@ export async function recordVerifiedGatewayPayment(params: {
           },
         },
       });
+      createdReceiptId = receipt.id;
     }
 
-    return payment;
+    return { updated: payment, receiptId: createdReceiptId };
   });
 
   if (params.status === "SUCCEEDED") {
-    if (recipientEmail) {
-      void sendDigitalReceiptEmail({
-        to: recipientEmail,
-        restaurantName: order.restaurant.name,
-        currency: order.restaurant.currency,
-        receiptNumber,
-        orderNumber: order.orderNumber,
-        amount: amountToSave,
-        tipAmount: 0,
-        totalPaid: amountToSave,
-        method: "CARD",
-        subtotal: Number(order.subtotal),
-        taxAmount: Number(order.taxAmount),
-        items: order.items.map((i) => ({
-          name: i.nameSnapshot,
-          quantity: i.quantity,
-          unitPrice: Number(i.unitPrice),
-          totalPrice: Number(i.unitPrice) * i.quantity,
-        })),
-      });
-    }
+    // Awaited: serverless runtimes may drop work left running after the response.
+    if (receiptId) await emailReceiptAfterPayment(receiptId, recipientEmail);
 
     void sendWhatsAppAlert(
       `💳 Online Payment Confirmed (${params.provider.toUpperCase()})\nRestaurant: ${order.restaurant.name}\nOrder: ${order.orderNumber}\nAmount: ${order.restaurant.currency} ${amountToSave.toFixed(2)}`,

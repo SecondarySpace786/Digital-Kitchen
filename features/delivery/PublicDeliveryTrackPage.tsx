@@ -192,7 +192,7 @@ export function PublicDeliveryTrackPage({
           if (body?.status === "SUCCEEDED") {
             setPaymentBanner({
               kind: "success",
-              text: "Online payment confirmed! Your receipt has been emailed if provided.",
+              text: "Online payment confirmed! If you gave an email and no receipt arrives, ask the restaurant to resend it.",
             });
             void refreshTracking(true);
           } else {

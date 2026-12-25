@@ -13,6 +13,10 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/ToastProvider";
+import { SmartEmailInput } from "@/components/ui/SmartEmailInput";
+import { ReceiptDeliveryPanel } from "@/components/domain/ReceiptDeliveryPanel";
+import { resolveEmail } from "@/lib/email-address";
+import { describeDelivery, type ReceiptDelivery } from "@/lib/receipt/delivery";
 import { cn, formatCurrency } from "@/lib/utils";
 
 type PaymentMethodType =
@@ -49,8 +53,7 @@ export interface GuestReceiptResult {
   method: string;
   splitLabel: string | null;
   payerEmail: string | null;
-  emailSent?: boolean;
-  emailReason?: string;
+  delivery: ReceiptDelivery;
   isFullyPaid: boolean;
   remainingAmount: number;
   paidAt: string;
@@ -164,7 +167,7 @@ export function GuestCheckoutModal({
           tipAmount,
           method,
           splitLabel,
-          payerEmail: payerEmail.trim(),
+          payerEmail: resolveEmail(payerEmail),
         }),
       });
       const payload = await res.json();
@@ -180,13 +183,9 @@ export function GuestCheckoutModal({
       setReceipt(payload as GuestReceiptResult);
       await onSuccess();
       toast({
-        variant: "success",
+        variant: payload.delivery.status === "FAILED" ? "error" : "success",
         title: "Payment successful!",
-        description: payload.emailSent
-          ? `Receipt ${payload.receiptNumber} emailed to ${payload.payerEmail}.`
-          : payload.payerEmail && payload.emailReason === "EMAIL_NOT_CONFIGURED"
-          ? `Receipt ${payload.receiptNumber} saved. Add RESEND_API_KEY to send emails.`
-          : `Receipt ${payload.receiptNumber} generated.`,
+        description: `Receipt ${payload.receiptNumber}. ${describeDelivery(payload.delivery)}`,
       });
     } catch {
       toast({
@@ -230,11 +229,6 @@ export function GuestCheckoutModal({
               <p className="mt-0.5 font-mono text-xs font-semibold text-emerald-800">
                 Receipt #{receipt.receiptNumber}
               </p>
-              {receipt.payerEmail && (
-                <p className="mt-1 text-xs text-emerald-700">
-                  Sent to {receipt.payerEmail}
-                </p>
-              )}
             </div>
 
             <div className="space-y-1.5 rounded-2xl border border-zinc-200 bg-zinc-50 p-4 text-xs">
@@ -260,20 +254,6 @@ export function GuestCheckoutModal({
                 <span>Total Paid</span>
                 <span>{formatCurrency(receipt.totalPaid, currency)}</span>
               </div>
-              {receipt.payerEmail && (
-                <p
-                  className={cn(
-                    "pt-1 text-[11px] font-medium",
-                    receipt.emailSent ? "text-emerald-700" : "text-zinc-500"
-                  )}
-                >
-                  {receipt.emailSent
-                    ? `Receipt emailed to ${receipt.payerEmail}`
-                    : receipt.emailReason === "EMAIL_NOT_CONFIGURED"
-                    ? `Saved for ${receipt.payerEmail} (add RESEND_API_KEY in env to email)`
-                    : `Saved for ${receipt.payerEmail}`}
-                </p>
-              )}
               {!receipt.isFullyPaid && (
                 <p className="pt-1 text-[11px] font-semibold text-amber-700">
                   Remaining balance on table:{" "}
@@ -281,6 +261,11 @@ export function GuestCheckoutModal({
                 </p>
               )}
             </div>
+
+            <ReceiptDeliveryPanel
+              delivery={receipt.delivery}
+              resendUrl={`/api/public/r/${slug}/t/${token}/receipts/${receipt.receiptId}`}
+            />
 
             <div className="flex gap-2">
               <Button
@@ -463,12 +448,10 @@ export function GuestCheckoutModal({
                 <Receipt className="h-3.5 w-3.5 text-amber-600" />
                 Email for Digital Receipt (optional)
               </label>
-              <input
-                type="email"
+              <SmartEmailInput
                 value={payerEmail}
-                onChange={(e) => setPayerEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-amber-500"
+                onChange={setPayerEmail}
+                placeholder="Receipt email"
               />
             </div>
 

@@ -6,6 +6,10 @@ import { RefreshButton } from "@/components/realtime/RefreshButton";
 import { TOPICS } from "@/lib/realtime/topics";
 import { CreditCard, MessageCircle, Receipt } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { SmartEmailInput } from "@/components/ui/SmartEmailInput";
+import { ReceiptDeliveryPanel } from "@/components/domain/ReceiptDeliveryPanel";
+import { resolveEmail } from "@/lib/email-address";
+import { describeDelivery, type ReceiptDelivery } from "@/lib/receipt/delivery";
 import { Badge } from "@/components/ui/Badge";
 import { useToast } from "@/components/ui/ToastProvider";
 import { formatCurrency, formatRelativeTime } from "@/lib/utils";
@@ -35,6 +39,7 @@ export interface PaymentHistoryRow {
   status: string;
   splitLabel: string | null;
   payerEmail: string | null;
+  delivery: ReceiptDelivery | null;
   createdAt: string;
 }
 
@@ -100,7 +105,7 @@ export function PaymentsManager({
           tipAmount: Number(tipAmount || 0),
           method,
           splitLabel: splitLabel.trim(),
-          payerEmail: payerEmail.trim(),
+          payerEmail: resolveEmail(payerEmail),
         }),
       });
       const json = await res.json();
@@ -115,13 +120,9 @@ export function PaymentsManager({
       setSelectedBill(null);
       await refreshData();
       toast({
-        variant: "success",
+        variant: json.delivery.status === "FAILED" ? "error" : "success",
         title: `Payment recorded (${json.receiptNumber})`,
-        description: json.emailSent
-          ? "Digital receipt generated and emailed."
-          : payerEmail.trim() && json.emailReason === "EMAIL_NOT_CONFIGURED"
-          ? "Digital receipt saved. Add RESEND_API_KEY in env to send emails."
-          : "Digital receipt generated.",
+        description: describeDelivery(json.delivery),
       });
     } finally {
       setSubmitting(false);
@@ -257,6 +258,23 @@ export function PaymentsManager({
                     WhatsApp
                   </a>
                 </div>
+                {p.delivery && (
+                  <details className="w-full">
+                    <summary className="cursor-pointer text-[11px] font-semibold text-zinc-600">
+                      Receipt email
+                      {p.delivery.status === "FAILED" && (
+                        <span className="ml-1 text-rose-600">· failed</span>
+                      )}
+                    </summary>
+                    <div className="mt-2 max-w-md">
+                      <ReceiptDeliveryPanel
+                        delivery={p.delivery}
+                        resendUrl={`/api/payments/${p.id}/receipt`}
+                        onSent={() => void refreshData()}
+                      />
+                    </div>
+                  </details>
+                )}
               </div>
             ))}
             </div>
@@ -384,12 +402,10 @@ export function PaymentsManager({
                 placeholder="Split label (e.g. Guest 1/2)"
                 className="rounded-xl border border-zinc-200 px-3 py-2 text-xs"
               />
-              <input
-                type="email"
+              <SmartEmailInput
                 value={payerEmail}
-                onChange={(e) => setPayerEmail(e.target.value)}
+                onChange={setPayerEmail}
                 placeholder="Receipt email (optional)"
-                className="rounded-xl border border-zinc-200 px-3 py-2 text-xs"
               />
             </div>
 

@@ -31,6 +31,8 @@ import { playNotificationChime } from "@/lib/sound";
 import {
   GuestCheckoutModal,
 } from "@/features/guest/GuestCheckoutModal";
+import { SmartEmailInput } from "@/components/ui/SmartEmailInput";
+import { resolveEmail } from "@/lib/email-address";
 import { GuestAiMenuChat } from "@/features/guest/GuestAiMenuChat";
 import {
   GuestGamesPanel,
@@ -613,7 +615,7 @@ export function GuestTableApp({
     [slug, token]
   );
 
-  useLiveData(TOPICS.loyalty, () => refreshLoyalty(guestEmail));
+  useLiveData(TOPICS.loyalty, () => refreshLoyalty(resolveEmail(guestEmail)));
 
   useEffect(() => {
     let active = true;
@@ -713,7 +715,7 @@ export function GuestTableApp({
             notes: entry.notes,
           })),
           guestName: guestName.trim(),
-          guestEmail: guestEmail.trim(),
+          guestEmail: resolveEmail(guestEmail),
           notes: orderNotes.trim(),
           redeemReward: canApplyReward,
         }),
@@ -731,8 +733,8 @@ export function GuestTableApp({
       }
 
       if (guestEmail.trim()) {
-        handleGuestEmailChange(guestEmail.trim());
-        void refreshLoyalty(guestEmail.trim());
+        handleGuestEmailChange(resolveEmail(guestEmail));
+        void refreshLoyalty(resolveEmail(guestEmail));
       }
       try {
         window.localStorage.setItem(
@@ -1587,7 +1589,7 @@ export function GuestTableApp({
           <GuestRewardsPanel
             slug={slug}
             token={token}
-            guestEmail={guestEmail}
+            guestEmail={resolveEmail(guestEmail)}
             onEmailChange={handleGuestEmailChange}
             loyaltyStatus={loyaltyStatus}
             onStatusLoaded={setLoyaltyStatus}
@@ -1975,19 +1977,11 @@ export function GuestTableApp({
                   placeholder="Your name"
                   className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-amber-500"
                 />
-                <input
-                  type="email"
+                <SmartEmailInput
                   value={guestEmail}
-                  onChange={(e) => {
-                    handleGuestEmailChange(e.target.value);
-                  }}
-                  onBlur={() => {
-                    if (guestEmail.trim()) {
-                      void refreshLoyalty(guestEmail.trim());
-                    }
-                  }}
+                  onChange={setGuestEmail}
+                  onBlur={() => void refreshLoyalty(resolveEmail(guestEmail))}
                   placeholder="Email for 10 loyalty pts (optional)"
-                  className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-amber-500"
                 />
               </div>
               {loyaltyStatus?.canRedeem && (
@@ -2068,10 +2062,11 @@ export function GuestTableApp({
       {/* Guest Bill Split & Self-Checkout Modal */}
       {checkoutOrder && (
         <GuestCheckoutModal
+          key={checkoutOrder.id}
           slug={slug}
           token={token}
           currency={currency}
-          defaultEmail={checkoutOrder.guestEmail || guestEmail}
+          defaultEmail={checkoutOrder.guestEmail ?? ""}
           acceptedPaymentMethods={data.restaurant.acceptedPaymentMethods}
           walletDetails={{
             bankAccountTitle: data.restaurant.bankAccountTitle,

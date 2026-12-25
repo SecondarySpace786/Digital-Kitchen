@@ -8,6 +8,7 @@
     "postinstall": "prisma generate",
     "start": "next start",
     "lint": "eslint",
+    "test": "tsx --test tests/*.test.ts",
     "db:dev": "prisma dev -n cafe_table -P 51214 -p 51213",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
