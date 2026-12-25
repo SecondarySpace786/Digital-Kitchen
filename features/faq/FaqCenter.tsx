@@ -95,7 +95,7 @@ const FAQ_ITEMS: FaqEntry[] = [
     category: "PAYMENTS",
     question: "How do digital receipts and online card checkouts work?",
     answer:
-      "When Resend email is configured, collecting payment automatically emails a responsive digital receipt to the customer. For online delivery card checkout, Stripe/local gateway adapters verify payment server-side via webhooks.",
+      "When email is configured, collecting payment automatically emails a responsive digital receipt to the customer. For online delivery card checkout, Stripe/local gateway adapters verify payment server-side via webhooks.",
   },
 ];
 

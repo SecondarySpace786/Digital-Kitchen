@@ -1,3 +1,5 @@
+import { getEmailProvider } from "@/lib/mail";
+import type { EmailSendResult, OutgoingEmail } from "@/lib/mail/types";
 import {
   escapeHtml,
   labelValueTable,
@@ -48,25 +50,10 @@ export interface ReservationConfirmationEmailParams {
   notes?: string | null;
 }
 
-export interface EmailSendResult {
-  sent: boolean;
-  reason?: string;
-  messageId?: string;
-}
+export type { EmailSendResult };
 
 export function isEmailConfigured(): boolean {
-  return Boolean(process.env.RESEND_API_KEY?.trim());
-}
-
-function getEmailFromAddress(displayName?: string): string {
-  const configured =
-    process.env.EMAIL_FROM?.trim() ||
-    process.env.RESEND_FROM_EMAIL?.trim() ||
-    "TableOS <onboarding@resend.dev>";
-  const name = displayName?.replace(/["<>,\r\n\\]/g, "").trim();
-  if (!name) return configured;
-  const address = configured.match(/<([^>]+)>/)?.[1] ?? configured;
-  return `"${name}" <${address}>`;
+  return getEmailProvider()?.isConfigured() ?? false;
 }
 
 const FONT = "'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
@@ -231,75 +218,23 @@ export function renderReservationConfirmationEmail(
   };
 }
 
-function toFailureReason(status: number, message: string): string {
-  if (status === 429) return "RATE_LIMITED";
-  if (status === 403 && /testing emails|not verified/i.test(message)) {
-    return "SENDER_NOT_VERIFIED";
-  }
-  if (status === 422 && /\bto\b|recipient/i.test(message)) return "INVALID_RECIPIENT";
-  return "PROVIDER_ERROR";
-}
-
-const maskEmails = (value: string) => value.replace(/[^\s@()<>"']+@/g, "***@");
-
 /** Never throws, so sending mail can never undo the action that triggered it. */
-export async function sendEmail(params: {
-  to: string;
-  subject: string;
-  html: string;
-  text?: string;
-  fromName?: string;
-  logTag: string;
-}): Promise<EmailSendResult> {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  if (!apiKey) {
+export async function sendEmail(email: OutgoingEmail): Promise<EmailSendResult> {
+  const provider = getEmailProvider();
+  if (!provider?.isConfigured()) {
     return { sent: false, reason: "EMAIL_NOT_CONFIGURED" };
   }
 
-  const to = params.to.trim();
+  const to = email.to.trim();
   if (!to) {
     return { sent: false, reason: "MISSING_RECIPIENT" };
   }
 
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: getEmailFromAddress(params.fromName),
-        to: [to],
-        subject: params.subject,
-        html: params.html,
-        text: params.text,
-      }),
-      signal: AbortSignal.timeout(10_000),
-    });
-
-    const body = (await res.json().catch(() => ({}))) as {
-      id?: string;
-      message?: string;
-    };
-    if (!res.ok) {
-      const message = body.message ?? "";
-      console.warn(`[${params.logTag}_FAILED]`, res.status, maskEmails(message));
-      return { sent: false, reason: toFailureReason(res.status, message) };
-    }
-
-    return { sent: true, messageId: body.id };
-  } catch (error) {
-    console.warn(
-      `[${params.logTag}_ERROR]`,
-      error instanceof Error ? error.message : "Unknown error"
-    );
-    return { sent: false, reason: "NETWORK_ERROR" };
-  }
+  return provider.send({ ...email, to });
 }
 
 /**
- * Sends an itemized order confirmation email when RESEND_API_KEY is configured.
+ * Sends an itemized order confirmation email when email is configured.
  * Never throws so order creation always succeeds cleanly.
  */
 export async function sendOrderConfirmationEmail(
@@ -313,7 +248,7 @@ export async function sendOrderConfirmationEmail(
 }
 
 /**
- * Sends a table reservation / waitlist confirmation email when RESEND_API_KEY
+ * Sends a table reservation / waitlist confirmation email when email
  * is configured. Never throws so booking creation always succeeds cleanly.
  */
 export async function sendReservationConfirmationEmail(

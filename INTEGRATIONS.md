@@ -21,8 +21,29 @@ CLOUDINARY_API_SECRET="your-api-secret"
 
 ---
 
-## 2. Resend Email Notifications & Receipts
+## 2. Email Notifications & Receipts
 Used for digital payment receipts, itemized order confirmations, and table reservation/waitlist confirmations.
+
+`EMAIL_PROVIDER` selects the sender: **`smtp`** (Gmail) or **`resend`** (default).
+
+### Gmail SMTP
+```env
+EMAIL_PROVIDER="smtp"
+SMTP_HOST="smtp.gmail.com"
+SMTP_PORT="465"
+SMTP_SECURE="true"
+SMTP_USER="you@gmail.com"
+SMTP_PASS="<16-character Google App Password>"
+SMTP_FROM_NAME="Digital Restaurant"
+```
+
+1. **App Password:** enable 2-Step Verification on the Google account, then create one.
+2. **Sender:** mail always comes from `SMTP_USER`. The restaurant name is used as the display name, else `SMTP_FROM_NAME`.
+3. **Status:** "accepted" means Gmail took the message. SMTP reports no delivery or bounce events; bounces arrive in the `SMTP_USER` inbox.
+4. **Limits:** Gmail caps daily sending (roughly 500 recipients for a free account).
+5. **Vercel:** add the same variables to the project settings and redeploy. Routes must use the Node.js runtime (the default).
+
+### Resend
 
 **Environment Variables:**
 ```env
@@ -33,6 +54,7 @@ EMAIL_FROM="TableOS <receipts@yourdomain.com>"
 RESEND_WEBHOOK_SECRET="whsec_..."
 ```
 
+### Both providers
 - **Templates:** The payment receipt lives in `lib/receipt/template.ts`; order and booking templates in `lib/email.ts` include order ID, itemized quantities/prices, subtotal, tax, delivery fee, and total amount.
 - **Failure safety:** Email errors are logged (`[EMAIL_*_FAILED]`) and never block order, booking, or payment completion.
 

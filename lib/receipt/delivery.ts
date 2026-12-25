@@ -14,6 +14,8 @@ export interface ReceiptDelivery {
 
 const FAILURE_MESSAGES: Record<string, string> = {
   EMAIL_NOT_CONFIGURED: "Email sending is not set up for this restaurant yet.",
+  AUTH_FAILED:
+    "The restaurant's email sign-in failed. Please tell a staff member.",
   SENDER_NOT_VERIFIED:
     "The restaurant's email sender is not verified, so this address cannot receive mail yet.",
   INVALID_RECIPIENT: "The email provider rejected this address. Please check it.",
