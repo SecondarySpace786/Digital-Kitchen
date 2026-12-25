@@ -1,47 +1,31 @@
 import { connection, NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { fileResponse, progressResponse, requireBackupOwner } from "@/lib/backup/http";
 import { handleApiError } from "@/lib/errors";
 import { requireTenantApiSession } from "@/lib/tenant";
-import {
-  exportOrdersCsv,
-  exportRestaurantBackup,
-  getBackupSummary,
-  restoreRestaurantBackup,
-} from "@/services/backup.service";
+import { createBackup, exportOrdersCsv, getBackupOverview, listBackups } from "@/services/backup.service";
 
+export const maxDuration = 300;
+
+const createSchema = z.object({
+  format: z.enum(["zip", "json"]),
+  includeFiles: z.boolean().default(true),
+});
+
+/** Workspace snapshot and history, or the orders CSV with `?format=csv`. */
 export async function GET(request: NextRequest) {
   await connection();
   try {
-    const session = await requireTenantApiSession(["OWNER", "MANAGER"]);
-    const preview = request.nextUrl.searchParams.get("preview") === "true";
-    const format = request.nextUrl.searchParams.get("format") ?? "json";
-
-    if (preview) {
-      const counts = await getBackupSummary(session.restaurantId);
-      return NextResponse.json({ counts });
+    if (request.nextUrl.searchParams.get("format") === "csv") {
+      const session = await requireTenantApiSession(["OWNER", "MANAGER"]);
+      const { csv, fileName } = await exportOrdersCsv(session.restaurantId);
+      return fileResponse(csv, fileName, "text/csv; charset=utf-8");
     }
 
-    const dateStamp = new Date().toISOString().slice(0, 10);
-    const slug = session.restaurantSlug || "restaurant";
-
-    if (format === "csv") {
-      const csv = await exportOrdersCsv(session.restaurantId);
-      return new NextResponse(csv, {
-        status: 200,
-        headers: {
-          "Content-Type": "text/csv; charset=utf-8",
-          "Content-Disposition": `attachment; filename="tableos-orders-${slug}-${dateStamp}.csv"`,
-        },
-      });
-    }
-
-    const backup = await exportRestaurantBackup(session.restaurantId);
-    return new NextResponse(JSON.stringify(backup, null, 2), {
-      status: 200,
-      headers: {
-        "Content-Type": "application/json; charset=utf-8",
-        "Content-Disposition": `attachment; filename="tableos-backup-${slug}-${dateStamp}.json"`,
-      },
-    });
+    const session = await requireBackupOwner();
+    const overview = await getBackupOverview(session.restaurantId);
+    const history = overview.storage.kind ? await listBackups(session.restaurantId) : [];
+    return NextResponse.json({ ...overview, history });
   } catch (error) {
     return handleApiError(error);
   }
@@ -50,14 +34,11 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   await connection();
   try {
-    const session = await requireTenantApiSession(["OWNER", "MANAGER"]);
-    const body = await request.json();
-    const result = await restoreRestaurantBackup(
-      session.restaurantId,
-      session.userId,
-      body
+    const session = await requireBackupOwner();
+    const input = createSchema.parse(await request.json());
+    return progressResponse((onProgress) =>
+      createBackup(session.restaurantId, { ...input, kind: "manual", userId: session.userId, onProgress })
     );
-    return NextResponse.json({ restored: true, ...result });
   } catch (error) {
     return handleApiError(error);
   }

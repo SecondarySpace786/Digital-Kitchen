@@ -49,6 +49,8 @@ export async function uploadTenantImage(params: {
   ext: string;
   restaurantId: string;
   folder: string;
+  /** Fixed file name: uploading the same name again reuses the file. */
+  name?: string;
 }): Promise<UploadImageResult> {
   const safeTenant = (params.restaurantId || "workspace").replace(
     /[^a-zA-Z0-9_-]/g,
@@ -61,7 +63,8 @@ export async function uploadTenantImage(params: {
   if (cfg) {
     const timestamp = Math.floor(Date.now() / 1000);
     const targetFolder = `tableos/${safeTenant}/${safeFolder}`;
-    const paramsToSign = `folder=${targetFolder}&timestamp=${timestamp}${cfg.apiSecret}`;
+    const publicIdParam = params.name ? `&public_id=${params.name}` : "";
+    const paramsToSign = `folder=${targetFolder}${publicIdParam}&timestamp=${timestamp}${cfg.apiSecret}`;
     const signature = crypto
       .createHash("sha1")
       .update(paramsToSign)
@@ -73,6 +76,7 @@ export async function uploadTenantImage(params: {
     cloudForm.append("timestamp", String(timestamp));
     cloudForm.append("folder", targetFolder);
     cloudForm.append("signature", signature);
+    if (params.name) cloudForm.append("public_id", params.name);
 
     const uploadRes = await fetch(
       `https://api.cloudinary.com/v1_1/${cfg.cloudName}/image/upload`,
@@ -98,9 +102,8 @@ export async function uploadTenantImage(params: {
     };
   }
 
-  const filename = `${safeFolder}-${Date.now()}-${crypto
-    .randomBytes(4)
-    .toString("hex")}.${params.ext}`;
+  const unique = `${safeFolder}-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
+  const filename = `${params.name ?? unique}.${params.ext}`;
   const diskDir = path.join(process.cwd(), "public", "uploads", safeTenant);
   await fs.mkdir(diskDir, { recursive: true });
   const arrayBuffer = await params.file.arrayBuffer();

@@ -1,193 +1,74 @@
 "use client";
 
-import React, { useCallback, useRef, useState } from "react";
-import {
-  AlertTriangle,
-  Archive,
-  CheckCircle2,
-  Download,
-  FileSpreadsheet,
-  RefreshCw,
-  Shield,
-  Upload,
-  X,
-} from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { Archive, RefreshCw, Shield } from "lucide-react";
+import { useLiveData } from "@/components/realtime/hooks";
 import { Button } from "@/components/ui/Button";
-import { useToast } from "@/components/ui/ToastProvider";
-import { cn } from "@/lib/utils";
+import type { Topic } from "@/lib/realtime/topics";
+import { requestJson } from "./backup/api";
+import { ExportSection } from "./backup/ExportSection";
+import { HistorySection } from "./backup/HistorySection";
+import { Notice } from "./backup/parts";
+import { ProgressPanel, type Operation } from "./backup/ProgressPanel";
+import { ReinviteSection, type RestoredStaff } from "./backup/ReinviteSection";
+import { RestoreSection, type RestoreSource } from "./backup/RestoreSection";
+import { ScheduleSection } from "./backup/ScheduleSection";
+import { SnapshotSection } from "./backup/SnapshotSection";
+import type { Overview, RunOperation } from "./backup/types";
 
-interface BackupCounts {
-  tables: number;
-  kitchenStations: number;
-  menuCategories: number;
-  menuItems: number;
-  comboDeals: number;
-  orders: number;
-  payments: number;
-  customers: number;
-  reviews: number;
-}
-
-const COUNT_LABELS: Array<{ key: keyof BackupCounts; label: string }> = [
-  { key: "tables", label: "Tables" },
-  { key: "kitchenStations", label: "Kitchen Stations" },
-  { key: "menuCategories", label: "Menu Categories" },
-  { key: "menuItems", label: "Menu Items" },
-  { key: "comboDeals", label: "Combo Deals" },
-  { key: "orders", label: "Orders" },
-  { key: "payments", label: "Payments" },
-  { key: "customers", label: "Customers" },
-  { key: "reviews", label: "Reviews" },
-];
+const TOPICS: Topic[] = ["StaffActivityLog", "User", "Restaurant"];
 
 export function DataBackupPanel() {
-  const { toast } = useToast();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [staff, setStaff] = useState<RestoredStaff[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [operation, setOperation] = useState<Operation | null>(null);
+  const [source, setSource] = useState<RestoreSource>(null);
 
-  const [counts, setCounts] = useState<BackupCounts | null>(null);
-  const [previewLoading, setPreviewLoading] = useState(false);
-  const [downloading, setDownloading] = useState<"json" | "csv" | null>(null);
-  const [restoring, setRestoring] = useState(false);
-  const [restoreResult, setRestoreResult] = useState<{
-    restoredStations: number;
-    restoredTables: number;
-    restoredCategories: number;
-  } | null>(null);
-  const [restoreError, setRestoreError] = useState<string | null>(null);
-  const [confirmRestore, setConfirmRestore] = useState(false);
-  const [pendingFile, setPendingFile] = useState<File | null>(null);
-
-  const loadPreview = useCallback(async () => {
-    setPreviewLoading(true);
+  const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/restaurant/backup?preview=true");
-      const payload = await res.json();
-      if (!res.ok) {
-        toast({
-          variant: "error",
-          title: "Could not load backup summary",
-          description: payload?.error?.message ?? "Please try again.",
-        });
-        return;
-      }
-      setCounts(payload.counts as BackupCounts);
-    } catch {
-      toast({
-        variant: "error",
-        title: "Network error",
-        description: "Could not reach the backup API.",
-      });
+      const [next, reinvites] = await Promise.all([
+        requestJson<Overview>(""),
+        requestJson<{ staff: RestoredStaff[] }>("/reinvite"),
+      ]);
+      setOverview(next);
+      setStaff(reinvites.staff);
+      setError(null);
+    } catch (failure) {
+      setError((failure as Error).message);
     } finally {
-      setPreviewLoading(false);
+      setLoading(false);
     }
-  }, [toast]);
+  }, []);
 
-  const handleDownload = async (format: "json" | "csv") => {
-    setDownloading(format);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const refresh = useLiveData(TOPICS, load);
+
+  const run: RunOperation = async (title, work) => {
+    setOperation({ title, progress: null, error: null, done: null });
     try {
-      const res = await fetch(`/api/restaurant/backup?format=${format}`);
-      if (!res.ok) {
-        const payload = await res.json().catch(() => ({}));
-        toast({
-          variant: "error",
-          title: "Download failed",
-          description: payload?.error?.message ?? "Please try again.",
-        });
-        return;
-      }
-      const blob = await res.blob();
-      const disposition = res.headers.get("Content-Disposition") ?? "";
-      const filenameMatch = disposition.match(/filename="([^"]+)"/);
-      const filename =
-        filenameMatch?.[1] ??
-        `tableos-backup-${Date.now()}.${format}`;
-
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
-
-      toast({
-        variant: "success",
-        title: "Download started!",
-        description: `${filename} is ready.`,
-      });
-    } catch {
-      toast({
-        variant: "error",
-        title: "Network error",
-        description: "Could not download backup file.",
-      });
-    } finally {
-      setDownloading(null);
+      const done = await work((progress) => setOperation((o) => o && { ...o, progress }));
+      setOperation((o) => o && { ...o, done });
+    } catch (failure) {
+      setOperation((o) => o && { ...o, error: (failure as Error).message });
     }
+    await refresh();
   };
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.name.endsWith(".json")) {
-      toast({
-        variant: "error",
-        title: "Invalid file type",
-        description: "Please upload a TableOS .json backup file.",
-      });
-      return;
-    }
-    setPendingFile(file);
-    setConfirmRestore(true);
-    setRestoreResult(null);
-    setRestoreError(null);
-    // Reset input so user can re-select same file
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  };
-
-  const handleRestore = async () => {
-    if (!pendingFile) return;
-    setRestoring(true);
-    setRestoreError(null);
-    setConfirmRestore(false);
-
-    try {
-      const text = await pendingFile.text();
-      const json = JSON.parse(text);
-      const res = await fetch("/api/restaurant/backup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(json),
-      });
-      const payload = await res.json();
-      if (!res.ok) {
-        setRestoreError(
-          payload?.error?.message ?? "Restore failed. Please check the file format."
-        );
-        return;
-      }
-      setRestoreResult({
-        restoredStations: payload.restoredStations,
-        restoredTables: payload.restoredTables,
-        restoredCategories: payload.restoredCategories,
-      });
-      setCounts(null); // reset preview so it reloads fresh
-      toast({
-        variant: "success",
-        title: "Restore complete!",
-        description: `${payload.restoredTables} tables, ${payload.restoredStations} stations, ${payload.restoredCategories} categories restored.`,
-      });
-    } catch {
-      setRestoreError(
-        "Could not parse or restore the backup file. Make sure it is a valid TableOS JSON export."
-      );
-    } finally {
-      setRestoring(false);
-      setPendingFile(null);
+  const openRestore = (backup: Parameters<React.ComponentProps<typeof HistorySection>["onRestore"]>[0]) => {
+    setSource({ backup });
+    const section = document.getElementById("backup-restore")?.closest("details");
+    if (section) {
+      section.open = true;
+      section.scrollIntoView({ behavior: "smooth" });
     }
   };
 
   return (
-    <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs">
+    <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs sm:p-6">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-sm font-bold text-zinc-900">
@@ -195,176 +76,41 @@ export function DataBackupPanel() {
             Data Backup &amp; Restore
           </h2>
           <p className="mt-1 text-xs text-zinc-500">
-            Export a full snapshot of your restaurant data (menu, tables, orders,
-            customers, etc.) to JSON or download orders as a CSV for accounting.
-            Restore settings, stations, tables, and categories from a previous
-            backup.
+            Back up your restaurant&apos;s records and images, restore them, or move them to another owner account.
+            Passwords and API keys are never included.
           </p>
         </div>
-        <Shield className="h-5 w-5 shrink-0 text-emerald-500" />
-      </div>
-
-      {/* Backup Summary Preview */}
-      <div className="mt-5 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-semibold text-zinc-700">
-            {counts ? "Workspace Snapshot" : "Preview before exporting"}
-          </p>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => void loadPreview()}
-            isLoading={previewLoading}
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            {counts ? "Refresh" : "Load Summary"}
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" isLoading={loading} onClick={() => void refresh()}>
+            <RefreshCw className="h-3.5 w-3.5" /> Refresh
           </Button>
-        </div>
-
-        {counts ? (
-          <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1.5 sm:grid-cols-3">
-            {COUNT_LABELS.map(({ key, label }) => (
-              <div key={key} className="flex items-center justify-between text-xs">
-                <span className="text-zinc-500">{label}</span>
-                <span className="font-bold text-zinc-900">{counts[key]}</span>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="mt-2 text-xs text-zinc-400">
-            Click &ldquo;Load Summary&rdquo; to preview what will be exported.
-          </p>
-        )}
-      </div>
-
-      {/* Export Buttons */}
-      <div className="mt-4 grid grid-cols-2 gap-2.5">
-        <Button
-          variant="primary"
-          className="w-full h-10 justify-center gap-2 px-3 sm:px-4 text-xs sm:text-sm"
-          isLoading={downloading === "json"}
-          onClick={() => void handleDownload("json")}
-        >
-          <Download className="h-4 w-4 shrink-0" />
-          Export Full Backup (.json)
-        </Button>
-        <Button
-          variant="outline"
-          className="w-full h-10 justify-center gap-2 px-3 sm:px-4 text-xs sm:text-sm"
-          isLoading={downloading === "csv"}
-          onClick={() => void handleDownload("csv")}
-        >
-          <FileSpreadsheet className="h-4 w-4 shrink-0" />
-          Export Orders (.csv)
-        </Button>
-      </div>
-
-      {/* Restore Section */}
-      <div className="mt-5 border-t border-zinc-200 pt-5">
-        <h3 className="mb-1 text-xs font-bold text-zinc-800">Restore from Backup</h3>
-        <p className="text-[11px] text-zinc-500">
-          Upload a previously exported <code className="font-mono">.json</code> file.
-          This will <strong>merge / upsert</strong> restaurant settings, kitchen
-          stations, tables, and menu categories — it will{" "}
-          <strong>not delete</strong> existing orders or payments.
-        </p>
-
-        {restoreResult && (
-          <div className="mt-3 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-            <div>
-              <p className="font-semibold text-emerald-900">Restore successful!</p>
-              <p className="mt-0.5 text-emerald-800">
-                {restoreResult.restoredTables} tables ·{" "}
-                {restoreResult.restoredStations} stations ·{" "}
-                {restoreResult.restoredCategories} categories restored.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {restoreError && (
-          <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs">
-            <X className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-            <div>
-              <p className="font-semibold text-rose-900">Restore failed</p>
-              <p className="mt-0.5 text-rose-800">{restoreError}</p>
-            </div>
-          </div>
-        )}
-
-        <div className="mt-3">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json"
-            className="hidden"
-            onChange={handleFileSelect}
-          />
-          <Button
-            variant="outline"
-            className="w-full h-10 justify-center gap-2 px-4"
-            isLoading={restoring}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <Upload className="h-4 w-4" />
-            Upload Backup File (.json)
-          </Button>
+          <Shield className="h-5 w-5 shrink-0 text-emerald-500" />
         </div>
       </div>
 
-      {/* Confirm Restore Dialog */}
-      {confirmRestore && pendingFile && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4">
-          <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-100">
-                <AlertTriangle className="h-5 w-5 text-amber-700" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-zinc-900">
-                  Confirm Restore
-                </h3>
-                <p className="text-[11px] text-zinc-500">
-                  This will merge data from the backup file.
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-4 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-xs">
-              <p className="font-medium text-zinc-800">File: {pendingFile.name}</p>
-              <p className="mt-1 text-zinc-500">
-                Size: {(pendingFile.size / 1024).toFixed(1)} KB
-              </p>
-            </div>
-
-            <p className="mt-3 text-[11px] text-zinc-500">
-              Existing orders and payments will NOT be affected. Settings,
-              stations, tables and categories will be upserted (created or
-              updated).
-            </p>
-
-            <div className="mt-4 flex gap-2">
-              <Button
-                variant="outline"
-                className={cn("flex-1")}
-                onClick={() => {
-                  setConfirmRestore(false);
-                  setPendingFile(null);
-                }}
-              >
-                Cancel
-              </Button>
-              <Button
-                className="flex-1"
-                onClick={() => void handleRestore()}
-              >
-                Restore Now
-              </Button>
-            </div>
-          </div>
+      {error && (
+        <div className="mt-4">
+          <Notice tone="warning">{error}</Notice>
         </div>
       )}
+
+      {overview && (
+        <div className="mt-4 space-y-2.5">
+          {!overview.storage.kind && (
+            <Notice tone="error">
+              Backup storage is not configured on this deployment, so backups cannot be saved. Add the Cloudinary variables.
+            </Notice>
+          )}
+          <SnapshotSection overview={overview} />
+          <ExportSection run={run} canStore={Boolean(overview.storage.kind)} />
+          <RestoreSection run={run} source={source} onSource={setSource} />
+          <HistorySection history={overview.history} onRestore={openRestore} onChanged={() => void refresh()} />
+          <ScheduleSection initial={overview.schedule} run={run} onSaved={() => void refresh()} />
+          <ReinviteSection staff={staff} onDone={() => void refresh()} />
+        </div>
+      )}
+
+      {operation && <ProgressPanel operation={operation} onClose={() => setOperation(null)} />}
     </section>
   );
 }
