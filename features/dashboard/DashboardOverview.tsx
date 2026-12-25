@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  BellRing,
   ChefHat,
   ClipboardList,
   DollarSign,
@@ -490,18 +489,6 @@ export function DashboardOverview({ data }: DashboardOverviewProps) {
                 ))}
               </ul>
             )}
-          </div>
-
-          <div className="rounded-2xl border border-amber-200/80 bg-amber-50/70 p-4 text-xs text-amber-900">
-            <div className="flex items-center gap-2 font-semibold">
-              <BellRing className="h-4 w-4 text-amber-700" />
-              All Restaurant Modules Active
-            </div>
-            <p className="mt-1 text-amber-800/90 leading-relaxed">
-              Manage Menu &amp; Combos, Kitchen Stations, Tables &amp; QR Codes,
-              Live Orders, Floor Map, Payments, Staff Roles, and Wi-Fi Settings
-              directly from the sidebar.
-            </p>
           </div>
         </div>
       </section>
