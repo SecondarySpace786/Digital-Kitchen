@@ -32,6 +32,10 @@
   --chart-tertiary: #10b981;
 }
 
+html{
+  --data-scroll-behavior:"smooth";
+}
+
 html[data-theme="ivory-espresso"]:not(.dark) {
   --background: #faf6f0;
   --foreground: #2c1d18;
