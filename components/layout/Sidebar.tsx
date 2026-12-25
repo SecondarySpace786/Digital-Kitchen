@@ -1,16 +1,19 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { UserRole } from "@prisma/client";
 import {
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
   Store,
   X,
   Utensils,
 } from "lucide-react";
 import { Navigation } from "@/components/layout/Navigation";
+import { MobileDrawer } from "@/components/layout/MobileDrawer";
 import { cn } from "@/lib/utils";
 
 interface SidebarProps {
@@ -24,6 +27,62 @@ interface SidebarProps {
   variant?: "restaurant" | "admin";
 }
 
+function WorkspaceCard({
+  restaurantName,
+  variant,
+}: Pick<SidebarProps, "restaurantName" | "variant">) {
+  const isAdmin = variant === "admin";
+
+  return (
+    <div className="mx-3 mt-4 shrink-0 rounded-xl border border-zinc-200/80 bg-[#f8f7f4] p-3 transition-opacity duration-200 starting:opacity-0">
+      <div className="flex items-center gap-2.5">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-800">
+          <Store className="h-4 w-4" />
+        </div>
+        <div className="min-w-0">
+          <p className="truncate text-xs font-semibold text-zinc-900">
+            {isAdmin ? "Super Admin Workspace" : restaurantName ?? "My Restaurant"}
+          </p>
+          <p className="flex items-center gap-1.5 text-[11px] text-zinc-500">
+            <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+            <span className="truncate">{isAdmin ? "Global SaaS Scope" : "Live workspace"}</span>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function OnlineStoreLink({
+  slug,
+  collapsed,
+  onNavigate,
+}: {
+  slug: string;
+  collapsed: boolean;
+  onNavigate?: () => void;
+}) {
+  return (
+    <div className={cn("shrink-0 border-t border-zinc-100 p-3", collapsed && "px-2")}>
+      <Link
+        href={`/delivery/${slug}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={onNavigate}
+        title={collapsed ? "Open online store" : undefined}
+        aria-label="Open online store (opens in a new tab)"
+        className={cn(
+          "flex h-10 items-center justify-between gap-3 rounded-xl px-3 text-sm font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:text-zinc-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-500",
+          collapsed && "justify-center px-2"
+        )}
+      >
+        {!collapsed && <span className="truncate">Open online store</span>}
+        <ExternalLink className="h-4 w-4 shrink-0" />
+      </Link>
+    </div>
+  );
+}
+
 export function Sidebar({
   restaurantName,
   restaurantSlug,
@@ -34,18 +93,28 @@ export function Sidebar({
   onCloseMobile,
   variant = "restaurant",
 }: SidebarProps) {
+  const pathname = usePathname();
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    scrollRef.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ block: "nearest" });
+  }, [pathname]);
+
   const sidebarContent = (isMobile: boolean) => (
     <div className="flex h-full flex-col bg-white border-r border-zinc-200">
       {/* Brand header */}
       <div
         className={cn(
-          "flex h-16 items-center justify-between border-b border-zinc-100 px-4",
+          "flex h-16 shrink-0 items-center justify-between border-b border-zinc-100 px-4",
           !isMobile && collapsed && "justify-center px-2"
         )}
       >
         <Link
           href={variant === "admin" ? "/admin" : "/dashboard"}
           className="flex items-center gap-2.5 min-w-0"
+          onClick={isMobile ? onCloseMobile : undefined}
         >
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-amber-400 shadow-xs">
             <Utensils className="h-4.5 w-4.5" />
@@ -87,33 +156,17 @@ export function Sidebar({
         )}
       </div>
 
-      {/* Tenant badge */}
       {(isMobile || !collapsed) && (
-        <div className="mx-3 mt-4 rounded-xl border border-zinc-200/80 bg-[#f8f7f4] p-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-800">
-              <Store className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-zinc-900">
-                {variant === "admin"
-                  ? "Super Admin Workspace"
-                  : restaurantName ?? "My Restaurant"}
-              </p>
-              <p className="truncate font-mono text-[11px] text-zinc-500">
-                {variant === "admin"
-                  ? "Global SaaS Scope"
-                  : restaurantSlug
-                  ? `/r/${restaurantSlug}`
-                  : "Tenant isolated"}
-              </p>
-            </div>
-          </div>
-        </div>
+        <WorkspaceCard restaurantName={restaurantName} variant={variant} />
       )}
 
-      {/* Navigation links */}
-      <div className="flex-1 overflow-y-auto px-3 py-4">
+      <div
+        ref={isMobile ? undefined : scrollRef}
+        className={cn(
+          "min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain scroll-smooth px-3 py-4 [scrollbar-color:rgb(113_113_122/0.3)_transparent] [scrollbar-width:thin]",
+          !isMobile && collapsed && "px-2"
+        )}
+      >
         <Navigation
           role={role}
           collapsed={!isMobile && collapsed}
@@ -122,16 +175,12 @@ export function Sidebar({
         />
       </div>
 
-      {/* Footer note */}
-      {(isMobile || !collapsed) && (
-        <div className="border-t border-zinc-100 p-4">
-          <div className="rounded-xl bg-zinc-50 p-3 text-xs">
-            <p className="font-semibold text-zinc-800">PIN Access Mode</p>
-            <p className="mt-0.5 text-zinc-500">
-              Temporary PIN login active. Set AUTH_MODE=traditional to restore full registration.
-            </p>
-          </div>
-        </div>
+      {variant === "restaurant" && restaurantSlug && (
+        <OnlineStoreLink
+          slug={restaurantSlug}
+          collapsed={!isMobile && collapsed}
+          onNavigate={isMobile ? onCloseMobile : undefined}
+        />
       )}
     </div>
   );
@@ -141,25 +190,16 @@ export function Sidebar({
       {/* Desktop persistent sidebar */}
       <aside
         className={cn(
-          "hidden lg:block shrink-0 transition-all duration-200",
+          "hidden lg:block shrink-0 transition-[width] duration-200 ease-out",
           collapsed ? "w-20" : "w-68"
         )}
       >
         <div className="sticky top-0 h-screen">{sidebarContent(false)}</div>
       </aside>
 
-      {/* Mobile drawer */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-zinc-950/45 backdrop-blur-xs"
-            onClick={onCloseMobile}
-          />
-          <aside className="relative z-10 w-72 max-w-[85vw] h-full shadow-2xl">
-            {sidebarContent(true)}
-          </aside>
-        </div>
-      )}
+      <MobileDrawer open={mobileOpen} onClose={onCloseMobile}>
+        {sidebarContent(true)}
+      </MobileDrawer>
     </>
   );
 }

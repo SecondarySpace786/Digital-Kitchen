@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
 import type { UserRole } from "@prisma/client";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { useSidebarCollapsed } from "@/components/layout/useSidebarCollapsed";
 import { Header } from "@/components/layout/Header";
 import { DashboardFooter } from "@/components/layout/DashboardFooter";
 import { DashboardAiAssistant } from "@/components/layout/DashboardAiAssistant";
@@ -28,8 +29,9 @@ export function DashboardShell({
   variant = "restaurant",
   title,
 }: DashboardShellProps) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, toggleCollapsed] = useSidebarCollapsed();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const closeMobile = useCallback(() => setMobileOpen(false), []);
 
   return (
     <div className="flex min-h-screen bg-[#f8f7f4] text-zinc-900">
@@ -38,9 +40,9 @@ export function DashboardShell({
         restaurantSlug={restaurantSlug}
         role={role}
         collapsed={collapsed}
-        onToggleCollapse={() => setCollapsed((prev) => !prev)}
+        onToggleCollapse={toggleCollapsed}
         mobileOpen={mobileOpen}
-        onCloseMobile={() => setMobileOpen(false)}
+        onCloseMobile={closeMobile}
         variant={variant}
       />
 

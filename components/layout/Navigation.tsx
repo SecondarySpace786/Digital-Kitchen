@@ -60,7 +60,6 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     section: "service",
     keywords: "tables layout occupancy",
     icon: Map,
-    // badge: "M4",
   },
   {
     label: "Orders",
@@ -68,31 +67,6 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     section: "service",
     keywords: "tickets queue approve",
     icon: ClipboardList,
-    // badge: "M3",
-  },
-  {
-    label: "Delivery",
-    href: "/dashboard/delivery",
-    section: "service",
-    keywords: "riders dispatch",
-    icon: Truck,
-    roles: ["OWNER", "MANAGER", "WAITER", "CASHIER"],
-  },
-  {
-    label: "Tables & QR",
-    href: "/dashboard/tables",
-    section: "restaurant",
-    keywords: "qr codes print",
-    icon: QrCode,
-    roles: ["OWNER", "MANAGER", "WAITER"],
-  },
-  {
-    label: "Menu & Combos",
-    href: "/dashboard/menu",
-    section: "restaurant",
-    keywords: "dishes items categories",
-    icon: UtensilsCrossed,
-    roles: ["OWNER", "MANAGER"],
   },
   {
     label: "Kitchen Display",
@@ -103,21 +77,20 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     roles: ["OWNER", "MANAGER", "KITCHEN"],
   },
   {
+    label: "Delivery",
+    href: "/dashboard/delivery",
+    section: "service",
+    keywords: "riders dispatch",
+    icon: Truck,
+    roles: ["OWNER", "MANAGER", "WAITER", "CASHIER"],
+  },
+  {
     label: "Payments",
     href: "/dashboard/payments",
     section: "service",
     keywords: "receipts bills cash",
     icon: CreditCard,
     roles: ["OWNER", "MANAGER", "CASHIER"],
-    // badge: "M5",
-  },
-  {
-    label: "Customers",
-    href: "/dashboard/customers",
-    section: "guests",
-    keywords: "crm loyalty guests",
-    icon: UserCheck,
-    roles: ["OWNER", "MANAGER", "CASHIER", "WAITER"],
   },
   {
     label: "Bookings & Waitlist",
@@ -128,11 +101,35 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     roles: ["OWNER", "MANAGER", "WAITER"],
   },
   {
+    label: "Customers",
+    href: "/dashboard/customers",
+    section: "guests",
+    keywords: "crm loyalty guests",
+    icon: UserCheck,
+    roles: ["OWNER", "MANAGER", "CASHIER", "WAITER"],
+  },
+  {
     label: "Guest Reviews",
     href: "/dashboard/reviews",
     section: "guests",
     keywords: "ratings feedback",
     icon: MessageSquareHeart,
+  },
+  {
+    label: "Menu & Combos",
+    href: "/dashboard/menu",
+    section: "restaurant",
+    keywords: "dishes items categories",
+    icon: UtensilsCrossed,
+    roles: ["OWNER", "MANAGER"],
+  },
+  {
+    label: "Tables & QR",
+    href: "/dashboard/tables",
+    section: "restaurant",
+    keywords: "qr codes print",
+    icon: QrCode,
+    roles: ["OWNER", "MANAGER", "WAITER"],
   },
   {
     label: "Team & Roles",
@@ -205,6 +202,77 @@ interface NavigationProps {
   variant?: "restaurant" | "admin";
 }
 
+function groupBySection(items: NavItem[]) {
+  const sections = Array.from(new Set(items.map((item) => item.section)));
+  return sections.map((section) => ({
+    section,
+    items: items.filter((item) => item.section === section),
+  }));
+}
+
+function NavLink({
+  item,
+  isActive,
+  collapsed,
+  onNavigate,
+}: {
+  item: NavItem;
+  isActive: boolean;
+  collapsed: boolean;
+  onNavigate?: () => void;
+}) {
+  const Icon = item.icon;
+
+  return (
+    <Link
+      href={item.href}
+      onClick={onNavigate}
+      title={collapsed ? item.label : undefined}
+      aria-label={collapsed ? item.label : undefined}
+      aria-current={isActive ? "page" : undefined}
+      className={cn(
+        "group relative flex h-10 cursor-pointer items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-500",
+        isActive
+          ? "bg-zinc-900 text-white shadow-xs"
+          : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:text-zinc-100",
+        collapsed && "justify-center px-2"
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "absolute top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-amber-500 transition-[opacity,scale] duration-200",
+          collapsed ? "-left-2" : "-left-3",
+          isActive ? "scale-y-100 opacity-100" : "scale-y-0 opacity-0"
+        )}
+      />
+      <Icon
+        className={cn(
+          "h-4.5 w-4.5 shrink-0 transition-colors",
+          isActive ? "text-amber-400" : "text-zinc-500 group-hover:text-zinc-900 dark:group-hover:text-zinc-100"
+        )}
+      />
+      {!collapsed && (
+        <>
+          <span className="flex-1 truncate transition-opacity duration-200 starting:opacity-0">
+            {item.label}
+          </span>
+          {item.badge && (
+            <span
+              className={cn(
+                "rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+                isActive ? "bg-white/15 text-amber-300" : "bg-zinc-100 text-zinc-500"
+              )}
+            >
+              {item.badge}
+            </span>
+          )}
+        </>
+      )}
+    </Link>
+  );
+}
+
 export function Navigation({
   role,
   collapsed = false,
@@ -212,56 +280,28 @@ export function Navigation({
   variant = "restaurant",
 }: NavigationProps) {
   const pathname = usePathname();
-  const visibleItems = getVisibleNavItems(role, variant);
+  const groups = groupBySection(getVisibleNavItems(role, variant));
 
   return (
-    <nav aria-label="Primary navigation" className="space-y-1">
-      {visibleItems.map((item) => {
-        const Icon = item.icon;
-        const isActive = isNavItemActive(pathname, item.href);
-
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={onNavigate}
-            title={collapsed ? item.label : undefined}
-            className={cn(
-              "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
-              isActive
-                ? "bg-zinc-900 text-white shadow-xs"
-                : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900",
-              collapsed && "justify-center px-2"
-            )}
-          >
-            <Icon
-              className={cn(
-                "h-4.5 w-4.5 shrink-0 transition-colors",
-                isActive
-                  ? "text-amber-400"
-                  : "text-zinc-500 group-hover:text-zinc-900"
-              )}
+    <nav aria-label="Primary navigation" className={collapsed ? "space-y-3" : "space-y-5"}>
+      {groups.map(({ section, items }) => (
+        <div key={section} role="group" aria-label={NAV_SECTION_LABELS[section]} className="space-y-1">
+          {!collapsed && (
+            <p className="truncate px-3 pb-1 text-[11px] font-semibold text-zinc-500 transition-opacity duration-200 starting:opacity-0">
+              {NAV_SECTION_LABELS[section]}
+            </p>
+          )}
+          {items.map((item) => (
+            <NavLink
+              key={item.href}
+              item={item}
+              isActive={isNavItemActive(pathname, item.href)}
+              collapsed={collapsed}
+              onNavigate={onNavigate}
             />
-            {!collapsed && (
-              <>
-                <span className="flex-1 truncate">{item.label}</span>
-                {item.badge && (
-                  <span
-                    className={cn(
-                      "rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
-                      isActive
-                        ? "bg-white/15 text-amber-300"
-                        : "bg-zinc-100 text-zinc-500"
-                    )}
-                  >
-                    {item.badge}
-                  </span>
-                )}
-              </>
-            )}
-          </Link>
-        );
-      })}
+          ))}
+        </div>
+      ))}
     </nav>
   );
 }
