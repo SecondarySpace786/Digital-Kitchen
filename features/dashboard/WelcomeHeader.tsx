@@ -1,6 +1,7 @@
 import React from "react";
 import { greetingForHour, serviceLabelForHour } from "@/lib/service-period";
 import { getZonedParts, safeTimeZone } from "@/lib/timezone";
+import { LiveStatusDot } from "@/components/ui/LiveStatusDot";
 
 interface WelcomeHeaderProps {
   restaurantName: string;
@@ -23,7 +24,7 @@ export function WelcomeHeader({ restaurantName, timeZone, now, actions }: Welcom
     <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
       <div className="min-w-0">
         <p className="flex items-center gap-2 text-xs text-zinc-500" suppressHydrationWarning>
-          <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+          <LiveStatusDot />
           <span suppressHydrationWarning>{today}</span>
           <span className="text-zinc-400" aria-hidden="true">/</span>
           <span suppressHydrationWarning>{serviceLabelForHour(hour)}</span>

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Navigation } from "@/components/layout/Navigation";
 import { MobileDrawer } from "@/components/layout/MobileDrawer";
+import { LiveStatusDot } from "@/components/ui/LiveStatusDot";
 import { cn } from "@/lib/utils";
 
 interface SidebarProps {
@@ -44,7 +45,7 @@ function WorkspaceCard({
             {isAdmin ? "Super Admin Workspace" : restaurantName ?? "My Restaurant"}
           </p>
           <p className="flex items-center gap-1.5 text-[11px] text-zinc-500">
-            <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+            <LiveStatusDot className="h-1.5 w-1.5" />
             <span className="truncate">{isAdmin ? "Global SaaS Scope" : "Live workspace"}</span>
           </p>
         </div>

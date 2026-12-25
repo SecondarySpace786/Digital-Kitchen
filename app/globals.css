@@ -185,6 +185,12 @@ html.dark {
   --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-mono-code), ui-monospace, monospace;
   --animate-pop-in: pop-in 160ms ease-out both;
+  --animate-live-ping: live-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+
+  @keyframes live-ping {
+    0% { opacity: 0.55; transform: scale(1); }
+    75%, 100% { opacity: 0; transform: scale(2.4); }
+  }
 
   @keyframes pop-in {
     from { opacity: 0; transform: translateY(4px) scale(0.97); }
