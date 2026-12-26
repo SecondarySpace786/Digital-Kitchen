@@ -49,7 +49,7 @@ export default function RegisterPage() {
     <Suspense
       fallback={
         <div className="flex min-h-screen items-center justify-center bg-[#f8f7f4]">
-          <div className="h-10 w-10 animate-pulse rounded-xl bg-zinc-200" />
+          <div className="h-10 w-10 skeleton rounded-xl bg-zinc-200" />
         </div>
       }
     >

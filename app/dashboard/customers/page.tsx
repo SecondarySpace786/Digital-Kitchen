@@ -4,6 +4,7 @@ import { requirePageAccess } from "@/lib/tenant";
 import { listRestaurantCustomers } from "@/services/customer.service";
 import { getRestaurantSettings } from "@/services/restaurant.service";
 import { CustomersManager } from "@/features/customers/CustomersManager";
+import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
 async function CustomersContent() {
   const session = await requirePageAccess("/dashboard/customers");
@@ -57,12 +58,7 @@ async function CustomersContent() {
 export default function CustomersPage() {
   return (
     <Suspense
-      fallback={
-        <div className="space-y-4">
-          <div className="h-24 animate-pulse rounded-2xl border border-zinc-200 bg-white" />
-          <div className="h-64 animate-pulse rounded-2xl border border-zinc-200 bg-white" />
-        </div>
-      }
+      fallback={<PageSkeleton stats={4} layout="cards" />}
     >
       <CustomersContent />
     </Suspense>

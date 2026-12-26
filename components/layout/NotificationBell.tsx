@@ -12,6 +12,9 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
+import { exitMotion } from "@/components/motion/exitMotion";
+import { AnimatedList } from "@/components/motion/AnimatedList";
+import { motionOn } from "@/components/motion/motionStore";
 import { useLiveData } from "@/components/realtime/hooks";
 import { TOPICS } from "@/lib/realtime/topics";
 import { playNotificationChime } from "@/lib/sound";
@@ -33,12 +36,18 @@ function loadStoredSet(key: string): Set<string> {
   }
 }
 
+function swing(bell: Element | null) {
+  bell?.classList.remove("motion-swing");
+  requestAnimationFrame(() => bell?.classList.add("motion-swing"));
+}
+
 export function NotificationBell() {
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
   const seenIdsRef = useRef<Set<string> | null>(null);
 
   const [open, setOpen] = useState(false);
+  const bellRef = useRef<SVGSVGElement>(null);
   const [items, setItems] = useState<LiveNotificationItem[]>([]);
   const [readIds, setReadIds] = useState<Set<string>>(() =>
     loadStoredSet(READ_STORAGE_KEY)
@@ -63,9 +72,10 @@ export function NotificationBell() {
         return;
       }
 
-      const brandNew = next.filter(
-        (n) => !seenIdsRef.current!.has(n.id) && n.severity === "urgent"
-      );
+      const arrived = next.filter((n) => !seenIdsRef.current!.has(n.id));
+      const brandNew = arrived.filter((n) => n.severity === "urgent");
+      // One swing however many arrive together.
+      if (arrived.length > 0 && motionOn("notifications")) swing(bellRef.current);
       seenIdsRef.current = new Set(next.map((n) => n.id));
 
       if (brandNew.length > 0 && !muted) {
@@ -159,16 +169,16 @@ export function NotificationBell() {
         title="Live notifications"
         className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer"
       >
-        <Bell className="h-4 w-4" />
+        <Bell ref={bellRef} className="h-4 w-4" />
         {unreadCount > 0 && (
-          <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white shadow-xs">
+          <span key={unreadCount} className="motion-pop absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white shadow-xs">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute inset-x-3 top-full z-50 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl animate-pop-in sm:inset-x-auto sm:right-0 sm:mt-2 sm:w-96">
+        <div ref={exitMotion} className="absolute inset-x-3 top-full z-50 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl animate-pop-in sm:inset-x-auto sm:right-0 sm:mt-2 sm:w-96">
           <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-3">
             <div>
               <p className="text-xs font-bold text-zinc-900">
@@ -205,7 +215,7 @@ export function NotificationBell() {
             </div>
           </div>
 
-          <div className="max-h-80 divide-y divide-zinc-100 overflow-y-auto">
+          <AnimatedList className="motion-stagger max-h-80 divide-y divide-zinc-100 overflow-y-auto">
             {items.length === 0 ? (
               <div className="px-4 py-8 text-center text-xs text-zinc-500">
                 No active alerts right now.
@@ -282,7 +292,7 @@ export function NotificationBell() {
                 );
               })
             )}
-          </div>
+          </AnimatedList>
 
           {typeof window !== "undefined" &&
             "Notification" in window &&

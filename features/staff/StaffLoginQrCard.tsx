@@ -182,7 +182,7 @@ export function StaffLoginQrCard({
               className="h-28 w-28 rounded-lg bg-white p-1"
             />
           ) : (
-            <div className="h-28 w-28 animate-pulse rounded-lg bg-zinc-200" />
+            <div className="h-28 w-28 skeleton rounded-lg bg-zinc-200" />
           )}
           <span className="mt-1.5 text-[10px] font-semibold text-zinc-500">
             Scan for Staff Login

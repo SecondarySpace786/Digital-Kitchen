@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatedList } from "@/components/motion/AnimatedList";
 import React, { useEffect, useState } from "react";
 import { useLiveData } from "@/components/realtime/hooks";
 import { TOPICS } from "@/lib/realtime/topics";
@@ -654,7 +655,7 @@ export function TablesManager({
                 <th className="px-4 py-2.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-100">
+            <AnimatedList as="tbody" className="motion-stagger divide-y divide-zinc-100">
               {visibleTables.map((table) => (
                 <tr key={table.id} className="hover:bg-zinc-50/70">
                   <td className="px-4 py-2.5 font-bold text-zinc-900 whitespace-nowrap">
@@ -715,7 +716,7 @@ export function TablesManager({
                   </td>
                 </tr>
               ))}
-            </tbody>
+            </AnimatedList>
           </table>
         </div>
       ) : (
@@ -985,7 +986,7 @@ export function TablesManager({
                   className="h-52 w-52 rounded-xl border border-zinc-200 bg-white p-2 shadow-xs"
                 />
               ) : (
-                <div className="h-52 w-52 animate-pulse rounded-xl bg-zinc-200" />
+                <div className="h-52 w-52 skeleton rounded-xl bg-zinc-200" />
               )}
             </div>
 

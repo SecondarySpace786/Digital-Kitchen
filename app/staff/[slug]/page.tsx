@@ -77,9 +77,9 @@ export default function RestaurantStaffLoginPage({
       <Suspense
         fallback={
           <div className="mx-auto w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-8 shadow-sm">
-            <div className="mx-auto h-12 w-12 animate-pulse rounded-2xl bg-zinc-100" />
-            <div className="mt-4 h-10 w-full animate-pulse rounded-xl bg-zinc-100" />
-            <div className="mt-3 h-10 w-full animate-pulse rounded-xl bg-zinc-100" />
+            <div className="mx-auto h-12 w-12 skeleton rounded-2xl bg-zinc-100" />
+            <div className="mt-4 h-10 w-full skeleton rounded-xl bg-zinc-100" />
+            <div className="mt-3 h-10 w-full skeleton rounded-xl bg-zinc-100" />
           </div>
         }
       >

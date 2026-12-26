@@ -1,5 +1,7 @@
 import React from "react";
 import Link from "next/link";
+import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
+import { AnimatedList } from "@/components/motion/AnimatedList";
 import { OverviewCard } from "@/features/dashboard/OverviewCard";
 import { cn } from "@/lib/utils";
 import type { DashboardOverviewData } from "@/types";
@@ -60,11 +62,13 @@ export function FloorSnapshotCard({
             {(Object.keys(STATUS_META) as Table["status"][]).map((status) => (
               <div key={status} className="flex items-center justify-center gap-1.5">
                 <dt className="text-zinc-500">{STATUS_META[status].label}</dt>
-                <dd className="font-bold text-zinc-900">{countOf(status)}</dd>
+                <dd className="font-bold text-zinc-900">
+                  <AnimatedCounter value={countOf(status)} />
+                </dd>
               </div>
             ))}
           </dl>
-          <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(52px,1fr))] gap-1.5">
+          <AnimatedList as="ul" className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(52px,1fr))] gap-1.5">
             {tables.map((table) => {
               const meta = STATUS_META[table.status];
               const details = [
@@ -78,13 +82,13 @@ export function FloorSnapshotCard({
                 .filter(Boolean)
                 .join(" · ");
               return (
-                <li key={table.id} className="min-w-0">
+                <li key={table.id} data-state={table.status} className="min-w-0 rounded-xl">
                   <Link
                     href="/dashboard/floor-map"
                     title={details}
                     aria-label={details}
                     className={cn(
-                      "flex h-12 flex-col items-center justify-center rounded-xl border px-1 transition-transform hover:-translate-y-0.5 hover:shadow-sm",
+                      "flex h-12 flex-col items-center justify-center rounded-xl border px-1 transition-[translate,background-color,border-color,color] duration-500 hover:-translate-y-0.5 hover:shadow-sm",
                       meta.tile
                     )}
                   >
@@ -98,7 +102,7 @@ export function FloorSnapshotCard({
                 </li>
               );
             })}
-          </ul>
+          </AnimatedList>
         </>
       )}
     </OverviewCard>

@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatedList } from "@/components/motion/AnimatedList";
 import React, { useCallback, useEffect, useState } from "react";
 import { Clock, Download, FileSpreadsheet, LogIn, LogOut, Timer } from "lucide-react";
 import { useLiveData } from "@/components/realtime/hooks";
@@ -192,7 +193,7 @@ export function StaffShiftsPanel() {
                 <th className="px-2.5 py-2">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-100">
+            <AnimatedList as="tbody" className="motion-stagger divide-y divide-zinc-100">
               {teamShifts.map((s) => (
                 <tr key={s.id} className="hover:bg-zinc-50/60">
                   <td className="px-2.5 py-2 font-semibold text-zinc-900 whitespace-nowrap">
@@ -234,7 +235,7 @@ export function StaffShiftsPanel() {
                   </td>
                 </tr>
               ))}
-            </tbody>
+            </AnimatedList>
           </table>
         </div>
       )}

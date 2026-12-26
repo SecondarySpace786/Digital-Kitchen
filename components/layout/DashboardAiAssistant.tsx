@@ -1,5 +1,6 @@
 "use client";
 
+import { exitMotion } from "@/components/motion/exitMotion";
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Bot, Send, X } from "lucide-react";
@@ -178,7 +179,7 @@ export function DashboardAiAssistant({
       {open && (
         <div
           onClick={closeChat}
-          className="fixed inset-0 z-50 flex items-end justify-end bg-zinc-950/45 p-3 sm:p-5"
+          ref={exitMotion} className="motion-overlay fixed inset-0 z-50 flex items-end justify-end bg-zinc-950/45 p-3 sm:p-5"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -219,8 +220,8 @@ export function DashboardAiAssistant({
                   key={msg.id}
                   className={
                     msg.sender === "user"
-                      ? "flex justify-end"
-                      : "flex flex-col items-start gap-2"
+                      ? "motion-enter flex justify-end"
+                      : "motion-enter flex flex-col items-start gap-2"
                   }
                 >
                   <div
@@ -332,7 +333,12 @@ export function DashboardAiAssistant({
                 </div>
               ))}
               {loading && (
-                <p className="text-[11px] font-medium text-zinc-500">
+                <p className="motion-enter flex items-center gap-2 text-[11px] font-medium text-zinc-500">
+                  <span className="motion-dots text-amber-600" aria-hidden>
+                    <i />
+                    <i />
+                    <i />
+                  </span>
                   Checking live restaurant data...
                 </p>
               )}
@@ -345,7 +351,7 @@ export function DashboardAiAssistant({
                   key={q}
                   type="button"
                   onClick={() => void sendQuestion(q)}
-                  className="shrink-0 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:border-amber-300 hover:bg-amber-50 cursor-pointer"
+                  className="motion-button shrink-0 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:border-amber-300 hover:bg-amber-50 cursor-pointer"
                 >
                   {q}
                 </button>

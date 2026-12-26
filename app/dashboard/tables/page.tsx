@@ -4,6 +4,7 @@ import { requirePageAccess } from "@/lib/tenant";
 import { getFloorZonesLayout, listTables } from "@/services/table.service";
 import { listStaffMembers } from "@/services/staff.service";
 import { TablesManager } from "@/features/tables/TablesManager";
+import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
 async function TablesContent() {
   const session = await requirePageAccess("/dashboard/tables");
@@ -80,9 +81,7 @@ async function TablesContent() {
 export default function TablesPage() {
   return (
     <Suspense
-      fallback={
-        <div className="h-64 animate-pulse rounded-2xl bg-white border border-zinc-200" />
-      }
+      fallback={<PageSkeleton layout="cards" />}
     >
       <TablesContent />
     </Suspense>

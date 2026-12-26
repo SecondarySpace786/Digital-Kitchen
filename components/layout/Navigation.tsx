@@ -28,6 +28,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useActiveIndicator } from "@/components/motion/useActiveIndicator";
 import { canVisit, type AccessSubject } from "@/lib/access";
 
 export type NavSection = "service" | "guests" | "restaurant" | "help" | "platform";
@@ -47,6 +48,8 @@ export interface NavItem {
   /** Listed only in this role's menu. */
   home?: UserRole;
   badge?: string;
+  /** Animation of the icon on the page loader; see app/motion.css. */
+  loader?: string;
   section: NavSection;
   /** Extra words that help global search find the page. */
   keywords?: string;
@@ -56,6 +59,7 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
   {
     label: "Overview",
     href: "/dashboard",
+    loader: "sequence",
     section: "service",
     keywords: "home dashboard",
     icon: LayoutDashboard,
@@ -63,6 +67,7 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
   {
     label: "Manager Hub",
     href: "/dashboard/manager",
+    loader: "breathe",
     section: "service",
     keywords: "operations manager dashboard",
     icon: Briefcase,
@@ -71,6 +76,7 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
   {
     label: "Waiter Hub",
     href: "/dashboard/waiter",
+    loader: "swing",
     section: "service",
     keywords: "tables calls serve waiter",
     icon: ConciergeBell,
@@ -79,6 +85,7 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
   {
     label: "Cashier Counter",
     href: "/dashboard/cashier",
+    loader: "pulse",
     section: "service",
     keywords: "billing cashier shift counter",
     icon: CreditCard,
@@ -87,6 +94,7 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
   {
     label: "Rider Console",
     href: "/dashboard/rider",
+    loader: "drive",
     section: "service",
     keywords: "delivery rider assigned",
     icon: Bike,
@@ -95,6 +103,7 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
   {
     label: "Reception Desk",
     href: "/dashboard/reception",
+    loader: "sequence",
     section: "service",
     keywords: "receptionist check-in waitlist",
     icon: CalendarCheck,
@@ -103,6 +112,7 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
   {
     label: "Cleaning Queue",
     href: "/dashboard/cleaning",
+    loader: "breathe",
     section: "service",
     keywords: "cleaning staff tables",
     icon: Sparkles,
@@ -111,6 +121,7 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
   {
     label: "Live Floor Map",
     href: "/dashboard/floor-map",
+    loader: "unfold",
     section: "service",
     keywords: "tables layout occupancy",
     icon: Map,
@@ -118,6 +129,7 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
   {
     label: "Orders",
     href: "/dashboard/orders",
+    loader: "draw",
     section: "service",
     keywords: "tickets queue approve",
     icon: ClipboardList,
@@ -125,6 +137,7 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
   {
     label: "Kitchen Display",
     href: "/dashboard/kitchen",
+    loader: "steam",
     section: "service",
     keywords: "kds stations prep",
     icon: ChefHat,
@@ -132,6 +145,7 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
   {
     label: "Delivery",
     href: "/dashboard/delivery",
+    loader: "drive",
     section: "service",
     keywords: "riders dispatch",
     icon: Truck,
@@ -139,6 +153,7 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
   {
     label: "Payments",
     href: "/dashboard/payments",
+    loader: "pulse",
     section: "service",
     keywords: "receipts bills cash",
     icon: CreditCard,
@@ -146,6 +161,7 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
   {
     label: "Bookings & Waitlist",
     href: "/dashboard/bookings",
+    loader: "sequence",
     section: "guests",
     keywords: "reservations queue",
     icon: CalendarCheck,
@@ -153,6 +169,7 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
   {
     label: "Customers",
     href: "/dashboard/customers",
+    loader: "sequence",
     section: "guests",
     keywords: "crm loyalty guests",
     icon: UserCheck,
@@ -160,6 +177,7 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
   {
     label: "Guest Reviews",
     href: "/dashboard/reviews",
+    loader: "twinkle",
     section: "guests",
     keywords: "ratings feedback",
     icon: MessageSquareHeart,
@@ -167,6 +185,7 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
   {
     label: "Menu & Combos",
     href: "/dashboard/menu",
+    loader: "draw",
     section: "restaurant",
     keywords: "dishes items categories",
     icon: UtensilsCrossed,
@@ -174,6 +193,7 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
   {
     label: "Tables & QR",
     href: "/dashboard/tables",
+    loader: "scan",
     section: "restaurant",
     keywords: "qr codes print",
     icon: QrCode,
@@ -181,6 +201,7 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
   {
     label: "Team & Roles",
     href: "/dashboard/staff",
+    loader: "sequence",
     section: "restaurant",
     keywords: "shifts permissions",
     icon: Users,
@@ -188,6 +209,7 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
   {
     label: "Settings",
     href: "/dashboard/settings",
+    loader: "spin",
     section: "restaurant",
     keywords: "theme appearance tax wifi",
     icon: Settings,
@@ -195,6 +217,7 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
   {
     label: "FAQ & Help",
     href: "/dashboard/faq",
+    loader: "pulse",
     section: "help",
     keywords: "support questions",
     icon: HelpCircle,
@@ -202,6 +225,7 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
   {
     label: "About TableOS",
     href: "/dashboard/about",
+    loader: "ripple",
     section: "help",
     keywords: "guide",
     icon: Info,
@@ -212,6 +236,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   {
     label: "Platform Overview",
     href: "/admin",
+    loader: "breathe",
     section: "platform",
     icon: ShieldCheck,
   },
@@ -255,15 +280,33 @@ function groupBySection(items: NavItem[]) {
   }));
 }
 
+function ActiveBar({ collapsed }: { collapsed: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "absolute top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-amber-500",
+        collapsed ? "-left-2" : "-left-3"
+      )}
+    />
+  );
+}
+
 function NavLink({
   item,
   isActive,
   collapsed,
   onNavigate,
+  order,
+  slides,
 }: {
   item: NavItem;
   isActive: boolean;
   collapsed: boolean;
+  /** Position in the entrance sequence. */
+  order: number;
+  /** A shared indicator draws the active background. */
+  slides: boolean;
   onNavigate?: () => void;
 }) {
   const Icon = item.icon;
@@ -275,33 +318,36 @@ function NavLink({
       title={collapsed ? item.label : undefined}
       aria-label={collapsed ? item.label : undefined}
       aria-current={isActive ? "page" : undefined}
+      style={{ "--i": order } as React.CSSProperties}
       className={cn(
-        "group relative flex h-10 cursor-pointer items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-500",
+        "nav-enter motion-collapse group relative flex h-10 cursor-pointer items-center rounded-xl text-sm font-medium transition-[color,background-color,padding] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-500",
         isActive
-          ? "bg-zinc-900 text-white shadow-xs"
+          ? cn("text-white", !slides && "bg-zinc-900 shadow-xs")
           : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:text-zinc-100",
-        collapsed && "justify-center px-2"
+        collapsed ? "px-[22px]" : "px-3"
       )}
     >
+      {isActive && !slides && <ActiveBar collapsed={collapsed} />}
+      <span key={String(collapsed)} className="nav-icon flex shrink-0">
+        <Icon
+          className={cn(
+            "h-4.5 w-4.5 transition-colors",
+            isActive ? "text-amber-400" : "text-zinc-500 group-hover:text-zinc-900 dark:group-hover:text-zinc-100"
+          )}
+        />
+      </span>
       <span
-        aria-hidden="true"
         className={cn(
-          "absolute top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-amber-500 transition-[opacity,scale] duration-200",
-          collapsed ? "-left-2" : "-left-3",
-          isActive ? "scale-y-100 opacity-100" : "scale-y-0 opacity-0"
+          "motion-collapse min-w-0 overflow-hidden whitespace-nowrap transition-[max-width,opacity,margin]",
+          collapsed ? "ml-0 max-w-0 opacity-0" : "ml-3 max-w-48 flex-1 opacity-100"
         )}
-      />
-      <Icon
-        className={cn(
-          "h-4.5 w-4.5 shrink-0 transition-colors",
-          isActive ? "text-amber-400" : "text-zinc-500 group-hover:text-zinc-900 dark:group-hover:text-zinc-100"
-        )}
-      />
+      >
+        <span key={String(collapsed)} className={cn("block truncate", !collapsed && "nav-label")}>
+          {item.label}
+        </span>
+      </span>
       {!collapsed && (
         <>
-          <span className="flex-1 truncate transition-opacity duration-200 starting:opacity-0">
-            {item.label}
-          </span>
           {item.badge && (
             <span
               className={cn(
@@ -326,16 +372,37 @@ export function Navigation({
 }: NavigationProps) {
   const pathname = usePathname();
   const groups = groupBySection(getVisibleNavItems(viewer, variant));
+  const [navRef, box] = useActiveIndicator<HTMLElement>('[aria-current="page"]');
+  // Entrance order of every heading and link, top to bottom.
+  const order = groups.flatMap(({ section, items }) => [section, ...items.map((item) => item.href)]);
+  const activeOrder = order.findIndex((key) => key.startsWith("/") && isNavItemActive(pathname, key));
 
   return (
-    <nav aria-label="Primary navigation" className={collapsed ? "space-y-3" : "space-y-5"}>
+    <nav
+      ref={navRef}
+      aria-label="Primary navigation"
+      className={cn("relative", collapsed ? "space-y-3" : "space-y-5")}
+    >
+      {box && (
+        <span
+          aria-hidden="true"
+          className="motion-indicator absolute top-0 left-0 !m-0 rounded-xl bg-zinc-900 shadow-xs"
+          style={{ "--i": activeOrder, translate: `0 ${box.top}px`, width: box.width, height: box.height } as React.CSSProperties}
+        >
+          <ActiveBar collapsed={collapsed} />
+        </span>
+      )}
       {groups.map(({ section, items }) => (
         <div key={section} role="group" aria-label={NAV_SECTION_LABELS[section]} className="space-y-1">
-          {!collapsed && (
-            <p className="truncate px-3 pb-1 text-[11px] font-semibold text-zinc-500 transition-opacity duration-200 starting:opacity-0">
-              {NAV_SECTION_LABELS[section]}
-            </p>
-          )}
+          <p
+            style={{ "--i": order.indexOf(section) } as React.CSSProperties}
+            className={cn(
+              "nav-enter motion-collapse truncate px-3 text-[11px] font-semibold text-zinc-500 transition-[max-height,opacity,padding,margin]",
+              collapsed ? "-mb-1 max-h-0 pb-0 opacity-0" : "max-h-6 pb-1 opacity-100"
+            )}
+          >
+            {NAV_SECTION_LABELS[section]}
+          </p>
           {items.map((item) => (
             <NavLink
               key={item.href}
@@ -343,6 +410,8 @@ export function Navigation({
               isActive={isNavItemActive(pathname, item.href)}
               collapsed={collapsed}
               onNavigate={onNavigate}
+              order={order.indexOf(item.href)}
+              slides={box !== null}
             />
           ))}
         </div>

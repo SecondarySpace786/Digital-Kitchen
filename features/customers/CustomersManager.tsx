@@ -1,5 +1,7 @@
 "use client";
 
+import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
+import { AnimatedList } from "@/components/motion/AnimatedList";
 import React, { useMemo, useState } from "react";
 import {
   Award,
@@ -143,14 +145,14 @@ export function CustomersManager({
       </div>
 
       {/* KPI Summary */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="motion-stagger grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
           <p className="flex items-center gap-1.5 text-xs font-medium text-zinc-500">
             <Users className="h-3.5 w-3.5 text-amber-600" />
             Total Customers
           </p>
           <p className="mt-1 text-2xl font-bold text-zinc-900">
-            {customers.length}
+            <AnimatedCounter value={customers.length} />
           </p>
         </div>
         <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
@@ -159,7 +161,7 @@ export function CustomersManager({
             Repeat Visitors
           </p>
           <p className="mt-1 text-2xl font-bold text-emerald-700">
-            {repeatCount}
+            <AnimatedCounter value={repeatCount} />
           </p>
         </div>
         <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
@@ -168,7 +170,7 @@ export function CustomersManager({
             Total Visits
           </p>
           <p className="mt-1 text-2xl font-bold text-zinc-900">
-            {totalVisitsSum}
+            <AnimatedCounter value={totalVisitsSum} />
           </p>
         </div>
         <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
@@ -177,7 +179,7 @@ export function CustomersManager({
             Active Points
           </p>
           <p className="mt-1 text-2xl font-bold text-amber-700">
-            {totalPointsSum}
+            <AnimatedCounter value={totalPointsSum} />
           </p>
         </div>
       </div>
@@ -283,7 +285,7 @@ export function CustomersManager({
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <AnimatedList className="motion-stagger grid grid-cols-1 gap-3 md:grid-cols-2">
             {(pageSize > 0
               ? filtered.slice(
                   (Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize))) - 1) *
@@ -400,7 +402,7 @@ export function CustomersManager({
               </div>
             );
           })}
-          </div>
+          </AnimatedList>
           {pageSize > 0 && Math.ceil(filtered.length / pageSize) > 1 && (
             <div className="flex items-center justify-between rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-xs shadow-xs">
               <span className="text-zinc-500">

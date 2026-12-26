@@ -1,5 +1,6 @@
 "use client";
 
+import { exitMotion } from "@/components/motion/exitMotion";
 import React, { useCallback, useState } from "react";
 import {
   Bike,
@@ -341,7 +342,7 @@ export function RiderPortalPage({
       {chatDelivery && (
         <div
           onClick={() => setChatDeliveryId(null)}
-          className="fixed inset-0 z-50 flex items-end justify-center sm:items-center bg-zinc-950/50 p-0 sm:p-4"
+          ref={exitMotion} className="motion-overlay fixed inset-0 z-50 flex items-end justify-center sm:items-center bg-zinc-950/50 p-0 sm:p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -425,7 +426,7 @@ export function RiderPortalPage({
 
       {/* Proof of Delivery (POD) Modal */}
       {podDelivery && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+        <div ref={exitMotion} className="motion-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
           <div className="w-full max-w-sm rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
               <div>

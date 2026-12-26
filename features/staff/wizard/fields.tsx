@@ -12,7 +12,7 @@ export function FieldLabel({ children, htmlFor }: { children: React.ReactNode; h
 }
 
 export function FieldError({ message }: { message?: string }) {
-  return message ? <p role="alert" className="text-xs font-medium text-rose-600">{message}</p> : null;
+  return message ? <p role="alert" className="motion-enter text-xs font-medium text-rose-600">{message}</p> : null;
 }
 
 export function Toggle({

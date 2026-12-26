@@ -1,5 +1,6 @@
 "use client";
 
+import { exitMotion } from "@/components/motion/exitMotion";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { CountryCode } from "libphonenumber-js";
@@ -528,7 +529,7 @@ export function PublicBookingPage({
         )}
 
         {showBookingQrModal && data.myBooking?.tableMenuUrl && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+          <div ref={exitMotion} className="motion-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
             <div className="w-full max-w-sm rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl text-center">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-sm font-bold text-zinc-900">

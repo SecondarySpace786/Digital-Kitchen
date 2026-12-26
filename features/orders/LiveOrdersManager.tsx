@@ -18,6 +18,9 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
+import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
+import { AnimatedList } from "@/components/motion/AnimatedList";
+import { OrderStatusBadge } from "@/features/orders/OrderStatusBadge";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
   printThermalCustomerBill,
@@ -187,7 +190,9 @@ export function LiveOrdersManager({
         </div>
         <div className="ml-auto flex items-center gap-2 shrink-0">
           {pendingCount > 0 && (
-            <Badge variant="warning">{pendingCount} Waiting Approval</Badge>
+            <Badge variant="warning" className="motion-pop">
+              <AnimatedCounter value={`${pendingCount} Waiting Approval`} />
+            </Badge>
           )}
           <RefreshButton onRefresh={refreshOrders} />
         </div>
@@ -310,14 +315,14 @@ export function LiveOrdersManager({
                 <th className="px-4 py-2.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-100">
+            <AnimatedList as="tbody" resetKey={`${filter}:${safePage}`} className="motion-stagger divide-y divide-zinc-100">
               {paginatedOrders.map((order) => {
                 const badge = STATUS_BADGE[order.status] ?? {
                   label: order.status,
                   variant: "neutral" as const,
                 };
                 return (
-                  <tr key={order.id} className="hover:bg-zinc-50/70">
+                  <tr key={order.id} data-state={order.status} className="hover:bg-zinc-50/70">
                     <td className="px-4 py-2.5 font-mono font-bold text-zinc-900 whitespace-nowrap">
                       {order.orderNumber}
                       <p className="font-sans text-[10px] font-normal text-zinc-400">
@@ -338,7 +343,7 @@ export function LiveOrdersManager({
                         .join(", ")}
                     </td>
                     <td className="px-4 py-2.5 whitespace-nowrap">
-                      <Badge variant={badge.variant}>{badge.label}</Badge>
+                      <OrderStatusBadge key={order.status} status={order.status} {...badge} />
                     </td>
                     <td className="px-4 py-2.5 text-right font-bold text-zinc-900 whitespace-nowrap">
                       {formatCurrency(order.totalAmount, currency)}
@@ -420,13 +425,14 @@ export function LiveOrdersManager({
                   </tr>
                 );
               })}
-            </tbody>
+            </AnimatedList>
           </table>
         </div>
       ) : (
-        <div
+        <AnimatedList
+          resetKey={`${filter}:${safePage}:${cardCols}`}
           className={cn(
-            "grid grid-cols-1 gap-4",
+            "motion-stagger grid grid-cols-1 gap-4",
             cardCols === 2
               ? "lg:grid-cols-2"
               : cardCols === 3
@@ -442,8 +448,9 @@ export function LiveOrdersManager({
             return (
               <div
                 key={order.id}
+                data-state={order.status}
                 className={cn(
-                  "rounded-2xl border bg-white p-5 shadow-xs",
+                  "rounded-2xl border bg-white p-5 shadow-xs transition-colors duration-500",
                   order.status === "PENDING_APPROVAL"
                     ? "border-amber-300 ring-1 ring-amber-200"
                     : "border-zinc-200"
@@ -465,7 +472,7 @@ export function LiveOrdersManager({
                       {order.guestName ? ` · ${order.guestName}` : ""}
                     </p>
                   </div>
-                  <Badge variant={badge.variant}>{badge.label}</Badge>
+                  <OrderStatusBadge key={order.status} status={order.status} {...badge} />
                 </div>
 
                 <div className="mt-3 divide-y divide-zinc-100 border-t border-zinc-100">
@@ -615,7 +622,7 @@ export function LiveOrdersManager({
               </div>
             );
           })}
-        </div>
+        </AnimatedList>
       )}
 
       {totalPages > 1 && (

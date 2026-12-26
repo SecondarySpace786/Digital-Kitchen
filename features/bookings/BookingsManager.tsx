@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatedList } from "@/components/motion/AnimatedList";
 import React, {
   useCallback,
   useEffect,
@@ -313,7 +314,7 @@ export function BookingsManager({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <AnimatedList className="motion-stagger grid grid-cols-1 gap-3 md:grid-cols-2">
           {visible.map((b) => (
             <div
               key={b.id}
@@ -443,7 +444,7 @@ export function BookingsManager({
               )}
             </div>
           ))}
-        </div>
+        </AnimatedList>
       )}
 
       {/* Public Booking & Waitlist QR Code Modal */}
@@ -463,7 +464,7 @@ export function BookingsManager({
                 className="h-52 w-52 rounded-xl border border-zinc-200 bg-white p-2 shadow-xs"
               />
             ) : (
-              <div className="h-52 w-52 animate-pulse rounded-xl bg-zinc-200" />
+              <div className="h-52 w-52 skeleton rounded-xl bg-zinc-200" />
             )}
           </div>
           <div className="grid grid-cols-3 gap-2">

@@ -184,9 +184,9 @@ export function StaffLoginForm({
               className="text-zinc-400 hover:text-zinc-700 cursor-pointer"
             >
               {showSecret ? (
-                <EyeOff className="h-4 w-4" />
+                <EyeOff className="motion-pop h-4 w-4" />
               ) : (
-                <Eye className="h-4 w-4" />
+                <Eye className="motion-pop h-4 w-4" />
               )}
             </button>
           </div>

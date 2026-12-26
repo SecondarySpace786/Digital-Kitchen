@@ -1,6 +1,7 @@
 import React from "react";
 import { CalendarClock } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
+import { AnimatedList } from "@/components/motion/AnimatedList";
 import { OverviewCard } from "@/features/dashboard/OverviewCard";
 import { safeTimeZone } from "@/lib/timezone";
 import type { DashboardOverviewData } from "@/types";
@@ -35,9 +36,9 @@ export function ReservationsCard({
           <p className="mt-1 text-xs text-zinc-500">Online and phone bookings for today show here.</p>
         </div>
       ) : (
-        <ul className="space-y-2.5">
+        <AnimatedList as="ul" className="motion-stagger space-y-2.5">
           {bookings.upcoming.map((booking) => (
-            <li key={booking.id} className="flex items-start gap-3">
+            <li key={booking.id} data-state={booking.status} className="flex items-start gap-3 rounded-lg">
               <span className="w-16 shrink-0 text-xs font-bold text-zinc-900">
                 {formatTime(booking.reservedFor)}
               </span>
@@ -55,7 +56,7 @@ export function ReservationsCard({
               </span>
             </li>
           ))}
-        </ul>
+        </AnimatedList>
       )}
     </OverviewCard>
   );

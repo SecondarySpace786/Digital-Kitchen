@@ -1,5 +1,7 @@
 "use client";
 
+import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
+import { exitMotion } from "@/components/motion/exitMotion";
 import React from "react";
 import { Download, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -26,7 +28,7 @@ export function ProgressPanel({ operation, onClose }: { operation: Operation; on
     );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4" role="dialog" aria-modal="true" aria-label={title}>
+    <div ref={exitMotion} className="motion-overlay fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4" role="dialog" aria-modal="true" aria-label={title}>
       <div className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
         <h3 className="flex items-center gap-2 text-sm font-bold text-zinc-900">
           {running && <Loader2 className="h-4 w-4 animate-spin text-amber-600" />}
@@ -37,11 +39,11 @@ export function ProgressPanel({ operation, onClose }: { operation: Operation; on
           <div className="mt-4" aria-live="polite">
             <p className="text-xs font-medium text-zinc-700">{progress?.label ?? "Starting…"}</p>
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-zinc-100">
-              <div className="h-full rounded-full bg-amber-600 transition-[width]" style={{ width: `${percent}%` }} />
+              <div className="h-full rounded-full bg-amber-600 transition-[width] duration-300" style={{ width: `${percent}%` }} />
             </div>
             {progress && (
               <p className="mt-1 text-[11px] text-zinc-500">
-                {percent}% of this step · {progress.done} of {progress.total} done · {progress.total - progress.done} remaining
+                {percent}% of this step · <AnimatedCounter value={progress.done} /> of {progress.total} done · {progress.total - progress.done} remaining
               </p>
             )}
             <p className="mt-3 text-[11px] text-zinc-500">Keep this page open until it finishes.</p>

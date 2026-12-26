@@ -1,4 +1,5 @@
 import React from "react";
+import { AnimatedList } from "@/components/motion/AnimatedList";
 import { cn } from "@/lib/utils";
 
 export interface DataTableColumn<T> {
@@ -17,6 +18,8 @@ export interface DataTableProps<T> {
   emptyAction?: React.ReactNode;
   isLoading?: boolean;
   className?: string;
+  /** Changes when a filter or page swaps the rows, so they are not treated as new. */
+  resetKey?: string;
 }
 
 export function DataTable<T>({
@@ -28,6 +31,7 @@ export function DataTable<T>({
   emptyAction,
   isLoading = false,
   className,
+  resetKey,
 }: DataTableProps<T>) {
   if (isLoading) {
     return (
@@ -41,7 +45,7 @@ export function DataTable<T>({
           {[1, 2, 3, 4].map((row) => (
             <div
               key={row}
-              className="h-10 w-full animate-pulse rounded-lg bg-zinc-100"
+              className="h-10 w-full skeleton rounded-lg bg-zinc-100"
             />
           ))}
         </div>
@@ -90,7 +94,7 @@ export function DataTable<T>({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-100">
+          <AnimatedList as="tbody" resetKey={resetKey} className="motion-stagger divide-y divide-zinc-100">
             {data.map((row) => (
               <tr
                 key={keyExtractor(row)}
@@ -106,7 +110,7 @@ export function DataTable<T>({
                 ))}
               </tr>
             ))}
-          </tbody>
+          </AnimatedList>
         </table>
       </div>
     </div>

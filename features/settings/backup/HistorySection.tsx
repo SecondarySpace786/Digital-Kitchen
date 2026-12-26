@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatedList } from "@/components/motion/AnimatedList";
 import React, { useState } from "react";
 import { ChevronLeft, ChevronRight, Download, History, RotateCcw, SearchCheck, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -90,7 +91,7 @@ export function HistorySection({
       {filtered.length === 0 ? (
         <p className="mt-3 text-xs text-zinc-500">No backups to show.</p>
       ) : (
-        <ul className="mt-3 divide-y divide-zinc-100 rounded-xl border border-zinc-200 bg-white">
+        <AnimatedList as="ul" className="motion-stagger mt-3 divide-y divide-zinc-100 rounded-xl border border-zinc-200 bg-white">
           {filtered.slice(current * PAGE, (current + 1) * PAGE).map((entry) => (
             <li key={entry.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-xs">
               <span className="min-w-[9rem] flex-1 font-semibold text-zinc-800">{formatDate(entry.createdAt)}</span>
@@ -116,7 +117,7 @@ export function HistorySection({
               </span>
             </li>
           ))}
-        </ul>
+        </AnimatedList>
       )}
 
       {pages > 1 && (

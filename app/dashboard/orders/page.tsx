@@ -4,6 +4,7 @@ import { requirePageAccess } from "@/lib/tenant";
 import { getRestaurantSettings } from "@/services/restaurant.service";
 import { listRestaurantOrders } from "@/services/operations.service";
 import { LiveOrdersManager } from "@/features/orders/LiveOrdersManager";
+import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
 async function OrdersContent() {
   const session = await requirePageAccess("/dashboard/orders");
@@ -84,9 +85,7 @@ async function OrdersContent() {
 export default function OrdersModulePage() {
   return (
     <Suspense
-      fallback={
-        <div className="h-64 animate-pulse rounded-2xl bg-white border border-zinc-200" />
-      }
+      fallback={<PageSkeleton layout="cards" />}
     >
       <OrdersContent />
     </Suspense>

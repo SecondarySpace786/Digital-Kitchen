@@ -1,5 +1,9 @@
 "use client";
 
+import { flyToCart } from "@/components/motion/flyToCart";
+import { exitMotion } from "@/components/motion/exitMotion";
+import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
+import { SlidingTabs } from "@/components/motion/SlidingTabs";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BellRing,
@@ -815,7 +819,7 @@ export function GuestTableApp({
   };
 
   return (
-    <div className="min-h-screen bg-[#f8f7f4] pb-28 text-zinc-900">
+    <div onClickCapture={flyToCart} className="min-h-screen bg-[#f8f7f4] pb-28 text-zinc-900">
       {/* Sticky Top Restaurant & Table Header */}
       <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
@@ -1139,6 +1143,7 @@ export function GuestTableApp({
                           </div>
                           <button
                             type="button"
+                            data-add-to-cart
                             onClick={() => quickAddSingleItem(pick)}
                             className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg bg-zinc-900 px-2.5 text-[11px] font-semibold text-white hover:bg-zinc-800 cursor-pointer"
                           >
@@ -1176,6 +1181,7 @@ export function GuestTableApp({
                       </div>
                       <button
                         type="button"
+                        data-add-to-cart
                         onClick={() => quickAddSingleItem(tItem)}
                         className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg bg-zinc-900 px-2 text-[11px] font-semibold text-white hover:bg-zinc-800 cursor-pointer"
                       >
@@ -1190,14 +1196,15 @@ export function GuestTableApp({
 
             {/* Category Pills */}
             {data.categories.length > 0 && (
-              <div className="flex gap-2 overflow-x-auto pb-1">
+              <SlidingTabs className="flex gap-2 overflow-x-auto pb-1" indicatorClassName="rounded-xl bg-amber-600">
                 <button
                   type="button"
+                  aria-pressed={selectedCategory === "ALL"}
                   onClick={() => setSelectedCategory("ALL")}
                   className={cn(
-                    "shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-semibold border transition-colors",
+                    "relative shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-semibold border transition-colors",
                     selectedCategory === "ALL"
-                      ? "border-amber-600 bg-amber-600 text-white"
+                      ? "border-amber-600 bg-amber-600 text-white group-data-[sliding]/tabs:bg-transparent"
                       : "border-zinc-200 bg-white text-zinc-700"
                   )}
                 >
@@ -1207,18 +1214,19 @@ export function GuestTableApp({
                   <button
                     key={cat.id}
                     type="button"
+                    aria-pressed={selectedCategory === cat.id}
                     onClick={() => setSelectedCategory(cat.id)}
                     className={cn(
-                      "shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-semibold border transition-colors",
+                      "relative shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-semibold border transition-colors",
                       selectedCategory === cat.id
-                        ? "border-amber-600 bg-amber-600 text-white"
+                        ? "border-amber-600 bg-amber-600 text-white group-data-[sliding]/tabs:bg-transparent"
                         : "border-zinc-200 bg-white text-zinc-700"
                     )}
                   >
                     {cat.name}
                   </button>
                 ))}
-              </div>
+              </SlidingTabs>
             )}
 
             {/* Combo Deals */}
@@ -1228,7 +1236,7 @@ export function GuestTableApp({
                   <Sparkles className="h-4 w-4 text-amber-600" />
                   Combo Deals
                 </h2>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="motion-stagger grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {data.combos.map((combo) => (
                     <div
                       key={combo.id}
@@ -1270,6 +1278,7 @@ export function GuestTableApp({
                       <Button
                         size="sm"
                         className="mt-3 w-full"
+                        data-add-to-cart
                         onClick={() => addComboToCart(combo)}
                       >
                         <Plus className="h-3.5 w-3.5" />
@@ -1294,7 +1303,7 @@ export function GuestTableApp({
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-3">
+              <div className="motion-stagger grid grid-cols-1 gap-3">
                 {filteredItems.map((item) => (
                   <div
                     key={item.id}
@@ -1428,9 +1437,9 @@ export function GuestTableApp({
                           {formatRelativeTime(order.createdAt)}
                         </p>
                       </div>
-                      <span
+                      <span key={order.status}
                         className={cn(
-                          "rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+                          "motion-pop rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
                           statusInfo.color
                         )}
                       >
@@ -1467,12 +1476,12 @@ export function GuestTableApp({
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                             {order.status === "SERVED" ? (
                               <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
-                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                <CheckCircle2 className="motion-pop h-3.5 w-3.5" />
                                 Served · Enjoy your meal!
                               </span>
                             ) : order.status === "READY" ? (
                               <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
-                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                <CheckCircle2 className="motion-pop h-3.5 w-3.5" />
                                 Order Ready! Coming to your table now.
                               </span>
                             ) : (
@@ -1494,12 +1503,9 @@ export function GuestTableApp({
                               const done = sIdx <= activeIdx;
                               return (
                                 <div key={stage.key} className="space-y-1">
-                                  <div
-                                    className={cn(
-                                      "h-1.5 rounded-full transition-colors",
-                                      done ? "bg-amber-500" : "bg-zinc-200"
-                                    )}
-                                  />
+                                  <div className="h-1.5 overflow-hidden rounded-full bg-zinc-200">
+                                    {done && <div className="motion-fill h-full bg-amber-500" />}
+                                  </div>
                                   <p
                                     className={cn(
                                       "text-[10px] font-medium text-center",
@@ -1739,20 +1745,21 @@ export function GuestTableApp({
 
       {/* Sticky Bottom Cart Bar */}
       {totalCartItems > 0 && (
-        <div className="fixed inset-x-0 bottom-4 z-40 mx-auto max-w-3xl px-4">
+        <div ref={exitMotion} className="motion-slide-up fixed inset-x-0 bottom-4 z-40 mx-auto max-w-3xl px-4">
           <button
+            data-cart-target
             type="button"
             onClick={() => setCartOpen(true)}
             className="flex w-full items-center justify-between rounded-2xl bg-zinc-900 px-5 py-3.5 text-white shadow-xl hover:bg-zinc-800 transition-colors"
           >
             <div className="flex items-center gap-2.5">
-              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-amber-500 text-xs font-bold text-zinc-950">
+              <span key={totalCartItems} className="motion-pop flex h-6 w-6 items-center justify-center rounded-lg bg-amber-500 text-xs font-bold text-zinc-950">
                 {totalCartItems}
               </span>
               <span className="text-sm font-semibold">View Order Cart</span>
             </div>
             <span className="text-sm font-bold text-amber-400">
-              {formatCurrency(cartTotal, currency)}
+              <AnimatedCounter value={formatCurrency(cartTotal, currency)} />
             </span>
           </button>
         </div>
@@ -1760,7 +1767,7 @@ export function GuestTableApp({
 
       {/* Dish Customization Modal */}
       {selectedItem && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/50 p-0 sm:items-center sm:p-4">
+        <div ref={exitMotion} className="motion-overlay fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/50 p-0 sm:items-center sm:p-4">
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -1894,7 +1901,7 @@ export function GuestTableApp({
 
       {/* Cart & Checkout Drawer */}
       {cartOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/50 sm:items-center sm:p-4">
+        <div ref={exitMotion} className="motion-overlay fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/50 sm:items-center sm:p-4">
           <form
             onSubmit={handlePlaceOrder}
             className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl"
@@ -1953,7 +1960,7 @@ export function GuestTableApp({
                       <Minus className="h-3.5 w-3.5" />
                     </button>
                     <span className="w-5 text-center text-xs font-bold">
-                      {entry.quantity}
+                      <span key={entry.quantity} className="motion-pop inline-block">{entry.quantity}</span>
                     </span>
                     <button
                       type="button"
@@ -2083,7 +2090,7 @@ export function GuestTableApp({
 
       {/* Wi-Fi Modal */}
       {wifiOpen && data.restaurant.wifiSsid && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4">
+        <div ref={exitMotion} className="motion-overlay fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4">
           <div className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="flex items-center gap-2 text-base font-bold text-zinc-900">

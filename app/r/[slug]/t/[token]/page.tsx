@@ -62,9 +62,9 @@ export default function GuestTablePage({
       fallback={
         <div className="min-h-screen bg-[#f8f7f4] p-4">
           <div className="mx-auto max-w-3xl space-y-3">
-            <div className="h-20 animate-pulse rounded-2xl bg-white border border-zinc-200" />
-            <div className="h-44 animate-pulse rounded-2xl bg-white border border-zinc-200" />
-            <div className="h-44 animate-pulse rounded-2xl bg-white border border-zinc-200" />
+            <div className="h-20 skeleton rounded-2xl bg-white border border-zinc-200" />
+            <div className="h-44 skeleton rounded-2xl bg-white border border-zinc-200" />
+            <div className="h-44 skeleton rounded-2xl bg-white border border-zinc-200" />
           </div>
         </div>
       }

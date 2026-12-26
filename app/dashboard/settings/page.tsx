@@ -12,7 +12,9 @@ import { SecurityAndPlanPanel } from "@/features/settings/SecurityAndPlanPanel";
 import { AppearanceSettingsPanel } from "@/features/settings/AppearanceSettingsPanel";
 import { AiSettingsPanel } from "@/features/settings/AiSettingsPanel";
 import { DataBackupPanel } from "@/features/settings/DataBackupPanel";
+import { MotionSettingsCard } from "@/components/motion/MotionSettingsCard";
 import { SystemExtensionsPanel } from "@/features/settings/SystemExtensionsPanel";
+import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
 async function SettingsContent() {
   const session = await requirePageAccess("/dashboard/settings");
@@ -42,6 +44,7 @@ async function SettingsContent() {
         )}
         <RestaurantSettingsForm initialSettings={createEmptyRestaurantSettings()} />
         <AppearanceSettingsPanel />
+        <MotionSettingsCard />
         <AiSettingsPanel
           initialAiAssistantEnabled={true}
           initialAiMenuEnabled={true}
@@ -97,6 +100,7 @@ async function SettingsContent() {
         }}
       />
       <AppearanceSettingsPanel />
+      <MotionSettingsCard />
       <AiSettingsPanel
         initialAiAssistantEnabled={settings.aiAssistantEnabled}
         initialAiMenuEnabled={settings.aiMenuEnabled}
@@ -110,12 +114,7 @@ async function SettingsContent() {
 export default function SettingsPage() {
   return (
     <Suspense
-      fallback={
-        <div className="mx-auto max-w-4xl space-y-4">
-          <div className="h-24 animate-pulse rounded-2xl bg-white border border-zinc-200" />
-          <div className="h-72 animate-pulse rounded-2xl bg-white border border-zinc-200" />
-        </div>
-      }
+      fallback={<PageSkeleton layout="panels" />}
     >
       <SettingsContent />
     </Suspense>

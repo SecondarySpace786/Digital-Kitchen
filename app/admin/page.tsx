@@ -12,6 +12,7 @@ async function AdminAuthenticatedContent() {
     <DashboardShell
       userName={session.name}
       userEmail={session.email}
+      userId={session.userId}
       viewer={{ role: session.role, permissions: session.permissions }}
       restaurantName={null}
       restaurantSlug={null}
@@ -31,7 +32,7 @@ export default function AdminPage() {
     <Suspense
       fallback={
         <div className="min-h-screen bg-[#f8f7f4] p-8">
-          <div className="h-32 animate-pulse rounded-2xl bg-white border border-zinc-200" />
+          <div className="h-32 skeleton rounded-2xl bg-white border border-zinc-200" />
         </div>
       }
     >

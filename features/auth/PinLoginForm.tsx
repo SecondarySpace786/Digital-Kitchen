@@ -237,7 +237,7 @@ export function PinLoginForm({ defaultPinLength = 4 }: PinLoginFormProps) {
       {errorMessage && (
         <div
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-center text-xs font-medium text-rose-700"
+          className="motion-enter rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-center text-xs font-medium text-rose-700"
         >
           {errorMessage}
         </div>

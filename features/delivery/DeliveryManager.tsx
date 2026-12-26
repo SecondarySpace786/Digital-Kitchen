@@ -1,5 +1,7 @@
 "use client";
 
+import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
+import { AnimatedList } from "@/components/motion/AnimatedList";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import {
@@ -653,7 +655,7 @@ export function DeliveryManager({
       {/* TAB 1: OVERVIEW */}
       {activeTab === "overview" && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="motion-stagger grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
               {
                 label: "Total Deliveries",
@@ -702,7 +704,7 @@ export function DeliveryManager({
                   {kpi.label}
                 </p>
                 <p className="mt-1 text-xl font-extrabold text-zinc-900">
-                  {kpi.value}
+                  <AnimatedCounter value={kpi.value} />
                 </p>
               </div>
             ))}
@@ -830,7 +832,7 @@ export function DeliveryManager({
                   <th className="px-3.5 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-100">
+              <AnimatedList as="tbody" className="motion-stagger divide-y divide-zinc-100">
                 {filteredDeliveries.length === 0 ? (
                   <tr>
                     <td
@@ -953,7 +955,7 @@ export function DeliveryManager({
                     </tr>
                   ))
                 )}
-              </tbody>
+              </AnimatedList>
             </table>
           </div>
         </div>
@@ -984,7 +986,7 @@ export function DeliveryManager({
               No delivery riders added yet.
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <AnimatedList className="motion-stagger grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
               {data.riders.map((r) => (
                 <div
                   key={r.id}
@@ -1061,7 +1063,7 @@ export function DeliveryManager({
                   </div>
                 </div>
               ))}
-            </div>
+            </AnimatedList>
           )}
         </div>
       )}
@@ -1082,7 +1084,7 @@ export function DeliveryManager({
                 <th className="px-4 py-3">Fees Collected</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-100">
+            <AnimatedList as="tbody" className="motion-stagger divide-y divide-zinc-100">
               {data.riderPerformance.length === 0 ? (
                 <tr>
                   <td
@@ -1134,7 +1136,7 @@ export function DeliveryManager({
                   </tr>
                 ))
               )}
-            </tbody>
+            </AnimatedList>
           </table>
         </div>
       )}
@@ -1932,7 +1934,7 @@ export function DeliveryManager({
                 className="h-52 w-52 rounded-xl border border-zinc-200 bg-white p-2 shadow-xs"
               />
             ) : (
-              <div className="h-52 w-52 animate-pulse rounded-xl bg-zinc-200" />
+              <div className="h-52 w-52 skeleton rounded-xl bg-zinc-200" />
             )}
           </div>
           <div className="grid grid-cols-2 gap-2.5">

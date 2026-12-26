@@ -50,19 +50,19 @@ export function HourlyRhythmCard({
               >
                 <span
                   className={cn(
-                    "w-full rounded-t transition-all",
+                    "motion-bar w-full rounded-t",
                     orders === 0
                       ? "bg-zinc-200/70 dark:bg-zinc-700/70"
                       : hour === currentHour || isActive
                         ? "bg-amber-600"
                         : "bg-amber-400"
                   )}
-                  style={{ height: orders === 0 ? 4 : `${Math.max(8, (orders / max) * 100)}%` }}
+                  style={{ height: orders === 0 ? 4 : `${Math.max(8, (orders / max) * 100)}%`, "--i": index / 2 } as React.CSSProperties}
                 />
                 {isActive && (
                   <span
                     className={cn(
-                      "pointer-events-none absolute bottom-full z-10 mb-1 whitespace-nowrap rounded-md bg-zinc-900 px-2 py-1 text-[11px] font-medium text-white shadow-lg",
+                      "motion-pop pointer-events-none absolute bottom-full z-10 mb-1 whitespace-nowrap rounded-md bg-zinc-900 px-2 py-1 text-[11px] font-medium text-white shadow-lg",
                       index < 3 ? "left-0" : index > hours.length - 4 ? "right-0" : "left-1/2 -translate-x-1/2"
                     )}
                   >

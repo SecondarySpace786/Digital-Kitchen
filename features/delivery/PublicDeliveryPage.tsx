@@ -1,5 +1,6 @@
 "use client";
 
+import { exitMotion } from "@/components/motion/exitMotion";
 import React, { useCallback, useMemo, useState } from "react";
 import { SmartEmailInput } from "@/components/ui/SmartEmailInput";
 import { resolveEmail } from "@/lib/email-address";
@@ -944,7 +945,7 @@ export function PublicDeliveryPage({
 
       {/* Customize Item Modal */}
       {customizingItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4">
+        <div ref={exitMotion} className="motion-overlay fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4">
           <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl space-y-4 text-xs">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-zinc-900">
@@ -1061,7 +1062,7 @@ export function PublicDeliveryPage({
       {cartOpen && (
         <div
           onClick={() => setCartOpen(false)}
-          className="fixed inset-0 z-50 flex justify-end bg-zinc-950/50"
+          ref={exitMotion} className="motion-overlay fixed inset-0 z-50 flex justify-end bg-zinc-950/50"
         >
           <div
             onClick={(e) => e.stopPropagation()}

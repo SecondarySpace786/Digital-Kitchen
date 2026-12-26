@@ -4,6 +4,7 @@ import { requirePageAccess } from "@/lib/tenant";
 import { getRestaurantSettings } from "@/services/restaurant.service";
 import { listPaymentsAndBills } from "@/services/operations.service";
 import { PaymentsManager } from "@/features/payments/PaymentsManager";
+import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
 async function PaymentsContent() {
   const session = await requirePageAccess("/dashboard/payments");
@@ -58,9 +59,7 @@ async function PaymentsContent() {
 export default function PaymentsModulePage() {
   return (
     <Suspense
-      fallback={
-        <div className="h-64 animate-pulse rounded-2xl bg-white border border-zinc-200" />
-      }
+      fallback={<PageSkeleton layout="table" />}
     >
       <PaymentsContent />
     </Suspense>

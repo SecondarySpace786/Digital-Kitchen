@@ -12,6 +12,7 @@ import {
   isValidColorTheme,
   type ColorThemeId,
 } from "@/config/themes";
+import { motionOn } from "@/components/motion/motionStore";
 
 export type ThemePreference = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
@@ -85,9 +86,20 @@ function subscribeSystemTheme(callback: () => void) {
 function applyThemeToDom(resolved: ResolvedTheme, colorTheme: ColorThemeId) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  root.classList.toggle("dark", resolved === "dark");
-  root.style.colorScheme = resolved;
-  root.setAttribute("data-theme", colorTheme);
+  const dark = resolved === "dark";
+  const changes = root.classList.contains("dark") !== dark || root.getAttribute("data-theme") !== colorTheme;
+  const apply = () => {
+    root.classList.toggle("dark", dark);
+    root.style.colorScheme = resolved;
+    root.setAttribute("data-theme", colorTheme);
+  };
+  // A cross-fade between the two palettes; the new one applies at once without support.
+  if (changes && motionOn() && !document.hidden && document.startViewTransition) {
+    // A newer transition skips this one, which rejects `ready`; the theme still applies.
+    document.startViewTransition(apply).ready.catch(() => {});
+  } else {
+    apply();
+  }
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
@@ -112,8 +124,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const resolvedTheme: ResolvedTheme =
     theme === "system" ? systemTheme : theme;
 
+  // Reads storage directly: during hydration the state still holds server defaults.
   useEffect(() => {
-    applyThemeToDom(resolvedTheme, colorTheme);
+    const stored = readStoredTheme();
+    applyThemeToDom(stored === "system" ? readSystemTheme() : stored, readStoredColorTheme());
   }, [resolvedTheme, colorTheme]);
 
   const setTheme = useCallback(

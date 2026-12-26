@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -38,7 +38,10 @@ function WorkspaceCard({
   const status = useConnectionStatus();
 
   return (
-    <div className="mx-3 mt-4 shrink-0 rounded-xl border border-zinc-200/80 bg-[#f8f7f4] p-3 transition-opacity duration-200 starting:opacity-0">
+    <div
+      style={{ "--i": 1 } as React.CSSProperties}
+      className="nav-enter nav-label mx-3 mt-4 shrink-0 rounded-xl border border-zinc-200/80 bg-[#f8f7f4] p-3"
+    >
       <div className="flex items-center gap-2.5">
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-800">
           <Store className="h-4 w-4" />
@@ -69,7 +72,10 @@ function OnlineStoreLink({
   onNavigate?: () => void;
 }) {
   return (
-    <div className={cn("shrink-0 border-t border-zinc-100 p-3", collapsed && "px-2")}>
+    <div
+      style={{ "--i": 18 } as React.CSSProperties}
+      className={cn("nav-enter shrink-0 border-t border-zinc-100 p-3", collapsed && "px-2")}
+    >
       <Link
         href={`/delivery/${slug}`}
         target="_blank"
@@ -82,7 +88,7 @@ function OnlineStoreLink({
           collapsed && "justify-center px-2"
         )}
       >
-        {!collapsed && <span className="truncate">Open online store</span>}
+        {!collapsed && <span className="nav-label truncate">Open online store</span>}
         <ExternalLink className="h-4 w-4 shrink-0" />
       </Link>
     </div>
@@ -100,6 +106,12 @@ export function Sidebar({
   variant = "restaurant",
 }: SidebarProps) {
   const pathname = usePathname();
+  // The full entrance belongs to the first load; later toggles only reveal labels.
+  const [intro, setIntro] = useState(true);
+  const toggle = () => {
+    setIntro(false);
+    onToggleCollapse();
+  };
   const scrollRef = useRef<HTMLDivElement>(null);
   // A link to a page the viewer cannot open makes the router prefetch redirects forever.
   const homeHref = viewer ? getRoleLandingRoute(viewer.role) : "/dashboard";
@@ -121,14 +133,14 @@ export function Sidebar({
       >
         <Link
           href={variant === "admin" ? "/admin" : homeHref}
-          className="flex items-center gap-2.5 min-w-0"
+          className="nav-enter flex items-center gap-2.5 min-w-0"
           onClick={isMobile ? onCloseMobile : undefined}
         >
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-amber-400 shadow-xs">
             <Utensils className="h-4.5 w-4.5" />
           </div>
           {(isMobile || !collapsed) && (
-            <div className="min-w-0">
+            <div className="nav-label min-w-0">
               <p className="text-sm font-bold tracking-tight text-zinc-900 truncate">
                 TableOS
               </p>
@@ -151,7 +163,7 @@ export function Sidebar({
         ) : (
           <button
             type="button"
-            onClick={onToggleCollapse}
+            onClick={toggle}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             className="hidden lg:inline-flex rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 cursor-pointer"
           >
@@ -164,9 +176,16 @@ export function Sidebar({
         )}
       </div>
 
-      {(isMobile || !collapsed) && (
-        <WorkspaceCard restaurantName={restaurantName} variant={variant} />
-      )}
+      <div
+        className={cn(
+          "motion-collapse grid shrink-0 transition-[grid-template-rows,opacity]",
+          !isMobile && collapsed ? "invisible grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100"
+        )}
+      >
+        <div className="overflow-hidden">
+          <WorkspaceCard restaurantName={restaurantName} variant={variant} />
+        </div>
+      </div>
 
       <div
         ref={isMobile ? undefined : scrollRef}
@@ -197,8 +216,9 @@ export function Sidebar({
     <>
       {/* Desktop persistent sidebar */}
       <aside
+        data-sidebar-intro={intro}
         className={cn(
-          "hidden lg:block shrink-0 transition-[width] duration-200 ease-out",
+          "motion-collapse hidden lg:block shrink-0 transition-[width]",
           collapsed ? "w-20" : "w-68"
         )}
       >

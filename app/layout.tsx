@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Geist_Mono, Poppins } from "next/font/google";
 import { AppProviders } from "@/components/providers/AppProviders";
 import "./globals.css";
+import "./motion.css";
+import { BOOT_SCRIPT } from "@/lib/motion/boot-script";
 
 const poppins = Poppins({
   variable: "--font-poppins",
@@ -30,7 +32,11 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${poppins.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
+      </head>
       <body className="min-h-full bg-[#f8f7f4] font-sans text-zinc-900">
         <AppProviders>{children}</AppProviders>
       </body>

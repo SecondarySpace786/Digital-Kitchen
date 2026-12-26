@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ChefHat,
@@ -11,6 +11,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  Sparkles,
   Plus,
   Settings,
   Sun,
@@ -27,6 +28,8 @@ import {
   isNavItemActive,
   NAV_SECTION_LABELS,
 } from "@/components/layout/Navigation";
+import { MotionSettingsPanel } from "@/components/motion/MotionSettingsPanel";
+import { Modal } from "@/components/ui/Modal";
 import { useStaffShift } from "@/components/layout/useStaffShift";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import type { AccessSubject } from "@/lib/access";
@@ -66,6 +69,7 @@ export function Header({
   const { resolvedTheme, toggleTheme } = useTheme();
   const isGuestMode = userEmail === "guest@tableos.local";
   const shift = useStaffShift(!isGuestMode);
+  const [motionOpen, setMotionOpen] = useState(false);
 
   const pages = getVisibleNavItems(viewer, variant);
   const currentPage = pages.find((item) => isNavItemActive(pathname, item.href));
@@ -101,6 +105,12 @@ export function Header({
       icon: <ThemeIcon className="h-4 w-4 text-zinc-500" />,
       onClick: toggleTheme,
     },
+    {
+      id: "motion",
+      label: "Appearance & Motion",
+      icon: <Sparkles className="h-4 w-4 text-zinc-500" />,
+      onClick: () => setMotionOpen(true),
+    },
     isGuestMode
       ? {
           id: "staff-login",
@@ -129,82 +139,87 @@ export function Header({
     .join("");
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-zinc-200/80 bg-white/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
-      <button
-        type="button"
-        onClick={onOpenMobileSidebar}
-        aria-label="Open navigation menu"
-        className={cn(iconButton, "shrink-0 lg:hidden")}
-      >
-        <Menu className="h-4.5 w-4.5" />
-      </button>
-
-      <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
-        <ol className="flex min-w-0 items-center gap-1.5 text-[13px]">
-          {currentPage && (
-            <>
-              <li className="hidden shrink-0 text-zinc-500 sm:block">
-                {NAV_SECTION_LABELS[currentPage.section]}
-              </li>
-              <li className="hidden text-zinc-400 sm:block" aria-hidden="true">
-                /
-              </li>
-            </>
-          )}
-          <li className="truncate font-semibold text-zinc-900" aria-current="page">
-            {currentPage?.label ?? title}
-          </li>
-        </ol>
-      </nav>
-
-      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-        <GlobalHeaderSearch viewer={viewer} variant={variant} />
-
-        <ShiftStatusBadge clockInAt={shift.clockInAt} />
-
-        {quickActions.length > 0 && (
-          <Dropdown
-            trigger={
-              <span className={iconButton} title="Quick actions">
-                <Plus className="h-4 w-4" />
-                <span className="sr-only">Quick actions</span>
-              </span>
-            }
-            items={quickActions}
-          />
-        )}
-
-        {variant === "restaurant" && <NotificationBell />}
-
+    <>
+      <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-zinc-200/80 bg-white/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
         <button
           type="button"
-          onClick={toggleTheme}
-          aria-label={`Switch to ${themeLabel}`}
-          title={`Switch to ${themeLabel}`}
-          className={cn(iconButton, "hidden md:inline-flex")}
+          onClick={onOpenMobileSidebar}
+          aria-label="Open navigation menu"
+          className={cn(iconButton, "shrink-0 lg:hidden")}
         >
-          <ThemeIcon className={cn("h-4 w-4", resolvedTheme === "dark" && "text-amber-400")} />
+          <Menu className="h-4.5 w-4.5" />
         </button>
 
-        <Dropdown
-          trigger={
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-900 text-xs font-bold text-amber-400">
-              {initials || <UserIcon className="h-4 w-4" />}
-              <span className="sr-only">Account menu</span>
-            </span>
-          }
-          header={
-            <div className="max-w-56">
-              <p className="truncate text-sm font-semibold text-zinc-900">{userName}</p>
-              <p className="truncate text-xs text-zinc-500">{userEmail}</p>
-              <Badge variant="neutral" className="mt-1.5 font-mono">
-                {isGuestMode ? `Guest · ${ROLE_LABELS[viewer.role]}` : ROLE_LABELS[viewer.role]}
-              </Badge>
-            </div>
-          }
-          items={accountItems}
-        />
-      </div>
-    </header>
+        <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
+          <ol className="flex min-w-0 items-center gap-1.5 text-[13px]">
+            {currentPage && (
+              <>
+                <li className="hidden shrink-0 text-zinc-500 sm:block">
+                  {NAV_SECTION_LABELS[currentPage.section]}
+                </li>
+                <li className="hidden text-zinc-400 sm:block" aria-hidden="true">
+                  /
+                </li>
+              </>
+            )}
+            <li className="truncate font-semibold text-zinc-900" aria-current="page">
+              {currentPage?.label ?? title}
+            </li>
+          </ol>
+        </nav>
+
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <GlobalHeaderSearch viewer={viewer} variant={variant} />
+
+          <ShiftStatusBadge clockInAt={shift.clockInAt} />
+
+          {quickActions.length > 0 && (
+            <Dropdown
+              trigger={
+                <span className={iconButton} title="Quick actions">
+                  <Plus className="h-4 w-4" />
+                  <span className="sr-only">Quick actions</span>
+                </span>
+              }
+              items={quickActions}
+            />
+          )}
+
+          {variant === "restaurant" && <NotificationBell />}
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={`Switch to ${themeLabel}`}
+            title={`Switch to ${themeLabel}`}
+            className={cn(iconButton, "hidden md:inline-flex")}
+          >
+            <ThemeIcon key={resolvedTheme} className={cn("motion-spin-in h-4 w-4", resolvedTheme === "dark" && "text-amber-400")} />
+          </button>
+
+          <Dropdown
+            trigger={
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-900 text-xs font-bold text-amber-400">
+                {initials || <UserIcon className="h-4 w-4" />}
+                <span className="sr-only">Account menu</span>
+              </span>
+            }
+            header={
+              <div className="max-w-56">
+                <p className="truncate text-sm font-semibold text-zinc-900">{userName}</p>
+                <p className="truncate text-xs text-zinc-500">{userEmail}</p>
+                <Badge variant="neutral" className="mt-1.5 font-mono">
+                  {isGuestMode ? `Guest · ${ROLE_LABELS[viewer.role]}` : ROLE_LABELS[viewer.role]}
+                </Badge>
+              </div>
+            }
+            items={accountItems}
+          />
+        </div>
+      </header>
+    <Modal open={motionOpen} onClose={() => setMotionOpen(false)} title="Appearance & Motion" size="lg">
+        <MotionSettingsPanel />
+      </Modal>
+    </>
   );
 }

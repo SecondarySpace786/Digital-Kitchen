@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { exitMotion } from "@/components/motion/exitMotion";
 
 export interface DropdownItem {
   id: string;
@@ -88,7 +89,10 @@ export function Dropdown({
 
       {open && (
         <div
-          ref={menuRef}
+          ref={(node) => {
+            menuRef.current = node;
+            return exitMotion(node);
+          }}
           role="menu"
           className={cn(
             "absolute z-40 mt-2 min-w-56 rounded-xl border border-zinc-200 bg-white p-1.5 shadow-lg animate-pop-in",

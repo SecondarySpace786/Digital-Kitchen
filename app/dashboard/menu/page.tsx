@@ -9,6 +9,7 @@ import {
   listMenuItems,
 } from "@/services/menu.service";
 import { MenuManager } from "@/features/menu/MenuManager";
+import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
 async function MenuContent() {
   const session = await requirePageAccess("/dashboard/menu");
@@ -85,9 +86,7 @@ async function MenuContent() {
 export default function MenuPage() {
   return (
     <Suspense
-      fallback={
-        <div className="h-64 animate-pulse rounded-2xl bg-white border border-zinc-200" />
-      }
+      fallback={<PageSkeleton layout="cards" />}
     >
       <MenuContent />
     </Suspense>

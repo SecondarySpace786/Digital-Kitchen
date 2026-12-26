@@ -15,6 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { TeamTabs } from "@/features/staff/TeamTabs";
 import type { TeamMember, TeamRole } from "@/features/staff/team";
 import { isOwner } from "@/lib/access";
+import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
 const EMPTY_OPTIONS = { roles: [], tables: [], stations: [], riders: [], nextEmployeeId: "" };
 
@@ -119,9 +120,7 @@ async function StaffContent() {
 export default function StaffPage() {
   return (
     <Suspense
-      fallback={
-        <div className="h-48 animate-pulse rounded-2xl bg-white border border-zinc-200" />
-      }
+      fallback={<PageSkeleton layout="table" />}
     >
       <StaffContent />
     </Suspense>

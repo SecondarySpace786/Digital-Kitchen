@@ -1,6 +1,7 @@
 import React, { Suspense } from "react";
 import { requireTenantPageSession } from "@/lib/tenant";
 import { AboutPlatformShowcase } from "@/features/about/AboutPlatformShowcase";
+import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
 async function AboutContent() {
   const session = await requireTenantPageSession();
@@ -15,12 +16,7 @@ async function AboutContent() {
 export default function AboutPage() {
   return (
     <Suspense
-      fallback={
-        <div className="mx-auto max-w-5xl space-y-4">
-          <div className="h-56 animate-pulse rounded-3xl border border-zinc-200 bg-white" />
-          <div className="h-64 animate-pulse rounded-2xl border border-zinc-200 bg-white" />
-        </div>
-      }
+      fallback={<PageSkeleton layout="panels" />}
     >
       <AboutContent />
     </Suspense>

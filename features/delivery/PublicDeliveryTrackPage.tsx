@@ -1,5 +1,6 @@
 "use client";
 
+import { exitMotion } from "@/components/motion/exitMotion";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -486,7 +487,7 @@ export function PublicDeliveryTrackPage({
       {chatOpen && delivery.rider && (
         <div
           onClick={() => setChatOpen(false)}
-          className="fixed inset-0 z-50 flex items-end justify-center sm:items-center bg-zinc-950/50 p-0 sm:p-4"
+          ref={exitMotion} className="motion-overlay fixed inset-0 z-50 flex items-end justify-center sm:items-center bg-zinc-950/50 p-0 sm:p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}

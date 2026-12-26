@@ -48,6 +48,7 @@ export function MobileDrawer({ open, onClose, children }: MobileDrawerProps) {
       />
       <aside
         aria-label="Navigation drawer"
+        data-drawer-open={open}
         className={cn(
           "relative z-10 h-full w-72 max-w-[85vw] shadow-2xl transition-transform duration-300 ease-out",
           open ? "translate-x-0" : "-translate-x-full"

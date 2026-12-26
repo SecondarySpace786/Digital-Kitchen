@@ -1,10 +1,14 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useState } from "react";
-import { CheckCircle2, AlertCircle, Info, X } from "lucide-react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { CheckCircle2, AlertCircle, AlertTriangle, Info, X } from "lucide-react";
+import { exitMotion } from "@/components/motion/exitMotion";
+import { markActionDone, trackActions } from "@/components/motion/saveFeedback";
 import { cn } from "@/lib/utils";
 
-type ToastVariant = "success" | "error" | "info";
+type ToastVariant = "success" | "warning" | "error" | "info";
+
+const LIFETIME_MS = 4500;
 
 interface ToastItem {
   id: string;
@@ -26,11 +30,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
+  useEffect(trackActions, []);
+
   const toast = useCallback(
     ({ title, description, variant }: Omit<ToastItem, "id">) => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      if (variant === "success") markActionDone();
       setToasts((prev) => [...prev.slice(-3), { id, title, description, variant }]);
-      window.setTimeout(() => dismiss(id), 4500);
+      window.setTimeout(() => dismiss(id), LIFETIME_MS);
     },
     [dismiss]
   );
@@ -45,15 +52,20 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {toasts.map((item) => (
           <div
             key={item.id}
+            ref={exitMotion}
             className={cn(
-              "pointer-events-auto flex items-start gap-3 rounded-xl border bg-white p-4 shadow-lg transition-all",
+              "motion-toast pointer-events-auto relative flex items-start gap-3 overflow-hidden rounded-xl border bg-white p-4 shadow-lg",
               item.variant === "success" && "border-emerald-200",
-              item.variant === "error" && "border-rose-200",
+              item.variant === "warning" && "border-amber-200",
+              item.variant === "error" && "motion-shake border-rose-200",
               item.variant === "info" && "border-zinc-200"
             )}
           >
             {item.variant === "success" && (
-              <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+              <CheckCircle2 className="motion-pop h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+            )}
+            {item.variant === "warning" && (
+              <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
             )}
             {item.variant === "error" && (
               <AlertCircle className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
@@ -75,6 +87,17 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             >
               <X className="h-3.5 w-3.5" />
             </button>
+            <span
+              aria-hidden
+              className={cn(
+                "motion-countdown absolute inset-x-0 bottom-0 h-0.5 opacity-60",
+                item.variant === "success" && "bg-emerald-500",
+                item.variant === "warning" && "bg-amber-500",
+                item.variant === "error" && "bg-rose-500",
+                item.variant === "info" && "bg-sky-500"
+              )}
+              style={{ animationDuration: `${LIFETIME_MS}ms` }}
+            />
           </div>
         ))}
       </div>

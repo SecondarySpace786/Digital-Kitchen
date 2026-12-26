@@ -51,6 +51,12 @@ export function EmployeeWizard({
   const steps = STEPS.filter((step) => !member || step !== "credentials");
   const [index, setIndex] = useState(() => Math.max(0, steps.indexOf(startAt)));
   const [errors, setErrors] = useState<Errors>({});
+  const [seenIndex, setSeenIndex] = useState(index);
+  const [direction, setDirection] = useState("motion-fade-in");
+  if (seenIndex !== index) {
+    setSeenIndex(index);
+    setDirection(index > seenIndex ? "motion-from-right" : "motion-from-left");
+  }
   const [saving, setSaving] = useState(false);
   const step = steps[index];
   const employeeId = member ? (member.employeeCode ?? "") : options.nextEmployeeId;
@@ -111,16 +117,20 @@ export function EmployeeWizard({
       <ol className="mb-5 flex items-start">
         {steps.map((id, position) => (
           <li key={id} aria-current={position === index ? "step" : undefined} className="relative flex flex-1 flex-col items-center gap-1 text-center">
-            {position > 0 && <span aria-hidden className={cn("absolute top-3.5 right-[calc(50%+1.25rem)] h-px w-[calc(100%-2.5rem)]", position <= index ? "bg-amber-600" : "bg-zinc-200")} />}
+            {position > 0 && (
+              <span aria-hidden className="absolute top-3.5 right-[calc(50%+1.25rem)] h-px w-[calc(100%-2.5rem)] bg-zinc-200">
+                <span className={cn("block h-full origin-left bg-amber-600 transition-transform duration-300", position <= index ? "scale-x-100" : "scale-x-0")} />
+              </span>
+            )}
             <span className={cn("flex h-7 w-7 items-center justify-center rounded-full border text-xs font-semibold transition-colors", position === index ? "border-amber-600 bg-amber-600 text-[#fff]" : position < index ? "border-amber-600 text-amber-700" : "border-zinc-200 text-zinc-500")}>
-              {position < index ? <Check className="h-3.5 w-3.5" /> : position + 1}
+              {position < index ? <Check className="motion-pop h-3.5 w-3.5" /> : position + 1}
             </span>
             <span className={cn("hidden text-[11px] leading-tight font-semibold sm:block", position === index ? "text-zinc-900" : "text-zinc-500")}>{TITLES[id]}</span>
           </li>
         ))}
       </ol>
 
-      <div key={step} className="transition-opacity duration-200 starting:opacity-0">
+      <div key={step} className={direction}>
         {step === "personal" && <PersonalStep draft={draft} update={update} errors={errors} employeeId={employeeId} />}
         {step === "role" && <RoleStep draft={draft} update={update} roles={options.roles} isOwner={isOwner} />}
         {step === "assignments" && <AssignmentStep draft={draft} update={update} errors={errors} options={options} memberId={member?.id} />}

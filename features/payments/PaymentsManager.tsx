@@ -1,5 +1,7 @@
 "use client";
 
+import { exitMotion } from "@/components/motion/exitMotion";
+import { AnimatedList } from "@/components/motion/AnimatedList";
 import React, { useState } from "react";
 import { useLiveData } from "@/components/realtime/hooks";
 import { RefreshButton } from "@/components/realtime/RefreshButton";
@@ -171,7 +173,7 @@ export function PaymentsManager({
             No unpaid table bills right now.
           </p>
         ) : (
-          <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+          <AnimatedList className="motion-stagger mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
             {openBills.map((bill) => (
               <div
                 key={bill.id}
@@ -201,7 +203,7 @@ export function PaymentsManager({
                 </Button>
               </div>
             ))}
-          </div>
+          </AnimatedList>
         )}
       </div>
 
@@ -215,7 +217,7 @@ export function PaymentsManager({
           <p className="mt-4 text-xs text-zinc-500">No payments recorded yet.</p>
         ) : (
           <>
-            <div className="mt-3 divide-y divide-zinc-100">
+            <AnimatedList className="motion-stagger mt-3 divide-y divide-zinc-100">
               {paginatedPayments.map((p) => (
               <div
                 key={p.id}
@@ -277,7 +279,7 @@ export function PaymentsManager({
                 )}
               </div>
             ))}
-            </div>
+            </AnimatedList>
             {totalPaymentPages > 1 && (
               <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3 text-xs">
                 <span className="text-zinc-500">
@@ -314,7 +316,7 @@ export function PaymentsManager({
 
       {/* Collect Payment Modal */}
       {selectedBill && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4">
+        <div ref={exitMotion} className="motion-overlay fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4">
           <form
             onSubmit={submitPayment}
             className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-2xl"

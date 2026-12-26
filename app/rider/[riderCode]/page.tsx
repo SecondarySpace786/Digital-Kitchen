@@ -35,8 +35,8 @@ export default function RiderPortalRoute({
       fallback={
         <div className="min-h-screen bg-[#f8f7f4] px-4 py-8">
           <div className="mx-auto max-w-xl space-y-4">
-            <div className="h-24 animate-pulse rounded-3xl border border-zinc-200 bg-white" />
-            <div className="h-56 animate-pulse rounded-3xl border border-zinc-200 bg-white" />
+            <div className="h-24 skeleton rounded-3xl border border-zinc-200 bg-white" />
+            <div className="h-56 skeleton rounded-3xl border border-zinc-200 bg-white" />
           </div>
         </div>
       }

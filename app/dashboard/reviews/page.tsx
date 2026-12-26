@@ -3,6 +3,7 @@ import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
 import { requirePageAccess } from "@/lib/tenant";
 import { getDashboardRestaurantReviews } from "@/services/reviews.service";
 import { PublicReviewsPage } from "@/features/reviews/PublicReviewsPage";
+import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
 async function DashboardReviewsContent() {
   const session = await requirePageAccess("/dashboard/reviews");
@@ -71,12 +72,7 @@ async function DashboardReviewsContent() {
 export default function DashboardReviewsPage() {
   return (
     <Suspense
-      fallback={
-        <div className="space-y-4">
-          <div className="h-44 animate-pulse rounded-3xl border border-zinc-200 bg-white" />
-          <div className="h-64 animate-pulse rounded-3xl border border-zinc-200 bg-white" />
-        </div>
-      }
+      fallback={<PageSkeleton layout="panels" />}
     >
       <DashboardReviewsContent />
     </Suspense>

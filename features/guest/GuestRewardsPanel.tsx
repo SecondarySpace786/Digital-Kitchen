@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
 import React, { useCallback, useState } from "react";
 import { Award, CheckCircle2, Gift, Sparkles, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -145,7 +146,7 @@ export function GuestRewardsPanel({
                     : loyaltyStatus.email}
                 </p>
                 <p className="mt-0.5 text-2xl font-black text-zinc-900">
-                  {points}{" "}
+                  <AnimatedCounter value={points} />{" "}
                   <span className="text-xs font-semibold text-zinc-500">
                     / {threshold} pts
                   </span>
@@ -182,7 +183,7 @@ export function GuestRewardsPanel({
             <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-zinc-100">
               <div
                 className={cn(
-                  "h-full rounded-full transition-all duration-500",
+                  "motion-fill h-full rounded-full",
                   loyaltyStatus.canRedeem ? "bg-emerald-500" : "bg-amber-500"
                 )}
                 style={{ width: `${progressPct}%` }}
@@ -190,7 +191,7 @@ export function GuestRewardsPanel({
             </div>
 
             {loyaltyStatus.canRedeem && (
-              <div className="mt-3 flex flex-col gap-2 rounded-xl bg-emerald-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="motion-enter mt-3 flex flex-col gap-2 rounded-xl bg-emerald-50 p-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-2 text-xs font-semibold text-emerald-900">
                   <Sparkles className="h-4 w-4 text-emerald-600" />
                   Redeem {threshold} pts for {discountPct}% off your next order!

@@ -7,6 +7,7 @@ import { useToast } from "@/components/ui/ToastProvider";
 import { ROLE_LABELS } from "@/lib/rbac";
 import { formatRelativeTime } from "@/lib/utils";
 import type { StaffMember } from "@/services/staff.service";
+import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
 
 interface Performance {
   currency: string;
@@ -47,7 +48,7 @@ export function ActivityDialog({ member, onClose }: { member: StaffMember; onClo
             {[1, 2, 3, 4].map((n) => (
               <div
                 key={n}
-                className="h-20 animate-pulse rounded-2xl bg-zinc-100"
+                className="h-20 skeleton rounded-2xl bg-zinc-100"
               />
             ))}
           </div>
@@ -60,7 +61,7 @@ export function ActivityDialog({ member, onClose }: { member: StaffMember; onClo
                   Orders Handled
                 </div>
                 <p className="mt-1.5 text-2xl font-bold text-zinc-900">
-                  {perfData.metrics.ordersHandled}
+                  <AnimatedCounter value={perfData.metrics.ordersHandled} />
                 </p>
               </div>
               <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-3.5">
@@ -69,7 +70,7 @@ export function ActivityDialog({ member, onClose }: { member: StaffMember; onClo
                   Tables Served
                 </div>
                 <p className="mt-1.5 text-2xl font-bold text-zinc-900">
-                  {perfData.metrics.tablesServed}
+                  <AnimatedCounter value={perfData.metrics.tablesServed} />
                 </p>
               </div>
               <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-3.5 col-span-2 sm:col-span-1">

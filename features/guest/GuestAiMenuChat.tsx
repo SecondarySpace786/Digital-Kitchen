@@ -1,5 +1,6 @@
 "use client";
 
+import { exitMotion } from "@/components/motion/exitMotion";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Bot,
@@ -275,7 +276,7 @@ export function GuestAiMenuChat({
       {open && (
         <div
           onClick={closeChat}
-          className="fixed inset-0 z-50 flex items-end justify-end bg-zinc-950/45 p-0 sm:p-5"
+          ref={exitMotion} className="motion-overlay fixed inset-0 z-50 flex items-end justify-end bg-zinc-950/45 p-0 sm:p-5"
         >
           <div
             onClick={(e) => e.stopPropagation()}

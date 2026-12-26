@@ -64,7 +64,7 @@ export default function LoginPage() {
       <div className="mx-auto w-full max-w-md">
         <Link
           href="/"
-          className="mb-7 flex items-center justify-center gap-2.5"
+          className="motion-enter mb-7 flex items-center justify-center gap-2.5"
         >
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-900 text-amber-400 shadow-xs">
             <Utensils className="h-5 w-5" />
@@ -83,13 +83,13 @@ export default function LoginPage() {
           <Suspense
             fallback={
               <div className="space-y-4">
-                <div className="mx-auto h-6 w-40 animate-pulse rounded-lg bg-zinc-100" />
-                <div className="mx-auto h-12 w-56 animate-pulse rounded-xl bg-zinc-100" />
+                <div className="mx-auto h-6 w-40 skeleton rounded-lg bg-zinc-100" />
+                <div className="mx-auto h-12 w-56 skeleton rounded-xl bg-zinc-100" />
                 <div className="grid grid-cols-3 gap-2.5">
                   {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => (
                     <div
                       key={i}
-                      className="h-13 animate-pulse rounded-xl bg-zinc-100"
+                      className="h-13 skeleton rounded-xl bg-zinc-100"
                     />
                   ))}
                 </div>

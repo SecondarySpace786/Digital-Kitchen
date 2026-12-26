@@ -3,6 +3,7 @@ import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
 import { requirePageAccess } from "@/lib/tenant";
 import { getDeliveryWorkspaceData } from "@/services/delivery.service";
 import { DeliveryManager } from "@/features/delivery/DeliveryManager";
+import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
 async function DeliveryContent() {
   const session = await requirePageAccess("/dashboard/delivery");
@@ -74,12 +75,7 @@ async function DeliveryContent() {
 export default function DeliveryPage() {
   return (
     <Suspense
-      fallback={
-        <div className="space-y-4">
-          <div className="h-24 animate-pulse rounded-2xl border border-zinc-200 bg-white" />
-          <div className="h-72 animate-pulse rounded-2xl border border-zinc-200 bg-white" />
-        </div>
-      }
+      fallback={<PageSkeleton stats={4} layout="table" />}
     >
       <DeliveryContent />
     </Suspense>

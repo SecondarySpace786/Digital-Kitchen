@@ -4,6 +4,7 @@ import { createEmptyDashboardOverview } from "@/lib/dashboard-fallback";
 import { requirePageAccess } from "@/lib/tenant";
 import { getRestaurantDashboardOverview } from "@/services/dashboard.service";
 import { DashboardOverview } from "@/features/dashboard/DashboardOverview";
+import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
 async function DashboardContent() {
   const session = await requirePageAccess("/dashboard");
@@ -43,19 +44,7 @@ async function DashboardContent() {
 export default function DashboardPage() {
   return (
     <Suspense
-      fallback={
-        <div className="space-y-4">
-          <div className="h-24 animate-pulse rounded-2xl bg-white border border-zinc-200" />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {[1, 2, 3, 4].map((i) => (
-              <div
-                key={i}
-                className="h-28 animate-pulse rounded-2xl bg-white border border-zinc-200"
-              />
-            ))}
-          </div>
-        </div>
-      }
+      fallback={<PageSkeleton stats={4} layout="panels" />}
     >
       <DashboardContent />
     </Suspense>

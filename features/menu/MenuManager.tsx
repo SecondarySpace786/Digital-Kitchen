@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatedList } from "@/components/motion/AnimatedList";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -830,7 +831,7 @@ export function MenuManager({
               </Button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <AnimatedList className="motion-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {filteredItems.map((item) => (
                 <div key={item.id} className="flex flex-col">
                   <FoodCard
@@ -890,7 +891,7 @@ export function MenuManager({
                   </div>
                 </div>
               ))}
-            </div>
+            </AnimatedList>
           )}
         </>
       )}
@@ -969,7 +970,7 @@ export function MenuManager({
 
       {/* TAB 3: COMBO DEALS */}
       {activeTab === "combos" && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <AnimatedList className="motion-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {combos.map((combo) => (
             <div
               key={combo.id}
@@ -1056,7 +1057,7 @@ export function MenuManager({
               </Button>
             </div>
           )}
-        </div>
+        </AnimatedList>
       )}
 
       {/* CATEGORY MODAL */}

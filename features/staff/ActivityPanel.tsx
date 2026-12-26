@@ -23,7 +23,7 @@ export function ActivityPanel() {
     if (typeof window !== "undefined") void refresh();
   });
 
-  if (!entries) return <div className="h-32 animate-pulse rounded-xl border border-zinc-200 bg-white" />;
+  if (!entries) return <div className="h-32 skeleton rounded-xl border border-zinc-200 bg-white" />;
   if (!entries.length) return <p className="text-sm text-zinc-500">No activity recorded yet.</p>;
 
   return (

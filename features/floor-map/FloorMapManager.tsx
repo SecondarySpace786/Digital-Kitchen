@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { FloorPlanDesigner } from "@/components/domain/FloorPlanDesigner";
 import { Button } from "@/components/ui/Button";
+import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
+import { AnimatedList } from "@/components/motion/AnimatedList";
 import { Badge } from "@/components/ui/Badge";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
@@ -262,14 +264,14 @@ export function FloorMapManager({
           <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
             Tables
           </p>
-          <p className="mt-0.5 text-sm font-bold text-zinc-900">{totalTables}</p>
+          <p className="mt-0.5 text-sm font-bold text-zinc-900"><AnimatedCounter value={totalTables} /></p>
         </div>
         <div className="rounded-xl border border-zinc-200 bg-white px-3 py-2.5 shadow-2xs">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
             Occupancy
           </p>
           <p className="mt-0.5 text-sm font-bold text-amber-700">
-            {occupiedCount} / {totalTables}
+            <AnimatedCounter value={`${occupiedCount} / ${totalTables}`} />
           </p>
         </div>
         <div className="rounded-xl border border-zinc-200 bg-white px-3 py-2.5 shadow-2xs">
@@ -277,7 +279,7 @@ export function FloorMapManager({
             Active Orders
           </p>
           <p className="mt-0.5 text-sm font-bold text-zinc-900">
-            {activeOrdersTotal}
+            <AnimatedCounter value={activeOrdersTotal} />
           </p>
         </div>
         <div className="rounded-xl border border-zinc-200 bg-white px-3 py-2.5 shadow-2xs">
@@ -285,7 +287,7 @@ export function FloorMapManager({
             Waiter Alerts
           </p>
           <p className="mt-0.5 text-sm font-bold text-rose-600">
-            {requests.length}
+            <AnimatedCounter value={requests.length} />
           </p>
         </div>
       </div>
@@ -490,7 +492,7 @@ export function FloorMapManager({
                 <th className="px-4 py-2.5 text-right">Active Orders</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-100">
+            <AnimatedList as="tbody" resetKey={statusFilter} className="motion-stagger divide-y divide-zinc-100">
               {tables
                 .filter((t) => {
                   const eff =
@@ -546,13 +548,14 @@ export function FloorMapManager({
                     </tr>
                   );
                 })}
-            </tbody>
+            </AnimatedList>
           </table>
         </div>
       ) : (
-        <div
+        <AnimatedList
+          resetKey={`${statusFilter}:${cardCols}`}
           className={cn(
-            "grid grid-cols-1 gap-4",
+            "motion-stagger grid grid-cols-1 gap-4",
             cardCols === 2
               ? "sm:grid-cols-2"
               : cardCols === 3
@@ -580,8 +583,9 @@ export function FloorMapManager({
             return (
               <div
                 key={t.id}
+                data-state={`${effectiveStatus}:${t.openRequestsCount}`}
                 className={cn(
-                  "rounded-2xl border p-4 shadow-xs transition-all",
+                  "motion-card rounded-2xl border p-4 shadow-xs",
                   TABLE_STATUS_STYLES[effectiveStatus] ?? "border-zinc-200 bg-white",
                   t.openRequestsCount > 0 && "ring-2 ring-rose-500"
                 )}
@@ -639,7 +643,7 @@ export function FloorMapManager({
               </div>
             );
           })}
-        </div>
+        </AnimatedList>
       )}
     </div>
   );

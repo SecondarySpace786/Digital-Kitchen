@@ -1,8 +1,9 @@
 "use client";
 
+import { exitMotion } from "@/components/motion/exitMotion";
+import { SuccessCheck } from "@/components/motion/SuccessCheck";
 import React, { useMemo, useState } from "react";
 import {
-  CheckCircle2,
   CreditCard,
   Receipt,
   Smartphone,
@@ -199,7 +200,7 @@ export function GuestCheckoutModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/60 p-0 sm:items-center sm:p-4">
+    <div ref={exitMotion} className="motion-overlay fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/60 p-0 sm:items-center sm:p-4">
       <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl">
         <div className="flex items-center justify-between">
           <div>
@@ -220,10 +221,10 @@ export function GuestCheckoutModal({
         </div>
 
         {receipt ? (
-          <div className="mt-4 space-y-4">
+          <div className="motion-stagger mt-4 space-y-4">
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center">
-              <CheckCircle2 className="mx-auto h-9 w-9 text-emerald-600" />
-              <p className="mt-2 text-base font-black text-emerald-950">
+              <SuccessCheck className="mx-auto" />
+              <p className="motion-enter mt-2 text-base font-black text-emerald-950 [animation-delay:0.5s]">
                 Payment Confirmed!
               </p>
               <p className="mt-0.5 font-mono text-xs font-semibold text-emerald-800">
@@ -252,7 +253,7 @@ export function GuestCheckoutModal({
               </div>
               <div className="flex justify-between border-t border-zinc-200 pt-2 text-sm font-black text-zinc-900">
                 <span>Total Paid</span>
-                <span>{formatCurrency(receipt.totalPaid, currency)}</span>
+                <span className="motion-pop [animation-delay:0.7s]">{formatCurrency(receipt.totalPaid, currency)}</span>
               </div>
               {!receipt.isFullyPaid && (
                 <p className="pt-1 text-[11px] font-semibold text-amber-700">

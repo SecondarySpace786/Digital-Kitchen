@@ -1,5 +1,6 @@
 "use client";
 
+import { exitMotion } from "@/components/motion/exitMotion";
 import React, { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
@@ -102,7 +103,7 @@ export function BilingualGuideModal({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/55 p-4 backdrop-blur-xs"
+      ref={exitMotion} className="motion-overlay fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/55 p-4 backdrop-blur-xs"
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -244,7 +245,7 @@ export function BilingualGuideModal({
             e.stopPropagation();
             void closeViewer();
           }}
-          className="fixed inset-0 z-[60] flex flex-col justify-between bg-zinc-950/95 p-4 text-white"
+          className="motion-overlay fixed inset-0 z-[60] flex flex-col justify-between bg-zinc-950/95 p-4 text-white"
         >
           {/* Viewer Top Bar */}
           <div

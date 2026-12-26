@@ -126,9 +126,9 @@ export function LoginForm() {
             className="text-zinc-400 hover:text-zinc-700 cursor-pointer"
           >
             {showPassword ? (
-              <EyeOff className="h-4 w-4" />
+              <EyeOff className="motion-pop h-4 w-4" />
             ) : (
-              <Eye className="h-4 w-4" />
+              <Eye className="motion-pop h-4 w-4" />
             )}
           </button>
         }

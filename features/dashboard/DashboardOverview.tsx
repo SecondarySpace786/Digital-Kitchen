@@ -25,6 +25,7 @@ import { LiveOrderAlerts } from "@/features/dashboard/LiveOrderAlerts";
 import { ReservationsCard } from "@/features/dashboard/ReservationsCard";
 import { WelcomeHeader } from "@/features/dashboard/WelcomeHeader";
 import { getZonedParts } from "@/lib/timezone";
+import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
 import { DashboardCard } from "@/components/ui/DashboardCard";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { Badge } from "@/components/ui/Badge";
@@ -197,7 +198,7 @@ export function DashboardOverview({ data: initialData }: DashboardOverviewProps)
       <LiveOrderAlerts {...live.alerts} />
 
       {/* KPI Metrics Grid */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="motion-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <DashboardCard
           title="Tables Occupied"
           value={`${metrics.occupiedTables} / ${metrics.totalTables}`}
@@ -254,7 +255,7 @@ export function DashboardOverview({ data: initialData }: DashboardOverviewProps)
             </p>
           ) : (
             <div className="grid grid-cols-7 items-end gap-2 pt-2">
-              {analytics.revenue7Days.map((day) => {
+              {analytics.revenue7Days.map((day, index) => {
                 const heightPct = Math.max(
                   8,
                   Math.round((day.revenue / maxDayRevenue) * 100)
@@ -270,11 +271,11 @@ export function DashboardOverview({ data: initialData }: DashboardOverviewProps)
                     </span>
                     <div className="flex h-28 w-full items-end justify-center rounded-lg bg-zinc-50 p-1">
                       <div
-                        className="w-full max-w-[32px] rounded-md bg-gradient-to-t from-amber-600 to-amber-400 transition-all"
-                        style={{ height: `${day.revenue > 0 ? heightPct : 6}%` }}
+                        className="motion-bar w-full max-w-[32px] rounded-md bg-gradient-to-t from-amber-600 to-amber-400"
+                        style={{ height: `${day.revenue > 0 ? heightPct : 6}%`, "--i": index } as React.CSSProperties}
                       />
                     </div>
-                    <span className="text-[10px] font-medium text-zinc-600">
+                    <span className="motion-fade-in text-[10px] font-medium text-zinc-600">
                       {day.dateLabel}
                     </span>
                   </div>
@@ -344,44 +345,32 @@ export function DashboardOverview({ data: initialData }: DashboardOverviewProps)
               <div className="flex justify-between text-zinc-600">
                 <span>Orders Today</span>
                 <strong className="text-zinc-900">
-                  {analytics.zReport.ordersToday}
+                  <AnimatedCounter value={analytics.zReport.ordersToday} />
                 </strong>
               </div>
               <div className="flex justify-between text-zinc-600">
                 <span>Gross Sales</span>
                 <strong className="text-zinc-900">
-                  {formatCurrency(
-                    analytics.zReport.grossSales,
-                    restaurant.currency
-                  )}
+                  <AnimatedCounter value={formatCurrency(analytics.zReport.grossSales, restaurant.currency)} />
                 </strong>
               </div>
               <div className="flex justify-between text-emerald-700">
                 <span>Loyalty Discounts</span>
                 <strong>
                   -
-                  {formatCurrency(
-                    analytics.zReport.discountsToday,
-                    restaurant.currency
-                  )}
+                  <AnimatedCounter value={formatCurrency(analytics.zReport.discountsToday, restaurant.currency)} />
                 </strong>
               </div>
               <div className="flex justify-between text-zinc-600">
                 <span>Tips Collected</span>
                 <strong className="text-zinc-900">
-                  {formatCurrency(
-                    analytics.zReport.tipsToday,
-                    restaurant.currency
-                  )}
+                  <AnimatedCounter value={formatCurrency(analytics.zReport.tipsToday, restaurant.currency)} />
                 </strong>
               </div>
               <div className="flex justify-between border-t border-zinc-200 pt-2 text-sm font-bold text-zinc-900">
                 <span>Net Collected</span>
                 <span className="text-emerald-700">
-                  {formatCurrency(
-                    analytics.zReport.netCollected,
-                    restaurant.currency
-                  )}
+                  <AnimatedCounter value={formatCurrency(analytics.zReport.netCollected, restaurant.currency)} />
                 </span>
               </div>
             </div>

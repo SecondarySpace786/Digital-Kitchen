@@ -2,6 +2,7 @@
 
 import React, { useState, useSyncExternalStore } from "react";
 import { Badge } from "@/components/ui/Badge";
+import { AnimatedList } from "@/components/motion/AnimatedList";
 import { DashboardCard } from "@/components/ui/DashboardCard";
 import { RefreshButton } from "@/components/realtime/RefreshButton";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -96,7 +97,7 @@ export function PageHeader({
 
 export function StatGrid({ stats }: { stats: { label: string; value: string | number }[] }) {
   return (
-    <div className={cn("grid grid-cols-2 gap-4", stats.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
+    <div className={cn("motion-stagger grid grid-cols-2 gap-4", stats.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
       {stats.map((stat) => (
         <DashboardCard key={stat.label} title={stat.label} value={stat.value} />
       ))}
@@ -125,7 +126,7 @@ export function TaskCard({
   const late = lateAfter !== undefined && age !== null && age >= lateAfter;
 
   return (
-    <li className={cn(CARD, "flex flex-col gap-3 text-xs", late ? "border-rose-200" : "border-zinc-200")}>
+    <li className={cn(CARD, "flex flex-col gap-3 text-xs", late ? "motion-late border-rose-200" : "border-zinc-200")}>
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-sm font-bold text-zinc-900">{title}</h3>
         {age !== null && <Badge variant={AGE_BADGES[late ? "late" : urgency]}>{age} min</Badge>}
@@ -168,7 +169,9 @@ export function Section({
           {empty}
         </p>
       ) : (
-        <ul className={layout}>{children}</ul>
+        <AnimatedList as="ul" className={cn("motion-stagger", layout)}>
+          {children}
+        </AnimatedList>
       )}
     </section>
   );

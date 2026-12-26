@@ -34,7 +34,7 @@ export function LiveTeamPanel() {
     if (typeof window !== "undefined") void refresh();
   });
 
-  if (!staff) return <div className="h-32 animate-pulse rounded-xl border border-zinc-200 bg-white" />;
+  if (!staff) return <div className="h-32 skeleton rounded-xl border border-zinc-200 bg-white" />;
   const working = staff.filter((s) => s.isActive).sort((a, b) => Number(b.onShift) - Number(a.onShift));
 
   return (

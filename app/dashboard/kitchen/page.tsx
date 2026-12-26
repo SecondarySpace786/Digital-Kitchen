@@ -6,6 +6,7 @@ import { listRestaurantOrders } from "@/services/operations.service";
 import { getRestaurantSettings } from "@/services/restaurant.service";
 import { KitchenBoard } from "@/features/roles/KitchenBoard";
 import { KitchenStationsManager } from "@/features/kitchen/KitchenStationsManager";
+import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
 async function KitchenStationsContent() {
   const session = await requirePageAccess("/dashboard/kitchen");
@@ -96,9 +97,7 @@ async function KitchenStationsContent() {
 export default function KitchenPage() {
   return (
     <Suspense
-      fallback={
-        <div className="h-48 animate-pulse rounded-2xl bg-white border border-zinc-200" />
-      }
+      fallback={<PageSkeleton layout="cards" />}
     >
       <KitchenStationsContent />
     </Suspense>

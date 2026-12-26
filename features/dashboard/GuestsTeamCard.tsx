@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { Star } from "lucide-react";
+import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
 import { OverviewCard } from "@/features/dashboard/OverviewCard";
 import { cn } from "@/lib/utils";
 import type { DashboardOverviewData } from "@/types";
@@ -34,7 +35,7 @@ export function GuestsTeamCard({ live }: { live: DashboardOverviewData["live"] }
         href="/dashboard/reviews"
         className="flex items-center gap-3 rounded-xl border border-zinc-100 bg-zinc-50/70 p-3"
       >
-        <span className="flex shrink-0 gap-0.5" aria-hidden="true">
+        <span className="motion-sequence flex shrink-0 gap-0.5" aria-hidden="true">
           {[1, 2, 3, 4, 5].map((star) => (
             <Star
               key={star}
@@ -52,7 +53,10 @@ export function GuestsTeamCard({ live }: { live: DashboardOverviewData["live"] }
             "No reviews in the last 30 days"
           ) : (
             <>
-              <strong className="text-zinc-900">{average.toFixed(1)}</strong> from {count30d}{" "}
+              <strong className="text-zinc-900">
+                <AnimatedCounter value={average.toFixed(1)} />
+              </strong>{" "}
+              from {count30d}{" "}
               {count30d === 1 ? "review" : "reviews"} in 30 days
             </>
           )}
@@ -67,7 +71,7 @@ export function GuestsTeamCard({ live }: { live: DashboardOverviewData["live"] }
                 <span className="block text-[11px] text-zinc-500">{row.detail}</span>
               </span>
               <span className="text-lg font-bold text-zinc-900 group-hover:text-amber-700">
-                {row.value}
+                <AnimatedCounter value={row.value} />
               </span>
             </Link>
           </li>

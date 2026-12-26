@@ -1,7 +1,10 @@
 "use client";
 
 import { RealtimeProvider } from "@/components/realtime/RealtimeProvider";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { PageLoader } from "@/components/motion/PageLoader";
+import { setMotionOwner } from "@/components/motion/motionStore";
+import { getVisibleNavItems } from "@/components/layout/Navigation";
 import { can, type AccessSubject } from "@/lib/access";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { useSidebarCollapsed } from "@/components/layout/useSidebarCollapsed";
@@ -15,6 +18,7 @@ interface DashboardShellProps {
   children: React.ReactNode;
   userName: string;
   userEmail: string;
+  userId: string;
   viewer: AccessSubject;
   previewLabel?: string;
   restaurantName: string | null;
@@ -27,6 +31,7 @@ export function DashboardShell({
   children,
   userName,
   userEmail,
+  userId,
   viewer,
   previewLabel,
   restaurantName,
@@ -37,6 +42,7 @@ export function DashboardShell({
   const [collapsed, toggleCollapsed] = useSidebarCollapsed();
   const [mobileOpen, setMobileOpen] = useState(false);
   const closeMobile = useCallback(() => setMobileOpen(false), []);
+  useEffect(() => setMotionOwner(userId), [userId]);
 
   return (
     <RealtimeProvider>
@@ -63,7 +69,10 @@ export function DashboardShell({
           variant={variant}
           onOpenMobileSidebar={() => setMobileOpen(true)}
         />
-        <main className="flex-1 px-4 pt-6 pb-16 sm:px-6 lg:px-8">{children}</main>
+        <div className="relative flex flex-1 flex-col">
+          <PageLoader pages={getVisibleNavItems(viewer, variant)} />
+          <main data-page-content className="flex-1 px-4 pt-6 pb-16 sm:px-6 lg:px-8">{children}</main>
+        </div>
         {variant === "restaurant" && (
           <DashboardFooter
             restaurantName={restaurantName}

@@ -57,7 +57,7 @@ export function TableCard({
               {number}
             </span>
             {needsAssistance && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-semibold text-white animate-pulse">
+              <span className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-semibold text-white animate-pulse motion-pop">
                 <BellRing className="h-3 w-3" />
                 Help
               </span>

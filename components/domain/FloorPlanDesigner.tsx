@@ -1043,7 +1043,8 @@ export function FloorPlanDesigner({
                     transform: "translate(-50%, -50%)",
                   }}
                   className={cn(
-                    "absolute flex items-center justify-center rounded-2xl transition-shadow",
+                    "motion-pop absolute flex items-center justify-center rounded-2xl [&_*]:transition-colors [&_*]:duration-500",
+                    mode === "edit" ? "transition-shadow" : "transition-[left,top,box-shadow] duration-500",
                     mode === "edit" ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
                     isColliding && "ring-2 ring-rose-500 bg-rose-500/10"
                   )}

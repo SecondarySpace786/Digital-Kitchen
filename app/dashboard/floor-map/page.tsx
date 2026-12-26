@@ -4,6 +4,7 @@ import { requirePageAccess } from "@/lib/tenant";
 import { getRestaurantSettings } from "@/services/restaurant.service";
 import { getFloorMapData } from "@/services/operations.service";
 import { FloorMapManager } from "@/features/floor-map/FloorMapManager";
+import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
 async function FloorMapContent() {
   const session = await requirePageAccess("/dashboard/floor-map");
@@ -59,9 +60,7 @@ async function FloorMapContent() {
 export default function FloorMapModulePage() {
   return (
     <Suspense
-      fallback={
-        <div className="h-64 animate-pulse rounded-2xl bg-white border border-zinc-200" />
-      }
+      fallback={<PageSkeleton stats={4} layout="cards" />}
     >
       <FloorMapContent />
     </Suspense>

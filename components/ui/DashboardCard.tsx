@@ -1,5 +1,6 @@
 import React from "react";
 import { cn } from "@/lib/utils";
+import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
 
 export interface DashboardCardProps {
   title: string;
@@ -24,7 +25,7 @@ export function DashboardCard({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-zinc-200/90 bg-white p-5 shadow-xs transition-all hover:border-zinc-300",
+        "motion-card rounded-2xl border border-zinc-200/90 bg-white p-5 shadow-xs hover:border-zinc-300",
         className
       )}
     >
@@ -34,11 +35,11 @@ export function DashboardCard({
             {title}
           </p>
           <p className="mt-2 text-2xl font-bold tracking-tight text-zinc-900 tabular-nums">
-            {value}
+            <AnimatedCounter value={value} />
           </p>
         </div>
         {icon && (
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700 border border-amber-100">
+          <div className="motion-card-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700 border border-amber-100">
             {icon}
           </div>
         )}

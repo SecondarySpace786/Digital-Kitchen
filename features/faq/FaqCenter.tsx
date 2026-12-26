@@ -190,7 +190,7 @@ export function FaqCenter() {
                   />
                 </button>
                 {isOpen && (
-                  <div className="border-t border-zinc-100 bg-zinc-50/60 px-5 py-3.5 text-xs leading-relaxed text-zinc-600">
+                  <div className="motion-enter border-t border-zinc-100 bg-zinc-50/60 px-5 py-3.5 text-xs leading-relaxed text-zinc-600">
                     {item.answer}
                   </div>
                 )}

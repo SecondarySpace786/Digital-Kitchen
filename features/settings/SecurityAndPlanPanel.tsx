@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/ToastProvider";
+import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
 
 export interface SubscriptionPlanInfo {
   tier: string;
@@ -116,29 +117,29 @@ export function SecurityAndPlanPanel({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="motion-stagger grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-3">
             <p className="text-[11px] font-medium text-zinc-500">Active Tables</p>
             <p className="mt-1 text-lg font-bold text-zinc-900">
-              {plan.tablesCount}
+              <AnimatedCounter value={plan.tablesCount} />
             </p>
           </div>
           <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-3">
             <p className="text-[11px] font-medium text-zinc-500">Staff Accounts</p>
             <p className="mt-1 text-lg font-bold text-zinc-900">
-              {plan.staffCount}
+              <AnimatedCounter value={plan.staffCount} />
             </p>
           </div>
           <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-3">
             <p className="text-[11px] font-medium text-zinc-500">Menu Dishes</p>
             <p className="mt-1 text-lg font-bold text-zinc-900">
-              {plan.menuItemsCount}
+              <AnimatedCounter value={plan.menuItemsCount} />
             </p>
           </div>
           <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-3">
             <p className="text-[11px] font-medium text-zinc-500">Total Orders</p>
             <p className="mt-1 text-lg font-bold text-zinc-900">
-              {plan.ordersCount}
+              <AnimatedCounter value={plan.ordersCount} />
             </p>
           </div>
         </div>

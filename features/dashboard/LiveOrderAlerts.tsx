@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { AlertCircle, ArrowRight } from "lucide-react";
+import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
 import { cn } from "@/lib/utils";
 
 // `display` transitions discretely, so hidden elements fade out and then take no space.
@@ -31,7 +32,7 @@ function AlertPill({
       )}
     >
       <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-      {describe(lastCount)}
+      <AnimatedCounter value={describe(lastCount)} />
       <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />
     </Link>
   );

@@ -3,6 +3,7 @@ import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
 import { requirePageAccess } from "@/lib/tenant";
 import { listRestaurantBookings } from "@/services/booking.service";
 import { BookingsManager } from "@/features/bookings/BookingsManager";
+import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
 async function BookingsContent() {
   const session = await requirePageAccess("/dashboard/bookings");
@@ -52,12 +53,7 @@ async function BookingsContent() {
 export default function BookingsPage() {
   return (
     <Suspense
-      fallback={
-        <div className="space-y-4">
-          <div className="h-24 animate-pulse rounded-2xl border border-zinc-200 bg-white" />
-          <div className="h-64 animate-pulse rounded-2xl border border-zinc-200 bg-white" />
-        </div>
-      }
+      fallback={<PageSkeleton stats={4} layout="cards" />}
     >
       <BookingsContent />
     </Suspense>
