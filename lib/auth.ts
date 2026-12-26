@@ -1,73 +1,19 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import bcrypt from "bcryptjs";
-import { prisma } from "@/lib/prisma";
 import { authConfig } from "@/lib/auth.config";
 import {
   isPinAuthMode,
   PIN_DEV_USER_ID,
   verifyDevPin,
 } from "@/lib/auth-mode";
+import { verifyEmailLogin, verifyStaffLogin } from "@/services/staff-auth.service";
 import { loginSchema, pinLoginSchema } from "@/lib/validations/auth";
 
-/**
- * Preserved traditional email/password credential verifier (PostgreSQL + bcrypt).
- * Used automatically when AUTH_MODE is switched back to "traditional".
- */
 async function authorizeTraditionalUser(
   credentials: Partial<Record<"email" | "password" | "pin", unknown>>
 ) {
   const parsed = loginSchema.safeParse(credentials);
-  if (!parsed.success) {
-    return null;
-  }
-
-  const { email, password } = parsed.data;
-
-  const user = await prisma.user.findUnique({
-    where: { email },
-    include: {
-      restaurant: {
-        select: {
-          id: true,
-          slug: true,
-          name: true,
-          isActive: true,
-        },
-      },
-    },
-  });
-
-  if (!user || !user.isActive) {
-    return null;
-  }
-
-  if (user.role !== "SUPER_ADMIN") {
-    if (!user.restaurant || !user.restaurant.isActive) {
-      return null;
-    }
-  }
-
-  const passwordMatches = await bcrypt.compare(password, user.passwordHash);
-  if (!passwordMatches) {
-    return null;
-  }
-
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { lastLoginAt: new Date() },
-  });
-
-  return {
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    authMode: "traditional" as const,
-    restaurantId: user.restaurant?.id ?? null,
-    restaurantSlug: user.restaurant?.slug ?? null,
-    restaurantName: user.restaurant?.name ?? null,
-  };
+  return parsed.success ? verifyEmailLogin(parsed.data.email, parsed.data.password) : null;
 }
 
 /**
@@ -112,10 +58,25 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         pin: { label: "PIN", type: "password" },
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
+        loginType: { label: "Login Type", type: "text" },
+        restaurantCode: { label: "Restaurant Code", type: "text" },
+        employeeId: { label: "Employee ID", type: "text" },
+        secret: { label: "PIN or Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         if (!credentials) {
           return null;
+        }
+
+        if (credentials.loginType === "staff") {
+          return verifyStaffLogin(
+            {
+              restaurantCode: String(credentials.restaurantCode ?? ""),
+              identifier: String(credentials.employeeId ?? ""),
+              secret: String(credentials.secret ?? ""),
+            },
+            request.headers.get("cookie") ?? ""
+          );
         }
 
         if (isPinAuthMode()) {

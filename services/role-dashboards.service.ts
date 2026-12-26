@@ -193,12 +193,12 @@ export async function getCashierDashboardData(restaurantId: string) {
 
 /** A rider account is linked to its rider profile by employee ID = rider code. */
 export async function getRiderDashboardData(viewer: Viewer) {
-  const { restaurantId, employeeCode } = viewer;
+  const { restaurantId, riderCode } = viewer;
   const [venue, rider] = await Promise.all([
     getVenue(restaurantId),
-    employeeCode
+    riderCode
       ? prisma.deliveryRider.findFirst({
-          where: { restaurantId, riderCode: employeeCode, isActive: true },
+          where: { restaurantId, riderCode, isActive: true },
           select: { id: true, riderCode: true },
         })
       : null,
@@ -234,7 +234,8 @@ export async function getRiderDashboardData(viewer: Viewer) {
   };
 }
 
-export async function getReceptionDashboardData(restaurantId: string) {
+export async function getReceptionDashboardData(viewer: TenantSession & { restaurantId: string }) {
+  const { restaurantId } = viewer;
   const venue = await getVenue(restaurantId);
   const [bookings, freeTables] = await Promise.all([
     prisma.tableBooking.findMany({
@@ -249,7 +250,7 @@ export async function getReceptionDashboardData(restaurantId: string) {
       orderBy: [{ reservedFor: "asc" }, { createdAt: "asc" }],
     }),
     prisma.table.findMany({
-      where: { restaurantId, isActive: true, status: "AVAILABLE" },
+      where: { restaurantId, isActive: true, status: "AVAILABLE", ...tableScope(viewer) },
       orderBy: { number: "asc" },
       select: { number: true, capacity: true },
     }),
@@ -278,9 +279,9 @@ export async function getReceptionDashboardData(restaurantId: string) {
   };
 }
 
-export async function getCleaningDashboardData(restaurantId: string) {
+export async function getCleaningDashboardData(viewer: TenantSession & { restaurantId: string }) {
   const tables = await prisma.table.findMany({
-    where: { restaurantId, isActive: true },
+    where: { restaurantId: viewer.restaurantId, isActive: true, ...tableScope(viewer) },
     orderBy: { updatedAt: "asc" },
     select: { id: true, number: true, zone: true, capacity: true, status: true, updatedAt: true },
   });

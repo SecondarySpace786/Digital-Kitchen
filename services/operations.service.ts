@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { AppError, ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
 import { describeOptions } from "@/lib/order-options";
 import { canSetOrderStatus } from "@/lib/access";
-import { cookStationId, orderScope, stationItemScope, tableScope } from "@/lib/scope";
+import { cookStationIds, orderScope, stationItemScope, tableScope } from "@/lib/scope";
 import type { TenantSession } from "@/types";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { PIN_DEV_USER_ID } from "@/lib/auth-mode";
@@ -38,13 +38,13 @@ async function resolveStaffUserId(
 }
 
 export async function listRestaurantOrders(restaurantId: string, viewer?: TenantSession) {
-  const stationId = viewer ? cookStationId(viewer) : null;
-  const itemScope = stationItemScope(stationId);
+  const stationIds = viewer ? cookStationIds(viewer) : null;
+  const itemScope = stationItemScope(stationIds);
   const orders = await prisma.order.findMany({
     where: {
       restaurantId,
       ...(viewer ? orderScope(viewer) : {}),
-      ...(stationId ? { items: { some: itemScope } } : {}),
+      ...(stationIds ? { items: { some: itemScope } } : {}),
     },
     orderBy: { createdAt: "desc" },
     take: 50,
@@ -107,14 +107,14 @@ export async function updateOrderStatus(
     throw new ForbiddenError(`Your role cannot mark orders as ${nextStatus.toLowerCase()}.`);
   }
   const { restaurantId, userId } = viewer;
-  const stationId = cookStationId(viewer);
-  const itemScope = stationItemScope(stationId);
+  const stationIds = cookStationIds(viewer);
+  const itemScope = stationItemScope(stationIds);
   const existing = await prisma.order.findFirst({
     where: {
       id: orderId,
       restaurantId,
       ...orderScope(viewer),
-      ...(stationId ? { items: { some: itemScope } } : {}),
+      ...(stationIds ? { items: { some: itemScope } } : {}),
     },
   });
   if (!existing) {
@@ -138,12 +138,12 @@ export async function updateOrderStatus(
 
   // A station cook finishing their items leaves the order open for other stations.
   let orderStatus = nextStatus;
-  if (stationId && nextStatus === "READY") {
+  if (stationIds && nextStatus === "READY") {
     const waiting = await prisma.orderItem.count({
       where: {
         orderId,
         status: { in: ["PENDING", "PREPARING"] },
-        kitchenStationId: { not: stationId },
+        kitchenStationId: { notIn: stationIds },
         NOT: { kitchenStationId: null },
       },
     });

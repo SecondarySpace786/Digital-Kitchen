@@ -1,3 +1,4 @@
+import { contactEmail } from "@/lib/employee";
 import React, { Suspense } from "react";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { requireTenantPageSession } from "@/lib/tenant";
@@ -41,7 +42,7 @@ async function AuthenticatedDashboardLayout({
   return (
     <DashboardShell
       userName={session.name}
-      userEmail={session.email}
+      userEmail={contactEmail(session.email)}
       viewer={{ role: session.role, permissions: session.permissions }}
       previewLabel={session.previewLabel}
       restaurantName={session.restaurantName}

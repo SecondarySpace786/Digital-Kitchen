@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { canManageStaff, canSetOrderStatus, canSetTableStatus, canVisit, PAGE_RULES } from "@/lib/access";
 import { describeOptions } from "@/lib/order-options";
 import { getRoleLandingRoute, resolveEffectivePermissions } from "@/lib/rbac";
-import { cookStationId, tableScope } from "@/lib/scope";
+import { cookStationIds, tableScope } from "@/lib/scope";
 import type { TenantSession } from "@/types";
 import type { UserRole } from "@prisma/client";
 
@@ -24,6 +24,9 @@ function viewer(role: UserRole, extra: Partial<TenantSession> = {}): TenantSessi
     employeeCode: null,
     assignedZone: null,
     assignedStationId: null,
+    zones: [],
+    stationIds: [],
+    riderCode: null,
     ...extra,
   };
 }
@@ -81,8 +84,8 @@ describe("data scope", () => {
   });
 
   it("limits a cook to their station unless allowed all stations", () => {
-    assert.equal(cookStationId(viewer("KITCHEN", { assignedStationId: "grill" })), "grill");
-    assert.equal(cookStationId(viewer("MANAGER", { assignedStationId: "grill" })), null);
+    assert.deepEqual(cookStationIds(viewer("KITCHEN", { stationIds: ["grill", "bar"] })), ["grill", "bar"]);
+    assert.equal(cookStationIds(viewer("MANAGER", { stationIds: ["grill"] })), null);
   });
 });
 

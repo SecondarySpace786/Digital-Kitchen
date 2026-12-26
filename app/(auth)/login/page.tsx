@@ -3,7 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { ArrowRight, Sparkles, Utensils } from "lucide-react";
 import { getDevPinLength, isPinAuthMode } from "@/lib/auth-mode";
-import { LoginForm } from "@/features/auth/LoginForm";
+import { UnifiedLoginTabs } from "@/features/auth/UnifiedLoginTabs";
 import { PinLoginForm } from "@/features/auth/PinLoginForm";
 
 async function LoginCardContent() {
@@ -45,15 +45,15 @@ async function LoginCardContent() {
 
   return (
     <>
-      <div className="mb-6">
+      <div className="mb-5 text-center">
         <h1 className="text-xl font-bold tracking-tight text-zinc-900">
           Sign in to your restaurant
         </h1>
-        <p className="mt-1 text-sm text-zinc-500">
-          Access your floor map, kitchen stations, and live orders.
+        <p className="mt-1 text-xs text-zinc-500">
+          Choose Owner Login or Staff Login — roles are detected automatically.
         </p>
       </div>
-      <LoginForm />
+      <UnifiedLoginTabs />
     </>
   );
 }

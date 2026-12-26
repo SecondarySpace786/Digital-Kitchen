@@ -47,11 +47,11 @@ export function SmartEmailInput({
         )}
       >
         <input
+          autoComplete="email"
           {...props}
           ref={inputRef}
           type="text"
           inputMode="email"
-          autoComplete="email"
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}

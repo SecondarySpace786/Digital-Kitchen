@@ -27,9 +27,10 @@ async function staffAudience(): Promise<Audience> {
     if (!userId || userId === PIN_DEV_USER_ID) return true;
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { isActive: true, restaurantId: true, role: true },
+      select: { isActive: true, restaurantId: true, role: true, sessionsRevokedAt: true },
     });
     if (!user?.isActive) return false;
+    if (user.sessionsRevokedAt && (session?.user?.authAt ?? 0) < user.sessionsRevokedAt.getTime()) return false;
     return isSuperAdmin ? user.role === "SUPER_ADMIN" : user.restaurantId === restaurantId;
   };
   if (!(await stillAllowed())) throw new ForbiddenError();

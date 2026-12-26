@@ -8,6 +8,6 @@ export default async function CleaningDashboardPage() {
   if (!session.restaurantId) {
     return <WorkspaceNoticeBanner />;
   }
-  const data = await getCleaningDashboardData(session.restaurantId);
+  const data = await getCleaningDashboardData({ ...session, restaurantId: session.restaurantId });
   return <CleaningDashboard data={data} />;
 }

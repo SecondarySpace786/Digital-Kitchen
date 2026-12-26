@@ -10,6 +10,7 @@ export interface TeamMember {
   permissionOverrides: PermissionMap | null;
   employeeCode: string | null;
   assignedStationId: string | null;
+  workProfile: { riderCode: string | null };
 }
 
 export interface TeamRole {
@@ -24,4 +25,6 @@ export interface TeamOptions {
   tables: { id: string; number: string; zone: string; assignedWaiterId: string | null; assignedWaiterName: string | null }[];
   stations: { id: string; name: string }[];
   riders: { riderCode: string; name: string }[];
+  roles: TeamRole[];
+  nextEmployeeId: string;
 }

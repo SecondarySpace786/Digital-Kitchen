@@ -9,11 +9,16 @@ export interface StaffAccess {
   employeeCode: string | null;
   assignedZone: string | null;
   assignedStationId: string | null;
+  zones: string[];
+  stationIds: string[];
+  riderCode: string | null;
 }
 
 export interface TenantSession extends StaffAccess {
   /** Set while an owner previews another role; the workspace is read-only. */
   previewLabel?: string;
+  /** Set until the employee replaces the credential they were given. */
+  mustChangeCredential?: boolean;
   userId: string;
   email: string;
   name: string;

@@ -1,10 +1,11 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, connection } from "next/server";
 import { handleApiError } from "@/lib/errors";
 import { requireApiPermission } from "@/lib/tenant";
-import { createStaffSchema } from "@/lib/validations/restaurant";
+import { createEmployeeSchema } from "@/lib/validations/employee";
 import { createStaffMember, listStaffMembers } from "@/services/staff.service";
 
 export async function GET() {
+  await connection();
   try {
     const session = await requireApiPermission("staff.view");
     const staff = await listStaffMembers(session.restaurantId);
@@ -17,13 +18,8 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     const session = await requireApiPermission("staff.manage");
-    const body = await request.json();
-    const parsed = createStaffSchema.parse(body);
-    const member = await createStaffMember(
-      session,
-      parsed
-    );
-    return NextResponse.json({ member }, { status: 201 });
+    const input = createEmployeeSchema.parse(await request.json());
+    return NextResponse.json(await createStaffMember(session, input), { status: 201 });
   } catch (error) {
     return handleApiError(error);
   }

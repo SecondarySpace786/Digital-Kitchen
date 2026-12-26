@@ -8,6 +8,7 @@ import { useSidebarCollapsed } from "@/components/layout/useSidebarCollapsed";
 import { Header } from "@/components/layout/Header";
 import { DashboardFooter } from "@/components/layout/DashboardFooter";
 import { DashboardAiAssistant } from "@/components/layout/DashboardAiAssistant";
+import { AccessWatcher } from "@/components/realtime/AccessWatcher";
 import { PreviewBanner } from "@/components/layout/PreviewBanner";
 
 interface DashboardShellProps {
@@ -52,6 +53,7 @@ export function DashboardShell({
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
+        {variant === "restaurant" && <AccessWatcher />}
         {previewLabel && <PreviewBanner label={previewLabel} />}
         <Header
           title={title}

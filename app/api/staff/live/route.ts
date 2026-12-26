@@ -1,4 +1,5 @@
 import { connection, NextResponse } from "next/server";
+import { contactEmail, parseWorkProfile } from "@/lib/employee";
 import { handleApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { requireApiPermission } from "@/lib/tenant";
@@ -19,6 +20,7 @@ export async function GET() {
           role: true,
           isActive: true,
           assignedZone: true,
+          workProfile: true,
           lastLoginAt: true,
           assignedStation: { select: { name: true, code: true } },
           customRole: { select: { name: true, color: true } },
@@ -58,7 +60,7 @@ export async function GET() {
       return {
         id: u.id,
         name: u.name,
-        email: u.email,
+        email: contactEmail(u.email),
         role: u.role,
         customRoleName: u.customRole?.name ?? null,
         customRoleColor: u.customRole?.color ?? null,
@@ -68,7 +70,7 @@ export async function GET() {
         durationMinutes,
         assignment:
           u.assignedStation?.name ??
-          u.assignedZone ??
+          (parseWorkProfile(u.workProfile).zones.join(", ") || u.assignedZone) ??
           (tablesByUser.get(u.id)?.length
             ? `Tables: ${tablesByUser.get(u.id)!.join(", ")}`
             : "Unassigned"),

@@ -175,6 +175,8 @@ model Restaurant {
   subscriptionTier   SubscriptionTier   @default(STARTER)
   subscriptionStatus SubscriptionStatus @default(TRIAL)
   isActive           Boolean            @default(true)
+  pinDevicesOnly     Boolean            @default(false)
+  pinDeviceVersion   Int                @default(0)
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 
@@ -239,6 +241,13 @@ model User {
   avatarUrl           String?
   assignedZone        String?
   permissionOverrides Json?
+  joinedAt            DateTime?
+  address             String?
+  workProfile         Json?
+  mustChangeCredential Boolean    @default(false)
+  failedLoginCount    Int         @default(0)
+  lockedUntil         DateTime?
+  sessionsRevokedAt   DateTime?
   isActive            Boolean     @default(true)
   restaurantId        String?
   assignedStationId   String?
@@ -255,6 +264,7 @@ model User {
   activityLogs        StaffActivityLog[]
   shifts              StaffShift[]
 
+  @@unique([restaurantId, employeeCode])
   @@index([restaurantId])
   @@index([email])
   @@index([role])

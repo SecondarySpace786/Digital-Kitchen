@@ -351,7 +351,8 @@ export type RestoreResult = Awaited<ReturnType<typeof runRestore>>;
 
 export const listStaffAwaitingReinvite = (restaurantId: string) =>
   prisma.user.findMany({
-    where: { restaurantId, passwordHash: LOCKED_PASSWORD },
+    // An employee who signs in by PIN also has no password, so is not waiting for one.
+    where: { restaurantId, passwordHash: LOCKED_PASSWORD, pinHash: null },
     select: { id: true, name: true, email: true, role: true },
     orderBy: { name: "asc" },
   });
@@ -366,7 +367,7 @@ export const reinviteSchema = z.object({
 export async function reinviteStaff(actor: Actor, input: z.infer<typeof reinviteSchema>) {
   if (actor.role !== "OWNER") throw new ForbiddenError("Only the restaurant owner can reinvite staff.");
   const member = await prisma.user.findFirst({
-    where: { id: input.userId, restaurantId: actor.restaurantId, passwordHash: LOCKED_PASSWORD },
+    where: { id: input.userId, restaurantId: actor.restaurantId, passwordHash: LOCKED_PASSWORD, pinHash: null },
   });
   if (!member) throw new NotFoundError("Staff member not found.");
   const taken = await prisma.user.findFirst({ where: { email: input.email, NOT: { id: member.id } } });

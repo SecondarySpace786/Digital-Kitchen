@@ -8,6 +8,6 @@ export default async function ReceptionDashboardPage() {
   if (!session.restaurantId) {
     return <WorkspaceNoticeBanner />;
   }
-  const data = await getReceptionDashboardData(session.restaurantId);
+  const data = await getReceptionDashboardData({ ...session, restaurantId: session.restaurantId });
   return <ReceptionDashboard data={data} />;
 }

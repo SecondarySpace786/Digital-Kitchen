@@ -11,6 +11,7 @@ declare module "next-auth" {
       restaurantId: string | null;
       restaurantSlug: string | null;
       restaurantName: string | null;
+      authAt?: number;
     } & DefaultSession["user"];
   }
 

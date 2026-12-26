@@ -32,6 +32,7 @@ export const authConfig = {
         token.restaurantId = user.restaurantId;
         token.restaurantSlug = user.restaurantSlug;
         token.restaurantName = user.restaurantName;
+        token.authAt = Date.now();
       }
       return token;
     },
@@ -45,6 +46,7 @@ export const authConfig = {
           (token.restaurantSlug as string | null) ?? null;
         session.user.restaurantName =
           (token.restaurantName as string | null) ?? null;
+        session.user.authAt = (token.authAt as number | undefined) ?? 0;
       }
       return session;
     },

@@ -11,13 +11,14 @@ export interface ModalProps {
   description?: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl";
 }
 
 const sizeMap: Record<NonNullable<ModalProps["size"]>, string> = {
   sm: "max-w-md",
   md: "max-w-lg",
   lg: "max-w-2xl",
+  xl: "max-w-4xl",
 };
 
 export function Modal({
@@ -52,7 +53,7 @@ export function Modal({
       />
       <div
         className={cn(
-          "relative z-10 w-full rounded-2xl border border-zinc-200 bg-white shadow-2xl",
+          "relative z-10 flex max-h-[calc(100dvh-2rem)] w-full flex-col rounded-2xl border border-zinc-200 bg-white shadow-2xl",
           sizeMap[size]
         )}
       >
@@ -78,9 +79,9 @@ export function Modal({
             </button>
           </div>
         )}
-        <div className="px-6 py-5">{children}</div>
+        <div className="min-h-0 overflow-y-auto px-6 py-5">{children}</div>
         {footer && (
-          <div className="flex items-center justify-end gap-2.5 border-t border-zinc-100 bg-zinc-50/70 px-6 py-3.5 rounded-b-2xl">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-zinc-100 bg-zinc-50/70 px-6 py-3.5 rounded-b-2xl">
             {footer}
           </div>
         )}

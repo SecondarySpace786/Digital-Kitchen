@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { prisma } from "@/lib/prisma";
 import { AppError, ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
-import { can, canSetTableStatus } from "@/lib/access";
+import { canSetTableStatus } from "@/lib/access";
 import { tableScope } from "@/lib/scope";
 import type { TableStatus } from "@prisma/client";
 import type { TenantSession } from "@/types";
@@ -325,7 +325,7 @@ export async function updateTableStatus(
       id: tableId,
       restaurantId: viewer.restaurantId,
       isActive: true,
-      ...(can(viewer, "orders.serve") ? tableScope(viewer) : {}),
+      ...tableScope(viewer),
     },
   });
   if (!existing) {

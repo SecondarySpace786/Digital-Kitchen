@@ -72,7 +72,7 @@ export const ENTITIES: EntitySpec[] = [
     scope: tenant,
     refs: { assignedStationId: "KitchenStation", customRoleId: "CustomRole" },
     naturalKey: keyOf("email"),
-    omit: ["passwordHash", "pinHash", "lastLoginAt"],
+    omit: ["passwordHash", "pinHash", "lastLoginAt", "failedLoginCount", "lockedUntil", "sessionsRevokedAt"],
     imageFields: ["avatarUrl"],
   },
   {

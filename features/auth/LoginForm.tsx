@@ -57,12 +57,25 @@ export function LoginForm() {
         return;
       }
 
+      let destination = "/dashboard";
+      try {
+        const meRes = await fetch("/api/auth/me", { cache: "no-store" });
+        if (meRes.ok) {
+          const me = await meRes.json();
+          if (me?.landingRoute) {
+            destination = me.landingRoute;
+          }
+        }
+      } catch {
+        // fallback to /dashboard
+      }
+
       toast({
         variant: "success",
         title: "Welcome back",
         description: "Redirecting to your workspace...",
       });
-      router.push("/dashboard");
+      router.push(destination);
       router.refresh();
     } catch {
       setFormError("Unable to reach authentication service. Please try again.");

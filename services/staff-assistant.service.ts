@@ -1,7 +1,7 @@
 import { can, canVisit } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { getRoleLandingRoute, ROLE_LABELS } from "@/lib/rbac";
-import { cookStationId, orderScope, stationItemScope, tableScope } from "@/lib/scope";
+import { cookStationIds, orderScope, stationItemScope, tableScope } from "@/lib/scope";
 import type { TenantSession } from "@/types";
 
 type Viewer = TenantSession & { restaurantId: string };
@@ -32,7 +32,7 @@ const COPY: Record<Language, { intro: string; idle: string }> = {
 /** Counts of the viewer's own queue, each gated by the permission behind it. */
 async function ownWork(viewer: Viewer) {
   const { restaurantId } = viewer;
-  const items = stationItemScope(cookStationId(viewer));
+  const items = stationItemScope(cookStationIds(viewer));
   const orders = (status: ("APPROVED" | "PREPARING" | "READY")[]) =>
     prisma.order.count({
       where: { restaurantId, status: { in: status }, items: { some: items }, ...orderScope(viewer) },
@@ -60,13 +60,13 @@ async function ownWork(viewer: Viewer) {
       () => prisma.tableBooking.count({ where: { restaurantId, status: "WAITING" } }),
     ],
     [
-      can(viewer, "delivery.rider_only") && !!viewer.employeeCode,
+      can(viewer, "delivery.rider_only") && !!viewer.riderCode,
       "My deliveries",
       () =>
         prisma.delivery.count({
           where: {
             restaurantId,
-            rider: { riderCode: viewer.employeeCode! },
+            rider: { riderCode: viewer.riderCode! },
             status: { in: ["ASSIGNED", "PICKED_UP", "ON_THE_WAY"] },
           },
         }),

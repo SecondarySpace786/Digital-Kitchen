@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { PERMISSION_DEFINITIONS } from "@/lib/rbac";
 
 const optionalImageUrl = (msg: string) =>
   z
@@ -166,40 +165,6 @@ export const floorLayoutSaveSchema = z.object({
   ),
 });
 
-const STAFF_ROLES = [
-  "MANAGER",
-  "WAITER",
-  "KITCHEN",
-  "CASHIER",
-  "RIDER",
-  "RECEPTIONIST",
-  "CLEANING",
-] as const;
-
-const PERMISSION_KEYS = PERMISSION_DEFINITIONS.map((p) => p.key);
-
-export const createStaffSchema = z.object({
-  name: z.string().trim().min(2, "Full name is required.").max(80),
-  email: z.string().trim().email("Enter a valid email.").toLowerCase(),
-  password: z.string().min(8, "Password must be at least 8 characters.").max(100),
-  role: z.enum(STAFF_ROLES),
-  customRoleId: z.string().trim().optional().or(z.literal("")),
-  phone: z.string().trim().max(30).optional().or(z.literal("")),
-  assignedStationId: z.string().trim().optional().or(z.literal("")),
-});
-
-export const updateStaffSchema = z.object({
-  name: z.string().trim().min(2).max(80).optional(),
-  role: z.enum(["OWNER", ...STAFF_ROLES]).optional(),
-  customRoleId: z.string().trim().nullable().optional(),
-  employeeCode: z.string().trim().max(30).nullable().optional(),
-  assignedZone: z.string().trim().max(60).nullable().optional(),
-  permissionOverrides: z.partialRecord(z.enum(PERMISSION_KEYS), z.boolean()).nullable().optional(),
-  phone: z.string().trim().max(30).optional().or(z.literal("")),
-  assignedStationId: z.string().trim().optional().or(z.literal("")).nullable(),
-  isActive: z.boolean().optional(),
-});
-
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
 export type KitchenStationInput = z.infer<typeof kitchenStationSchema>;
 export type MenuCategoryInput = z.infer<typeof menuCategorySchema>;
@@ -207,5 +172,3 @@ export type MenuItemInput = z.infer<typeof menuItemSchema>;
 export type ComboDealInput = z.infer<typeof comboDealSchema>;
 export type TableInput = z.infer<typeof tableSchema>;
 export type FloorLayoutSaveInput = z.infer<typeof floorLayoutSaveSchema>;
-export type CreateStaffInput = z.infer<typeof createStaffSchema>;
-export type UpdateStaffInput = z.infer<typeof updateStaffSchema>;

@@ -119,10 +119,12 @@ async function resolveViewer(): Promise<TenantSession | null | "revoked"> {
   const staff = await loadStaff(user.id);
   if (!staff) return "revoked";
 
-  const { restaurant, ...access } = staff;
+  const { access, restaurant, mustChangeCredential, sessionsRevokedAt } = staff;
+  if (sessionsRevokedAt && (user.authAt ?? 0) < sessionsRevokedAt.getTime()) return "revoked";
   const viewer: TenantSession = {
     ...access,
     ...identity,
+    mustChangeCredential,
     restaurantId: restaurant?.id ?? null,
     restaurantSlug: restaurant?.slug ?? null,
     restaurantName: restaurant?.name ?? null,
@@ -144,6 +146,7 @@ export async function requireSessionForPage(): Promise<TenantSession> {
   const viewer = await resolveViewer();
   // Signing out first stops a stale cookie bouncing between /login and /dashboard.
   if (viewer === "revoked") redirect("/api/session/end");
+  if (viewer?.mustChangeCredential) redirect("/account/credential");
   if (viewer) return viewer;
   if (isPinAuthMode()) return getOpenAccessSession();
   redirect("/login");
@@ -212,6 +215,9 @@ export async function requireTenantApiSession(
 
   if (viewer === "revoked" || (!viewer && !pinMode)) {
     throw new UnauthorizedError();
+  }
+  if (viewer?.mustChangeCredential) {
+    throw new ForbiddenError("Change your sign-in details before continuing.");
   }
   const session = viewer ?? getOpenAccessSession();
 

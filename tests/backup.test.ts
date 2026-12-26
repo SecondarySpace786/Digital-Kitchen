@@ -28,9 +28,12 @@ test("every database model and column is backed up or deliberately excluded", ()
     "Restaurant.slug",
     "Restaurant.subscriptionStatus",
     "Restaurant.subscriptionTier",
+    "User.failedLoginCount",
     "User.lastLoginAt",
+    "User.lockedUntil",
     "User.passwordHash",
     "User.pinHash",
+    "User.sessionsRevokedAt",
   ]);
 });
 

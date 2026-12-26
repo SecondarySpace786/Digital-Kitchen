@@ -9,6 +9,10 @@ const NOTHING = { id: { in: [] as string[] } };
  * every waiter, so no table is ever left without someone able to serve it.
  */
 export function tableScope(viewer: TenantSession): Prisma.TableWhereInput {
+  // Cleaners and receptionists given dining zones work only within them.
+  if ((viewer.role === "CLEANING" || viewer.role === "RECEPTIONIST") && viewer.zones.length) {
+    return { zone: { in: viewer.zones } };
+  }
   if (can(viewer, "tables.assign", "tables.manage")) return {};
   if (viewer.scope === "NO_ACCESS") return NOTHING;
   if (viewer.scope === "ASSIGNED_TABLES") {
@@ -26,13 +30,15 @@ export function orderScope(viewer: TenantSession): Prisma.OrderWhereInput {
   return Object.keys(tables).length ? { OR: [{ tableId: null }, { table: tables }] } : {};
 }
 
-/** The kitchen station a cook is limited to, or null for every station. */
-export function cookStationId(viewer: TenantSession): string | null {
+/** The kitchen stations a cook is limited to, or null for every station. */
+export function cookStationIds(viewer: TenantSession): string[] | null {
   if (viewer.role !== "KITCHEN" || can(viewer, "kitchen.all_stations")) return null;
-  return viewer.assignedStationId;
+  return viewer.stationIds.length ? viewer.stationIds : null;
 }
 
-/** A cook's items: their station's, plus any not routed to a station. */
-export function stationItemScope(stationId: string | null): Prisma.OrderItemWhereInput {
-  return stationId ? { OR: [{ kitchenStationId: stationId }, { kitchenStationId: null }] } : {};
+/** A cook's items: their stations', plus any not routed to a station. */
+export function stationItemScope(stationIds: string[] | null): Prisma.OrderItemWhereInput {
+  return stationIds
+    ? { OR: [{ kitchenStationId: { in: stationIds } }, { kitchenStationId: null }] }
+    : {};
 }

@@ -1,41 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ForbiddenError, handleApiError } from "@/lib/errors";
+import { handleApiError } from "@/lib/errors";
 import { requireApiPermission } from "@/lib/tenant";
-import { updateStaffSchema } from "@/lib/validations/restaurant";
-import { deleteStaffMember, updateStaffMember } from "@/services/staff.service";
+import { updateEmployeeSchema } from "@/lib/validations/employee";
+import { setStaffActive, updateStaffMember } from "@/services/staff.service";
 
-export async function PATCH(
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
+type Context = { params: Promise<{ id: string }> };
+
+export async function PATCH(request: NextRequest, context: Context) {
   try {
     const session = await requireApiPermission("staff.manage");
     const { id } = await context.params;
-    const body = await request.json();
-    const parsed = updateStaffSchema.parse(body);
-    const member = await updateStaffMember(
-      session,
-      id,
-      parsed
-    );
-    return NextResponse.json({ member });
+    const input = updateEmployeeSchema.parse(await request.json());
+    return NextResponse.json({ member: await updateStaffMember(session, id, input) });
   } catch (error) {
     return handleApiError(error);
   }
 }
 
-export async function DELETE(
-  _request: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
+/** Deactivates: staff records are kept for their history. */
+export async function DELETE(_request: NextRequest, context: Context) {
   try {
     const session = await requireApiPermission("staff.manage");
     const { id } = await context.params;
-    if (id === session.userId) {
-      throw new ForbiddenError("You cannot delete your own account.");
-    }
-    await deleteStaffMember(session, id);
-    return NextResponse.json({ deleted: true, id });
+    return NextResponse.json({ member: await setStaffActive(session, id, false) });
   } catch (error) {
     return handleApiError(error);
   }

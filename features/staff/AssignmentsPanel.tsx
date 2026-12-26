@@ -78,7 +78,7 @@ export function AssignmentsPanel({ members, options }: { members: TeamMember[]; 
               aria-label={`Station for ${member.name}`}
               className={select}
               value={member.assignedStationId ?? ""}
-              onChange={(e) => void save(`/api/staff/${member.id}`, "PATCH", { assignedStationId: e.target.value || null }, "Station updated")}
+              onChange={(e) => void save(`/api/staff/${member.id}`, "PATCH", { stationIds: e.target.value ? [e.target.value] : [] }, "Station updated")}
             >
               <option value="">All stations</option>
               {options.stations.map((s) => (
@@ -90,8 +90,8 @@ export function AssignmentsPanel({ members, options }: { members: TeamMember[]; 
             <select
               aria-label={`Rider profile for ${member.name}`}
               className={select}
-              value={member.employeeCode ?? ""}
-              onChange={(e) => void save(`/api/staff/${member.id}`, "PATCH", { employeeCode: e.target.value || null }, "Rider profile linked")}
+              value={member.workProfile.riderCode ?? member.employeeCode ?? ""}
+              onChange={(e) => void save(`/api/staff/${member.id}`, "PATCH", { riderCode: e.target.value || null }, "Rider profile linked")}
             >
               <option value="">Not linked to a rider profile</option>
               {options.riders.map((r) => (

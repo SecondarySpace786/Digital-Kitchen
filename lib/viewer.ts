@@ -2,6 +2,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import type { UserRole } from "@prisma/client";
 import { defaultScope, isOwner } from "@/lib/access";
+import { parseWorkProfile } from "@/lib/employee";
 import { PREVIEW_COOKIE } from "@/lib/preview";
 import { prisma } from "@/lib/prisma";
 import {
@@ -21,6 +22,9 @@ const staffSelect = {
   assignedZone: true,
   assignedStationId: true,
   permissionOverrides: true,
+  workProfile: true,
+  mustChangeCredential: true,
+  sessionsRevokedAt: true,
   customRole: { select: { permissions: true, scope: true, isActive: true } },
   restaurant: { select: { id: true, slug: true, name: true, isActive: true } },
 } as const;
@@ -32,6 +36,10 @@ type StaffRecord = NonNullable<Awaited<ReturnType<typeof findStaff>>>;
 
 function toAccess(staff: StaffRecord): StaffAccess {
   const custom = staff.customRole?.isActive ? staff.customRole : null;
+  const profile = parseWorkProfile(staff.workProfile);
+  const stationIds = profile.stationIds.length
+    ? profile.stationIds
+    : staff.assignedStationId ? [staff.assignedStationId] : [];
   return {
     role: staff.role,
     permissions: resolveEffectivePermissions(
@@ -43,6 +51,9 @@ function toAccess(staff: StaffRecord): StaffAccess {
     employeeCode: staff.employeeCode,
     assignedZone: staff.assignedZone,
     assignedStationId: staff.assignedStationId,
+    zones: profile.zones,
+    stationIds,
+    riderCode: profile.riderCode ?? staff.employeeCode,
   };
 }
 
@@ -55,6 +66,9 @@ export function roleAccess(role: UserRole): StaffAccess {
     employeeCode: null,
     assignedZone: null,
     assignedStationId: null,
+    zones: [],
+    stationIds: [],
+    riderCode: null,
   };
 }
 
@@ -63,7 +77,12 @@ export const loadStaff = cache(async (userId: string) => {
   const staff = await findStaff(userId);
   if (!staff?.isActive) return null;
   if (staff.role !== "SUPER_ADMIN" && !staff.restaurant?.isActive) return null;
-  return { ...toAccess(staff), restaurant: staff.restaurant };
+  return {
+    access: toAccess(staff),
+    restaurant: staff.restaurant,
+    mustChangeCredential: staff.mustChangeCredential,
+    sessionsRevokedAt: staff.sessionsRevokedAt,
+  };
 });
 
 export interface Preview {

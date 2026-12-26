@@ -15,13 +15,13 @@ export async function POST(request: NextRequest) {
   try {
     const userId = (await auth())?.user?.id;
     const owner = userId ? await loadStaff(userId) : null;
-    if (!userId || !owner?.restaurant || !isOwner(owner.role)) throw new ForbiddenError();
+    if (!userId || !owner?.restaurant || !isOwner(owner.access.role)) throw new ForbiddenError();
 
     const { target } = schema.parse(await request.json());
     const jar = await cookies();
     jar.set(PREVIEW_COOKIE, target, { httpOnly: true, sameSite: "lax", path: "/" });
 
-    const preview = await loadPreview({ userId, role: owner.role }, owner.restaurant.id);
+    const preview = await loadPreview({ userId, role: owner.access.role }, owner.restaurant.id);
     if (!preview) {
       jar.delete(PREVIEW_COOKIE);
       throw new NotFoundError("That role or employee cannot be previewed.");
