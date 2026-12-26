@@ -21,11 +21,21 @@ const CHANNEL = "tableos_changes";
 const globalForFeed = globalThis as unknown as { tableosFeed?: Feed };
 const feed: Feed = (globalForFeed.tableosFeed ??= { subscribers: new Set(), client: null });
 
-/** LISTEN needs a session connection, which Neon's "-pooler" hosts do not keep. */
+/**
+ * LISTEN needs a session connection, which Neon's "-pooler" hosts do not keep.
+ * `pg` already verifies the certificate for these SSL modes but warns that it will stop,
+ * so full verification is spelled out. DATABASE_URL itself stays as Prisma expects it.
+ */
+export function toListenerUrl(url: string) {
+  const direct = url.replace("-pooler.", ".");
+  if (direct.includes("uselibpqcompat=true")) return direct;
+  return direct.replace(/([?&]sslmode=)(prefer|require|verify-ca)(?=&|$)/, "$1verify-full");
+}
+
 function listenerUrl() {
   const url = process.env.REALTIME_DATABASE_URL || process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set.");
-  return url.replace("-pooler.", ".");
+  return toListenerUrl(url);
 }
 
 /** Detaches first, so a connection we are done with cannot affect its replacement. */

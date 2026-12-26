@@ -1,5 +1,6 @@
 import net from "node:net";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import type { UserRole } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { isPinAuthMode, PIN_DEV_USER_ID } from "@/lib/auth-mode";
@@ -91,6 +92,8 @@ function getOpenAccessSession(): TenantSession {
  * When open-access (non-traditional) mode is active, returns a default owner session without requiring login.
  */
 export async function requireSessionForPage(): Promise<TenantSession> {
+  // auth() re-signs the session token with random values, so it cannot run while prerendering.
+  await connection();
   const session = await auth();
   if (!session?.user?.id) {
     if (isPinAuthMode()) {
