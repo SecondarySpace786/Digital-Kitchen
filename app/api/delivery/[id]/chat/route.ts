@@ -2,7 +2,7 @@ import { connection, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
-import { requireTenantApiSession } from "@/lib/tenant";
+import { requireApiPermission } from "@/lib/tenant";
 
 const riderReplySchema = z.object({
   message: z.string().trim().min(1, "Message cannot be empty.").max(400),
@@ -14,12 +14,7 @@ export async function GET(
 ) {
   await connection();
   try {
-    const session = await requireTenantApiSession([
-      "OWNER",
-      "MANAGER",
-      "WAITER",
-      "CASHIER",
-    ]);
+    const session = await requireApiPermission("delivery.manage");
     const { id } = await params;
 
     const delivery = await prisma.delivery.findFirst({
@@ -56,12 +51,7 @@ export async function POST(
 ) {
   await connection();
   try {
-    const session = await requireTenantApiSession([
-      "OWNER",
-      "MANAGER",
-      "WAITER",
-      "CASHIER",
-    ]);
+    const session = await requireApiPermission("delivery.manage");
     const { id } = await params;
 
     const delivery = await prisma.delivery.findFirst({

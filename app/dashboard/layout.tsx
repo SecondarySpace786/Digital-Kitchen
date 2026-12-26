@@ -42,7 +42,8 @@ async function AuthenticatedDashboardLayout({
     <DashboardShell
       userName={session.name}
       userEmail={session.email}
-      role={session.role}
+      viewer={{ role: session.role, permissions: session.permissions }}
+      previewLabel={session.previewLabel}
       restaurantName={session.restaurantName}
       restaurantSlug={session.restaurantSlug}
       title="Restaurant Operations"

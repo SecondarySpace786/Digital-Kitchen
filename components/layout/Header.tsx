@@ -2,8 +2,6 @@
 
 import React from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { signOut } from "next-auth/react";
-import type { UserRole } from "@prisma/client";
 import {
   ChefHat,
   ClipboardList,
@@ -31,13 +29,15 @@ import {
 } from "@/components/layout/Navigation";
 import { useStaffShift } from "@/components/layout/useStaffShift";
 import { useTheme } from "@/components/providers/ThemeProvider";
+import type { AccessSubject } from "@/lib/access";
+import { ROLE_LABELS } from "@/lib/rbac";
 import { cn } from "@/lib/utils";
 
 interface HeaderProps {
   title?: string;
   userName: string;
   userEmail: string;
-  role: UserRole;
+  viewer: AccessSubject;
   variant?: "restaurant" | "admin";
   onOpenMobileSidebar: () => void;
 }
@@ -57,7 +57,7 @@ export function Header({
   title = "Dashboard",
   userName,
   userEmail,
-  role,
+  viewer,
   variant = "restaurant",
   onOpenMobileSidebar,
 }: HeaderProps) {
@@ -67,7 +67,7 @@ export function Header({
   const isGuestMode = userEmail === "guest@tableos.local";
   const shift = useStaffShift(!isGuestMode);
 
-  const pages = getVisibleNavItems(role, variant);
+  const pages = getVisibleNavItems(viewer, variant);
   const currentPage = pages.find((item) => isNavItemActive(pathname, item.href));
   const ThemeIcon = resolvedTheme === "dark" ? Sun : Moon;
   const themeLabel = resolvedTheme === "dark" ? "Light Mode" : "Dark Mode";
@@ -115,7 +115,9 @@ export function Header({
           icon: <LogOut className="h-4 w-4" />,
           danger: true,
           separatorBefore: true,
-          onClick: () => void signOut({ callbackUrl: "/login" }),
+          // An API route that needs a full page load, not a client navigation.
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+          onClick: () => window.location.assign("/api/session/end"),
         },
   ];
 
@@ -156,7 +158,7 @@ export function Header({
       </nav>
 
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-        <GlobalHeaderSearch role={role} variant={variant} />
+        <GlobalHeaderSearch viewer={viewer} variant={variant} />
 
         <ShiftStatusBadge clockInAt={shift.clockInAt} />
 
@@ -196,7 +198,7 @@ export function Header({
               <p className="truncate text-sm font-semibold text-zinc-900">{userName}</p>
               <p className="truncate text-xs text-zinc-500">{userEmail}</p>
               <Badge variant="neutral" className="mt-1.5 font-mono">
-                {isGuestMode ? `GUEST · ${role}` : role}
+                {isGuestMode ? `Guest · ${ROLE_LABELS[viewer.role]}` : ROLE_LABELS[viewer.role]}
               </Badge>
             </div>
           }

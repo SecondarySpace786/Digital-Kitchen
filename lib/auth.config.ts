@@ -1,6 +1,7 @@
 import type { NextAuthConfig } from "next-auth";
 import type { UserRole } from "@prisma/client";
 import { isPinAuthMode, type AuthMode } from "@/lib/auth-mode";
+import { getRoleLandingRoute } from "@/lib/rbac";
 
 const DEFAULT_AUTH_SECRET =
   "tableos-dev-secret-change-in-production-9f4c2a8e1b7d3e6f";
@@ -83,7 +84,11 @@ export const authConfig = {
         isLoggedIn
       ) {
         const destination =
-          !pinMode && role === "SUPER_ADMIN" ? "/admin" : "/dashboard";
+          !pinMode && role === "SUPER_ADMIN"
+            ? "/admin"
+            : role
+              ? getRoleLandingRoute(role)
+              : "/dashboard";
         return Response.redirect(new URL(destination, request.nextUrl));
       }
 

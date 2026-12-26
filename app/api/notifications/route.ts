@@ -1,6 +1,8 @@
 import { connection, NextResponse } from "next/server";
+import { can } from "@/lib/access";
 import { handleApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { orderScope, tableScope } from "@/lib/scope";
 import { requireTenantApiSession } from "@/lib/tenant";
 
 export interface LiveNotificationItem {
@@ -27,7 +29,13 @@ export async function GET() {
       prisma.order.findMany({
         where: {
           restaurantId: session.restaurantId,
-          status: { in: ["PENDING_APPROVAL", "READY"] },
+          status: {
+            in: [
+              ...(can(session, "orders.approve") ? (["PENDING_APPROVAL"] as const) : []),
+              ...(can(session, "orders.serve") ? (["READY"] as const) : []),
+            ],
+          },
+          ...orderScope(session),
         },
         include: {
           table: { select: { number: true } },
@@ -39,6 +47,8 @@ export async function GET() {
         where: {
           restaurantId: session.restaurantId,
           status: "OPEN",
+          table: tableScope(session),
+          ...(can(session, "orders.serve", "payments.process") ? {} : { id: { in: [] } }),
         },
         include: {
           table: { select: { number: true } },
@@ -51,6 +61,7 @@ export async function GET() {
           restaurantId: session.restaurantId,
           status: "SUCCEEDED",
           createdAt: { gte: thirtyMinsAgo },
+          ...(can(session, "payments.process") ? {} : { id: { in: [] } }),
         },
         include: {
           order: {
@@ -77,7 +88,7 @@ export async function GET() {
           message: isPending
             ? `${order.orderNumber} needs staff approval`
             : `${order.orderNumber} is ready to serve`,
-          href: isPending ? "/dashboard/orders" : "/dashboard/kitchen",
+          href: "/dashboard/orders",
           severity: isPending ? ("urgent" as const) : ("success" as const),
           createdAt: order.updatedAt.toISOString(),
         };

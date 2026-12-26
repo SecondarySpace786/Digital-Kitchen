@@ -6,6 +6,9 @@ import { auth } from "@/lib/auth";
 import { isPinAuthMode, PIN_DEV_USER_ID } from "@/lib/auth-mode";
 import { AppError, ForbiddenError, UnauthorizedError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { canVisit, can } from "@/lib/access";
+import { getRoleLandingRoute, type PermissionKey } from "@/lib/rbac";
+import { loadPreview, loadStaff, roleAccess } from "@/lib/viewer";
 import type { TenantSession } from "@/types";
 
 export interface OptionalDatabaseWorkspace {
@@ -76,15 +79,59 @@ export async function resolveOptionalDatabaseWorkspace(): Promise<OptionalDataba
 
 function getOpenAccessSession(): TenantSession {
   return {
+    ...roleAccess("OWNER"),
     userId: PIN_DEV_USER_ID,
     email: "guest@tableos.local",
     name: "Guest Mode",
-    role: "OWNER",
     authMode: "pin",
     restaurantId: null,
     restaurantSlug: null,
     restaurantName: "Smart Restaurant OS",
   };
+}
+
+/**
+ * The signed-in user with access read from the database.
+ * Null when signed out, or when the account has since been removed or disabled.
+ */
+async function resolveViewer(): Promise<TenantSession | null | "revoked"> {
+  const session = await auth();
+  const user = session?.user;
+  if (!user?.id) return null;
+
+  const identity = {
+    userId: user.id,
+    email: user.email ?? "",
+    name: user.name ?? "",
+    authMode: user.authMode ?? "traditional",
+  };
+
+  if (user.id === PIN_DEV_USER_ID) {
+    return {
+      ...roleAccess(user.role),
+      ...identity,
+      restaurantId: user.restaurantId ?? null,
+      restaurantSlug: user.restaurantSlug ?? null,
+      restaurantName: user.restaurantName ?? null,
+    };
+  }
+
+  const staff = await loadStaff(user.id);
+  if (!staff) return "revoked";
+
+  const { restaurant, ...access } = staff;
+  const viewer: TenantSession = {
+    ...access,
+    ...identity,
+    restaurantId: restaurant?.id ?? null,
+    restaurantSlug: restaurant?.slug ?? null,
+    restaurantName: restaurant?.name ?? null,
+  };
+
+  const preview = restaurant && (await loadPreview(viewer, restaurant.id));
+  return preview
+    ? { ...viewer, ...preview.access, userId: preview.userId, previewLabel: preview.label }
+    : viewer;
 }
 
 /**
@@ -94,33 +141,18 @@ function getOpenAccessSession(): TenantSession {
 export async function requireSessionForPage(): Promise<TenantSession> {
   // auth() re-signs the session token with random values, so it cannot run while prerendering.
   await connection();
-  const session = await auth();
-  if (!session?.user?.id) {
-    if (isPinAuthMode()) {
-      return getOpenAccessSession();
-    }
-    redirect("/login");
-  }
-
-  return {
-    userId: session.user.id,
-    email: session.user.email ?? "",
-    name: session.user.name ?? "Staff Member",
-    role: session.user.role,
-    authMode: session.user.authMode ?? "traditional",
-    restaurantId: session.user.restaurantId ?? null,
-    restaurantSlug: session.user.restaurantSlug ?? null,
-    restaurantName: session.user.restaurantName ?? null,
-  };
+  const viewer = await resolveViewer();
+  // Signing out first stops a stale cookie bouncing between /login and /dashboard.
+  if (viewer === "revoked") redirect("/api/session/end");
+  if (viewer) return viewer;
+  if (isPinAuthMode()) return getOpenAccessSession();
+  redirect("/login");
 }
 
 /**
- * Ensures the current page request has a valid workspace session.
- * In temporary PIN mode, allows access even when no database or registered restaurant exists.
+ * Enforces authentication and tenant workspace isolation inside Server Components & Pages.
  */
-export async function requireTenantPageSession(
-  allowedRoles?: UserRole[]
-): Promise<TenantSession> {
+export async function requireTenantPageSession(): Promise<TenantSession> {
   const session = await requireSessionForPage();
   const pinMode = isPinAuthMode();
 
@@ -128,26 +160,34 @@ export async function requireTenantPageSession(
     redirect("/admin");
   }
 
-  if (allowedRoles && !allowedRoles.includes(session.role)) {
-    redirect("/dashboard?error=forbidden");
-  }
-
-  if (session.restaurantId && session.restaurantSlug) {
-    return session;
-  }
-
-  if (!pinMode) {
+  if (!session.restaurantId) {
+    if (pinMode) {
+      const workspace = await resolveOptionalDatabaseWorkspace();
+      if (workspace) {
+        return {
+          ...session,
+          restaurantId: workspace.id,
+          restaurantSlug: workspace.slug,
+          restaurantName: workspace.name,
+        };
+      }
+      return session;
+    }
     redirect("/register");
   }
 
-  const workspace = await resolveOptionalDatabaseWorkspace();
-  return {
-    ...session,
-    restaurantId: workspace?.id ?? null,
-    restaurantSlug: workspace?.slug ?? null,
-    restaurantName:
-      workspace?.name ?? session.restaurantName ?? "Smart Restaurant OS",
-  };
+  return session;
+}
+
+/** A tenant page that only some roles may open. */
+export async function requirePageAccess(href: string): Promise<TenantSession> {
+  const session = await requireTenantPageSession();
+  if (!canVisit(session, href)) {
+    const landing = getRoleLandingRoute(session.role);
+    // "/dashboard" is where sign-in sends everyone, so reaching it is not an error.
+    redirect(href === "/dashboard" ? landing : `${landing}?error=forbidden`);
+  }
+  return session;
 }
 
 /**
@@ -167,42 +207,19 @@ export async function requireSuperAdminPageSession(): Promise<TenantSession> {
 export async function requireTenantApiSession(
   allowedRoles?: UserRole[]
 ): Promise<TenantSession & { restaurantId: string }> {
-  const session = await auth();
+  const viewer = await resolveViewer();
   const pinMode = isPinAuthMode();
 
-  if (!session?.user?.id && !pinMode) {
+  if (viewer === "revoked" || (!viewer && !pinMode)) {
     throw new UnauthorizedError();
   }
+  const session = viewer ?? getOpenAccessSession();
 
-  const effectiveUser = session?.user?.id
-    ? {
-        id: session.user.id,
-        email: session.user.email ?? "",
-        name: session.user.name ?? "",
-        role: session.user.role,
-        authMode: session.user.authMode ?? "traditional",
-        restaurantId: session.user.restaurantId ?? null,
-        restaurantSlug: session.user.restaurantSlug ?? null,
-        restaurantName: session.user.restaurantName ?? null,
-      }
-    : {
-        id: PIN_DEV_USER_ID,
-        email: "guest@tableos.local",
-        name: "Guest Mode",
-        role: "OWNER" as UserRole,
-        authMode: "pin" as const,
-        restaurantId: null,
-        restaurantSlug: null,
-        restaurantName: "Smart Restaurant OS",
-      };
-
-  if (allowedRoles && !allowedRoles.includes(effectiveUser.role)) {
+  if (allowedRoles && !allowedRoles.includes(session.role)) {
     throw new ForbiddenError();
   }
 
-  let restaurantId = effectiveUser.restaurantId;
-  let restaurantSlug = effectiveUser.restaurantSlug;
-  let restaurantName = effectiveUser.restaurantName;
+  let { restaurantId, restaurantSlug, restaurantName } = session;
 
   if (!restaurantId && pinMode) {
     const workspace = await resolveOptionalDatabaseWorkspace();
@@ -224,16 +241,16 @@ export async function requireTenantApiSession(
     );
   }
 
-  return {
-    userId: effectiveUser.id,
-    email: effectiveUser.email,
-    name: effectiveUser.name,
-    role: effectiveUser.role,
-    authMode: effectiveUser.authMode,
-    restaurantId,
-    restaurantSlug,
-    restaurantName,
-  };
+  return { ...session, restaurantId, restaurantSlug, restaurantName };
+}
+
+/** A tenant API that needs at least one of the given permissions. */
+export async function requireApiPermission(...keys: PermissionKey[]) {
+  const session = await requireTenantApiSession();
+  if (!can(session, ...keys)) {
+    throw new ForbiddenError();
+  }
+  return session;
 }
 
 /**
@@ -248,10 +265,10 @@ export async function requireSuperAdminApiSession(): Promise<TenantSession> {
     throw new ForbiddenError("Super Admin access required.");
   }
   return {
+    ...roleAccess(session.user.role),
     userId: session.user.id,
     email: session.user.email ?? "",
     name: session.user.name ?? "",
-    role: session.user.role,
     authMode: session.user.authMode ?? "traditional",
     restaurantId: null,
     restaurantSlug: null,

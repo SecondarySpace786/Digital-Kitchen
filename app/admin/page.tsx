@@ -12,7 +12,7 @@ async function AdminAuthenticatedContent() {
     <DashboardShell
       userName={session.name}
       userEmail={session.email}
-      role={session.role}
+      viewer={{ role: session.role, permissions: session.permissions }}
       restaurantName={null}
       restaurantSlug={null}
       variant="admin"

@@ -1,16 +1,12 @@
 import React, { Suspense } from "react";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
-import { requireTenantPageSession } from "@/lib/tenant";
+import { requirePageAccess } from "@/lib/tenant";
 import { getFloorZonesLayout, listTables } from "@/services/table.service";
 import { listStaffMembers } from "@/services/staff.service";
 import { TablesManager } from "@/features/tables/TablesManager";
 
 async function TablesContent() {
-  const session = await requireTenantPageSession([
-    "OWNER",
-    "MANAGER",
-    "WAITER",
-  ]);
+  const session = await requirePageAccess("/dashboard/tables");
   const canManage = session.role === "OWNER" || session.role === "MANAGER";
 
   let tablesData: {

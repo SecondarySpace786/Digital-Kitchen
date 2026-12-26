@@ -1,6 +1,6 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/errors";
-import { requireTenantApiSession } from "@/lib/tenant";
+import { requireApiPermission } from "@/lib/tenant";
 import {
   updateBookingSchema,
   updateRestaurantBooking,
@@ -12,11 +12,7 @@ export async function PATCH(
 ) {
   await connection();
   try {
-    const session = await requireTenantApiSession([
-      "OWNER",
-      "MANAGER",
-      "WAITER",
-    ]);
+    const session = await requireApiPermission("reservations.manage");
     const { id } = await params;
     const body = await request.json();
     const parsed = updateBookingSchema.parse(body);

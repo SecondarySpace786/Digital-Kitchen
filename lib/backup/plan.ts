@@ -83,6 +83,7 @@ const FINISHED_FIELDS = ["status", "completedAt", "resolvedAt", "actualDeliveryA
 const ACTIVE_BOOKINGS = ["WAITING", "CONFIRMED", "READY"];
 const UNIQUE_FIELD: Partial<Record<ModelName, string>> = {
   KitchenStation: "code",
+  CustomRole: "name",
   Table: "number",
   MenuCategory: "name",
   Order: "orderNumber",
@@ -332,7 +333,7 @@ function prepareCreate(
     row.email = usable ? email : `staff-${String(row.id).slice(-12)}@${PLACEHOLDER_DOMAIN}`;
     row.isActive = false;
     if (wasOwner) {
-      Object.assign(row, { name: PREVIOUS_OWNER_NAME, role: "MANAGER", phone: null, avatarUrl: null, assignedStationId: null });
+      Object.assign(row, { name: PREVIOUS_OWNER_NAME, role: "MANAGER", phone: null, avatarUrl: null, assignedStationId: null, customRoleId: null, permissionOverrides: null });
     }
     note("Staff restored as inactive until you reinvite them");
   }
@@ -402,7 +403,7 @@ function updateData(
   usedValues: Set<unknown>
 ): Row {
   const locked = new Set(["id", "restaurantId", "createdAt", "updatedAt"]);
-  if (spec.model === "User") ["email", "role", "isActive"].forEach((f) => locked.add(f));
+  if (spec.model === "User") ["email", "role", "isActive", "customRoleId", "permissionOverrides"].forEach((f) => locked.add(f));
   if (spec.model === "Table") locked.add("qrCodeToken");
   if (spec.model === "DeliveryRider") locked.add("riderCode");
   if (spec.model === "DigitalReceipt") locked.add("receiptNumber");

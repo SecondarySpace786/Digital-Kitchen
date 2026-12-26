@@ -18,6 +18,9 @@ enum UserRole {
   WAITER
   KITCHEN
   CASHIER
+  RIDER
+  RECEPTIONIST
+  CLEANING
 }
 
 enum SubscriptionTier {
@@ -195,27 +198,56 @@ model Restaurant {
   deliveries          Delivery[]
   deliveryRiders      DeliveryRider[]
   deliverySettings    DeliverySettings?
+  customRoles         CustomRole[]
 
   @@index([slug])
   @@index([isActive])
 }
 
+model CustomRole {
+  id           String   @id @default(cuid())
+  restaurantId String
+  name         String
+  description  String?
+  baseRole     UserRole @default(WAITER)
+  color        String   @default("#d97706")
+  icon         String   @default("Shield")
+  landingRoute String   @default("/dashboard")
+  scope        String   @default("ASSIGNED_TABLES")
+  permissions  Json     @default("{}")
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  users      User[]
+
+  @@unique([restaurantId, name])
+  @@index([restaurantId])
+}
+
 model User {
-  id                String    @id @default(cuid())
-  name              String
-  email             String    @unique
-  passwordHash      String
-  role              UserRole  @default(WAITER)
-  phone             String?
-  avatarUrl         String?
-  isActive          Boolean   @default(true)
-  restaurantId      String?
-  assignedStationId String?
-  lastLoginAt       DateTime?
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  id                  String      @id @default(cuid())
+  name                String
+  email               String      @unique
+  passwordHash        String
+  pinHash             String?
+  employeeCode        String?
+  role                UserRole    @default(WAITER)
+  customRoleId        String?
+  phone               String?
+  avatarUrl           String?
+  assignedZone        String?
+  permissionOverrides Json?
+  isActive            Boolean     @default(true)
+  restaurantId        String?
+  assignedStationId   String?
+  lastLoginAt         DateTime?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
 
   restaurant          Restaurant?        @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  customRole          CustomRole?        @relation(fields: [customRoleId], references: [id], onDelete: SetNull)
   assignedStation     KitchenStation?    @relation(fields: [assignedStationId], references: [id], onDelete: SetNull)
   assignedTables      Table[]            @relation("WaiterTables")
   approvedOrders      Order[]            @relation("ApprovedOrders")
@@ -226,6 +258,7 @@ model User {
   @@index([restaurantId])
   @@index([email])
   @@index([role])
+  @@index([customRoleId])
 }
 
 model StaffActivityLog {

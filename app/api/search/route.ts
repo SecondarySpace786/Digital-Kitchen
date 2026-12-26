@@ -1,6 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
+import { connection, NextRequest, NextResponse } from "next/server";
+import { canVisit } from "@/lib/access";
 import { handleApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { orderScope, tableScope } from "@/lib/scope";
 import { requireTenantApiSession } from "@/lib/tenant";
 
 export interface GlobalSearchResultItem {
@@ -13,6 +15,7 @@ export interface GlobalSearchResultItem {
 }
 
 export async function GET(request: NextRequest) {
+  await connection();
   try {
     const session = await requireTenantApiSession();
     const q = request.nextUrl.searchParams.get("q")?.trim() ?? "";
@@ -21,11 +24,15 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ results: [] });
     }
 
+    // Each result group needs the permission to open the page it links to.
+    const only = (href: string) => (canVisit(session, href) ? {} : { id: { in: [] } });
+
     const [tables, orders, deliveries, customers] = await Promise.all([
       prisma.table.findMany({
         where: {
           restaurantId: session.restaurantId,
           isActive: true,
+          AND: [only("/dashboard/tables"), tableScope(session)],
           OR: [
             { number: { contains: q, mode: "insensitive" } },
             { name: { contains: q, mode: "insensitive" } },
@@ -46,6 +53,7 @@ export async function GET(request: NextRequest) {
         where: {
           restaurantId: session.restaurantId,
           orderType: { not: "DELIVERY" },
+          AND: [only("/dashboard/orders"), orderScope(session)],
           OR: [
             { orderNumber: { contains: q, mode: "insensitive" } },
             { guestName: { contains: q, mode: "insensitive" } },
@@ -65,6 +73,7 @@ export async function GET(request: NextRequest) {
       prisma.delivery.findMany({
         where: {
           restaurantId: session.restaurantId,
+          AND: [only("/dashboard/delivery")],
           OR: [
             { deliveryCode: { contains: q, mode: "insensitive" } },
             { customerName: { contains: q, mode: "insensitive" } },
@@ -86,6 +95,7 @@ export async function GET(request: NextRequest) {
       prisma.customer.findMany({
         where: {
           restaurantId: session.restaurantId,
+          AND: [only("/dashboard/customers")],
           OR: [
             { name: { contains: q, mode: "insensitive" } },
             { email: { contains: q, mode: "insensitive" } },

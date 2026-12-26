@@ -1,6 +1,6 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/errors";
-import { requireTenantApiSession } from "@/lib/tenant";
+import { requireApiPermission } from "@/lib/tenant";
 import { resendReceiptSchema } from "@/lib/validations/receipt";
 import { resendStaffReceipt } from "@/services/receipt.service";
 
@@ -11,12 +11,7 @@ export async function POST(
 ) {
   await connection();
   try {
-    const session = await requireTenantApiSession([
-      "OWNER",
-      "MANAGER",
-      "CASHIER",
-      "WAITER",
-    ]);
+    const session = await requireApiPermission("payments.receipts");
     const { paymentId } = await context.params;
     const { email } = resendReceiptSchema.parse(await request.json());
     return NextResponse.json(

@@ -1,5 +1,6 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { can } from "@/lib/access";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { AppError, handleApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
@@ -51,6 +52,7 @@ export async function GET() {
       prisma.staffShift.findMany({
         where: {
           restaurantId: session.restaurantId,
+          ...(can(session, "attendance.view_all") ? {} : { userId: session.userId }),
         },
         orderBy: { clockInAt: "desc" },
         take: 50,

@@ -1,6 +1,6 @@
 import { connection, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/errors";
-import { requireTenantApiSession } from "@/lib/tenant";
+import { requireApiPermission } from "@/lib/tenant";
 import { listRestaurantBookings } from "@/services/booking.service";
 
 function isTransientDbError(error: unknown): boolean {
@@ -17,11 +17,7 @@ function isTransientDbError(error: unknown): boolean {
 export async function GET() {
   await connection();
   try {
-    const session = await requireTenantApiSession([
-      "OWNER",
-      "MANAGER",
-      "WAITER",
-    ]);
+    const session = await requireApiPermission("reservations.view");
     if (!session.restaurantId) {
       return NextResponse.json({ bookings: [] });
     }

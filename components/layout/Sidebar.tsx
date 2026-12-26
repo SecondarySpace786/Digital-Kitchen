@@ -3,7 +3,6 @@
 import React, { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { UserRole } from "@prisma/client";
 import {
   ChevronLeft,
   ChevronRight,
@@ -16,12 +15,14 @@ import { Navigation } from "@/components/layout/Navigation";
 import { MobileDrawer } from "@/components/layout/MobileDrawer";
 import { useConnectionStatus } from "@/components/realtime/hooks";
 import { connectionLabel, LiveStatusDot } from "@/components/ui/LiveStatusDot";
+import type { AccessSubject } from "@/lib/access";
 import { cn } from "@/lib/utils";
+import { getRoleLandingRoute } from "@/lib/rbac";
 
 interface SidebarProps {
   restaurantName: string | null;
   restaurantSlug: string | null;
-  role: UserRole;
+  viewer: AccessSubject;
   collapsed: boolean;
   onToggleCollapse: () => void;
   mobileOpen: boolean;
@@ -91,7 +92,7 @@ function OnlineStoreLink({
 export function Sidebar({
   restaurantName,
   restaurantSlug,
-  role,
+  viewer,
   collapsed,
   onToggleCollapse,
   mobileOpen,
@@ -100,6 +101,8 @@ export function Sidebar({
 }: SidebarProps) {
   const pathname = usePathname();
   const scrollRef = useRef<HTMLDivElement>(null);
+  // A link to a page the viewer cannot open makes the router prefetch redirects forever.
+  const homeHref = viewer ? getRoleLandingRoute(viewer.role) : "/dashboard";
 
   useEffect(() => {
     scrollRef.current
@@ -117,7 +120,7 @@ export function Sidebar({
         )}
       >
         <Link
-          href={variant === "admin" ? "/admin" : "/dashboard"}
+          href={variant === "admin" ? "/admin" : homeHref}
           className="flex items-center gap-2.5 min-w-0"
           onClick={isMobile ? onCloseMobile : undefined}
         >
@@ -173,7 +176,7 @@ export function Sidebar({
         )}
       >
         <Navigation
-          role={role}
+          viewer={viewer}
           collapsed={!isMobile && collapsed}
           onNavigate={isMobile ? onCloseMobile : undefined}
           variant={variant}

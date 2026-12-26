@@ -605,14 +605,7 @@ export function TablesManager({
             const res = await fetch(`/api/tables/${t.id}`, {
               method: "PATCH",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                number: t.number,
-                name: t.name ?? "",
-                capacity: t.capacity,
-                zone: t.zone,
-                status: nextStatus,
-                assignedWaiterId: t.assignedWaiterId ?? "",
-              }),
+              body: JSON.stringify({ status: nextStatus }),
             });
             if (res.ok) {
               const body = await res.json();

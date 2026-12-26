@@ -1,6 +1,6 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/errors";
-import { requireTenantApiSession } from "@/lib/tenant";
+import { requireApiPermission } from "@/lib/tenant";
 import {
   createDeliveryOrder,
   createDeliveryOrderSchema,
@@ -10,12 +10,7 @@ import {
 export async function GET(request: NextRequest) {
   await connection();
   try {
-    const session = await requireTenantApiSession([
-      "OWNER",
-      "MANAGER",
-      "WAITER",
-      "CASHIER",
-    ]);
+    const session = await requireApiPermission("delivery.manage");
     const rangeParam = request.nextUrl.searchParams.get("range");
     const range =
       rangeParam === "daily" ||
@@ -68,12 +63,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   await connection();
   try {
-    const session = await requireTenantApiSession([
-      "OWNER",
-      "MANAGER",
-      "WAITER",
-      "CASHIER",
-    ]);
+    const session = await requireApiPermission("delivery.manage");
     const body = await request.json();
     const parsed = createDeliveryOrderSchema.parse(body);
     const delivery = await createDeliveryOrder(

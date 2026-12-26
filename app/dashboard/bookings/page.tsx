@@ -1,15 +1,11 @@
 import React, { Suspense } from "react";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
-import { requireTenantPageSession } from "@/lib/tenant";
+import { requirePageAccess } from "@/lib/tenant";
 import { listRestaurantBookings } from "@/services/booking.service";
 import { BookingsManager } from "@/features/bookings/BookingsManager";
 
 async function BookingsContent() {
-  const session = await requireTenantPageSession([
-    "OWNER",
-    "MANAGER",
-    "WAITER",
-  ]);
+  const session = await requirePageAccess("/dashboard/bookings");
 
   let bookings: Awaited<ReturnType<typeof listRestaurantBookings>> | null =
     null;

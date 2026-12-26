@@ -1,0 +1,85 @@
+import type { OrderStatus, TableStatus, UserRole } from "@prisma/client";
+import type { DataVisibilityScope, PermissionKey, PermissionMap } from "@/lib/rbac";
+
+export interface AccessSubject {
+  role: UserRole;
+  permissions: PermissionMap;
+}
+
+export const isOwner = (role: UserRole) => role === "OWNER" || role === "SUPER_ADMIN";
+
+/** True when the subject holds at least one of the permissions. */
+export function can(subject: AccessSubject, ...keys: PermissionKey[]): boolean {
+  return isOwner(subject.role) || keys.some((key) => subject.permissions[key]);
+}
+
+type PageRule = { any: PermissionKey[] } | { roles: UserRole[] };
+
+const hub = (role: UserRole): PageRule => ({ roles: ["OWNER", "MANAGER", role] });
+
+/** Who may open each dashboard page. Pages without a rule are open to all staff. */
+export const PAGE_RULES: Record<string, PageRule> = {
+  "/dashboard": { any: ["overview.view"] },
+  "/dashboard/manager": { roles: ["OWNER", "MANAGER"] },
+  "/dashboard/waiter": hub("WAITER"),
+  "/dashboard/cashier": hub("CASHIER"),
+  "/dashboard/rider": hub("RIDER"),
+  "/dashboard/reception": hub("RECEPTIONIST"),
+  "/dashboard/cleaning": hub("CLEANING"),
+  "/dashboard/floor-map": { any: ["reservations.view"] },
+  "/dashboard/orders": { any: ["orders.approve", "orders.serve", "payments.process"] },
+  "/dashboard/kitchen": { any: ["kitchen.view"] },
+  "/dashboard/delivery": { any: ["delivery.manage"] },
+  "/dashboard/payments": { any: ["payments.process"] },
+  "/dashboard/bookings": { any: ["reservations.view"] },
+  "/dashboard/customers": { any: ["customers.view"] },
+  "/dashboard/reviews": { any: ["reports.view"] },
+  "/dashboard/menu": { any: ["menu.manage"] },
+  "/dashboard/tables": { any: ["tables.manage", "orders.serve"] },
+  "/dashboard/staff": { any: ["staff.view"] },
+  "/dashboard/settings": { any: ["settings.manage"] },
+};
+
+export function canVisit(subject: AccessSubject, href: string): boolean {
+  const rule = PAGE_RULES[href];
+  if (!rule) return true;
+  return "roles" in rule ? rule.roles.includes(subject.role) : can(subject, ...rule.any);
+}
+
+const ORDER_STATUS_PERMISSIONS: Record<OrderStatus, PermissionKey[]> = {
+  PENDING_APPROVAL: ["orders.approve"],
+  APPROVED: ["orders.approve"],
+  PREPARING: ["kitchen.cook"],
+  READY: ["kitchen.ready"],
+  SERVED: ["orders.serve"],
+  COMPLETED: ["orders.serve", "payments.process"],
+  CANCELLED: ["orders.cancel"],
+};
+
+export const canSetOrderStatus = (subject: AccessSubject, next: OrderStatus) =>
+  can(subject, ...ORDER_STATUS_PERMISSIONS[next]);
+
+export function canSetTableStatus(
+  subject: AccessSubject,
+  from: TableStatus,
+  to: TableStatus
+): boolean {
+  if (can(subject, "tables.manage", "orders.serve", "reservations.manage")) return true;
+  return can(subject, "tables.clean") && from === "NEEDS_CLEANING" && to === "AVAILABLE";
+}
+
+const PRIVILEGED_ROLES: UserRole[] = ["SUPER_ADMIN", "OWNER", "MANAGER"];
+
+/** Only owners may manage owners and managers, or hand out those roles. */
+export function canManageStaff(actor: UserRole, ...roles: (UserRole | undefined)[]): boolean {
+  return isOwner(actor) || !roles.some((role) => role && PRIVILEGED_ROLES.includes(role));
+}
+
+const DEFAULT_SCOPES: Partial<Record<UserRole, DataVisibilityScope>> = {
+  WAITER: "ASSIGNED_TABLES",
+  KITCHEN: "ASSIGNED_STATION",
+  RIDER: "ASSIGNED_DELIVERIES",
+};
+
+export const defaultScope = (role: UserRole): DataVisibilityScope =>
+  DEFAULT_SCOPES[role] ?? "ENTIRE_RESTAURANT";

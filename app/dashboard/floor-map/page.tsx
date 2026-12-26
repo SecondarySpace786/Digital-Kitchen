@@ -1,17 +1,12 @@
 import React, { Suspense } from "react";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
-import { requireTenantPageSession } from "@/lib/tenant";
+import { requirePageAccess } from "@/lib/tenant";
 import { getRestaurantSettings } from "@/services/restaurant.service";
 import { getFloorMapData } from "@/services/operations.service";
 import { FloorMapManager } from "@/features/floor-map/FloorMapManager";
 
 async function FloorMapContent() {
-  const session = await requireTenantPageSession([
-    "OWNER",
-    "MANAGER",
-    "WAITER",
-    "CASHIER",
-  ]);
+  const session = await requirePageAccess("/dashboard/floor-map");
 
   let floorData: Awaited<ReturnType<typeof getFloorMapData>> | null = null;
   let currency = "USD";

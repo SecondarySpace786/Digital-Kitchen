@@ -1,6 +1,6 @@
 import React, { Suspense } from "react";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
-import { requireTenantPageSession } from "@/lib/tenant";
+import { requirePageAccess } from "@/lib/tenant";
 import { getRestaurantSettings } from "@/services/restaurant.service";
 import { listKitchenStations } from "@/services/kitchen.service";
 import {
@@ -11,7 +11,7 @@ import {
 import { MenuManager } from "@/features/menu/MenuManager";
 
 async function MenuContent() {
-  const session = await requireTenantPageSession(["OWNER", "MANAGER"]);
+  const session = await requirePageAccess("/dashboard/menu");
 
   let menuData: {
     currency: string;

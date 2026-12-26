@@ -1,13 +1,20 @@
 import React, { Suspense } from "react";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
-import { requireTenantPageSession } from "@/lib/tenant";
+import { requirePageAccess } from "@/lib/tenant";
 import { listKitchenStations } from "@/services/kitchen.service";
-import { listStaffMembers } from "@/services/staff.service";
+import { getTeamOptions, listStaffMembers } from "@/services/staff.service";
 import { StaffManager } from "@/features/staff/StaffManager";
 import { StaffShiftsPanel } from "@/features/staff/StaffShiftsPanel";
+import { ActivityPanel } from "@/features/staff/ActivityPanel";
+import { AssignmentsPanel } from "@/features/staff/AssignmentsPanel";
+import { LiveTeamPanel } from "@/features/staff/LiveTeamPanel";
+import { PreviewPanel, RolesPanel } from "@/features/staff/RolesPanel";
+import { TeamTabs } from "@/features/staff/TeamTabs";
+import type { TeamMember, TeamRole } from "@/features/staff/team";
+import { isOwner } from "@/lib/access";
 
 async function StaffContent() {
-  const session = await requireTenantPageSession(["OWNER", "MANAGER"]);
+  const session = await requirePageAccess("/dashboard/staff");
 
   let staffData: {
     rows: Array<
@@ -16,14 +23,16 @@ async function StaffContent() {
       }
     >;
     stations: Array<{ id: string; name: string; code: string }>;
+    options: Awaited<ReturnType<typeof getTeamOptions>>;
   } | null = null;
   let dbFailed = false;
 
   if (session.restaurantId) {
     try {
-      const [staff, stations] = await Promise.all([
+      const [staff, stations, options] = await Promise.all([
         listStaffMembers(session.restaurantId),
         listKitchenStations(session.restaurantId),
+        getTeamOptions(session.restaurantId),
       ]);
 
       const rows = staff.map((member) => ({
@@ -34,6 +43,7 @@ async function StaffContent() {
       }));
 
       staffData = {
+        options,
         rows,
         stations: stations.map((s) => ({
           id: s.id,
@@ -58,19 +68,43 @@ async function StaffContent() {
         ) : (
           <WorkspaceNoticeBanner />
         )}
-        <StaffManager initialStaff={[]} stations={[]} />
+        <StaffManager initialStaff={[]} stations={[]} customRoles={[]} isOwner={false} />
       </>
     );
   }
 
+  const owner = isOwner(session.role);
+  const members = staffData.rows as unknown as TeamMember[];
+  const roles = staffData.options.roles as unknown as TeamRole[];
+  const options = { ...staffData.options, stations: staffData.stations };
+
   return (
-    <div className="space-y-6">
-      <StaffManager
-        initialStaff={staffData.rows}
-        stations={staffData.stations}
-      />
-      <StaffShiftsPanel />
-    </div>
+    <TeamTabs
+      tabs={[
+        {
+          id: "employees",
+          label: "Employees",
+          content: (
+            <StaffManager
+              initialStaff={staffData.rows}
+              stations={staffData.stations}
+              customRoles={roles}
+              isOwner={owner}
+            />
+          ),
+        },
+        { id: "live", label: "Live team", content: <LiveTeamPanel /> },
+        { id: "assignments", label: "Assignments", content: <AssignmentsPanel members={members} options={options} /> },
+        ...(owner
+          ? [
+              { id: "roles", label: "Roles and permissions", content: <RolesPanel roles={roles} members={members} /> },
+              { id: "preview", label: "Preview as role", content: <PreviewPanel members={members} /> },
+            ]
+          : []),
+        { id: "shifts", label: "Shifts and attendance", content: <StaffShiftsPanel /> },
+        { id: "activity", label: "Activity", content: <ActivityPanel /> },
+      ]}
+    />
   );
 }
 

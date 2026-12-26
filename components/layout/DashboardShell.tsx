@@ -2,18 +2,20 @@
 
 import { RealtimeProvider } from "@/components/realtime/RealtimeProvider";
 import React, { useCallback, useState } from "react";
-import type { UserRole } from "@prisma/client";
+import { can, type AccessSubject } from "@/lib/access";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { useSidebarCollapsed } from "@/components/layout/useSidebarCollapsed";
 import { Header } from "@/components/layout/Header";
 import { DashboardFooter } from "@/components/layout/DashboardFooter";
 import { DashboardAiAssistant } from "@/components/layout/DashboardAiAssistant";
+import { PreviewBanner } from "@/components/layout/PreviewBanner";
 
 interface DashboardShellProps {
   children: React.ReactNode;
   userName: string;
   userEmail: string;
-  role: UserRole;
+  viewer: AccessSubject;
+  previewLabel?: string;
   restaurantName: string | null;
   restaurantSlug: string | null;
   variant?: "restaurant" | "admin";
@@ -24,7 +26,8 @@ export function DashboardShell({
   children,
   userName,
   userEmail,
-  role,
+  viewer,
+  previewLabel,
   restaurantName,
   restaurantSlug,
   variant = "restaurant",
@@ -40,7 +43,7 @@ export function DashboardShell({
       <Sidebar
         restaurantName={restaurantName}
         restaurantSlug={restaurantSlug}
-        role={role}
+        viewer={viewer}
         collapsed={collapsed}
         onToggleCollapse={toggleCollapsed}
         mobileOpen={mobileOpen}
@@ -49,11 +52,12 @@ export function DashboardShell({
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
+        {previewLabel && <PreviewBanner label={previewLabel} />}
         <Header
           title={title}
           userName={userName}
           userEmail={userEmail}
-          role={role}
+          viewer={viewer}
           variant={variant}
           onOpenMobileSidebar={() => setMobileOpen(true)}
         />
@@ -65,7 +69,7 @@ export function DashboardShell({
           />
         )}
       </div>
-      {variant === "restaurant" && (
+      {variant === "restaurant" && can(viewer, "ai.use") && (
         <DashboardAiAssistant restaurantName={restaurantName} />
       )}
     </div>

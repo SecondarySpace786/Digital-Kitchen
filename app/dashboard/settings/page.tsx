@@ -1,7 +1,7 @@
 import React, { Suspense } from "react";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
 import { createEmptyRestaurantSettings } from "@/lib/dashboard-fallback";
-import { requireTenantPageSession } from "@/lib/tenant";
+import { requirePageAccess } from "@/lib/tenant";
 import { LiveFormBoundary } from "@/components/realtime/LiveFormBoundary";
 import { LiveRefreshBar } from "@/components/realtime/LiveRefreshBar";
 import { TOPICS } from "@/lib/realtime/topics";
@@ -15,7 +15,7 @@ import { DataBackupPanel } from "@/features/settings/DataBackupPanel";
 import { SystemExtensionsPanel } from "@/features/settings/SystemExtensionsPanel";
 
 async function SettingsContent() {
-  const session = await requireTenantPageSession(["OWNER", "MANAGER"]);
+  const session = await requirePageAccess("/dashboard/settings");
 
   let settings: Awaited<ReturnType<typeof getRestaurantSettings>> | null = null;
   let dbFailed = false;

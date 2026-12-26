@@ -1,17 +1,14 @@
 import React, { Suspense } from "react";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
-import { requireTenantPageSession } from "@/lib/tenant";
+import { requirePageAccess } from "@/lib/tenant";
 import { listKitchenStations } from "@/services/kitchen.service";
 import { listRestaurantOrders } from "@/services/operations.service";
 import { getRestaurantSettings } from "@/services/restaurant.service";
+import { KitchenBoard } from "@/features/roles/KitchenBoard";
 import { KitchenStationsManager } from "@/features/kitchen/KitchenStationsManager";
 
 async function KitchenStationsContent() {
-  const session = await requireTenantPageSession([
-    "OWNER",
-    "MANAGER",
-    "KITCHEN",
-  ]);
+  const session = await requirePageAccess("/dashboard/kitchen");
   const canManage = session.role === "OWNER" || session.role === "MANAGER";
 
   let stations: Awaited<ReturnType<typeof listKitchenStations>> | null = null;
@@ -37,7 +34,7 @@ async function KitchenStationsContent() {
     try {
       const [stationsData, ordersData, settings] = await Promise.all([
         listKitchenStations(session.restaurantId),
-        listRestaurantOrders(session.restaurantId),
+        listRestaurantOrders(session.restaurantId, session),
         getRestaurantSettings(session.restaurantId),
       ]);
       stations = stationsData;
@@ -82,6 +79,9 @@ async function KitchenStationsContent() {
       </>
     );
   }
+
+  // Cooks work from the ticket board; station setup is for managers.
+  if (!canManage) return <KitchenBoard tickets={orders} />;
 
   return (
     <KitchenStationsManager

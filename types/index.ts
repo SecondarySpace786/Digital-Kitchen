@@ -1,11 +1,22 @@
+import type { DataVisibilityScope, PermissionMap } from "@/lib/rbac";
 import type { UserRole } from "@prisma/client";
 import type { AuthMode } from "@/lib/auth-mode";
 
-export interface TenantSession {
+export interface StaffAccess {
+  role: UserRole;
+  permissions: PermissionMap;
+  scope: DataVisibilityScope;
+  employeeCode: string | null;
+  assignedZone: string | null;
+  assignedStationId: string | null;
+}
+
+export interface TenantSession extends StaffAccess {
+  /** Set while an owner previews another role; the workspace is read-only. */
+  previewLabel?: string;
   userId: string;
   email: string;
   name: string;
-  role: UserRole;
   authMode: AuthMode;
   restaurantId: string | null;
   restaurantSlug: string | null;

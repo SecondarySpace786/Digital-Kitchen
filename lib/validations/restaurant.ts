@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PERMISSION_DEFINITIONS } from "@/lib/rbac";
 
 const optionalImageUrl = (msg: string) =>
   z
@@ -137,6 +138,10 @@ export const tableSchema = z.object({
   isPlaced: z.boolean().optional(),
 });
 
+export const tableStatusSchema = z.strictObject({
+  status: z.enum(["AVAILABLE", "OCCUPIED", "RESERVED", "NEEDS_CLEANING"]),
+});
+
 export const floorZoneBoundarySchema = z.object({
   id: z.string().trim().min(1).max(60),
   name: z.string().trim().min(1).max(50),
@@ -161,18 +166,35 @@ export const floorLayoutSaveSchema = z.object({
   ),
 });
 
+const STAFF_ROLES = [
+  "MANAGER",
+  "WAITER",
+  "KITCHEN",
+  "CASHIER",
+  "RIDER",
+  "RECEPTIONIST",
+  "CLEANING",
+] as const;
+
+const PERMISSION_KEYS = PERMISSION_DEFINITIONS.map((p) => p.key);
+
 export const createStaffSchema = z.object({
   name: z.string().trim().min(2, "Full name is required.").max(80),
   email: z.string().trim().email("Enter a valid email.").toLowerCase(),
   password: z.string().min(8, "Password must be at least 8 characters.").max(100),
-  role: z.enum(["MANAGER", "WAITER", "KITCHEN", "CASHIER"]),
+  role: z.enum(STAFF_ROLES),
+  customRoleId: z.string().trim().optional().or(z.literal("")),
   phone: z.string().trim().max(30).optional().or(z.literal("")),
   assignedStationId: z.string().trim().optional().or(z.literal("")),
 });
 
 export const updateStaffSchema = z.object({
   name: z.string().trim().min(2).max(80).optional(),
-  role: z.enum(["OWNER", "MANAGER", "WAITER", "KITCHEN", "CASHIER"]).optional(),
+  role: z.enum(["OWNER", ...STAFF_ROLES]).optional(),
+  customRoleId: z.string().trim().nullable().optional(),
+  employeeCode: z.string().trim().max(30).nullable().optional(),
+  assignedZone: z.string().trim().max(60).nullable().optional(),
+  permissionOverrides: z.partialRecord(z.enum(PERMISSION_KEYS), z.boolean()).nullable().optional(),
   phone: z.string().trim().max(30).optional().or(z.literal("")),
   assignedStationId: z.string().trim().optional().or(z.literal("")).nullable(),
   isActive: z.boolean().optional(),

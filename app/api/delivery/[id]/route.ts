@@ -1,6 +1,6 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/errors";
-import { requireTenantApiSession } from "@/lib/tenant";
+import { requireApiPermission } from "@/lib/tenant";
 import {
   updateDeliveryRecord,
   updateDeliverySchema,
@@ -12,12 +12,7 @@ export async function PATCH(
 ) {
   await connection();
   try {
-    const session = await requireTenantApiSession([
-      "OWNER",
-      "MANAGER",
-      "WAITER",
-      "CASHIER",
-    ]);
+    const session = await requireApiPermission("delivery.manage");
     const { id } = await params;
     const body = await request.json();
     const parsed = updateDeliverySchema.parse(body);

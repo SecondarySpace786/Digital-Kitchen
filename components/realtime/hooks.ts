@@ -37,6 +37,8 @@ export function useLiveData(topics: Topic[], load: () => unknown) {
   // `load` closes over current props and state, so the queue always gets the latest one.
   useLayoutEffect(() => queue.use(load));
   const { refresh } = queue;
+  // Compared by value: a list written inline must not re-subscribe on every render.
+  const watched = topics.join();
 
   useEffect(() => {
     if (!connection) return;
@@ -48,7 +50,7 @@ export function useLiveData(topics: Topic[], load: () => unknown) {
       }, BATCH_MS);
     };
     const unsubscribe = connection.subscribe((signal) => {
-      if (signal.type === "resync" || topics.includes(signal.topic)) reload();
+      if (signal.type === "resync" || watched.split(",").includes(signal.topic)) reload();
     });
     // A screen opened on an existing stream may have missed changes.
     if (connection.getStatus() === "connected") reload();
@@ -56,7 +58,7 @@ export function useLiveData(topics: Topic[], load: () => unknown) {
       clearTimeout(timer);
       unsubscribe();
     };
-  }, [connection, topics, refresh]);
+  }, [connection, watched, refresh]);
 
   return refresh;
 }

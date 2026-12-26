@@ -1,12 +1,12 @@
 import React, { Suspense } from "react";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
 import { createEmptyDashboardOverview } from "@/lib/dashboard-fallback";
-import { requireTenantPageSession } from "@/lib/tenant";
+import { requirePageAccess } from "@/lib/tenant";
 import { getRestaurantDashboardOverview } from "@/services/dashboard.service";
 import { DashboardOverview } from "@/features/dashboard/DashboardOverview";
 
 async function DashboardContent() {
-  const session = await requireTenantPageSession();
+  const session = await requirePageAccess("/dashboard");
 
   let data: Awaited<ReturnType<typeof getRestaurantDashboardOverview>> | null =
     null;

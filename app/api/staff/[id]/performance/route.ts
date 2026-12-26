@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { handleApiError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
-import { requireTenantApiSession } from "@/lib/tenant";
+import { requireApiPermission } from "@/lib/tenant";
 
 export async function GET(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireTenantApiSession(["OWNER", "MANAGER"]);
+    const session = await requireApiPermission("staff.view");
     const { id } = await context.params;
 
     const [member, restaurant] = await Promise.all([

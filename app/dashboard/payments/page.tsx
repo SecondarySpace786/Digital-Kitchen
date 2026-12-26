@@ -1,17 +1,12 @@
 import React, { Suspense } from "react";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
-import { requireTenantPageSession } from "@/lib/tenant";
+import { requirePageAccess } from "@/lib/tenant";
 import { getRestaurantSettings } from "@/services/restaurant.service";
 import { listPaymentsAndBills } from "@/services/operations.service";
 import { PaymentsManager } from "@/features/payments/PaymentsManager";
 
 async function PaymentsContent() {
-  const session = await requireTenantPageSession([
-    "OWNER",
-    "MANAGER",
-    "CASHIER",
-    "WAITER",
-  ]);
+  const session = await requirePageAccess("/dashboard/payments");
 
   let data: Awaited<ReturnType<typeof listPaymentsAndBills>> | null = null;
   let currency = "USD";

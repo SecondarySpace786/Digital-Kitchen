@@ -1,11 +1,11 @@
 import React, { Suspense } from "react";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
-import { requireTenantPageSession } from "@/lib/tenant";
+import { requirePageAccess } from "@/lib/tenant";
 import { getDashboardRestaurantReviews } from "@/services/reviews.service";
 import { PublicReviewsPage } from "@/features/reviews/PublicReviewsPage";
 
 async function DashboardReviewsContent() {
-  const session = await requireTenantPageSession();
+  const session = await requirePageAccess("/dashboard/reviews");
 
   let data: Awaited<ReturnType<typeof getDashboardRestaurantReviews>> | null =
     null;

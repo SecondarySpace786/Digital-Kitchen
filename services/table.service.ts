@@ -1,7 +1,11 @@
 import crypto from "node:crypto";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { prisma } from "@/lib/prisma";
-import { AppError, ConflictError, NotFoundError } from "@/lib/errors";
+import { AppError, ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
+import { can, canSetTableStatus } from "@/lib/access";
+import { tableScope } from "@/lib/scope";
+import type { TableStatus } from "@prisma/client";
+import type { TenantSession } from "@/types";
 import type { FloorLayoutSaveInput, TableInput } from "@/lib/validations/restaurant";
 
 function generateQrToken() {
@@ -308,4 +312,39 @@ export async function saveFloorPlanLayout(
   });
 
   return { saved: true };
+}
+
+/** Floor staff change a table's status without touching its setup. */
+export async function updateTableStatus(
+  viewer: TenantSession & { restaurantId: string },
+  tableId: string,
+  status: TableStatus
+) {
+  const existing = await prisma.table.findFirst({
+    where: {
+      id: tableId,
+      restaurantId: viewer.restaurantId,
+      isActive: true,
+      ...(can(viewer, "orders.serve") ? tableScope(viewer) : {}),
+    },
+  });
+  if (!existing) {
+    throw new NotFoundError("Table not found.");
+  }
+  if (!canSetTableStatus(viewer, existing.status, status)) {
+    throw new ForbiddenError("Your role cannot make this status change.");
+  }
+  if (existing.status === status) return existing;
+
+  return prisma.$transaction(async (tx) => {
+    const table = await tx.table.update({ where: { id: tableId }, data: { status } });
+    await recordStaffActivitySafe(tx, {
+      restaurantId: viewer.restaurantId,
+      userId: viewer.userId,
+      action: `Marked table ${table.number} ${status.toLowerCase().replaceAll("_", " ")}`,
+      entityType: "Table",
+      entityId: tableId,
+    });
+    return table;
+  });
 }

@@ -3,7 +3,6 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import type { UserRole } from "@prisma/client";
 import {
   ClipboardList,
   CornerDownLeft,
@@ -16,6 +15,7 @@ import {
 import type { GlobalSearchResultItem } from "@/app/api/search/route";
 import { getVisibleNavItems } from "@/components/layout/Navigation";
 import { useGlobalSearch } from "@/components/layout/useGlobalSearch";
+import type { AccessSubject } from "@/lib/access";
 import { cn } from "@/lib/utils";
 
 type Icon = React.ComponentType<{ className?: string }>;
@@ -59,14 +59,14 @@ interface SearchEntry {
 }
 
 interface GlobalHeaderSearchProps {
-  role: UserRole;
+  viewer: AccessSubject;
   variant?: "restaurant" | "admin";
 }
 
 const noSubscription = () => () => {};
 
 /** Command palette (Ctrl/⌘+K): jump to any page or find live records. */
-export function GlobalHeaderSearch({ role, variant = "restaurant" }: GlobalHeaderSearchProps) {
+export function GlobalHeaderSearch({ viewer, variant = "restaurant" }: GlobalHeaderSearchProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -109,7 +109,7 @@ export function GlobalHeaderSearch({ role, variant = "restaurant" }: GlobalHeade
     };
   }, [open]);
 
-  const navItems = getVisibleNavItems(role, variant);
+  const navItems = getVisibleNavItems(viewer, variant);
   const needle = query.trim().toLowerCase();
   const pages: SearchEntry[] = navItems
     .filter((item) =>

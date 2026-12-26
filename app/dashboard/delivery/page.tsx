@@ -1,16 +1,11 @@
 import React, { Suspense } from "react";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
-import { requireTenantPageSession } from "@/lib/tenant";
+import { requirePageAccess } from "@/lib/tenant";
 import { getDeliveryWorkspaceData } from "@/services/delivery.service";
 import { DeliveryManager } from "@/features/delivery/DeliveryManager";
 
 async function DeliveryContent() {
-  const session = await requireTenantPageSession([
-    "OWNER",
-    "MANAGER",
-    "WAITER",
-    "CASHIER",
-  ]);
+  const session = await requirePageAccess("/dashboard/delivery");
   const canManage = session.role === "OWNER" || session.role === "MANAGER";
 
   let data: Awaited<ReturnType<typeof getDeliveryWorkspaceData>> | null = null;

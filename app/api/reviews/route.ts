@@ -1,12 +1,12 @@
 import { connection, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/errors";
-import { requireTenantApiSession } from "@/lib/tenant";
+import { requireApiPermission } from "@/lib/tenant";
 import { getDashboardRestaurantReviews } from "@/services/reviews.service";
 
 export async function GET() {
   await connection();
   try {
-    const session = await requireTenantApiSession();
+    const session = await requireApiPermission("reports.view");
     if (!session.restaurantId) {
       return NextResponse.json({
         stats: {

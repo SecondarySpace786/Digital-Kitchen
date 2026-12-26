@@ -1,7 +1,7 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiError } from "@/lib/errors";
-import { requireTenantApiSession } from "@/lib/tenant";
+import { requireApiPermission } from "@/lib/tenant";
 import {
   listPaymentsAndBills,
   recordTablePayment,
@@ -32,16 +32,11 @@ const createPaymentSchema = z.object({
 export async function GET() {
   await connection();
   try {
-    const session = await requireTenantApiSession([
-      "OWNER",
-      "MANAGER",
-      "CASHIER",
-      "WAITER",
-    ]);
+    const session = await requireApiPermission("payments.view");
     if (!session.restaurantId) {
       return NextResponse.json({ bills: [], payments: [] });
     }
-    const data = await listPaymentsAndBills(session.restaurantId);
+    const data = await listPaymentsAndBills(session.restaurantId, session);
     return NextResponse.json(data);
   } catch (error) {
     return handleApiError(error);
@@ -51,12 +46,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   await connection();
   try {
-    const session = await requireTenantApiSession([
-      "OWNER",
-      "MANAGER",
-      "CASHIER",
-      "WAITER",
-    ]);
+    const session = await requireApiPermission("payments.process");
     const body = await request.json();
     const parsed = createPaymentSchema.parse(body);
     const result = await recordTablePayment(

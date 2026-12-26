@@ -65,13 +65,14 @@ export const ENTITIES: EntitySpec[] = [
     imageFields: ["logoUrl", "coverImageUrl"],
   },
   { model: "KitchenStation", module: "stations", scope: tenant, naturalKey: keyOf("code") },
+  { model: "CustomRole", module: "staff", scope: tenant, naturalKey: keyOf("name") },
   {
     model: "User",
     module: "staff",
     scope: tenant,
-    refs: { assignedStationId: "KitchenStation" },
+    refs: { assignedStationId: "KitchenStation", customRoleId: "CustomRole" },
     naturalKey: keyOf("email"),
-    omit: ["passwordHash", "lastLoginAt"],
+    omit: ["passwordHash", "pinHash", "lastLoginAt"],
     imageFields: ["avatarUrl"],
   },
   {

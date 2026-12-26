@@ -2,7 +2,9 @@ import { connection, NextRequest, NextResponse } from "next/server";
 import { isValidPhoneNumber, parsePhoneNumber } from "libphonenumber-js";
 import QRCode from "qrcode";
 import { z } from "zod";
-import { handleApiError } from "@/lib/errors";
+import { can } from "@/lib/access";
+import { ForbiddenError, handleApiError } from "@/lib/errors";
+import { answerFromOwnWork } from "@/services/staff-assistant.service";
 import { prisma } from "@/lib/prisma";
 import { requireTenantApiSession } from "@/lib/tenant";
 import { formatCurrency } from "@/lib/utils";
@@ -53,6 +55,8 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { question } = askSchema.parse(body);
 
+    if (!can(session, "ai.use")) throw new ForbiddenError();
+
     if (!session.restaurantId) {
       return NextResponse.json({
         reply:
@@ -61,6 +65,11 @@ export async function POST(request: NextRequest) {
         details: [],
         action: { label: "Open Settings", href: "/dashboard/settings" },
       });
+    }
+
+    // The full assistant reads sales, team and guest data; others get their own queue only.
+    if (!can(session, "reports.view")) {
+      return NextResponse.json(await answerFromOwnWork(session, question));
     }
 
     const startOfDay = new Date();

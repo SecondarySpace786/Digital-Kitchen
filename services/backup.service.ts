@@ -285,6 +285,7 @@ const GROUPS: Array<{ title: string; items: Array<[label: string, model: ModelNa
       ["Restaurant settings", "Restaurant"],
       ["Kitchen stations", "KitchenStation"],
       ["Tables & QR codes", "Table"],
+      ["Custom roles", "CustomRole"],
       ["Delivery settings", "DeliverySettings"],
     ],
   },

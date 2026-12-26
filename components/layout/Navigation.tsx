@@ -22,8 +22,13 @@ import {
   Settings,
   ShieldCheck,
   Building2,
+  Bike,
+  Briefcase,
+  ConciergeBell,
+  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { canVisit, type AccessSubject } from "@/lib/access";
 
 export type NavSection = "service" | "guests" | "restaurant" | "help" | "platform";
 
@@ -39,7 +44,8 @@ export interface NavItem {
   label: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
-  roles?: UserRole[];
+  /** Listed only in this role's menu. */
+  home?: UserRole;
   badge?: string;
   section: NavSection;
   /** Extra words that help global search find the page. */
@@ -53,6 +59,54 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     section: "service",
     keywords: "home dashboard",
     icon: LayoutDashboard,
+  },
+  {
+    label: "Manager Hub",
+    href: "/dashboard/manager",
+    section: "service",
+    keywords: "operations manager dashboard",
+    icon: Briefcase,
+    home: "MANAGER",
+  },
+  {
+    label: "Waiter Hub",
+    href: "/dashboard/waiter",
+    section: "service",
+    keywords: "tables calls serve waiter",
+    icon: ConciergeBell,
+    home: "WAITER",
+  },
+  {
+    label: "Cashier Counter",
+    href: "/dashboard/cashier",
+    section: "service",
+    keywords: "billing cashier shift counter",
+    icon: CreditCard,
+    home: "CASHIER",
+  },
+  {
+    label: "Rider Console",
+    href: "/dashboard/rider",
+    section: "service",
+    keywords: "delivery rider assigned",
+    icon: Bike,
+    home: "RIDER",
+  },
+  {
+    label: "Reception Desk",
+    href: "/dashboard/reception",
+    section: "service",
+    keywords: "receptionist check-in waitlist",
+    icon: CalendarCheck,
+    home: "RECEPTIONIST",
+  },
+  {
+    label: "Cleaning Queue",
+    href: "/dashboard/cleaning",
+    section: "service",
+    keywords: "cleaning staff tables",
+    icon: Sparkles,
+    home: "CLEANING",
   },
   {
     label: "Live Floor Map",
@@ -74,7 +128,6 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     section: "service",
     keywords: "kds stations prep",
     icon: ChefHat,
-    roles: ["OWNER", "MANAGER", "KITCHEN"],
   },
   {
     label: "Delivery",
@@ -82,7 +135,6 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     section: "service",
     keywords: "riders dispatch",
     icon: Truck,
-    roles: ["OWNER", "MANAGER", "WAITER", "CASHIER"],
   },
   {
     label: "Payments",
@@ -90,7 +142,6 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     section: "service",
     keywords: "receipts bills cash",
     icon: CreditCard,
-    roles: ["OWNER", "MANAGER", "CASHIER"],
   },
   {
     label: "Bookings & Waitlist",
@@ -98,7 +149,6 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     section: "guests",
     keywords: "reservations queue",
     icon: CalendarCheck,
-    roles: ["OWNER", "MANAGER", "WAITER"],
   },
   {
     label: "Customers",
@@ -106,7 +156,6 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     section: "guests",
     keywords: "crm loyalty guests",
     icon: UserCheck,
-    roles: ["OWNER", "MANAGER", "CASHIER", "WAITER"],
   },
   {
     label: "Guest Reviews",
@@ -121,7 +170,6 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     section: "restaurant",
     keywords: "dishes items categories",
     icon: UtensilsCrossed,
-    roles: ["OWNER", "MANAGER"],
   },
   {
     label: "Tables & QR",
@@ -129,7 +177,6 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     section: "restaurant",
     keywords: "qr codes print",
     icon: QrCode,
-    roles: ["OWNER", "MANAGER", "WAITER"],
   },
   {
     label: "Team & Roles",
@@ -137,7 +184,6 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     section: "restaurant",
     keywords: "shifts permissions",
     icon: Users,
-    roles: ["OWNER", "MANAGER"],
   },
   {
     label: "Settings",
@@ -145,7 +191,6 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     section: "restaurant",
     keywords: "theme appearance tax wifi",
     icon: Settings,
-    roles: ["OWNER", "MANAGER"],
   },
   {
     label: "FAQ & Help",
@@ -169,23 +214,23 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
     href: "/admin",
     section: "platform",
     icon: ShieldCheck,
-    roles: ["SUPER_ADMIN"],
   },
   {
     label: "Restaurants",
     href: "/admin#tenants",
     section: "platform",
     icon: Building2,
-    roles: ["SUPER_ADMIN"],
   },
 ];
 
 export function getVisibleNavItems(
-  role: UserRole,
+  viewer: AccessSubject,
   variant: "restaurant" | "admin" = "restaurant"
 ) {
-  const items = variant === "admin" ? ADMIN_NAV_ITEMS : RESTAURANT_NAV_ITEMS;
-  return items.filter((item) => !item.roles || item.roles.includes(role));
+  if (variant === "admin") return ADMIN_NAV_ITEMS;
+  return RESTAURANT_NAV_ITEMS.filter(
+    (item) => (!item.home || item.home === viewer.role) && canVisit(viewer, item.href)
+  );
 }
 
 export function isNavItemActive(pathname: string, href: string) {
@@ -196,7 +241,7 @@ export function isNavItemActive(pathname: string, href: string) {
 }
 
 interface NavigationProps {
-  role: UserRole;
+  viewer: AccessSubject;
   collapsed?: boolean;
   onNavigate?: () => void;
   variant?: "restaurant" | "admin";
@@ -274,13 +319,13 @@ function NavLink({
 }
 
 export function Navigation({
-  role,
+  viewer,
   collapsed = false,
   onNavigate,
   variant = "restaurant",
 }: NavigationProps) {
   const pathname = usePathname();
-  const groups = groupBySection(getVisibleNavItems(role, variant));
+  const groups = groupBySection(getVisibleNavItems(viewer, variant));
 
   return (
     <nav aria-label="Primary navigation" className={collapsed ? "space-y-3" : "space-y-5"}>

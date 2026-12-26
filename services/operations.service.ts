@@ -6,7 +6,11 @@ import {
   ServiceRequestStatus,
 } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { AppError, NotFoundError } from "@/lib/errors";
+import { AppError, ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
+import { describeOptions } from "@/lib/order-options";
+import { canSetOrderStatus } from "@/lib/access";
+import { cookStationId, orderScope, stationItemScope, tableScope } from "@/lib/scope";
+import type { TenantSession } from "@/types";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { PIN_DEV_USER_ID } from "@/lib/auth-mode";
 import {
@@ -33,14 +37,21 @@ async function resolveStaffUserId(
   return user?.id ?? null;
 }
 
-export async function listRestaurantOrders(restaurantId: string) {
+export async function listRestaurantOrders(restaurantId: string, viewer?: TenantSession) {
+  const stationId = viewer ? cookStationId(viewer) : null;
+  const itemScope = stationItemScope(stationId);
   const orders = await prisma.order.findMany({
-    where: { restaurantId },
+    where: {
+      restaurantId,
+      ...(viewer ? orderScope(viewer) : {}),
+      ...(stationId ? { items: { some: itemScope } } : {}),
+    },
     orderBy: { createdAt: "desc" },
     take: 50,
     include: {
       table: { select: { id: true, number: true, name: true, zone: true } },
       items: {
+        where: itemScope,
         orderBy: { createdAt: "asc" },
         include: {
           kitchenStation: { select: { id: true, name: true, code: true, color: true } },
@@ -79,6 +90,7 @@ export async function listRestaurantOrders(restaurantId: string) {
       unitPrice: Number(item.unitPrice),
       quantity: item.quantity,
       notes: item.notes,
+      options: describeOptions(item.selectedVariant, item.selectedModifiers),
       status: item.status,
       kitchenStation: item.kitchenStation,
     })),
@@ -87,13 +99,23 @@ export async function listRestaurantOrders(restaurantId: string) {
 }
 
 export async function updateOrderStatus(
-  restaurantId: string,
-  userId: string,
+  viewer: TenantSession & { restaurantId: string },
   orderId: string,
   nextStatus: OrderStatus
 ) {
+  if (!canSetOrderStatus(viewer, nextStatus)) {
+    throw new ForbiddenError(`Your role cannot mark orders as ${nextStatus.toLowerCase()}.`);
+  }
+  const { restaurantId, userId } = viewer;
+  const stationId = cookStationId(viewer);
+  const itemScope = stationItemScope(stationId);
   const existing = await prisma.order.findFirst({
-    where: { id: orderId, restaurantId },
+    where: {
+      id: orderId,
+      restaurantId,
+      ...orderScope(viewer),
+      ...(stationId ? { items: { some: itemScope } } : {}),
+    },
   });
   if (!existing) {
     throw new NotFoundError("Order not found.");
@@ -107,18 +129,36 @@ export async function updateOrderStatus(
     };
   }
 
+  if (existing.status === "COMPLETED" || existing.status === "CANCELLED") {
+    throw new ConflictError("This order is already closed.");
+  }
+
   const now = new Date();
   const validStaffId = await resolveStaffUserId(prisma, userId);
+
+  // A station cook finishing their items leaves the order open for other stations.
+  let orderStatus = nextStatus;
+  if (stationId && nextStatus === "READY") {
+    const waiting = await prisma.orderItem.count({
+      where: {
+        orderId,
+        status: { in: ["PENDING", "PREPARING"] },
+        kitchenStationId: { not: stationId },
+        NOT: { kitchenStationId: null },
+      },
+    });
+    if (waiting > 0) orderStatus = "PREPARING";
+  }
 
   const updated = await prisma.$transaction(async (tx) => {
     const order = await tx.order.update({
       where: { id: orderId },
       data: {
-        status: nextStatus,
+        status: orderStatus,
         ...(nextStatus === "APPROVED"
           ? { approvedById: validStaffId, approvedAt: now }
           : {}),
-        ...(nextStatus === "READY" ? { readyAt: now } : {}),
+        ...(orderStatus === "READY" ? { readyAt: now } : {}),
         ...(nextStatus === "SERVED" ? { servedAt: now } : {}),
         ...(nextStatus === "COMPLETED" ? { completedAt: now } : {}),
       },
@@ -126,12 +166,12 @@ export async function updateOrderStatus(
 
     if (nextStatus === "PREPARING") {
       await tx.orderItem.updateMany({
-        where: { orderId, status: "PENDING" },
+        where: { orderId, status: "PENDING", ...itemScope },
         data: { status: "PREPARING", startedAt: now },
       });
     } else if (nextStatus === "READY") {
       await tx.orderItem.updateMany({
-        where: { orderId, status: { in: ["PENDING", "PREPARING"] } },
+        where: { orderId, status: { in: ["PENDING", "PREPARING"] }, ...itemScope },
         data: { status: "READY", readyAt: now },
       });
     } else if (nextStatus === "SERVED") {
@@ -168,8 +208,8 @@ export async function updateOrderStatus(
       });
       if (deliveryRecord) {
         let mappedDeliveryStatus: DeliveryStatus | null = null;
-        if (nextStatus === "PREPARING") mappedDeliveryStatus = "PREPARING";
-        else if (nextStatus === "READY") mappedDeliveryStatus = "READY_FOR_PICKUP";
+        if (orderStatus === "PREPARING") mappedDeliveryStatus = "PREPARING";
+        else if (orderStatus === "READY") mappedDeliveryStatus = "READY_FOR_PICKUP";
         else if (nextStatus === "CANCELLED") mappedDeliveryStatus = "CANCELLED";
         else if (nextStatus === "COMPLETED" && deliveryRecord.status !== "DELIVERED") {
           mappedDeliveryStatus = "DELIVERED";
@@ -249,14 +289,15 @@ export async function updateOrderStatus(
   };
 }
 
-export async function getFloorMapData(restaurantId: string) {
+export async function getFloorMapData(restaurantId: string, viewer?: TenantSession) {
+  const visibleTables = viewer ? tableScope(viewer) : {};
   const [restaurantMeta, tables, serviceRequests] = await Promise.all([
     prisma.restaurant.findUnique({
       where: { id: restaurantId },
       select: { floorZonesLayout: true },
     }),
     prisma.table.findMany({
-      where: { restaurantId, isActive: true },
+      where: { restaurantId, isActive: true, ...visibleTables },
       orderBy: [{ zone: "asc" }, { number: "asc" }],
       include: {
         assignedWaiter: { select: { id: true, name: true } },
@@ -281,6 +322,7 @@ export async function getFloorMapData(restaurantId: string) {
       where: {
         restaurantId,
         status: { in: ["OPEN", "ACKNOWLEDGED"] },
+        table: visibleTables,
       },
       orderBy: { createdAt: "desc" },
       include: {
@@ -330,13 +372,13 @@ export async function getFloorMapData(restaurantId: string) {
 }
 
 export async function updateServiceRequestStatus(
-  restaurantId: string,
-  userId: string,
+  viewer: TenantSession & { restaurantId: string },
   requestId: string,
   status: ServiceRequestStatus
 ) {
+  const { restaurantId, userId } = viewer;
   const existing = await prisma.serviceRequest.findFirst({
-    where: { id: requestId, restaurantId },
+    where: { id: requestId, restaurantId, table: tableScope(viewer) },
   });
   if (!existing) {
     throw new NotFoundError("Service request not found.");
@@ -367,12 +409,14 @@ export async function updateServiceRequestStatus(
   };
 }
 
-export async function listPaymentsAndBills(restaurantId: string) {
+export async function listPaymentsAndBills(restaurantId: string, viewer?: TenantSession) {
+  const visibleOrders = viewer ? orderScope(viewer) : {};
   const [orders, payments] = await Promise.all([
     prisma.order.findMany({
       where: {
         restaurantId,
         status: { not: "CANCELLED" },
+        ...visibleOrders,
       },
       orderBy: { createdAt: "desc" },
       take: 40,
@@ -384,7 +428,7 @@ export async function listPaymentsAndBills(restaurantId: string) {
       },
     }),
     prisma.payment.findMany({
-      where: { restaurantId },
+      where: { restaurantId, order: visibleOrders },
       orderBy: { createdAt: "desc" },
       take: 30,
       include: {
@@ -479,6 +523,10 @@ export async function recordTablePayment(
     const alreadyPaid = Number(paid._sum.amount ?? 0);
     if (alreadyPaid >= Number(order.totalAmount) - 0.01) {
       throw new AppError("This order has already been fully paid.", 400, "ALREADY_PAID");
+    }
+    // Rejects a repeated submit of a part payment that would overcharge the bill.
+    if (input.amount > Number(order.totalAmount) - alreadyPaid + 0.01) {
+      throw new AppError("Amount is more than the balance due.", 400, "INVALID_AMOUNT");
     }
 
     const payment = await tx.payment.create({

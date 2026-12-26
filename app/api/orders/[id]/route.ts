@@ -1,7 +1,7 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiError } from "@/lib/errors";
-import { requireTenantApiSession } from "@/lib/tenant";
+import { requireApiPermission } from "@/lib/tenant";
 import { updateOrderStatus } from "@/services/operations.service";
 
 const updateStatusSchema = z.object({
@@ -22,19 +22,12 @@ export async function PATCH(
 ) {
   await connection();
   try {
-    const session = await requireTenantApiSession([
-      "OWNER",
-      "MANAGER",
-      "WAITER",
-      "KITCHEN",
-      "CASHIER",
-    ]);
+    const session = await requireApiPermission("orders.view");
     const { id } = await context.params;
     const body = await request.json();
     const { status } = updateStatusSchema.parse(body);
     const updated = await updateOrderStatus(
-      session.restaurantId!,
-      session.userId,
+      session,
       id,
       status
     );

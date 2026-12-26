@@ -1,22 +1,16 @@
 import { connection, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/errors";
-import { requireTenantApiSession } from "@/lib/tenant";
+import { requireApiPermission } from "@/lib/tenant";
 import { listRestaurantOrders } from "@/services/operations.service";
 
 export async function GET() {
   await connection();
   try {
-    const session = await requireTenantApiSession([
-      "OWNER",
-      "MANAGER",
-      "WAITER",
-      "KITCHEN",
-      "CASHIER",
-    ]);
+    const session = await requireApiPermission("orders.view");
     if (!session.restaurantId) {
       return NextResponse.json({ orders: [] });
     }
-    const orders = await listRestaurantOrders(session.restaurantId);
+    const orders = await listRestaurantOrders(session.restaurantId, session);
     return NextResponse.json({ orders });
   } catch (error) {
     return handleApiError(error);

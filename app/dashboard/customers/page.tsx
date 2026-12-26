@@ -1,17 +1,12 @@
 import React, { Suspense } from "react";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
-import { requireTenantPageSession } from "@/lib/tenant";
+import { requirePageAccess } from "@/lib/tenant";
 import { listRestaurantCustomers } from "@/services/customer.service";
 import { getRestaurantSettings } from "@/services/restaurant.service";
 import { CustomersManager } from "@/features/customers/CustomersManager";
 
 async function CustomersContent() {
-  const session = await requireTenantPageSession([
-    "OWNER",
-    "MANAGER",
-    "CASHIER",
-    "WAITER",
-  ]);
+  const session = await requirePageAccess("/dashboard/customers");
 
   let currency = "USD";
   let pageSize = 6;
