@@ -14,6 +14,7 @@ import { AiSettingsPanel } from "@/features/settings/AiSettingsPanel";
 import { DataBackupPanel } from "@/features/settings/DataBackupPanel";
 import { MotionSettingsCard } from "@/components/motion/MotionSettingsCard";
 import { SystemExtensionsPanel } from "@/features/settings/SystemExtensionsPanel";
+import { DemoTestingPanel } from "@/features/settings/DemoTestingPanel";
 import { TableSessionSettings } from "@/features/settings/TableSessionSettings";
 import { AccountSecurity } from "@/features/security/AccountSecurity";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
@@ -114,6 +115,7 @@ async function SettingsContent() {
       />
       <DataBackupPanel />
       <SystemExtensionsPanel />
+      <DemoTestingPanel />
     </div>
   );
 }

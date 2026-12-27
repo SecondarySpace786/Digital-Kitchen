@@ -13,6 +13,7 @@ import { DashboardFooter } from "@/components/layout/DashboardFooter";
 import { DashboardAiAssistant } from "@/components/layout/DashboardAiAssistant";
 import { AccessWatcher } from "@/components/realtime/AccessWatcher";
 import { PreviewBanner } from "@/components/layout/PreviewBanner";
+import { DemoModeBanner } from "@/components/layout/DemoModeBanner";
 
 interface DashboardShellProps {
   children: React.ReactNode;
@@ -60,6 +61,7 @@ export function DashboardShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         {variant === "restaurant" && <AccessWatcher />}
+        {variant === "restaurant" && <DemoModeBanner restaurantSlug={restaurantSlug} />}
         {previewLabel && <PreviewBanner label={previewLabel} />}
         <Header
           title={title}

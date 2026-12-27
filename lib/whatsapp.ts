@@ -1,3 +1,5 @@
+import { checkWhatsAppSandbox } from "@/lib/demo/sandbox";
+
 export interface WhatsAppSendResult {
   sent: boolean;
   reason?: string;
@@ -43,6 +45,11 @@ export async function sendWhatsAppAlert(
 ): Promise<WhatsAppSendResult> {
   if (options?.consentGranted === false) {
     return { sent: false, reason: "CONSENT_NOT_GRANTED" };
+  }
+
+  const sandbox = checkWhatsAppSandbox(toOverride);
+  if (sandbox.blocked) {
+    return { sent: false, reason: sandbox.reason };
   }
 
   const token = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
