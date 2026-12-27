@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/errors";
-import { requireTenantApiSession } from "@/lib/tenant";
+import { requireApiPermission } from "@/lib/tenant";
 import { comboDealSchema } from "@/lib/validations/restaurant";
 import { createComboDeal, listComboDeals } from "@/services/menu.service";
 
 export async function GET() {
   try {
-    const session = await requireTenantApiSession(["OWNER", "MANAGER"]);
+    const session = await requireApiPermission("menu.manage");
     const combos = await listComboDeals(session.restaurantId);
     return NextResponse.json({ combos });
   } catch (error) {
@@ -16,7 +16,7 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await requireTenantApiSession(["OWNER", "MANAGER"]);
+    const session = await requireApiPermission("menu.manage");
     const body = await request.json();
     const parsed = comboDealSchema.parse(body);
     const combo = await createComboDeal(

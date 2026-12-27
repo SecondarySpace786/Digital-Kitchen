@@ -1,8 +1,11 @@
 import bcrypt from "bcryptjs";
+import { CredentialsSignin } from "next-auth";
 import { recordStaffActivitySafe } from "@/lib/activity";
-import { afterFailedAttempt, isLocked } from "@/lib/login-guard";
+import { afterFailedAttempt, isLocked, MAX_ATTEMPTS } from "@/lib/login-guard";
 import { prisma } from "@/lib/prisma";
 import { isTrustedDevice } from "@/lib/trusted-device";
+import { recordFailedLogin, startLogin } from "@/services/login-session.service";
+import { checkSecondFactor } from "@/services/two-factor.service";
 
 const userSelect = {
   id: true,
@@ -14,6 +17,9 @@ const userSelect = {
   pinHash: true,
   failedLoginCount: true,
   lockedUntil: true,
+  totpSecret: true,
+  totpEnabledAt: true,
+  recoveryCodeHashes: true,
   restaurant: {
     select: { id: true, slug: true, name: true, isActive: true, pinDevicesOnly: true, pinDeviceVersion: true },
   },
@@ -21,6 +27,19 @@ const userSelect = {
 
 const findUser = (where: { email: string }) => prisma.user.findUnique({ where, select: userSelect });
 type LoginUser = NonNullable<Awaited<ReturnType<typeof findUser>>>;
+
+/** Surfaced to the sign-in form as `result.code`. */
+export class SecondFactorError extends CredentialsSignin {
+  constructor(public code: "otp_required" | "otp_invalid") {
+    super();
+  }
+}
+
+/** What the person typed besides their password, and where they typed it. */
+export interface LoginContext {
+  headers: Headers;
+  otp: string;
+}
 
 const sessionUser = (user: LoginUser) => ({
   id: user.id,
@@ -34,33 +53,60 @@ const sessionUser = (user: LoginUser) => ({
 });
 
 /** Checks a secret, counting failures so it cannot be guessed. */
-async function verify(user: LoginUser | null, check: (user: LoginUser) => Promise<boolean>) {
+async function verify(
+  user: LoginUser | null,
+  check: (user: LoginUser) => Promise<boolean>,
+  { headers, otp }: LoginContext
+) {
   if (!user?.isActive || isLocked(user.lockedUntil)) return null;
   if (user.role !== "SUPER_ADMIN" && !user.restaurant?.isActive) return null;
 
+  // The attempt is counted before the secret is compared, so parallel guesses cannot share a count.
+  const { failedLoginCount } = await prisma.user.update({
+    where: { id: user.id },
+    data: { failedLoginCount: { increment: 1 } },
+    select: { failedLoginCount: true },
+  });
+  if (failedLoginCount > MAX_ATTEMPTS) return null;
+
+  const fail = async () => {
+    await prisma.user.update({ where: { id: user.id }, data: afterFailedAttempt(failedLoginCount - 1) });
+    await recordFailedLogin(user.id, headers);
+  };
+
   if (!(await check(user))) {
-    await prisma.user.update({
-      where: { id: user.id },
-      data: afterFailedAttempt(user.failedLoginCount),
-    });
+    await fail();
     return null;
+  }
+
+  if (user.totpEnabledAt) {
+    if (!otp) {
+      // The password was right: asking for the code is not a failed attempt.
+      await prisma.user.update({ where: { id: user.id }, data: { failedLoginCount: failedLoginCount - 1 } });
+      throw new SecondFactorError("otp_required");
+    }
+    if (!(await checkSecondFactor(user, otp))) {
+      await fail();
+      throw new SecondFactorError("otp_invalid");
+    }
   }
 
   await prisma.user.update({
     where: { id: user.id },
     data: { lastLoginAt: new Date(), failedLoginCount: 0, lockedUntil: null },
   });
-  return sessionUser(user);
+  return { ...sessionUser(user), loginId: await startLogin(user, headers) };
 }
 
-export async function verifyEmailLogin(email: string, password: string) {
-  return verify(await findUser({ email }), (user) => bcrypt.compare(password, user.passwordHash));
+export async function verifyEmailLogin(email: string, password: string, context: LoginContext) {
+  return verify(await findUser({ email }), (user) => bcrypt.compare(password, user.passwordHash), context);
 }
 
 export async function verifyStaffLogin(
   input: { restaurantCode: string; identifier: string; secret: string },
-  cookieHeader: string
+  context: LoginContext
 ) {
+  const cookieHeader = context.headers.get("cookie") ?? "";
   const slug = input.restaurantCode.trim().toLowerCase();
   const identifier = input.identifier.trim();
   if (!slug || !identifier || !input.secret) return null;
@@ -84,7 +130,7 @@ export async function verifyStaffLogin(
       if (await bcrypt.compare(input.secret, pinHash)) return true;
     }
     return bcrypt.compare(input.secret, passwordHash);
-  });
+  }, context);
 
   if (signedIn?.restaurantId) {
     await recordStaffActivitySafe(prisma, {

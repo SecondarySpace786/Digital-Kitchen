@@ -39,6 +39,8 @@ export interface EntitySpec {
   /** Finished states a restore must never move a record back out of. */
   terminal?: string[];
   omit?: string[];
+  /** Applied to records a restore adds, for state that must not come back to life. */
+  restoreAs?: (row: Row) => Row;
   imageFields?: string[];
 }
 
@@ -72,7 +74,17 @@ export const ENTITIES: EntitySpec[] = [
     scope: tenant,
     refs: { assignedStationId: "KitchenStation", customRoleId: "CustomRole" },
     naturalKey: keyOf("email"),
-    omit: ["passwordHash", "pinHash", "lastLoginAt", "failedLoginCount", "lockedUntil", "sessionsRevokedAt"],
+    omit: [
+      "passwordHash",
+      "pinHash",
+      "lastLoginAt",
+      "failedLoginCount",
+      "lockedUntil",
+      "sessionsRevokedAt",
+      "totpSecret",
+      "totpEnabledAt",
+      "recoveryCodeHashes",
+    ],
     imageFields: ["avatarUrl"],
   },
   {
@@ -81,6 +93,18 @@ export const ENTITIES: EntitySpec[] = [
     scope: tenant,
     refs: { assignedWaiterId: "User" },
     naturalKey: keyOf("number"),
+    // Who is seated right now is live state, not something to restore.
+    omit: ["activeSessionId"],
+  },
+  {
+    model: "DiningSession",
+    module: "orders",
+    scope: tenant,
+    refs: { tableId: "Table" },
+    naturalKey: keyOf("tableId", "openedAt"),
+    terminal: ["CLOSED"],
+    restoreAs: (row) => ({ status: "CLOSED", closedAt: row.closedAt ?? row.openedAt }),
+    omit: ["joinCode", "openedById", "mergedIntoId"],
   },
   {
     model: "MenuCategory",
@@ -133,9 +157,10 @@ export const ENTITIES: EntitySpec[] = [
     model: "Order",
     module: "orders",
     scope: tenant,
-    refs: { tableId: "Table", customerId: "Customer", approvedById: "User" },
+    refs: { tableId: "Table", customerId: "Customer", approvedById: "User", diningSessionId: "DiningSession" },
     naturalKey: keyOf("orderNumber", "createdAt"),
     terminal: ["COMPLETED", "CANCELLED"],
+    omit: ["guestKey"],
   },
   {
     model: "OrderItem",
@@ -249,6 +274,9 @@ export const ENTITIES: EntitySpec[] = [
 ];
 
 export const entity = (model: ModelName) => ENTITIES.find((spec) => spec.model === model)!;
+
+/** Sign-in history belongs to the account, never to a restaurant backup. */
+export const EXCLUDED_MODELS: ModelName[] = ["LoginSession"];
 
 /** Settings travel in settings.json, everything else in database.json. */
 export const SETTINGS_MODELS: ModelName[] = ["Restaurant", "DeliverySettings"];

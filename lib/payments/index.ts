@@ -7,6 +7,7 @@ import type {
 } from "@/lib/payments/types";
 import { prisma } from "@/lib/prisma";
 import { sendWhatsAppAlert } from "@/lib/whatsapp";
+import { settleOrder } from "@/services/dining-session.service";
 import { emailReceiptAfterPayment } from "@/services/receipt.service";
 
 const GATEWAYS: Record<PaymentProviderId, PaymentGateway> = {
@@ -119,7 +120,16 @@ export async function recordVerifiedGatewayPayment(params: {
   const receiptNumber = `RCP-${Date.now().toString(36).toUpperCase().slice(-7)}`;
   const recipientEmail = params.payerEmail || order.guestEmail || null;
 
-  const { updated, receiptId } = await prisma.$transaction(async (tx) => {
+  const { updated, receiptId, duplicate } = await prisma.$transaction(async (tx) => {
+    // The webhook and the return page can arrive together; only one may credit the payment.
+    if (existingPayment && params.status === "SUCCEEDED") {
+      const claimed = await tx.payment.updateMany({
+        where: { id: existingPayment.id, status: { not: "SUCCEEDED" } },
+        data: { status: "SUCCEEDED" },
+      });
+      if (claimed.count === 0) return { updated: existingPayment, receiptId: null, duplicate: true };
+    }
+
     const payment = existingPayment
       ? await tx.payment.update({
           where: { id: existingPayment.id },
@@ -179,10 +189,13 @@ export async function recordVerifiedGatewayPayment(params: {
         },
       });
       createdReceiptId = receipt.id;
+      await settleOrder(tx, order.id);
     }
 
-    return { updated: payment, receiptId: createdReceiptId };
+    return { updated: payment, receiptId: createdReceiptId, duplicate: false };
   });
+
+  if (duplicate) return { deduplicated: true, paymentId: updated.id };
 
   if (params.status === "SUCCEEDED") {
     // Awaited: serverless runtimes may drop work left running after the response.

@@ -1,3 +1,6 @@
+import { randomBytes } from "node:crypto";
+import { canMoveDelivery } from "@/lib/settlement";
+import { recordBalancePayment } from "@/services/payment-ledger.service";
 import {
   DeliveryStatus,
   OrderStatus,
@@ -506,7 +509,14 @@ export async function createDeliveryOrder(
       ? input.deliveryFee
       : Number(settings.defaultFee);
 
-  const totalAmount = Number((subtotal + computedFee).toFixed(2));
+  const { taxRate, serviceChargeRate } = await prisma.restaurant.findUniqueOrThrow({
+    where: { id: restaurantId },
+    select: { taxRate: true, serviceChargeRate: true },
+  });
+  // Same charges as an online delivery order.
+  const taxAmount = Number(((subtotal * Number(taxRate)) / 100).toFixed(2));
+  const serviceCharge = Number(((subtotal * Number(serviceChargeRate)) / 100).toFixed(2));
+  const totalAmount = Number((subtotal + taxAmount + serviceCharge + computedFee).toFixed(2));
   const codeSuffix = Math.random().toString(36).slice(2, 8).toUpperCase();
   const orderNumber = `ORD-${codeSuffix}`;
   const deliveryCode = `DEL-${codeSuffix}`;
@@ -596,6 +606,8 @@ export async function createDeliveryOrder(
         approvedById: validStaffId,
         approvedAt: now,
         subtotal,
+        taxAmount,
+        serviceCharge,
         totalAmount,
         notes: input.notes || null,
         items: {
@@ -721,6 +733,10 @@ export async function updateDeliveryRecord(
       nextRiderId = rider.id;
     }
 
+    if (input.status && !canMoveDelivery(existing.status, input.status)) {
+      throw new AppError("This delivery is already finished.", 409, "DELIVERY_FINISHED");
+    }
+
     let nextStatus = input.status ?? existing.status;
     if (
       !input.status &&
@@ -741,6 +757,14 @@ export async function updateDeliveryRecord(
         ...(nextStatus === "DELIVERED" ? { actualDeliveryAt: now } : {}),
       },
     });
+
+    if (input.paymentStatus === "SUCCEEDED") {
+      await recordBalancePayment(tx, {
+        orderId: existing.orderId,
+        method: existing.paymentMethod,
+        provider: "DELIVERY",
+      });
+    }
 
     // Log status / rider change in DeliveryStatusHistory
     if (nextStatus !== existing.status || nextRiderId !== previousRiderId) {
@@ -903,10 +927,8 @@ export async function upsertDeliveryRider(
   }
 
   const count = await prisma.deliveryRider.count({ where: { restaurantId } });
-  const riderCode = `RDR-${String(count + 1).padStart(3, "0")}-${Math.random()
-    .toString(36)
-    .slice(2, 5)
-    .toUpperCase()}`;
+  // The code is the rider portal's only credential, so it must not be guessable.
+  const riderCode = `RDR-${String(count + 1).padStart(3, "0")}-${randomBytes(6).toString("hex").toUpperCase()}`;
 
   const created = await prisma.deliveryRider.create({
     data: {

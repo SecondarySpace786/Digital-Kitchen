@@ -17,7 +17,7 @@ async function PaymentsContent() {
     try {
       const [settings, result] = await Promise.all([
         getRestaurantSettings(session.restaurantId),
-        listPaymentsAndBills(session.restaurantId),
+        listPaymentsAndBills(session.restaurantId, session),
       ]);
       currency = settings.currency;
       data = result;

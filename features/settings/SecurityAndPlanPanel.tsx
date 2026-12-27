@@ -1,18 +1,19 @@
 "use client";
 
+import { useSecretMatch } from "@/components/ui/useSecretMatch";
+import { PasswordRules } from "@/components/ui/PasswordRules";
+import { PasswordInput } from "@/components/ui/PasswordInput";
+import { isStrongPassword } from "@/lib/credentials";
 import React, { useState } from "react";
 import Link from "next/link";
 import {
   Crown,
-  Eye,
-  EyeOff,
   KeyRound,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/ToastProvider";
 import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
 
@@ -34,27 +35,13 @@ export function SecurityAndPlanPanel({
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPass, setShowPass] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const match = useSecretMatch(newPassword, confirmPassword);
+  const ready = Boolean(currentPassword) && isStrongPassword(newPassword) && match.matches;
 
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPassword.length < 6) {
-      toast({
-        variant: "error",
-        title: "Password too short",
-        description: "New password must be at least 6 characters.",
-      });
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      toast({
-        variant: "error",
-        title: "Passwords do not match",
-        description: "Please confirm your new password accurately.",
-      });
-      return;
-    }
+    if (!ready) return;
 
     setUpdating(true);
     try {
@@ -174,45 +161,33 @@ export function SecurityAndPlanPanel({
 
         <form onSubmit={handlePasswordChange} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <Input
+            <PasswordInput
               label="Current Password"
-              type={showPass ? "text" : "password"}
+              autoComplete="current-password"
               required
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="••••••••"
-              rightElement={
-                <button
-                  type="button"
-                  onClick={() => setShowPass((p) => !p)}
-                  className="text-zinc-400 hover:text-zinc-700 cursor-pointer"
-                  aria-label="Toggle password visibility"
-                >
-                  {showPass ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
-              }
             />
-            <Input
+            <PasswordInput
               label="New Password"
-              type={showPass ? "text" : "password"}
+              autoComplete="new-password"
               required
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Min 6 characters"
             />
-            <Input
-              label="Confirm New Password"
-              type={showPass ? "text" : "password"}
-              required
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Repeat new password"
-            />
+            <div>
+              <PasswordInput
+                label="Confirm New Password"
+                autoComplete="new-password"
+                required
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                {...match.inputProps}
+              />
+              {match.message}
+            </div>
           </div>
+          <PasswordRules value={newPassword} />
 
           <div className="flex justify-end">
             <Button
@@ -220,6 +195,7 @@ export function SecurityAndPlanPanel({
               size="sm"
               variant="outline"
               isLoading={updating}
+              disabled={!ready}
               leftIcon={<KeyRound className="h-3.5 w-3.5" />}
             >
               Update Password

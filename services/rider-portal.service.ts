@@ -1,3 +1,5 @@
+import { canMoveDelivery } from "@/lib/settlement";
+import { recordBalancePayment } from "@/services/payment-ledger.service";
 import { DeliveryStatus, OrderStatus } from "@prisma/client";
 import { z } from "zod";
 import { AppError, NotFoundError } from "@/lib/errors";
@@ -119,6 +121,10 @@ export async function updateDeliveryStatusByRider(
     throw new AppError("Delivery is not assigned to this rider.", 403);
   }
 
+  if (!canMoveDelivery(delivery.status, input.status)) {
+    throw new AppError("This delivery is already finished.", 409);
+  }
+
   const now = new Date();
   const podSummary =
     input.status === "DELIVERED" && (input.podRecipient || input.podNote)
@@ -169,6 +175,10 @@ export async function updateDeliveryStatusByRider(
         });
       }
       if (input.status === "DELIVERED") {
+        if (delivery.paymentMethod === "CASH") {
+          await recordBalancePayment(tx, { orderId: delivery.orderId, method: "CASH", provider: "RIDER_COD" });
+          await tx.delivery.update({ where: { id: delivery.id }, data: { paymentStatus: "SUCCEEDED" } });
+        }
         await tx.order.update({
           where: { id: delivery.orderId },
           data: {

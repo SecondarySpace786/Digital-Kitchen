@@ -1,6 +1,7 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/errors";
 import { requireApiPermission } from "@/lib/tenant";
+import { assertMayRecordPayment } from "@/lib/delivery-permissions";
 import {
   updateDeliveryRecord,
   updateDeliverySchema,
@@ -16,6 +17,7 @@ export async function PATCH(
     const { id } = await params;
     const body = await request.json();
     const parsed = updateDeliverySchema.parse(body);
+    assertMayRecordPayment(session, parsed.paymentStatus);
     const delivery = await updateDeliveryRecord(
       session.restaurantId,
       id,

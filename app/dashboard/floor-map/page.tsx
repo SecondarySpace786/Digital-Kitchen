@@ -17,7 +17,7 @@ async function FloorMapContent() {
     try {
       const [settings, data] = await Promise.all([
         getRestaurantSettings(session.restaurantId),
-        getFloorMapData(session.restaurantId),
+        getFloorMapData(session.restaurantId, session),
       ]);
       currency = settings.currency;
       floorData = data;

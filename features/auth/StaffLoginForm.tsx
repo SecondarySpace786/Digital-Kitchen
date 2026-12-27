@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { OtpField } from "@/features/auth/OtpField";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import {
@@ -36,6 +37,8 @@ export function StaffLoginForm({
   );
   const [employeeId, setEmployeeId] = useState("");
   const [secret, setSecret] = useState("");
+  const [otp, setOtp] = useState("");
+  const [needsOtp, setNeedsOtp] = useState(false);
   const [showSecret, setShowSecret] = useState(false);
   const [showKeypad, setShowKeypad] = useState(defaultShowKeypad);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -63,8 +66,21 @@ export function StaffLoginForm({
         restaurantCode: code,
         employeeId: emp,
         secret: pinOrPass,
+        otp,
         redirect: false,
       });
+
+      if (result?.code === "otp_required" || result?.code === "otp_invalid") {
+        setNeedsOtp(true);
+        setFormError(result.code === "otp_invalid" ? "That verification code is not correct." : null);
+        return;
+      }
+
+      // Anything other than rejected credentials is a server fault, not a typing mistake.
+      if (result?.error && result.error !== "CredentialsSignin") {
+        setFormError("Sign-in is unavailable right now. Please tell the owner.");
+        return;
+      }
 
       if (!result || result.error) {
         setFormError(
@@ -231,6 +247,8 @@ export function StaffLoginForm({
           </button>
         </div>
       )}
+
+      {needsOtp && <OtpField value={otp} onChange={setOtp} />}
 
       <Button
         type="submit"

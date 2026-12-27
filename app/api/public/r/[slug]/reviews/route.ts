@@ -13,7 +13,7 @@ export async function GET(
     return NextResponse.json({
       restaurant: data.restaurant,
       stats: data.stats,
-      reviews: data.reviews,
+      reviews: data.restaurant.publicReviewsEnabled ? data.reviews : [],
     });
   } catch (error) {
     return handleApiError(error);

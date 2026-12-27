@@ -9,7 +9,7 @@ import { collectAssets, fetchImage } from "@/lib/backup/assets";
 import { decrypt, encrypt } from "@/lib/backup/crypto";
 import { fieldsOf } from "@/lib/backup/fields";
 import { planRestore } from "@/lib/backup/plan";
-import { ENTITIES } from "@/lib/backup/registry";
+import { ENTITIES, EXCLUDED_MODELS } from "@/lib/backup/registry";
 import { isDue, nextRun, DEFAULT_SCHEDULE } from "@/lib/backup/schedule";
 import { chunked, cloudinaryStorage, localStorage } from "@/lib/backup/storage";
 
@@ -17,32 +17,45 @@ process.env.BACKUP_ENCRYPTION_KEY = "unit-test-key";
 
 test("every database model and column is backed up or deliberately excluded", () => {
   const models = Prisma.dmmf.datamodel.models;
-  assert.deepEqual(ENTITIES.map((s) => s.model).sort(), models.map((m) => m.name).sort());
+  assert.deepEqual(
+    [...ENTITIES.map((s) => s.model), ...EXCLUDED_MODELS].sort(),
+    models.map((m) => m.name).sort()
+  );
 
-  const excluded = models.flatMap((model) => {
+  const backedUp = models.filter((m) => !EXCLUDED_MODELS.includes(m.name as Prisma.ModelName));
+  const excluded = backedUp.flatMap((model) => {
     const kept = new Set(fieldsOf(model.name as Prisma.ModelName).map((f) => f.name));
     return model.fields.filter((f) => f.kind !== "object" && !kept.has(f.name)).map((f) => `${model.name}.${f.name}`);
   });
   assert.deepEqual(excluded.sort(), [
+    "DiningSession.joinCode",
+    "DiningSession.mergedIntoId",
+    "DiningSession.openedById",
+    "Order.guestKey",
     "Restaurant.isActive",
     "Restaurant.slug",
     "Restaurant.subscriptionStatus",
     "Restaurant.subscriptionTier",
+    "Table.activeSessionId",
     "User.failedLoginCount",
     "User.lastLoginAt",
     "User.lockedUntil",
     "User.passwordHash",
     "User.pinHash",
+    "User.recoveryCodeHashes",
     "User.sessionsRevokedAt",
+    "User.totpEnabledAt",
+    "User.totpSecret",
   ]);
 });
 
 test("every relation is remapped on restore", () => {
   for (const model of Prisma.dmmf.datamodel.models) {
-    const spec = ENTITIES.find((s) => s.model === model.name)!;
+    const spec = ENTITIES.find((s) => s.model === model.name);
+    if (!spec) continue;
     for (const field of model.fields) {
       for (const column of field.relationFromFields ?? []) {
-        if (column === "restaurantId") continue;
+        if (column === "restaurantId" || spec.omit?.includes(column)) continue;
         assert.equal(spec.refs?.[column], field.type, `${model.name}.${column}`);
       }
     }

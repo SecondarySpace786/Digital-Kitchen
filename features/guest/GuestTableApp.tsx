@@ -35,6 +35,8 @@ import { playNotificationChime } from "@/lib/sound";
 import {
   GuestCheckoutModal,
 } from "@/features/guest/GuestCheckoutModal";
+import { VisitGate } from "@/features/guest/VisitGate";
+import type { GuestAccessState } from "@/lib/guest-access";
 import { SmartEmailInput } from "@/components/ui/SmartEmailInput";
 import { resolveEmail } from "@/lib/email-address";
 import { GuestAiMenuChat } from "@/features/guest/GuestAiMenuChat";
@@ -137,7 +139,11 @@ export interface GuestExperienceData {
       quantity: number;
     }>;
   }>;
+  access: GuestAccessState;
+  tableTotal: number;
   activeOrders: Array<{
+    mine: boolean;
+    pendingAmount: number;
     id: string;
     orderNumber: string;
     status: string;
@@ -371,8 +377,8 @@ export function GuestTableApp({
     }
   };
 
-  const isTableUnavailable =
-    data.table.status === "OCCUPIED" || data.table.status === "RESERVED";
+  const isReserved = data.access === "OPEN" && data.table.status === "RESERVED";
+  const isTableUnavailable = isReserved || !["MEMBER", "OPEN"].includes(data.access);
 
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -698,8 +704,10 @@ export function GuestTableApp({
     if (isTableUnavailable) {
       toast({
         variant: "error",
-        title: "Table Unavailable",
-        description: `Table ${data.table.tableNumber} is currently ${data.table.status.toLowerCase()} and cannot accept new orders.`,
+        title: "Ordering unavailable",
+        description: isReserved
+          ? "This table is reserved. Please ask our staff to seat you."
+          : "Join the table first, using the box above the menu.",
       });
       return;
     }
@@ -992,19 +1000,19 @@ export function GuestTableApp({
       <main className="mx-auto max-w-3xl px-4 py-4">
         {activeTab === "menu" && (
           <div className="space-y-4">
-            {isTableUnavailable && (
+            <VisitGate
+              access={data.access}
+              joinUrl={`/api/public/r/${slug}/t/${token}/session`}
+              tableNumber={data.table.tableNumber}
+              onJoined={refreshLiveStatus}
+            />
+            {isReserved && (
               <div className="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-xs text-rose-950 shadow-xs">
-                <p className="font-bold text-rose-800 text-sm">
-                  Table {data.table.tableNumber} Unavailable (
-                  {data.table.status === "OCCUPIED" ? "Occupied" : "Reserved"})
+                <p className="text-sm font-bold text-rose-800">
+                  Table {data.table.tableNumber} is reserved
                 </p>
                 <p className="mt-1 leading-relaxed text-rose-800">
-                  This table is currently marked as{" "}
-                  <strong>
-                    {data.table.status === "OCCUPIED" ? "Occupied" : "Reserved"}
-                  </strong>
-                  . New QR ordering is disabled right now — please check with
-                  restaurant staff or scan an available table.
+                  Please ask our staff to seat you before ordering.
                 </p>
               </div>
             )}
@@ -1401,6 +1409,12 @@ export function GuestTableApp({
               </Button>
             </div>
 
+            {data.tableTotal > 0 && (
+              <p className="rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-xs font-semibold text-zinc-800">
+                Whole table so far: {formatCurrency(data.tableTotal, currency)}
+              </p>
+            )}
+
             {data.activeOrders.length === 0 ? (
               <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center">
                 <p className="text-sm font-semibold text-zinc-800">
@@ -1434,7 +1448,8 @@ export function GuestTableApp({
                           {order.orderNumber}
                         </p>
                         <p className="text-[11px] text-zinc-500">
-                          {formatRelativeTime(order.createdAt)}
+                          {formatRelativeTime(order.createdAt)} ·{" "}
+                          {order.mine ? "Your order" : order.guestName || "Table order"}
                         </p>
                       </div>
                       <span key={order.status}
@@ -1569,14 +1584,25 @@ export function GuestTableApp({
                       )}
                     </div>
 
-                    {order.remainingAmount > 0.01 && (
+                    {order.pendingAmount > 0 && (
+                      <p className="mt-2 text-xs font-semibold text-sky-800">
+                        {formatCurrency(order.pendingAmount, currency)} waiting for staff to confirm
+                      </p>
+                    )}
+
+                    {order.remainingAmount - order.pendingAmount > 0.01 && (
                       <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-amber-50/70 px-3 py-2">
                         <span className="text-xs font-semibold text-amber-900">
-                          Due: {formatCurrency(order.remainingAmount, currency)}
+                          Due: {formatCurrency(order.remainingAmount - order.pendingAmount, currency)}
                         </span>
                         <Button
                           size="sm"
-                          onClick={() => setCheckoutOrder(order)}
+                          onClick={() =>
+                            setCheckoutOrder({
+                              ...order,
+                              remainingAmount: order.remainingAmount - order.pendingAmount,
+                            })
+                          }
                           className="h-8 gap-1.5"
                         >
                           <CreditCard className="h-3.5 w-3.5" />

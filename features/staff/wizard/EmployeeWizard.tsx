@@ -94,6 +94,14 @@ export function EmployeeWizard({
   };
 
   const last = index === steps.length - 1;
+  // Strength is checked on click; a missing or different confirmation blocks the button.
+  const unconfirmed =
+    step === "credentials" &&
+    draft.status !== "PENDING" &&
+    [
+      draft.usePin && [draft.pin, draft.confirmPin],
+      draft.usePassword && [draft.password, draft.confirmPassword],
+    ].some((pair) => pair && (!pair[0] || pair[0] !== pair[1]));
 
   return (
     <Modal
@@ -108,7 +116,7 @@ export function EmployeeWizard({
           <Button variant="outline" onClick={() => { setErrors({}); setIndex(index - 1); }} disabled={index === 0}>Back</Button>
           {/* Saving from any step keeps small edits quick. */}
           {member && !last && <Button variant="outline" onClick={() => void submit()} isLoading={saving}>Save changes</Button>}
-          <Button variant="secondary" onClick={last ? () => void submit() : next} isLoading={saving && last}>
+          <Button variant="secondary" onClick={last ? () => void submit() : next} isLoading={saving && last} disabled={unconfirmed}>
             {!last ? "Next" : member ? "Save changes" : "Create employee account"}
           </Button>
         </>

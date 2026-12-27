@@ -1,5 +1,6 @@
 "use client";
 
+import { passwordSchema, pinSchema } from "@/lib/validations/employee";
 import React, { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -29,9 +30,11 @@ export function ResetCredentialDialog({
   const [mustChange, setMustChange] = useState(true);
   const [saving, setSaving] = useState(false);
   const label = kind === "pin" ? "PIN" : "password";
+  const schema = kind === "pin" ? pinSchema : passwordSchema;
+  const ready = schema.safeParse(value).success && value === confirm;
 
   const save = async () => {
-    if (!value || value !== confirm) return toast({ variant: "error", title: `Enter the same ${label} twice` });
+    if (!ready) return;
     setSaving(true);
     try {
       const url = `/api/staff/${member.id}/actions`;
@@ -55,7 +58,7 @@ export function ResetCredentialDialog({
     <Modal open onClose={onClose} title={activate ? `Activate ${member.name}` : `Reset ${label}`} description={`${member.name} is signed out of every device.`} footer={
       <>
         <Button variant="outline" onClick={onClose}>Cancel</Button>
-        <Button variant="secondary" isLoading={saving} onClick={() => void save()}>{activate ? "Activate account" : `Save ${label}`}</Button>
+        <Button variant="secondary" isLoading={saving} disabled={!ready} onClick={() => void save()}>{activate ? "Activate account" : `Save ${label}`}</Button>
       </>
     }>
       <div className="space-y-3">

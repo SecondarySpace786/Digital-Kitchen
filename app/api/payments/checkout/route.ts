@@ -44,6 +44,10 @@ export async function POST(request: NextRequest) {
       throw new NotFoundError("Order not found.");
     }
 
+    if (order.status === "CANCELLED") {
+      throw new AppError("This order was cancelled.", 409, "ORDER_CANCELLED");
+    }
+
     if (order.payments.length > 0) {
       throw new AppError(
         "This order has already been paid.",

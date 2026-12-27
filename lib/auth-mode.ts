@@ -4,13 +4,13 @@ export const PIN_DEV_USER_ID = "pin-dev-owner";
 export const PIN_DEV_DEFAULT = "1234";
 
 /**
- * Returns the active authentication mode. Defaults to "pin" for temporary development access
- * and switches cleanly back to "traditional" when AUTH_MODE="traditional" is configured.
+ * PIN mode opens the workspace without an account, so it must be asked for with
+ * AUTH_MODE="pin" and is never available in production.
  */
 export function getAuthMode(): AuthMode {
-  return process.env.AUTH_MODE?.trim().toLowerCase() === "traditional"
-    ? "traditional"
-    : "pin";
+  return process.env.AUTH_MODE?.trim().toLowerCase() === "pin" && process.env.NODE_ENV !== "production"
+    ? "pin"
+    : "traditional";
 }
 
 export function isPinAuthMode(): boolean {

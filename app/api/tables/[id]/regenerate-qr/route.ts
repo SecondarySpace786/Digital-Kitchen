@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/errors";
-import { requireTenantApiSession } from "@/lib/tenant";
+import { requireApiPermission } from "@/lib/tenant";
 import { regenerateTableQr } from "@/services/table.service";
 
 export async function POST(
@@ -8,7 +8,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireTenantApiSession(["OWNER", "MANAGER"]);
+    const session = await requireApiPermission("tables.qr");
     const { id } = await context.params;
     const table = await regenerateTableQr(
       session.restaurantId,

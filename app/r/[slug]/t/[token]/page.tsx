@@ -1,6 +1,7 @@
 import { RealtimeProvider } from "@/components/realtime/RealtimeProvider";
 import React, { Suspense } from "react";
 import { connection } from "next/server";
+import { cookies } from "next/headers";
 import { QrCode } from "lucide-react";
 import { NotFoundError } from "@/lib/errors";
 import { getGuestTableExperience } from "@/services/guest.service";
@@ -18,7 +19,8 @@ async function GuestTableContent({
   let errorMessage: string | null = null;
 
   try {
-    data = await getGuestTableExperience(slug, token);
+    const jar = await cookies();
+    data = await getGuestTableExperience(slug, token, (name) => jar.get(name)?.value);
   } catch (error) {
     if (error instanceof NotFoundError) {
       errorMessage = error.message;

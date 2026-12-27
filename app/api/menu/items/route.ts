@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/errors";
-import { requireTenantApiSession } from "@/lib/tenant";
+import { requireApiPermission } from "@/lib/tenant";
 import { menuItemSchema } from "@/lib/validations/restaurant";
 import { createMenuItem, listMenuItems } from "@/services/menu.service";
 
 export async function GET() {
   try {
-    const session = await requireTenantApiSession(["OWNER", "MANAGER"]);
+    const session = await requireApiPermission("menu.manage");
     const items = await listMenuItems(session.restaurantId);
     return NextResponse.json({ items });
   } catch (error) {
@@ -16,7 +16,7 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await requireTenantApiSession(["OWNER", "MANAGER"]);
+    const session = await requireApiPermission("menu.manage");
     const body = await request.json();
     const parsed = menuItemSchema.parse(body);
     const item = await createMenuItem(

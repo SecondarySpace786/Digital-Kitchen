@@ -32,7 +32,7 @@ async function OrdersContent() {
     try {
       const [settings, rows] = await Promise.all([
         getRestaurantSettings(session.restaurantId),
-        listRestaurantOrders(session.restaurantId),
+        listRestaurantOrders(session.restaurantId, session),
       ]);
       currency = settings.currency;
       restaurantInfo = {

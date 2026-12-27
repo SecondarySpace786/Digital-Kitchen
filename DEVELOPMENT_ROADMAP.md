@@ -1,0 +1,33 @@
+# TableOS Development Roadmap
+
+Each phase starts only after the owner **approves** the one before it.
+
+**Statuses:** Not Started, In Progress, Implemented, Testing, Verified, Blocked.
+**Verified** means it was actually exercised on a test database.
+
+| Phase | Module | Status |
+| --- | --- | --- |
+| 01 | System audit, stability, security and smart dining sessions | **In Progress** (awaiting review) |
+| 02 | Smart inventory and supplier management | Not Started |
+| 03 | Finance, expenses and profit management | Not Started |
+| 04 | Advanced POS and counter billing | Not Started |
+| 05 | Advanced staff and workforce management | Not Started |
+| 06 | Premium customer experience | Not Started |
+| 07 | Loyalty, membership and marketing | Not Started |
+| 08 | Advanced delivery management | Not Started |
+| 09 | Business intelligence and analytics | Not Started |
+| 10 | Advanced AI business assistant | Not Started |
+| 11 | PWA and offline support | Not Started |
+| 12 | Multi-branch management | Not Started |
+| 13 | Digital menu customization and branding | Not Started |
+| 14 | SaaS and platform super admin system | Not Started |
+
+Phase 01 details are in [PHASE_01_PROGRESS.md](PHASE_01_PROGRESS.md).
+
+## Before starting a new session
+
+1. Read `AGENTS.md`, this file and the current phase's progress file.
+2. Check `git status` and keep uncommitted work.
+3. Never test against the live database in `.env`.
+
+**Next task:** owner review of Phase 01, then close its open items.

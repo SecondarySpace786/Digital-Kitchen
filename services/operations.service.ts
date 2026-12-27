@@ -17,6 +17,8 @@ import {
   emailReceiptAfterPayment,
   readReceiptDelivery,
 } from "@/services/receipt.service";
+import { releaseTableIfFinished, settleOrder } from "@/services/dining-session.service";
+import { balanceDue, canMoveOrder, CLOSED_ORDER_STATUSES } from "@/lib/settlement";
 import { sendWhatsAppAlert } from "@/lib/whatsapp";
 
 /**
@@ -37,17 +39,21 @@ async function resolveStaffUserId(
   return user?.id ?? null;
 }
 
+const mergeById = <T extends { id: string; createdAt: Date }>(first: T[], rest: T[]) =>
+  [...new Map([...first, ...rest].map((row) => [row.id, row])).values()].sort(
+    (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
+  );
+
 export async function listRestaurantOrders(restaurantId: string, viewer?: TenantSession) {
   const stationIds = viewer ? cookStationIds(viewer) : null;
   const itemScope = stationItemScope(stationIds);
-  const orders = await prisma.order.findMany({
-    where: {
-      restaurantId,
-      ...(viewer ? orderScope(viewer) : {}),
-      ...(stationIds ? { items: { some: itemScope } } : {}),
-    },
+  const where = {
+    restaurantId,
+    ...(viewer ? orderScope(viewer) : {}),
+    ...(stationIds ? { items: { some: itemScope } } : {}),
+  };
+  const query = {
     orderBy: { createdAt: "desc" },
-    take: 50,
     include: {
       table: { select: { id: true, number: true, name: true, zone: true } },
       items: {
@@ -62,7 +68,14 @@ export async function listRestaurantOrders(restaurantId: string, viewer?: Tenant
         select: { id: true, totalPaid: true, tipAmount: true, method: true },
       },
     },
-  });
+  } satisfies Prisma.OrderFindManyArgs;
+
+  // Every open order is listed; only finished history is limited.
+  const [open, recent] = await Promise.all([
+    prisma.order.findMany({ ...query, where: { ...where, status: { notIn: CLOSED_ORDER_STATUSES } } }),
+    prisma.order.findMany({ ...query, where, take: 50 }),
+  ]);
+  const orders = mergeById(open, recent);
 
   return orders.map((order) => ({
     id: order.id,
@@ -129,8 +142,10 @@ export async function updateOrderStatus(
     };
   }
 
-  if (existing.status === "COMPLETED" || existing.status === "CANCELLED") {
-    throw new ConflictError("This order is already closed.");
+  if (!canMoveOrder(existing.status, nextStatus)) {
+    throw new ConflictError(
+      `An order that is ${existing.status.toLowerCase().replaceAll("_", " ")} cannot be moved to ${nextStatus.toLowerCase().replaceAll("_", " ")}.`
+    );
   }
 
   const now = new Date();
@@ -181,24 +196,11 @@ export async function updateOrderStatus(
       });
     }
 
-    if (
-      existing.tableId &&
-      (nextStatus === "COMPLETED" || nextStatus === "CANCELLED")
-    ) {
-      const otherActive = await tx.order.count({
-        where: {
-          restaurantId,
-          tableId: existing.tableId,
-          id: { not: orderId },
-          status: { notIn: ["COMPLETED", "CANCELLED"] },
-        },
-      });
-      if (otherActive === 0) {
-        await tx.table.update({
-          where: { id: existing.tableId },
-          data: { status: "AVAILABLE" },
-        });
-      }
+    if (nextStatus === "SERVED") {
+      // Completes a bill that was paid before the food arrived.
+      await settleOrder(tx, orderId);
+    } else if (existing.tableId && (nextStatus === "COMPLETED" || nextStatus === "CANCELLED")) {
+      await releaseTableIfFinished(tx, existing.tableId);
     }
 
     if (existing.orderType === "DELIVERY") {
@@ -302,7 +304,11 @@ export async function getFloorMapData(restaurantId: string, viewer?: TenantSessi
       include: {
         assignedWaiter: { select: { id: true, name: true } },
         orders: {
-          where: { status: { notIn: ["COMPLETED", "CANCELLED"] } },
+          where: {
+            status: { notIn: ["COMPLETED", "CANCELLED"] },
+            // A closed visit's unpaid bill belongs on Payments, not on the next guests' table.
+            OR: [{ diningSessionId: null }, { diningSession: { status: "OPEN" } }],
+          },
           select: {
             id: true,
             orderNumber: true,
@@ -411,7 +417,11 @@ export async function updateServiceRequestStatus(
 
 export async function listPaymentsAndBills(restaurantId: string, viewer?: TenantSession) {
   const visibleOrders = viewer ? orderScope(viewer) : {};
-  const [orders, payments] = await Promise.all([
+  const billInclude = {
+    table: { select: { id: true, number: true, name: true } },
+    payments: { where: { status: "SUCCEEDED" } },
+  } satisfies Prisma.OrderInclude;
+  const [recent, open, payments] = await Promise.all([
     prisma.order.findMany({
       where: {
         restaurantId,
@@ -420,12 +430,17 @@ export async function listPaymentsAndBills(restaurantId: string, viewer?: Tenant
       },
       orderBy: { createdAt: "desc" },
       take: 40,
-      include: {
-        table: { select: { id: true, number: true, name: true } },
-        payments: {
-          where: { status: "SUCCEEDED" },
-        },
+      include: billInclude,
+    }),
+    // Open bills are never cut off by the history limit.
+    prisma.order.findMany({
+      where: {
+        restaurantId,
+        status: { notIn: CLOSED_ORDER_STATUSES },
+        ...visibleOrders,
       },
+      orderBy: { createdAt: "desc" },
+      include: billInclude,
     }),
     prisma.payment.findMany({
       where: { restaurantId, order: visibleOrders },
@@ -448,7 +463,7 @@ export async function listPaymentsAndBills(restaurantId: string, viewer?: Tenant
   ]);
 
   return {
-    bills: orders.map((o) => {
+    bills: mergeById(open, recent).map((o) => {
       const paidAmount = o.payments.reduce((sum, p) => sum + Number(p.amount), 0);
       const totalAmount = Number(o.totalAmount);
       return {
@@ -473,6 +488,7 @@ export async function listPaymentsAndBills(restaurantId: string, viewer?: Tenant
       totalPaid: Number(p.totalPaid),
       method: p.method,
       status: p.status,
+      awaitingReview: p.status === "PENDING" && p.provider === "GUEST_SELF_PAY",
       splitLabel: p.splitLabel,
       payerEmail: p.payerEmail,
       delivery: p.receipts[0] ? readReceiptDelivery(p.receipts[0]) : null,
@@ -503,6 +519,10 @@ export async function recordTablePayment(
   });
   if (!order) {
     throw new NotFoundError("Order not found.");
+  }
+
+  if (order.status === "CANCELLED") {
+    throw new AppError("This order was cancelled.", 400, "ORDER_CANCELLED");
   }
 
   if (input.amount <= 0) {
@@ -563,28 +583,13 @@ export async function recordTablePayment(
       },
     });
 
-    const newPaidTotal = alreadyPaid + input.amount;
-    if (newPaidTotal >= Number(order.totalAmount) - 0.01) {
-      await tx.order.update({
-        where: { id: order.id },
-        data: {
-          status: "COMPLETED",
-          tipAmount: { increment: input.tipAmount },
-          completedAt: new Date(),
-        },
-      });
-      if (order.tableId) {
-        await tx.table.update({
-          where: { id: order.tableId },
-          data: { status: "AVAILABLE" },
-        });
-      }
-    } else if (input.tipAmount > 0) {
+    if (input.tipAmount > 0) {
       await tx.order.update({
         where: { id: order.id },
         data: { tipAmount: { increment: input.tipAmount } },
       });
     }
+    await settleOrder(tx, order.id);
 
     await recordStaffActivitySafe(tx, {
       restaurantId,
@@ -627,4 +632,78 @@ export async function recordTablePayment(
     receiptNumber: result.receiptNumber,
     delivery,
   };
+}
+
+/** Staff confirming, or rejecting, a payment a guest reported from their phone. */
+export async function reviewGuestPayment(
+  restaurantId: string,
+  userId: string,
+  paymentId: string,
+  approve: boolean
+) {
+  const result = await prisma.$transaction(async (tx) => {
+    const payment = await tx.payment.findFirst({
+      where: { id: paymentId, restaurantId, provider: "GUEST_SELF_PAY" },
+      include: { order: true },
+    });
+    if (!payment) throw new NotFoundError("Payment not found.");
+
+    const { order } = payment;
+    await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
+    // Conditional update: a double click or a second cashier cannot process it twice.
+    const claimed = await tx.payment.updateMany({
+      where: { id: paymentId, status: "PENDING" },
+      data: { status: approve ? "SUCCEEDED" : "FAILED" },
+    });
+    if (claimed.count === 0) throw new ConflictError("This payment was already reviewed.");
+
+    await recordStaffActivitySafe(tx, {
+      restaurantId,
+      userId,
+      action: `${approve ? "Confirmed" : "Rejected"} guest payment for ${order.orderNumber}`,
+      entityType: "Payment",
+      entityId: paymentId,
+    });
+    if (!approve) return { receiptId: null, payerEmail: null };
+
+    const paid = await tx.payment.aggregate({
+      where: { orderId: order.id, status: "SUCCEEDED", id: { not: paymentId } },
+      _sum: { amount: true },
+    });
+    const due = balanceDue(Number(order.totalAmount), Number(paid._sum.amount ?? 0));
+    if (order.status === "CANCELLED" || Number(payment.amount) > due) {
+      throw new ConflictError("This bill has changed. Reject this payment and collect the balance.");
+    }
+
+    const receipt = await tx.digitalReceipt.create({
+      data: {
+        restaurantId,
+        orderId: order.id,
+        paymentId,
+        receiptNumber: `RCP-${Date.now().toString(36).toUpperCase().slice(-7)}`,
+        recipientEmail: payment.payerEmail,
+        payload: {
+          orderNumber: order.orderNumber,
+          amount: Number(payment.amount),
+          tipAmount: Number(payment.tipAmount),
+          totalPaid: Number(payment.totalPaid),
+          method: payment.method,
+          splitLabel: payment.splitLabel,
+        },
+      },
+    });
+    if (Number(payment.tipAmount) > 0) {
+      await tx.order.update({
+        where: { id: order.id },
+        data: { tipAmount: { increment: payment.tipAmount } },
+      });
+    }
+    await settleOrder(tx, order.id);
+    return { receiptId: receipt.id, payerEmail: payment.payerEmail };
+  }, { timeout: 15000, maxWait: 10000 });
+
+  const delivery = result.receiptId
+    ? await emailReceiptAfterPayment(result.receiptId, result.payerEmail)
+    : null;
+  return { approved: approve, delivery };
 }

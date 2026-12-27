@@ -1,3 +1,5 @@
+import { ensureSession, setVisitDetails } from "@/services/dining-session.service";
+import { parseZonedDateTime } from "@/lib/timezone";
 import { BookingStatus, BookingType, Prisma } from "@prisma/client";
 import { isValidPhoneNumber, parsePhoneNumber } from "libphonenumber-js";
 import { z } from "zod";
@@ -81,6 +83,7 @@ export async function getPublicBookingInfo(
       waitlistEnabled: true,
       maxBookingPartySize: true,
       publicReviewsEnabled: true,
+      timezone: true,
     },
   });
 
@@ -95,7 +98,7 @@ export async function getPublicBookingInfo(
 
   const requestedDate =
     options?.reservedFor && options.reservedFor.trim()
-      ? new Date(options.reservedFor)
+      ? parseZonedDateTime(options.reservedFor, restaurant.timezone)
       : null;
   const hasValidDate =
     requestedDate !== null && !Number.isNaN(requestedDate.getTime());
@@ -195,8 +198,9 @@ export async function getPublicBookingInfo(
 
     if (latest) {
       const idx = activeWaitlist.findIndex((w) => w.id === latest.id);
+      // The link is only given once staff say the table is ready: it allows ordering.
       let tableQrToken: string | null = null;
-      if (latest.tableNumber) {
+      if (latest.status === "READY" && latest.tableNumber) {
         const assignedTable = await prisma.table.findFirst({
           where: {
             restaurantId: restaurant.id,
@@ -286,7 +290,7 @@ export async function createPublicBooking(
 
   const reservedForDate =
     input.type === "RESERVATION" && input.reservedFor
-      ? new Date(input.reservedFor)
+      ? parseZonedDateTime(input.reservedFor, restaurant.timezone)
       : null;
 
   if (input.type === "RESERVATION") {
@@ -502,6 +506,29 @@ export async function listRestaurantBookings(restaurantId: string) {
   }));
 }
 
+/** Checking a reservation in starts the table's visit, so it cannot be given away twice. */
+async function seatBooking(
+  tx: Prisma.TransactionClient,
+  booking: { restaurantId: string; tableNumber: string | null; partySize: number }
+) {
+  const table = await tx.table.findFirst({
+    where: { restaurantId: booking.restaurantId, number: booking.tableNumber!, isActive: true },
+    select: { id: true, number: true, status: true, capacity: true, activeSessionId: true },
+  });
+  if (!table) throw new NotFoundError("That table no longer exists.");
+  if (table.activeSessionId || table.status === "NEEDS_CLEANING") {
+    throw new ConflictError(`Table ${table.number} is not free yet.`);
+  }
+  const { tableAccessMode } = await tx.restaurant.findUniqueOrThrow({
+    where: { id: booking.restaurantId },
+    select: { tableAccessMode: true },
+  });
+  await ensureSession(tx, { restaurantId: booking.restaurantId, tableId: table.id, mode: tableAccessMode });
+  if (booking.partySize <= table.capacity) {
+    await setVisitDetails(tx, booking.restaurantId, table.id, { guestCount: booking.partySize });
+  }
+}
+
 export async function updateRestaurantBooking(
   restaurantId: string,
   bookingId: string,
@@ -515,14 +542,20 @@ export async function updateRestaurantBooking(
     throw new NotFoundError("Booking not found.");
   }
 
-  const updated = await prisma.tableBooking.update({
-    where: { id: bookingId },
-    data: {
-      status: input.status,
-      ...(input.tableNumber !== undefined
-        ? { tableNumber: input.tableNumber || null }
-        : {}),
-    },
+  const updated = await prisma.$transaction(async (tx) => {
+    const booking = await tx.tableBooking.update({
+      where: { id: bookingId },
+      data: {
+        status: input.status,
+        ...(input.tableNumber !== undefined
+          ? { tableNumber: input.tableNumber || null }
+          : {}),
+      },
+    });
+    if (input.status === "SEATED" && existing.status !== "SEATED" && booking.tableNumber) {
+      await seatBooking(tx, booking);
+    }
+    return booking;
   });
 
   if (input.status === "CONFIRMED" && existing.guestPhone) {

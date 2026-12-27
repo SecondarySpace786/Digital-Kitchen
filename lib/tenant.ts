@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import type { UserRole } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { isPinAuthMode, PIN_DEV_USER_ID } from "@/lib/auth-mode";
+import { isLoginActive } from "@/services/login-session.service";
 import { AppError, ForbiddenError, UnauthorizedError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { canVisit, can } from "@/lib/access";
@@ -104,9 +105,12 @@ async function resolveViewer(): Promise<TenantSession | null | "revoked"> {
     email: user.email ?? "",
     name: user.name ?? "",
     authMode: user.authMode ?? "traditional",
+    loginId: user.loginId,
+    authAt: user.authAt,
   };
 
   if (user.id === PIN_DEV_USER_ID) {
+    if (!isPinAuthMode()) return "revoked";
     return {
       ...roleAccess(user.role),
       ...identity,
@@ -121,6 +125,7 @@ async function resolveViewer(): Promise<TenantSession | null | "revoked"> {
 
   const { access, restaurant, mustChangeCredential, sessionsRevokedAt } = staff;
   if (sessionsRevokedAt && (user.authAt ?? 0) < sessionsRevokedAt.getTime()) return "revoked";
+  if (user.loginId && !(await isLoginActive(user.loginId))) return "revoked";
   const viewer: TenantSession = {
     ...access,
     ...identity,

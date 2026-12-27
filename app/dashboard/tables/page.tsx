@@ -20,7 +20,7 @@ async function TablesContent() {
   if (session.restaurantId && session.restaurantSlug) {
     try {
       const [tables, staff, zonesLayout] = await Promise.all([
-        listTables(session.restaurantId),
+        listTables(session.restaurantId, session),
         listStaffMembers(session.restaurantId),
         getFloorZonesLayout(session.restaurantId),
       ]);

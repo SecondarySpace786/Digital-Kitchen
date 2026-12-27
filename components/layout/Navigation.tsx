@@ -215,6 +215,14 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     icon: Settings,
   },
   {
+    label: "Security",
+    href: "/dashboard/security",
+    loader: "pulse",
+    section: "restaurant",
+    keywords: "password two-factor devices sign out",
+    icon: ShieldCheck,
+  },
+  {
     label: "FAQ & Help",
     href: "/dashboard/faq",
     loader: "pulse",

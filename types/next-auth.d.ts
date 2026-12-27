@@ -12,10 +12,12 @@ declare module "next-auth" {
       restaurantSlug: string | null;
       restaurantName: string | null;
       authAt?: number;
+      loginId?: string;
     } & DefaultSession["user"];
   }
 
   interface User {
+    loginId?: string;
     id: string;
     role: UserRole;
     authMode?: AuthMode;

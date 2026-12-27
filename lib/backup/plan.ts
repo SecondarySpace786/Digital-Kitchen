@@ -261,6 +261,7 @@ export function planRestore(input: PlanInput): RestorePlan {
 
       if (!match) {
         if (wanted === "images") continue;
+        Object.assign(row, spec.restoreAs?.(row));
         keepFinished(input, spec, row);
         prepareCreate(input, spec, row, usedValues, note, steps);
         if (uniqueField && row[uniqueField]) usedValues.add(row[uniqueField]);

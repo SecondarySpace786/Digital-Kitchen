@@ -44,3 +44,13 @@ export function startOfZonedDay(date: Date, timeZone: string, dayOffset = 0): Da
   const guess = midnightUtc - offsetMs(new Date(midnightUtc), timeZone);
   return new Date(midnightUtc - offsetMs(new Date(guess), timeZone));
 }
+
+/** Reads "2026-01-31T19:00" as a time on the restaurant's clock. Offsets are respected. */
+export function parseZonedDateTime(value: string, timeZone: string): Date {
+  const local = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2})?$/);
+  if (!local) return new Date(value);
+  const [, year, month, day, hour, minute] = local.map(Number);
+  const utc = Date.UTC(year, month - 1, day, hour, minute);
+  const guess = utc - offsetMs(new Date(utc), timeZone);
+  return new Date(utc - offsetMs(new Date(guess), timeZone));
+}

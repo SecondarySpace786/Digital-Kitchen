@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/errors";
-import { requireTenantApiSession } from "@/lib/tenant";
+import { requireTenantApiSession, requireApiPermission } from "@/lib/tenant";
 import { floorLayoutSaveSchema } from "@/lib/validations/restaurant";
 import {
   getFloorZonesLayout,
@@ -27,7 +27,7 @@ export async function GET() {
 
 export async function PUT(request: NextRequest) {
   try {
-    const session = await requireTenantApiSession(["OWNER", "MANAGER"]);
+    const session = await requireApiPermission("tables.manage");
     const body = await request.json();
     const parsed = floorLayoutSaveSchema.parse(body);
     const result = await saveFloorPlanLayout(

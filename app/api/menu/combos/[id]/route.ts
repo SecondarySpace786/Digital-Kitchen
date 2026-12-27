@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/errors";
-import { requireTenantApiSession } from "@/lib/tenant";
+import { requireApiPermission } from "@/lib/tenant";
 import { comboDealSchema } from "@/lib/validations/restaurant";
 import { deleteComboDeal, updateComboDeal } from "@/services/menu.service";
 
@@ -9,7 +9,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireTenantApiSession(["OWNER", "MANAGER"]);
+    const session = await requireApiPermission("menu.manage");
     const { id } = await context.params;
     const body = await request.json();
     const parsed = comboDealSchema.parse(body);
@@ -30,7 +30,7 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireTenantApiSession(["OWNER", "MANAGER"]);
+    const session = await requireApiPermission("menu.manage");
     const { id } = await context.params;
     const result = await deleteComboDeal(
       session.restaurantId,

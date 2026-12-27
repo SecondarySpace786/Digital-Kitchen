@@ -14,6 +14,8 @@ import { AiSettingsPanel } from "@/features/settings/AiSettingsPanel";
 import { DataBackupPanel } from "@/features/settings/DataBackupPanel";
 import { MotionSettingsCard } from "@/components/motion/MotionSettingsCard";
 import { SystemExtensionsPanel } from "@/features/settings/SystemExtensionsPanel";
+import { TableSessionSettings } from "@/features/settings/TableSessionSettings";
+import { AccountSecurity } from "@/features/security/AccountSecurity";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
 async function SettingsContent() {
@@ -99,6 +101,11 @@ async function SettingsContent() {
           ordersCount: settings._count?.orders ?? 0,
         }}
       />
+      <TableSessionSettings />
+      <section id="security" className="space-y-3">
+        <h2 className="text-base font-bold text-zinc-900">Security &amp; Devices</h2>
+        <AccountSecurity />
+      </section>
       <AppearanceSettingsPanel />
       <MotionSettingsCard />
       <AiSettingsPanel

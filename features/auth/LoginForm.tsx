@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
+import { OtpField } from "@/features/auth/OtpField";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
-import { Eye, EyeOff, Lock, Mail, ArrowRight } from "lucide-react";
+import { Mail, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import { useToast } from "@/components/ui/ToastProvider";
 import { loginSchema } from "@/lib/validations/auth";
 
@@ -16,7 +18,8 @@ export function LoginForm() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
+  const [otp, setOtp] = useState("");
+  const [needsOtp, setNeedsOtp] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{
@@ -44,8 +47,21 @@ export function LoginForm() {
       const result = await signIn("credentials", {
         email: parsed.data.email,
         password: parsed.data.password,
+        otp,
         redirect: false,
       });
+
+      if (result?.code === "otp_required" || result?.code === "otp_invalid") {
+        setNeedsOtp(true);
+        setFormError(result.code === "otp_invalid" ? "That verification code is not correct." : null);
+        return;
+      }
+
+      // Anything other than rejected credentials is a server fault, not a typing mistake.
+      if (result?.error && result.error !== "CredentialsSignin") {
+        setFormError("Sign-in is unavailable right now. Check the server log and try again.");
+        return;
+      }
 
       if (!result || result.error) {
         setFormError("Invalid email or password, or your account is inactive.");
@@ -108,32 +124,27 @@ export function LoginForm() {
         required
       />
 
-      <Input
+      <PasswordInput
         label="Password"
-        type={showPassword ? "text" : "password"}
         name="password"
         autoComplete="current-password"
         placeholder="Enter your password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         error={fieldErrors.password}
-        leftIcon={<Lock className="h-4 w-4" />}
-        rightElement={
-          <button
-            type="button"
-            onClick={() => setShowPassword((prev) => !prev)}
-            aria-label={showPassword ? "Hide password" : "Show password"}
-            className="text-zinc-400 hover:text-zinc-700 cursor-pointer"
-          >
-            {showPassword ? (
-              <EyeOff className="motion-pop h-4 w-4" />
-            ) : (
-              <Eye className="motion-pop h-4 w-4" />
-            )}
-          </button>
-        }
         required
       />
+
+      <p className="-mt-2 text-right text-xs">
+        <Link
+          href="/forgot-password"
+          className="font-semibold text-amber-700 hover:text-amber-800 underline underline-offset-2"
+        >
+          Forgot password?
+        </Link>
+      </p>
+
+      {needsOtp && <OtpField value={otp} onChange={setOtp} />}
 
       <Button
         type="submit"

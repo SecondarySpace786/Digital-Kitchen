@@ -2,6 +2,8 @@ import { contactEmail } from "@/lib/employee";
 import React, { Suspense } from "react";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { requireTenantPageSession } from "@/lib/tenant";
+import { prisma } from "@/lib/prisma";
+import { IdleLock } from "@/features/security/IdleLock";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
 function DashboardShellSkeleton() {
@@ -25,12 +27,21 @@ function DashboardShellSkeleton() {
   );
 }
 
+async function readIdleLockMinutes(restaurantId: string | null) {
+  if (!restaurantId) return 0;
+  const restaurant = await prisma.restaurant
+    .findUnique({ where: { id: restaurantId }, select: { idleLockMinutes: true } })
+    .catch(() => null);
+  return restaurant?.idleLockMinutes ?? 0;
+}
+
 async function AuthenticatedDashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   const session = await requireTenantPageSession();
+  const idleLockMinutes = await readIdleLockMinutes(session.restaurantId);
 
   return (
     <DashboardShell
@@ -44,6 +55,7 @@ async function AuthenticatedDashboardLayout({
       title="Restaurant Operations"
     >
       {children}
+      {session.authMode === "traditional" && <IdleLock minutes={idleLockMinutes} />}
     </DashboardShell>
   );
 }

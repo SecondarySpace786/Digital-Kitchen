@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { can } from "@/lib/access";
 import { ForbiddenError, handleApiError } from "@/lib/errors";
-import { requireApiPermission, requireTenantApiSession } from "@/lib/tenant";
+import { requireApiPermission } from "@/lib/tenant";
 import { tableSchema, tableStatusSchema } from "@/lib/validations/restaurant";
 import { deleteTable, updateTable, updateTableStatus } from "@/services/table.service";
 
@@ -39,7 +39,7 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireTenantApiSession(["OWNER", "MANAGER"]);
+    const session = await requireApiPermission("tables.manage");
     const { id } = await context.params;
     const result = await deleteTable(session.restaurantId, id, session.userId);
     return NextResponse.json(result);

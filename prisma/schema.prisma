@@ -127,58 +127,73 @@ enum GameStatus {
 // MULTI-TENANT CORE & AUTH
 // ==========================================
 
+enum TableAccessMode {
+  OPEN
+  CODE
+  STAFF
+}
+
+enum DiningSessionStatus {
+  OPEN
+  CLOSED
+}
+
 model Restaurant {
-  id                 String             @id @default(cuid())
-  name               String
-  slug               String             @unique
-  description        String?
-  logoUrl            String?
-  logoPublicId       String?
-  coverImageUrl      String?
-  coverImagePublicId String?
-  guestGuideImages   Json?
-  floorZonesLayout   Json?
-  phone              String?
-  email              String?
-  address            String?
-  currency           String             @default("USD")
-  timezone           String             @default("UTC")
-  openingTime        String?            @default("11:00")
-  closingTime        String?            @default("23:00")
-  openingDays        String?            @default("Mon - Sun")
-  wifiSsid           String?
-  wifiPassword       String?
-  taxRate            Decimal            @default(0) @db.Decimal(5, 2)
-  serviceChargeRate  Decimal            @default(0) @db.Decimal(5, 2)
-  taxLabel           String?            @default("Tax")
-  taxRegistrationNumber String?
-  receiptFooterNote  String?            @default("Thank you for dining with us!")
-  showWifiOnBill     Boolean            @default(true)
-  reservationSlotMinutes Int            @default(90)
-  onlineBookingEnabled Boolean          @default(true)
-  waitlistEnabled    Boolean            @default(true)
-  maxBookingPartySize Int               @default(12)
-  whatsappAlertPhone String?
-  alertNewOrder      Boolean            @default(true)
-  alertWaiterCall    Boolean            @default(true)
-  alertNewBooking    Boolean            @default(true)
-  soundAlertsEnabled Boolean            @default(true)
-  acceptedPaymentMethods String[]       @default(["CARD", "APPLE_PAY", "GOOGLE_PAY", "EASYPAISA", "JAZZCASH", "BANK_TRANSFER", "CASH"])
-  bankAccountTitle   String?
-  bankIban           String?
-  easypaisaNumber    String?
-  jazzcashNumber     String?
-  aiAssistantEnabled Boolean            @default(true)
-  aiMenuEnabled      Boolean            @default(true)
-  publicReviewsEnabled Boolean          @default(true)
-  reviewsPerPage     Int                @default(6)
-  subscriptionTier   SubscriptionTier   @default(STARTER)
-  subscriptionStatus SubscriptionStatus @default(TRIAL)
-  isActive           Boolean            @default(true)
-  pinDevicesOnly     Boolean            @default(false)
-  pinDeviceVersion   Int                @default(0)
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
+  id                     String             @id @default(cuid())
+  name                   String
+  slug                   String             @unique
+  description            String?
+  logoUrl                String?
+  logoPublicId           String?
+  coverImageUrl          String?
+  coverImagePublicId     String?
+  guestGuideImages       Json?
+  floorZonesLayout       Json?
+  phone                  String?
+  email                  String?
+  address                String?
+  currency               String             @default("USD")
+  timezone               String             @default("UTC")
+  openingTime            String?            @default("11:00")
+  closingTime            String?            @default("23:00")
+  openingDays            String?            @default("Mon - Sun")
+  wifiSsid               String?
+  wifiPassword           String?
+  taxRate                Decimal            @default(0) @db.Decimal(5, 2)
+  serviceChargeRate      Decimal            @default(0) @db.Decimal(5, 2)
+  taxLabel               String?            @default("Tax")
+  taxRegistrationNumber  String?
+  receiptFooterNote      String?            @default("Thank you for dining with us!")
+  showWifiOnBill         Boolean            @default(true)
+  reservationSlotMinutes Int                @default(90)
+  onlineBookingEnabled   Boolean            @default(true)
+  waitlistEnabled        Boolean            @default(true)
+  maxBookingPartySize    Int                @default(12)
+  whatsappAlertPhone     String?
+  alertNewOrder          Boolean            @default(true)
+  alertWaiterCall        Boolean            @default(true)
+  alertNewBooking        Boolean            @default(true)
+  soundAlertsEnabled     Boolean            @default(true)
+  acceptedPaymentMethods String[]           @default(["CARD", "APPLE_PAY", "GOOGLE_PAY", "EASYPAISA", "JAZZCASH", "BANK_TRANSFER", "CASH"])
+  bankAccountTitle       String?
+  bankIban               String?
+  easypaisaNumber        String?
+  jazzcashNumber         String?
+  aiAssistantEnabled     Boolean            @default(true)
+  aiMenuEnabled          Boolean            @default(true)
+  publicReviewsEnabled   Boolean            @default(true)
+  reviewsPerPage         Int                @default(6)
+  subscriptionTier       SubscriptionTier   @default(STARTER)
+  subscriptionStatus     SubscriptionStatus @default(TRIAL)
+  isActive               Boolean            @default(true)
+  pinDevicesOnly         Boolean            @default(false)
+  pinDeviceVersion       Int                @default(0)
+  tableAccessMode        TableAccessMode    @default(OPEN)
+  idleLockMinutes        Int                @default(0)
+  sharedTableOrders      Boolean            @default(false)
+  alertThresholds        Json?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
 
   users               User[]
   tables              Table[]
@@ -201,6 +216,7 @@ model Restaurant {
   deliveryRiders      DeliveryRider[]
   deliverySettings    DeliverySettings?
   customRoles         CustomRole[]
+  diningSessions      DiningSession[]
 
   @@index([slug])
   @@index([isActive])
@@ -229,46 +245,66 @@ model CustomRole {
 }
 
 model User {
-  id                  String      @id @default(cuid())
-  name                String
-  email               String      @unique
-  passwordHash        String
-  pinHash             String?
-  employeeCode        String?
-  role                UserRole    @default(WAITER)
-  customRoleId        String?
-  phone               String?
-  avatarUrl           String?
-  assignedZone        String?
-  permissionOverrides Json?
-  joinedAt            DateTime?
-  address             String?
-  workProfile         Json?
-  mustChangeCredential Boolean    @default(false)
-  failedLoginCount    Int         @default(0)
-  lockedUntil         DateTime?
-  sessionsRevokedAt   DateTime?
-  isActive            Boolean     @default(true)
-  restaurantId        String?
-  assignedStationId   String?
-  lastLoginAt         DateTime?
-  createdAt           DateTime    @default(now())
-  updatedAt           DateTime    @updatedAt
+  id                   String    @id @default(cuid())
+  name                 String
+  email                String    @unique
+  passwordHash         String
+  pinHash              String?
+  employeeCode         String?
+  role                 UserRole  @default(WAITER)
+  customRoleId         String?
+  phone                String?
+  avatarUrl            String?
+  assignedZone         String?
+  permissionOverrides  Json?
+  joinedAt             DateTime?
+  address              String?
+  workProfile          Json?
+  mustChangeCredential Boolean   @default(false)
+  failedLoginCount     Int       @default(0)
+  lockedUntil          DateTime?
+  sessionsRevokedAt    DateTime?
+  isActive             Boolean   @default(true)
+  restaurantId         String?
+  assignedStationId    String?
+  lastLoginAt          DateTime?
+  totpSecret           String?
+  totpEnabledAt        DateTime?
+  recoveryCodeHashes   String[]  @default([])
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
-  restaurant          Restaurant?        @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  customRole          CustomRole?        @relation(fields: [customRoleId], references: [id], onDelete: SetNull)
-  assignedStation     KitchenStation?    @relation(fields: [assignedStationId], references: [id], onDelete: SetNull)
-  assignedTables      Table[]            @relation("WaiterTables")
-  approvedOrders      Order[]            @relation("ApprovedOrders")
-  handledRequests     ServiceRequest[]   @relation("HandledRequests")
-  activityLogs        StaffActivityLog[]
-  shifts              StaffShift[]
+  restaurant      Restaurant?        @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  customRole      CustomRole?        @relation(fields: [customRoleId], references: [id], onDelete: SetNull)
+  assignedStation KitchenStation?    @relation(fields: [assignedStationId], references: [id], onDelete: SetNull)
+  assignedTables  Table[]            @relation("WaiterTables")
+  approvedOrders  Order[]            @relation("ApprovedOrders")
+  handledRequests ServiceRequest[]   @relation("HandledRequests")
+  activityLogs    StaffActivityLog[]
+  shifts          StaffShift[]
+  logins          LoginSession[]
 
   @@unique([restaurantId, employeeCode])
   @@index([restaurantId])
   @@index([email])
   @@index([role])
   @@index([customRoleId])
+}
+
+/// One row per sign-in attempt. A successful row with no endedAt is an active device.
+model LoginSession {
+  id         String    @id @default(cuid())
+  userId     String
+  success    Boolean   @default(true)
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  endedAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 model StaffActivityLog {
@@ -325,9 +361,11 @@ model Table {
   status           TableStatus @default(AVAILABLE)
   assignedWaiterId String?
   isActive         Boolean     @default(true)
+  activeSessionId  String?
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt
 
+  activeSession   DiningSession?   @relation("ActiveSession", fields: [activeSessionId], references: [id], onDelete: SetNull)
   restaurant      Restaurant       @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   assignedWaiter  User?            @relation("WaiterTables", fields: [assignedWaiterId], references: [id], onDelete: SetNull)
   orders          Order[]
@@ -339,6 +377,29 @@ model Table {
   @@unique([restaurantId, number])
   @@index([restaurantId, status])
   @@index([qrCodeToken])
+}
+
+/// One visit at a table. Merged tables share a session.
+model DiningSession {
+  id               String              @id @default(cuid())
+  restaurantId     String
+  tableId          String
+  status           DiningSessionStatus @default(OPEN)
+  joinCode         String?
+  revokedGuestKeys String[]            @default([])
+  guestCount       Int?
+  notes            String?
+  closeReason      String?
+  openedById       String?
+  mergedIntoId     String?
+  openedAt         DateTime            @default(now())
+  closedAt         DateTime?
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  tables     Table[]    @relation("ActiveSession")
+  orders     Order[]
+
+  @@index([restaurantId, status])
 }
 
 model KitchenStation {
@@ -489,6 +550,8 @@ model Order {
   restaurantId    String
   tableId         String?
   customerId      String?
+  diningSessionId String?
+  guestKey        String?
   orderNumber     String
   orderType       OrderType     @default(DINE_IN)
   deliveryAddress String?
@@ -516,6 +579,7 @@ model Order {
   restaurant          Restaurant           @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   table               Table?               @relation(fields: [tableId], references: [id], onDelete: SetNull)
   customer            Customer?            @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  diningSession       DiningSession?       @relation(fields: [diningSessionId], references: [id], onDelete: SetNull)
   approvedBy          User?                @relation("ApprovedOrders", fields: [approvedById], references: [id], onDelete: SetNull)
   items               OrderItem[]
   payments            Payment[]
@@ -528,6 +592,7 @@ model Order {
   @@index([restaurantId, status])
   @@index([restaurantId, createdAt])
   @@index([tableId])
+  @@index([diningSessionId])
 }
 
 model OrderItem {
@@ -766,20 +831,20 @@ enum RiderStatus {
 }
 
 model DeliveryRider {
-  id           String      @id @default(cuid())
-  restaurantId String
-  riderCode    String
-  name         String
+  id            String      @id @default(cuid())
+  restaurantId  String
+  riderCode     String
+  name          String
   phone         String
   photoUrl      String?
   photoPublicId String?
-  vehicleType  String      @default("Motorcycle")
-  vehicleReg   String?
-  availability RiderStatus @default(AVAILABLE)
-  isActive     Boolean     @default(true)
-  joinedAt     DateTime    @default(now())
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  vehicleType   String      @default("Motorcycle")
+  vehicleReg    String?
+  availability  RiderStatus @default(AVAILABLE)
+  isActive      Boolean     @default(true)
+  joinedAt      DateTime    @default(now())
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
 
   restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   deliveries Delivery[]

@@ -1,5 +1,7 @@
 "use client";
 
+import { isStrongPassword } from "@/lib/credentials";
+import { pinSchema } from "@/lib/validations/employee";
 import React, { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -14,13 +16,15 @@ export function SetCredentialForm({ token, needs }: { token?: string; needs: { p
   const [saving, setSaving] = useState(false);
   // An invitation may set either method; a forced change must replace what exists.
   const optional = !!token;
+  const entered = [
+    { pair: pin, valid: pinSchema.safeParse(pin[0]).success },
+    { pair: password, valid: isStrongPassword(password[0]) },
+  ].filter(({ pair }) => pair[0] || pair[1]);
+  const ready = entered.length > 0 && entered.every(({ pair, valid }) => valid && pair[0] === pair[1]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const filled = [pin, password].filter(([value]) => value);
-    if (!filled.length || filled.some(([value, confirm]) => value !== confirm)) {
-      return toast({ variant: "error", title: "Enter each new value twice, the same both times" });
-    }
+    if (!ready) return;
     setSaving(true);
     try {
       const body = { token, pin: pin[0] || null, password: password[0] || null };
@@ -38,7 +42,7 @@ export function SetCredentialForm({ token, needs }: { token?: string; needs: { p
       {needs.pin && <SecretFields kind="pin" value={pin[0]} confirm={pin[1]} onChange={(a, b) => setPin([a, b])} />}
       {needs.password && <SecretFields kind="password" value={password[0]} confirm={password[1]} onChange={(a, b) => setPassword([a, b])} />}
       {optional && <p className="text-xs text-zinc-500">Set a PIN, a password, or both.</p>}
-      <Button type="submit" variant="secondary" size="lg" className="w-full" isLoading={saving}>Save and continue</Button>
+      <Button type="submit" variant="secondary" size="lg" className="w-full" isLoading={saving} disabled={!ready}>Save and continue</Button>
     </form>
   );
 }

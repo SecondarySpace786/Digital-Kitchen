@@ -6,14 +6,16 @@ import {
   PIN_DEV_USER_ID,
   verifyDevPin,
 } from "@/lib/auth-mode";
-import { verifyEmailLogin, verifyStaffLogin } from "@/services/staff-auth.service";
+import { endLogins } from "@/services/login-session.service";
+import { verifyEmailLogin, verifyStaffLogin, type LoginContext } from "@/services/staff-auth.service";
 import { loginSchema, pinLoginSchema } from "@/lib/validations/auth";
 
 async function authorizeTraditionalUser(
-  credentials: Partial<Record<"email" | "password" | "pin", unknown>>
+  credentials: Partial<Record<"email" | "password" | "pin", unknown>>,
+  context: LoginContext
 ) {
   const parsed = loginSchema.safeParse(credentials);
-  return parsed.success ? verifyEmailLogin(parsed.data.email, parsed.data.password) : null;
+  return parsed.success ? verifyEmailLogin(parsed.data.email, parsed.data.password, context) : null;
 }
 
 /**
@@ -46,11 +48,15 @@ function authorizePinUser(
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
-  secret:
-    process.env.AUTH_SECRET ||
-    process.env.NEXTAUTH_SECRET ||
-    "tableos-dev-secret-change-in-production-9f4c2a8e1b7d3e6f",
   trustHost: true,
+  events: {
+    async signOut(message) {
+      const token = "token" in message ? message.token : null;
+      if (token?.id && token.loginId) {
+        await endLogins(token.id as string, { id: token.loginId as string });
+      }
+    },
+  },
   providers: [
     Credentials({
       name: "Credentials",
@@ -62,11 +68,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         restaurantCode: { label: "Restaurant Code", type: "text" },
         employeeId: { label: "Employee ID", type: "text" },
         secret: { label: "PIN or Password", type: "password" },
+        otp: { label: "Verification code", type: "text" },
       },
       async authorize(credentials, request) {
         if (!credentials) {
           return null;
         }
+        const context = { headers: request.headers, otp: String(credentials.otp ?? "").trim() };
 
         if (credentials.loginType === "staff") {
           return verifyStaffLogin(
@@ -75,7 +83,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
               identifier: String(credentials.employeeId ?? ""),
               secret: String(credentials.secret ?? ""),
             },
-            request.headers.get("cookie") ?? ""
+            context
           );
         }
 
@@ -83,7 +91,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return authorizePinUser(credentials);
         }
 
-        return authorizeTraditionalUser(credentials);
+        return authorizeTraditionalUser(credentials, context);
       },
     }),
   ],

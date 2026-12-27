@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { NotFoundError } from "@/lib/errors";
+import { getZonedParts, startOfZonedDay } from "@/lib/timezone";
 import { getLiveOperationsSnapshot } from "@/services/dashboard-live.service";
 import type { DashboardOverviewData } from "@/types";
 
@@ -9,11 +10,8 @@ import type { DashboardOverviewData } from "@/types";
 export async function getRestaurantDashboardOverview(
   restaurantId: string
 ): Promise<DashboardOverviewData> {
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
-
-  const sevenDaysAgo = new Date(startOfDay);
-  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+  // Wide enough for seven restaurant-local days in any time zone.
+  const since = new Date(Date.now() - 8 * 86_400_000);
 
   // Independent queries run together: each round trip to the database is costly.
   const restaurantQuery = prisma.restaurant.findUnique({
@@ -43,7 +41,6 @@ export async function getRestaurantDashboardOverview(
     staffCount,
     activeOrdersCount,
     openRequestsCount,
-    revenueAgg,
     paymentsLast7Days,
     ordersLast7Days,
   ] = await Promise.all([
@@ -92,19 +89,11 @@ export async function getRestaurantDashboardOverview(
         status: { in: ["OPEN", "ACKNOWLEDGED"] },
       },
     }),
-    prisma.payment.aggregate({
-      where: {
-        restaurantId,
-        status: "SUCCEEDED",
-        createdAt: { gte: startOfDay },
-      },
-      _sum: { totalPaid: true },
-    }),
     prisma.payment.findMany({
       where: {
         restaurantId,
         status: "SUCCEEDED",
-        createdAt: { gte: sevenDaysAgo },
+        createdAt: { gte: since },
       },
       select: {
         amount: true,
@@ -118,7 +107,7 @@ export async function getRestaurantDashboardOverview(
       where: {
         restaurantId,
         status: { not: "CANCELLED" },
-        createdAt: { gte: sevenDaysAgo },
+        createdAt: { gte: since },
       },
       select: {
         id: true,
@@ -149,20 +138,25 @@ export async function getRestaurantDashboardOverview(
     string,
     { dateLabel: string; revenue: number; orders: number }
   >();
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(sevenDaysAgo);
-    d.setDate(sevenDaysAgo.getDate() + i);
-    const key = d.toISOString().slice(0, 10);
-    const label = d.toLocaleDateString("en-US", {
+  const timeZone = restaurant.timezone;
+  const startOfDay = startOfZonedDay(new Date(), timeZone);
+  const dayKey = (date: Date) => {
+    const { year, month, day } = getZonedParts(date, timeZone);
+    return new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10);
+  };
+  for (let daysAgo = 6; daysAgo >= 0; daysAgo--) {
+    const key = dayKey(startOfZonedDay(new Date(), timeZone, -daysAgo));
+    const label = new Date(key).toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",
+      timeZone: "UTC",
     });
     dayMap.set(key, { dateLabel: label, revenue: 0, orders: 0 });
   }
 
+  // Revenue is money received; unpaid orders are not counted.
   for (const pay of paymentsLast7Days) {
-    const key = pay.createdAt.toISOString().slice(0, 10);
-    const bucket = dayMap.get(key);
+    const bucket = dayMap.get(dayKey(pay.createdAt));
     if (bucket) {
       bucket.revenue = Number(
         (bucket.revenue + Number(pay.totalPaid)).toFixed(2)
@@ -175,30 +169,19 @@ export async function getRestaurantDashboardOverview(
   let ordersToday = 0;
   let grossSales = 0;
   let discountsToday = 0;
-  let unpaidCompletedTodayRevenue = 0;
 
   for (const ord of ordersLast7Days) {
-    const key = ord.createdAt.toISOString().slice(0, 10);
-    const bucket = dayMap.get(key);
-    if (bucket) {
-      bucket.orders += 1;
-      if (ord.payments.length === 0 && ord.status === "COMPLETED") {
-        bucket.revenue = Number(
-          (bucket.revenue + Number(ord.totalAmount)).toFixed(2)
-        );
-      }
-    }
+    const bucket = dayMap.get(dayKey(ord.createdAt));
+    if (!bucket) continue;
+    bucket.orders += 1;
 
-    const hr = ord.createdAt.getHours();
+    const hr = getZonedParts(ord.createdAt, timeZone).hour;
     hourCounts.set(hr, (hourCounts.get(hr) ?? 0) + 1);
 
     if (ord.createdAt >= startOfDay) {
       ordersToday += 1;
       grossSales += Number(ord.totalAmount);
       discountsToday += Number(ord.discountAmount ?? 0);
-      if (ord.payments.length === 0 && ord.status !== "PENDING_APPROVAL") {
-        unpaidCompletedTodayRevenue += Number(ord.totalAmount);
-      }
     }
 
     for (const item of ord.items) {
@@ -264,11 +247,7 @@ export async function getRestaurantDashboardOverview(
       kitchenStationsCount: kitchenStations.length,
       activeOrdersCount,
       openRequestsCount,
-      todayRevenue: Number(
-        (
-          Number(revenueAgg._sum.totalPaid ?? 0) + unpaidCompletedTodayRevenue
-        ).toFixed(2)
-      ),
+      todayRevenue: Number(netCollected.toFixed(2)),
     },
     recentActivity: recentLogs.map((log) => ({
       id: log.id,

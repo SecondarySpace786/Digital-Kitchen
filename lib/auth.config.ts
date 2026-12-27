@@ -3,17 +3,20 @@ import type { UserRole } from "@prisma/client";
 import { isPinAuthMode, type AuthMode } from "@/lib/auth-mode";
 import { getRoleLandingRoute } from "@/lib/rbac";
 
+// Local development only: production must set AUTH_SECRET, or signing in fails.
 const DEFAULT_AUTH_SECRET =
-  "tableos-dev-secret-change-in-production-9f4c2a8e1b7d3e6f";
+  process.env.NODE_ENV === "production"
+    ? undefined
+    : "tableos-dev-secret-change-in-production-9f4c2a8e1b7d3e6f";
+
+export const authSecret =
+  process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || DEFAULT_AUTH_SECRET;
 
 /**
  * Edge-compatible Auth.js configuration used by proxy/middleware and shared with lib/auth.ts.
  */
 export const authConfig = {
-  secret:
-    process.env.AUTH_SECRET ||
-    process.env.NEXTAUTH_SECRET ||
-    DEFAULT_AUTH_SECRET,
+  secret: authSecret,
   trustHost: true,
   pages: {
     signIn: "/login",
@@ -33,6 +36,7 @@ export const authConfig = {
         token.restaurantSlug = user.restaurantSlug;
         token.restaurantName = user.restaurantName;
         token.authAt = Date.now();
+        token.loginId = user.loginId;
       }
       return token;
     },
@@ -47,6 +51,7 @@ export const authConfig = {
         session.user.restaurantName =
           (token.restaurantName as string | null) ?? null;
         session.user.authAt = (token.authAt as number | undefined) ?? 0;
+        session.user.loginId = token.loginId as string | undefined;
       }
       return session;
     },

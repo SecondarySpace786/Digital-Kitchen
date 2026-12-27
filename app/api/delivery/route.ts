@@ -1,6 +1,7 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/errors";
 import { requireApiPermission } from "@/lib/tenant";
+import { assertMayRecordPayment } from "@/lib/delivery-permissions";
 import {
   createDeliveryOrder,
   createDeliveryOrderSchema,
@@ -66,6 +67,7 @@ export async function POST(request: NextRequest) {
     const session = await requireApiPermission("delivery.manage");
     const body = await request.json();
     const parsed = createDeliveryOrderSchema.parse(body);
+    assertMayRecordPayment(session, parsed.paymentStatus);
     const delivery = await createDeliveryOrder(
       session.restaurantId,
       session.userId,

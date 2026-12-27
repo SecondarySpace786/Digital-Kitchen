@@ -22,6 +22,10 @@ export interface TenantSession extends StaffAccess {
   userId: string;
   email: string;
   name: string;
+  /** The sign-in this request belongs to, for listing and ending devices. */
+  loginId?: string;
+  /** When the password or PIN was last entered. */
+  authAt?: number;
   authMode: AuthMode;
   restaurantId: string | null;
   restaurantSlug: string | null;

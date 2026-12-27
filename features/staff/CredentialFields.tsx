@@ -1,12 +1,13 @@
 "use client";
 
+import { useSecretMatch } from "@/components/ui/useSecretMatch";
+import { PasswordRules } from "@/components/ui/PasswordRules";
 import React, { useState } from "react";
-import { Check, Copy, Eye, EyeOff, Wand2 } from "lucide-react";
+import { Copy, Eye, EyeOff, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/ToastProvider";
-import { generatePassword, generatePin, PASSWORD_RULES, PIN_LENGTH } from "@/lib/credentials";
-import { cn } from "@/lib/utils";
+import { generatePassword, generatePin, PIN_LENGTH } from "@/lib/credentials";
 
 /**
  * A new PIN or password with confirmation. The names and `new-password` hint stop
@@ -31,6 +32,7 @@ export function SecretFields({
   const [shown, setShown] = useState(false);
   const isPin = kind === "pin";
   const label = isPin ? "PIN" : "Password";
+  const match = useSecretMatch(value, confirm, isPin ? "PINs" : "Passwords");
   const clean = (next: string) => (isPin ? next.replace(/\D/g, "").slice(0, PIN_LENGTH) : next);
   const common = {
     type: shown ? "text" : "password",
@@ -53,7 +55,10 @@ export function SecretFields({
     <div className="space-y-2">
       <div className="grid gap-3 sm:grid-cols-2">
         <Input {...common} name={`employee-new-${kind}`} label={isPin ? `${PIN_LENGTH}-digit PIN` : "Initial password"} value={value} onChange={(e) => onChange(clean(e.target.value), confirm)} error={error} />
-        <Input {...common} name={`employee-confirm-${kind}`} label={`Confirm ${label.toLowerCase()}`} value={confirm} onChange={(e) => onChange(value, clean(e.target.value))} error={confirmError} />
+        <div>
+          <Input {...common} name={`employee-confirm-${kind}`} label={`Confirm ${label.toLowerCase()}`} value={confirm} onChange={(e) => onChange(value, clean(e.target.value))} error={match.state === "mismatch" ? undefined : confirmError} {...match.inputProps} />
+          {match.message}
+        </div>
       </div>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" onClick={generate} leftIcon={<Wand2 className="h-3.5 w-3.5" />}>
@@ -66,18 +71,7 @@ export function SecretFields({
           Copy
         </Button>
       </div>
-      {!isPin && (
-        <ul className="grid gap-1 text-xs sm:grid-cols-2">
-          {PASSWORD_RULES.map((rule) => {
-            const met = rule.test(value);
-            return (
-              <li key={rule.label} className={cn("flex items-center gap-1.5", met ? "text-emerald-700" : "text-zinc-500")}>
-                <Check className={cn("h-3.5 w-3.5", !met && "opacity-30")} /> {rule.label}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      {!isPin && <PasswordRules value={value} />}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { TableVisits } from "@/features/floor-map/TableVisits";
 import { useLiveData } from "@/components/realtime/hooks";
 import { RefreshButton } from "@/components/realtime/RefreshButton";
 import { TOPICS } from "@/lib/realtime/topics";
@@ -64,8 +65,8 @@ export interface FloorServiceRequest {
 const TABLE_STATUS_STYLES: Record<string, string> = {
   AVAILABLE: "border-emerald-200 bg-emerald-50/50",
   OCCUPIED: "border-amber-300 bg-amber-50/70",
-  RESERVED: "border-sky-200 bg-sky-50/60",
-  CLEANING: "border-zinc-300 bg-zinc-100/80",
+  RESERVED: "border-violet-200 bg-violet-50/60",
+  NEEDS_CLEANING: "border-zinc-300 bg-zinc-100/80",
 };
 
 export function FloorMapManager({
@@ -368,6 +369,8 @@ export function FloorMapManager({
         </div>
       )}
 
+      <TableVisits currency={currency} />
+
       {/* Status Filter Bar & Column Controls for Card/List */}
       {viewMode !== "floorplan" && (
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
@@ -613,6 +616,19 @@ export function FloorMapManager({
                   >
                     {t.status}
                   </Badge>
+                </div>
+
+                <div className="mt-2 flex flex-wrap gap-1 empty:hidden">
+                  {t.activeOrders.some((o) => o.status === "READY") && (
+                    <span className="rounded-lg bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-800">
+                      Food ready
+                    </span>
+                  )}
+                  {initialRequests.some((r) => r.table.id === t.id && r.type === "BILL") && (
+                    <span className="rounded-lg bg-violet-100 px-2 py-0.5 text-[11px] font-bold text-violet-800">
+                      Bill requested
+                    </span>
+                  )}
                 </div>
 
                 <div className="mt-3 space-y-1 text-xs text-zinc-600">

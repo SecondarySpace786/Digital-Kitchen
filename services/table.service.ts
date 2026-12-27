@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { prisma } from "@/lib/prisma";
+import { endVisit, ensureSession } from "@/services/dining-session.service";
 import { AppError, ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
 import { canSetTableStatus } from "@/lib/access";
 import { tableScope } from "@/lib/scope";
@@ -12,9 +13,9 @@ function generateQrToken() {
   return `tbl_${crypto.randomBytes(8).toString("hex")}`;
 }
 
-export async function listTables(restaurantId: string) {
+export async function listTables(restaurantId: string, viewer?: TenantSession) {
   return prisma.table.findMany({
-    where: { restaurantId, isActive: true },
+    where: { restaurantId, isActive: true, ...(viewer ? tableScope(viewer) : {}) },
     orderBy: [{ zone: "asc" }, { number: "asc" }],
     include: {
       assignedWaiter: {
@@ -337,6 +338,21 @@ export async function updateTableStatus(
   if (existing.status === status) return existing;
 
   return prisma.$transaction(async (tx) => {
+    // Seating a table starts its visit; clearing it ends the visit.
+    if (status === "OCCUPIED") {
+      const { tableAccessMode } = await tx.restaurant.findUniqueOrThrow({
+        where: { id: viewer.restaurantId },
+        select: { tableAccessMode: true },
+      });
+      await ensureSession(tx, {
+        restaurantId: viewer.restaurantId,
+        tableId,
+        mode: tableAccessMode,
+        openedById: viewer.userId,
+      });
+    } else if (status !== "RESERVED" && existing.activeSessionId) {
+      await endVisit(tx, viewer.restaurantId, tableId);
+    }
     const table = await tx.table.update({ where: { id: tableId }, data: { status } });
     await recordStaffActivitySafe(tx, {
       restaurantId: viewer.restaurantId,

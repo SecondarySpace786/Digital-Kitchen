@@ -1,8 +1,10 @@
 import { Prisma, type OrderStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { emailReceiptAfterPayment } from "@/services/receipt.service";
 import { sendWhatsAppAlert } from "@/lib/whatsapp";
 import { AppError, NotFoundError } from "@/lib/errors";
+import { createGuestPass, guestAccessState, guestCookieName, readGuestPass } from "@/lib/guest-access";
+import { balanceDue } from "@/lib/settlement";
+import { ensureSession } from "@/services/dining-session.service";
 import type {
   GuestGameActionInput,
   GuestGameCreateInput,
@@ -44,6 +46,8 @@ async function resolveActiveTableByToken(slug: string, qrToken: string) {
       bankIban: true,
       easypaisaNumber: true,
       jazzcashNumber: true,
+      tableAccessMode: true,
+      sharedTableOrders: true,
     },
   });
 
@@ -59,6 +63,7 @@ async function resolveActiveTableByToken(slug: string, qrToken: string) {
       name: true,
       capacity: true,
       status: true,
+      activeSession: { select: { id: true, joinCode: true } },
     },
   });
 
@@ -80,7 +85,72 @@ async function resolveActiveTableByToken(slug: string, qrToken: string) {
       capacity: table.capacity,
       status: table.status,
     },
+    session: table.activeSession,
   };
+}
+
+/** Reads a request cookie by name, from a route or a server component. */
+export type CookieReader = (name: string) => string | undefined;
+
+/** The scanning browser's relationship to whoever is seated at the table now. */
+async function resolveGuest(slug: string, qrToken: string, readCookie: CookieReader) {
+  const found = await resolveActiveTableByToken(slug, qrToken);
+  const { restaurant, table, session } = found;
+  const pass = readGuestPass(readCookie(guestCookieName(table.id)), table.id);
+
+  const passSessionIds = pass ? [pass.sessionId] : [];
+  if (pass && pass.sessionId !== session?.id) {
+    const earlier = await prisma.diningSession.findUnique({
+      where: { id: pass.sessionId },
+      select: { mergedIntoId: true },
+    });
+    if (earlier?.mergedIntoId) passSessionIds.push(earlier.mergedIntoId);
+  }
+
+  const removed =
+    pass && session
+      ? await prisma.diningSession.count({
+          where: { id: session.id, revokedGuestKeys: { has: pass.guestKey } },
+        })
+      : 0;
+  const access = removed
+    ? "ENDED"
+    : guestAccessState({
+        mode: restaurant.tableAccessMode,
+        sessionId: session?.id ?? null,
+        passSessionIds,
+      });
+  return { ...found, access, guestKey: pass?.guestKey };
+}
+
+const ACCESS_ERRORS = {
+  CODE: ["Enter the table code from our staff to order.", "TABLE_CODE_REQUIRED"],
+  STAFF: ["Please ask our staff to start your table before ordering.", "TABLE_NOT_ACTIVATED"],
+  ENDED: [
+    "Your dining session has ended. Please scan the table QR code again or contact a staff member for assistance.",
+    "VISIT_ENDED",
+  ],
+} as const;
+
+function assertGuestAccess(access: string) {
+  const error = ACCESS_ERRORS[access as keyof typeof ACCESS_ERRORS];
+  if (error) throw new AppError(error[0], 403, error[1]);
+}
+
+/** Joins the current visit, returning the pass to store in the guest's browser. */
+export async function joinGuestVisit(slug: string, qrToken: string, code: string | undefined) {
+  const { restaurant, table, session } = await resolveActiveTableByToken(slug, qrToken);
+  const mode = restaurant.tableAccessMode;
+
+  if (!session) {
+    assertGuestAccess(mode === "OPEN" ? "OPEN" : "STAFF");
+    return { tableId: table.id, pass: null };
+  }
+  if (mode === "CODE" && code?.trim() !== session.joinCode) {
+    if (!code) return { tableId: table.id, pass: null };
+    throw new AppError("That table code is not correct.", 403, "WRONG_TABLE_CODE");
+  }
+  return { tableId: table.id, pass: createGuestPass(session.id, table.id) };
 }
 
 function serializeOrder(order: {
@@ -202,15 +272,23 @@ function groupBy<T>(rows: T[], keyOf: (row: T) => string | null) {
   return grouped;
 }
 
-export async function getGuestTableExperience(slug: string, qrToken: string) {
-  const { restaurant, table } = await resolveActiveTableByToken(slug, qrToken);
+export async function getGuestTableExperience(
+  slug: string,
+  qrToken: string,
+  readCookie: CookieReader
+) {
+  const { restaurant, table, session, access, guestKey } = await resolveGuest(slug, qrToken, readCookie);
+  // Only members of the current visit see its orders and requests.
+  const visitId = access === "MEMBER" ? session!.id : null;
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
 
   const availableItem = { restaurantId: restaurant.id, isAvailable: true };
+  const visitOrders = { restaurantId: restaurant.id, diningSessionId: visitId ?? "" };
+  // Unless sharing is switched on, a guest sees their own orders and those staff entered.
   const openOrder = {
-    restaurantId: restaurant.id,
-    tableId: table.id,
+    ...visitOrders,
+    ...(restaurant.sharedTableOrders ? {} : { OR: [{ guestKey: guestKey ?? "" }, { guestKey: null }] }),
     status: { notIn: ["COMPLETED", "CANCELLED"] as OrderStatus[] },
   };
 
@@ -274,13 +352,13 @@ export async function getGuestTableExperience(slug: string, qrToken: string) {
         include: { menuItem: { select: { prepTimeMinutes: true } } },
       }),
       prisma.payment.findMany({
-        where: { order: openOrder, status: "SUCCEEDED" },
+        where: { order: openOrder, status: { in: ["SUCCEEDED", "PENDING"] } },
         orderBy: { createdAt: "desc" },
       }),
       prisma.serviceRequest.findMany({
         where: {
           restaurantId: restaurant.id,
-          tableId: table.id,
+          tableId: visitId || access === "OPEN" ? table.id : "",
           status: { in: ["OPEN", "ACKNOWLEDGED"] },
         },
         orderBy: { createdAt: "desc" },
@@ -334,11 +412,29 @@ export async function getGuestTableExperience(slug: string, qrToken: string) {
   const modifiersByItem = groupBy(modifiers, (m) => m.menuItemId);
   const itemsByOrder = groupBy(orderItems, (item) => item.orderId);
   const paymentsByOrder = groupBy(orderPayments, (payment) => payment.orderId);
-  const activeOrders = openOrders.map((order) => ({
-    ...order,
-    items: itemsByOrder.get(order.id) ?? [],
-    payments: paymentsByOrder.get(order.id) ?? [],
-  }));
+  const activeOrders = openOrders.map((order) => {
+    const payments = paymentsByOrder.get(order.id) ?? [];
+    const pending = payments.filter((p) => p.status === "PENDING" && p.provider === "GUEST_SELF_PAY");
+    const mine = Boolean(guestKey) && order.guestKey === guestKey;
+    return {
+      ...serializeOrder({
+        ...order,
+        items: itemsByOrder.get(order.id) ?? [],
+        payments: payments.filter((p) => p.status === "SUCCEEDED"),
+      }),
+      mine,
+      ...(mine ? {} : { guestEmail: null }),
+      pendingAmount: pending.reduce((sum, p) => sum + Number(p.amount), 0),
+    };
+  });
+
+  // The whole table's total, without saying who ordered what.
+  const tableBill = visitId
+    ? await prisma.order.aggregate({
+        where: { ...visitOrders, status: { not: "CANCELLED" } },
+        _sum: { totalAmount: true },
+      })
+    : null;
 
   const todayItemCountMap = new Map<string, number>();
   for (const grp of todayOrderItemGroups) {
@@ -369,6 +465,8 @@ export async function getGuestTableExperience(slug: string, qrToken: string) {
       serviceChargeRate: Number(restaurant.serviceChargeRate),
       aiMenuEnabled: restaurant.aiMenuEnabled,
     },
+    access,
+    tableTotal: Number(tableBill?._sum.totalAmount ?? 0),
     table,
     categories,
     items: items.map((item) => ({
@@ -415,7 +513,7 @@ export async function getGuestTableExperience(slug: string, qrToken: string) {
         quantity: ci.quantity,
       })),
     })),
-    activeOrders: activeOrders.map(serializeOrder),
+    activeOrders,
     serviceRequests: serviceRequests.map((req) => ({
       id: req.id,
       type: req.type,
@@ -458,13 +556,15 @@ export async function getGuestTableExperience(slug: string, qrToken: string) {
 export async function placeGuestOrder(
   slug: string,
   qrToken: string,
-  input: GuestOrderInput
+  input: GuestOrderInput,
+  readCookie: CookieReader
 ) {
-  const { restaurant, table } = await resolveActiveTableByToken(slug, qrToken);
+  const { restaurant, table, session, access, guestKey } = await resolveGuest(slug, qrToken, readCookie);
+  assertGuestAccess(access);
 
-  if (table.status === "OCCUPIED" || table.status === "RESERVED") {
+  if (table.status === "RESERVED" && !session) {
     throw new AppError(
-      `Table ${table.tableNumber} is currently ${table.status.toLowerCase()} and unavailable for new QR ordering.`,
+      `Table ${table.tableNumber} is reserved. Please ask our staff to seat you.`,
       409,
       "TABLE_UNAVAILABLE"
     );
@@ -628,6 +728,14 @@ export async function placeGuestOrder(
         }
         discountAmount = Number(((subtotal * LOYALTY_DISCOUNT_PERCENT) / 100).toFixed(2));
         redeemedPoints = LOYALTY_REWARD_THRESHOLD;
+        // Conditional decrement: two orders at once cannot spend the same points.
+        const spent = await tx.customer.updateMany({
+          where: { id: existingCustomer.id, loyaltyPoints: { gte: redeemedPoints } },
+          data: { loyaltyPoints: { decrement: redeemedPoints } },
+        });
+        if (spent.count === 0) {
+          throw new AppError("Those points were already used.", 409, "INSUFFICIENT_LOYALTY_POINTS");
+        }
       }
 
       const discountedSubtotal = Math.max(0, Number((subtotal - discountAmount).toFixed(2)));
@@ -636,7 +744,6 @@ export async function placeGuestOrder(
       const totalAmount = Number((discountedSubtotal + taxAmount + serviceCharge).toFixed(2));
 
       if (input.guestEmail) {
-        const netPointsDelta = 10 - redeemedPoints;
         const customer = await tx.customer.upsert({
           where: {
             restaurantId_email: {
@@ -646,7 +753,7 @@ export async function placeGuestOrder(
           },
           update: {
             ...(input.guestName ? { name: input.guestName } : {}),
-            loyaltyPoints: { increment: netPointsDelta },
+            loyaltyPoints: { increment: 10 },
             totalVisits: { increment: 1 },
           },
           create: {
@@ -661,8 +768,19 @@ export async function placeGuestOrder(
         loyaltyPoints = customer.loyaltyPoints;
       }
 
+      const visit = await ensureSession(tx, {
+        restaurantId: restaurant.id,
+        tableId: table.id,
+        mode: restaurant.tableAccessMode,
+      });
+      // The visit may have closed while this order was being priced.
+      if (access === "MEMBER" && visit.id !== session!.id) assertGuestAccess("ENDED");
+      const pass = createGuestPass(visit.id, table.id, guestKey);
+
       const order = await tx.order.create({
         data: {
+          diningSessionId: visit.id,
+          guestKey: pass.guestKey,
           restaurantId: restaurant.id,
           tableId: table.id,
           customerId,
@@ -713,14 +831,9 @@ export async function placeGuestOrder(
         });
       }
 
-      if (table.status === "AVAILABLE") {
-        await tx.table.update({
-          where: { id: table.id },
-          data: { status: "OCCUPIED" },
-        });
-      }
-
       return {
+        tableId: table.id,
+        pass,
         order: serializeOrder(order),
         loyaltyPoints,
         discountAmount,
@@ -747,9 +860,12 @@ export async function placeGuestOrder(
 export async function createGuestServiceRequest(
   slug: string,
   qrToken: string,
-  input: GuestServiceRequestInput
+  input: GuestServiceRequestInput,
+  readCookie: CookieReader
 ) {
-  const { restaurant, table } = await resolveActiveTableByToken(slug, qrToken);
+  const { restaurant, table, access } = await resolveGuest(slug, qrToken, readCookie);
+  // Guests without a code or an active table can still call for help.
+  if (access === "ENDED") assertGuestAccess(access);
 
   const request = await prisma.serviceRequest.create({
     data: {
@@ -789,6 +905,15 @@ export async function submitGuestReview(
   input: GuestReviewInput
 ) {
   const { restaurant, table } = await resolveActiveTableByToken(slug, qrToken);
+
+  if (input.orderId) {
+    const ownOrder = await prisma.order.count({
+      where: { id: input.orderId, restaurantId: restaurant.id, tableId: table.id },
+    });
+    const reviewed = await prisma.review.count({ where: { orderId: input.orderId } });
+    if (!ownOrder) throw new NotFoundError("Order not found for this table.");
+    if (reviewed) throw new AppError("This order already has a review.", 409, "ALREADY_REVIEWED");
+  }
 
   const summaryParts: string[] = [];
   if (input.foodRating) summaryParts.push(`Food: ${input.foodRating}/5`);
@@ -967,6 +1092,11 @@ export async function updateGuestGameSession(
     throw new NotFoundError("Game session not found.");
   }
 
+  const isPlayer = [existing.hostTableId, existing.guestTableId].includes(table.id);
+  if (input.action !== "JOIN" && !isPlayer) {
+    throw new AppError("This game belongs to another table.", 403, "NOT_A_PLAYER");
+  }
+
   let nextStatus = existing.status;
   let nextGuestTableId = existing.guestTableId;
   let nextState = (existing.state as Record<string, unknown>) ?? {};
@@ -1115,29 +1245,28 @@ export async function getGuestLoyaltyStatus(
 }
 
 /**
- * Allows a guest at a table to pay (full or split) with optional tip
- * across Cash, Card, Bank Transfer, Apple Pay, Google Pay, EasyPaisa, or JazzCash,
- * generating a digital receipt immediately.
+ * A guest reporting a full or split payment. No money is verified here, so it stays
+ * PENDING until staff confirm it on the Payments page.
  */
 export async function submitGuestPayment(
   slug: string,
   qrToken: string,
-  input: GuestPaymentInput
+  input: GuestPaymentInput,
+  readCookie: CookieReader
 ) {
-  const { restaurant, table } = await resolveActiveTableByToken(slug, qrToken);
+  const { restaurant, table, session, access, guestKey } = await resolveGuest(slug, qrToken, readCookie);
+  if (session && access !== "MEMBER") assertGuestAccess(access === "JOIN" ? "ENDED" : access);
 
   const order = await prisma.order.findFirst({
     where: {
       id: input.orderId,
       restaurantId: restaurant.id,
-      tableId: table.id,
-    },
-    include: {
-      payments: { where: { status: "SUCCEEDED" } },
+      ...(session ? { diningSessionId: session.id } : { tableId: table.id }),
     },
   });
 
-  if (!order) {
+  const isAnotherGuests = order?.guestKey && order.guestKey !== guestKey;
+  if (!order || (isAnotherGuests && !restaurant.sharedTableOrders)) {
     throw new NotFoundError("Order not found for this table.");
   }
 
@@ -1146,107 +1275,52 @@ export async function submitGuestPayment(
   }
 
   const tipAmount = Number(input.tipAmount.toFixed(2));
-  const receiptNumber = `RCP-${Date.now().toString(36).toUpperCase().slice(-7)}`;
   const payerEmail = (input.payerEmail ?? order.guestEmail) || null;
 
-  const result = await prisma.$transaction(
+  return prisma.$transaction(
     async (tx) => {
-      // Row lock: two simultaneous requests cannot both pay the same balance.
+      // Row lock: two simultaneous requests cannot both claim the same balance.
       await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
-      const paid = await tx.payment.aggregate({
-        where: { orderId: order.id, status: "SUCCEEDED" },
+      const claimed = await tx.payment.aggregate({
+        where: { orderId: order.id, status: { in: ["SUCCEEDED", "PENDING"] } },
         _sum: { amount: true },
       });
-      const alreadyPaid = Number(paid._sum.amount ?? 0);
-      const remainingBefore = Number(
-        Math.max(0, Number(order.totalAmount) - alreadyPaid).toFixed(2)
-      );
-      if (remainingBefore <= 0.01) {
-        throw new AppError("This order has already been fully paid.", 400, "ALREADY_PAID");
+      const remaining = balanceDue(Number(order.totalAmount), Number(claimed._sum.amount ?? 0));
+      if (remaining === 0) {
+        throw new AppError("This bill is already paid or waiting for staff confirmation.", 400, "ALREADY_PAID");
       }
-      const appliedAmount = Number(Math.min(input.amount, remainingBefore).toFixed(2));
-      const totalPaid = Number((appliedAmount + tipAmount).toFixed(2));
+      const amount = Number(Math.min(input.amount, remaining).toFixed(2));
 
       const payment = await tx.payment.create({
         data: {
           restaurantId: restaurant.id,
           orderId: order.id,
-          amount: appliedAmount,
+          amount,
           tipAmount,
-          totalPaid,
+          totalPaid: Number((amount + tipAmount).toFixed(2)),
           method: input.method,
           provider: "GUEST_SELF_PAY",
-          isTestMode: true,
-          status: "SUCCEEDED",
+          status: "PENDING",
           splitLabel: input.splitLabel || null,
           payerEmail,
         },
       });
 
-      const receipt = await tx.digitalReceipt.create({
-        data: {
-          restaurantId: restaurant.id,
-          orderId: order.id,
-          paymentId: payment.id,
-          receiptNumber,
-          recipientEmail: payerEmail,
-          payload: {
-            restaurantName: restaurant.name,
-            tableNumber: table.tableNumber,
-            orderNumber: order.orderNumber,
-            amount: appliedAmount,
-            tipAmount,
-            totalPaid,
-            method: input.method,
-            splitLabel: input.splitLabel || null,
-          },
-        },
-      });
-
-      const newPaidTotal = alreadyPaid + appliedAmount;
-      const isFullyPaid = newPaidTotal >= Number(order.totalAmount) - 0.01;
-      const remainingAfter = Number(Math.max(0, Number(order.totalAmount) - newPaidTotal).toFixed(2));
-
-      if (isFullyPaid) {
-        await tx.order.update({
-          where: { id: order.id },
-          data: {
-            status: "COMPLETED",
-            tipAmount: { increment: tipAmount },
-            completedAt: new Date(),
-          },
-        });
-        await tx.table.update({
-          where: { id: table.id },
-          data: { status: "AVAILABLE" },
-        });
-      } else if (tipAmount > 0) {
-        await tx.order.update({
-          where: { id: order.id },
-          data: { tipAmount: { increment: tipAmount } },
-        });
-      }
-
       return {
         paymentId: payment.id,
-        receiptId: receipt.id,
-        receiptNumber,
+        status: "PENDING" as const,
         orderNumber: order.orderNumber,
-        amount: appliedAmount,
+        amount,
         tipAmount,
-        totalPaid,
+        totalPaid: Number(payment.totalPaid),
         method: input.method,
         splitLabel: input.splitLabel || null,
         payerEmail,
-        isFullyPaid,
-        remainingAmount: remainingAfter,
+        isFullyPaid: false,
+        remainingAmount: balanceDue(remaining, amount),
         paidAt: payment.createdAt.toISOString(),
       };
     },
     { timeout: 15000, maxWait: 10000 }
   );
-
-  const delivery = await emailReceiptAfterPayment(result.receiptId, result.payerEmail);
-
-  return { ...result, delivery };
 }

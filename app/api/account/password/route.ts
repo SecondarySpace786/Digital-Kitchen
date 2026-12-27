@@ -2,15 +2,15 @@ import bcrypt from "bcryptjs";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { AppError, handleApiError } from "@/lib/errors";
+import { recordStaffActivitySafe } from "@/lib/activity";
+import { passwordSchema } from "@/lib/validations/employee";
+import { endLogins } from "@/services/login-session.service";
 import { prisma } from "@/lib/prisma";
 import { requireTenantApiSession } from "@/lib/tenant";
 
 const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, "Current password is required."),
-  newPassword: z
-    .string()
-    .min(6, "New password must be at least 6 characters.")
-    .max(100),
+  newPassword: passwordSchema,
 });
 
 export async function POST(request: NextRequest) {
@@ -45,6 +45,14 @@ export async function POST(request: NextRequest) {
     await prisma.user.update({
       where: { id: user.id },
       data: { passwordHash: nextHash },
+    });
+    // Other devices must sign in again with the new password.
+    await endLogins(user.id, { exceptId: session.loginId });
+    await recordStaffActivitySafe(prisma, {
+      restaurantId: session.restaurantId,
+      userId: user.id,
+      action: "Changed their password",
+      entityType: "Security",
     });
 
     return NextResponse.json({ success: true });

@@ -1,9 +1,11 @@
+import { assertFreshLogin } from "@/lib/fresh-login";
+import { isOwner } from "@/lib/access";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { recordStaffActivitySafe } from "@/lib/activity";
-import { handleApiError } from "@/lib/errors";
+import { ForbiddenError, handleApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
-import { requireTenantApiSession } from "@/lib/tenant";
+import { requireApiPermission } from "@/lib/tenant";
 
 const operationsSettingsSchema = z.object({
   // 1. Receipt & 80mm Thermal Printer
@@ -50,9 +52,20 @@ const operationsSettingsSchema = z.object({
   reviewsPerPage: z.coerce.number().int().min(2).max(50).optional(),
 });
 
+async function changesPaymentDestinations(restaurantId: string, input: Record<string, unknown>) {
+  const current = await prisma.restaurant.findUniqueOrThrow({
+    where: { id: restaurantId },
+    select: { bankAccountTitle: true, bankIban: true, easypaisaNumber: true, jazzcashNumber: true },
+  });
+  const changed = Object.entries(current).some(
+    ([field, value]) => input[field] !== undefined && (input[field] || null) !== (value || null)
+  );
+  return changed;
+}
+
 export async function GET() {
   try {
-    const session = await requireTenantApiSession();
+    const session = await requireApiPermission("settings.manage");
     if (!session.restaurantId) {
       return NextResponse.json({ settings: null });
     }
@@ -89,9 +102,14 @@ export async function GET() {
 
 export async function PATCH(request: NextRequest) {
   try {
-    const session = await requireTenantApiSession(["OWNER", "MANAGER"]);
+    const session = await requireApiPermission("settings.manage");
     const body = await request.json();
     const input = operationsSettingsSchema.parse(body);
+    // Where guests send money is the owner's decision alone.
+    if (await changesPaymentDestinations(session.restaurantId, input)) {
+      if (!isOwner(session.role)) throw new ForbiddenError("Only the owner can change payment account details.");
+      assertFreshLogin(session);
+    }
 
     const updated = await prisma.$transaction(async (tx) => {
       const restaurant = await tx.restaurant.update({

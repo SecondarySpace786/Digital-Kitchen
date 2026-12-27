@@ -1,5 +1,7 @@
 "use client";
 
+import { useSecretMatch } from "@/components/ui/useSecretMatch";
+import { cn } from "@/lib/utils";
 import React, { useState } from "react";
 import { Download, FileArchive, FileJson, FileSpreadsheet } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -14,6 +16,7 @@ export function ExportSection({ run, canStore }: { run: RunOperation; canStore: 
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [csvLoading, setCsvLoading] = useState(false);
+  const match = useSecretMatch(password, confirm);
 
   const passwordProblem = !protect
     ? null
@@ -22,6 +25,8 @@ export function ExportSection({ run, canStore }: { run: RunOperation; canStore: 
       : password !== confirm
         ? "The passwords do not match."
         : null;
+
+  const exportBlocked = protect && (password.length < 8 || !match.matches);
 
   const exportBackup = (format: "zip" | "json") => {
     if (passwordProblem) {
@@ -77,9 +82,12 @@ export function ExportSection({ run, canStore }: { run: RunOperation; canStore: 
             <Field label="Backup password">
               <input type="password" autoComplete="new-password" className={fieldClass} value={password} onChange={(e) => setPassword(e.target.value)} />
             </Field>
-            <Field label="Repeat password">
-              <input type="password" autoComplete="new-password" className={fieldClass} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-            </Field>
+            <div>
+              <Field label="Repeat password">
+                <input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} {...match.inputProps} className={cn(fieldClass, match.inputProps.className)} />
+              </Field>
+              {match.message}
+            </div>
           </div>
           <p className="mt-1.5 text-[11px] text-zinc-500">
             Required to restore into another account. It cannot be reset, so store it safely.
@@ -94,10 +102,10 @@ export function ExportSection({ run, canStore }: { run: RunOperation; canStore: 
       )}
 
       <div className="mt-3 grid gap-2 sm:grid-cols-3">
-        <Button className="w-full" size="sm" disabled={!canStore} onClick={() => exportBackup("zip")}>
+        <Button className="w-full" size="sm" disabled={!canStore || exportBlocked} onClick={() => exportBackup("zip")}>
           <FileArchive className="h-4 w-4" /> Complete (.zip)
         </Button>
-        <Button className="w-full" size="sm" variant="outline" disabled={!canStore} onClick={() => exportBackup("json")}>
+        <Button className="w-full" size="sm" variant="outline" disabled={!canStore || exportBlocked} onClick={() => exportBackup("json")}>
           <FileJson className="h-4 w-4" /> Data only (.json)
         </Button>
         <Button className="w-full" size="sm" variant="outline" isLoading={csvLoading} onClick={() => void exportCsv()}>

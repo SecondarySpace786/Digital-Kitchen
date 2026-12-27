@@ -10,6 +10,7 @@ import { CreditCard, MessageCircle, Receipt } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { SmartEmailInput } from "@/components/ui/SmartEmailInput";
 import { ReceiptDeliveryPanel } from "@/components/domain/ReceiptDeliveryPanel";
+import { PendingGuestPayments } from "@/features/payments/PendingGuestPayments";
 import { resolveEmail } from "@/lib/email-address";
 import { describeDelivery, type ReceiptDelivery } from "@/lib/receipt/delivery";
 import { Badge } from "@/components/ui/Badge";
@@ -39,6 +40,7 @@ export interface PaymentHistoryRow {
   totalPaid: number;
   method: string;
   status: string;
+  awaitingReview: boolean;
   splitLabel: string | null;
   payerEmail: string | null;
   delivery: ReceiptDelivery | null;
@@ -132,16 +134,18 @@ export function PaymentsManager({
   };
 
   const openBills = bills.filter((b) => b.remainingAmount > 0);
+  const pending = payments.filter((p) => p.awaitingReview);
+  const history = payments.filter((p) => !p.awaitingReview);
   const latestBill = selectedBill && bills.find((b) => b.id === selectedBill.id);
   const billChanged =
     !!selectedBill && latestBill?.remainingAmount !== selectedBill.remainingAmount;
 
   const totalPaymentPages = Math.max(
     1,
-    Math.ceil(payments.length / PAYMENTS_PER_PAGE)
+    Math.ceil(history.length / PAYMENTS_PER_PAGE)
   );
   const safePaymentsPage = Math.min(paymentsPage, totalPaymentPages);
-  const paginatedPayments = payments.slice(
+  const paginatedPayments = history.slice(
     (safePaymentsPage - 1) * PAYMENTS_PER_PAGE,
     safePaymentsPage * PAYMENTS_PER_PAGE
   );
@@ -207,13 +211,15 @@ export function PaymentsManager({
         )}
       </div>
 
+      <PendingGuestPayments payments={pending} currency={currency} onReviewed={refreshData} />
+
       {/* Payment History */}
       <div className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5 shadow-xs">
         <h2 className="flex items-center gap-2 text-sm font-bold text-zinc-900">
           <Receipt className="h-4 w-4 text-emerald-600" />
-          Recent Payments &amp; Digital Receipts ({payments.length})
+          Recent Payments &amp; Digital Receipts ({history.length})
         </h2>
-        {payments.length === 0 ? (
+        {history.length === 0 ? (
           <p className="mt-4 text-xs text-zinc-500">No payments recorded yet.</p>
         ) : (
           <>
@@ -229,6 +235,9 @@ export function PaymentsManager({
                   </span>{" "}
                   · Table {p.tableNumber} ·{" "}
                   <Badge variant="success">{p.method.replaceAll("_", " ")}</Badge>
+                  {p.status !== "SUCCEEDED" && (
+                    <span className="ml-2 font-semibold text-rose-600">{p.status.toLowerCase()}</span>
+                  )}
                   {p.splitLabel && (
                     <span className="ml-2 text-zinc-500">({p.splitLabel})</span>
                   )}

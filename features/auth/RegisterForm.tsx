@@ -1,5 +1,7 @@
 "use client";
 
+import { useSecretMatch } from "@/components/ui/useSecretMatch";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -7,10 +9,7 @@ import { signIn } from "next-auth/react";
 import {
   Building2,
   CheckCircle2,
-  Eye,
-  EyeOff,
   Globe,
-  Lock,
   Mail,
   MapPin,
   Phone,
@@ -30,7 +29,9 @@ export function RegisterForm() {
   const [ownerName, setOwnerName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const match = useSecretMatch(password, confirmPassword);
+  const passwordReady = password.length >= 8 && match.matches;
   const [restaurantName, setRestaurantName] = useState("");
   const [restaurantSlug, setRestaurantSlug] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
@@ -78,6 +79,7 @@ export function RegisterForm() {
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+    if (!passwordReady) return;
     setFormError(null);
     setFieldErrors({});
 
@@ -214,30 +216,29 @@ export function RegisterForm() {
           />
         </div>
 
-        <Input
-          label="Password"
-          type={showPassword ? "text" : "password"}
-          placeholder="Minimum 8 characters"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          error={fieldErrors.password}
-          leftIcon={<Lock className="h-4 w-4" />}
-          rightElement={
-            <button
-              type="button"
-              onClick={() => setShowPassword((prev) => !prev)}
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              className="text-zinc-400 hover:text-zinc-700 cursor-pointer"
-            >
-              {showPassword ? (
-                <EyeOff className="motion-pop h-4 w-4" />
-              ) : (
-                <Eye className="motion-pop h-4 w-4" />
-              )}
-            </button>
-          }
-          required
-        />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <PasswordInput
+            label="Password"
+            autoComplete="new-password"
+            placeholder="Minimum 8 characters"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            error={fieldErrors.password}
+            required
+          />
+          <div>
+            <PasswordInput
+              label="Confirm password"
+              autoComplete="new-password"
+              placeholder="Repeat password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              required
+              {...match.inputProps}
+            />
+            {match.message}
+          </div>
+        </div>
       </div>
 
       <div className="space-y-3 border-t border-zinc-100 pt-4">
@@ -349,7 +350,7 @@ export function RegisterForm() {
         size="lg"
         className="w-full"
         isLoading={isSubmitting}
-        disabled={effectiveSlugStatus === "taken"}
+        disabled={effectiveSlugStatus === "taken" || !passwordReady}
       >
         Launch Restaurant Workspace
       </Button>

@@ -15,9 +15,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/ToastProvider";
 import { SmartEmailInput } from "@/components/ui/SmartEmailInput";
-import { ReceiptDeliveryPanel } from "@/components/domain/ReceiptDeliveryPanel";
 import { resolveEmail } from "@/lib/email-address";
-import { describeDelivery, type ReceiptDelivery } from "@/lib/receipt/delivery";
 import { cn, formatCurrency } from "@/lib/utils";
 
 type PaymentMethodType =
@@ -45,8 +43,7 @@ const PAYMENT_METHODS: Array<{
 
 export interface GuestReceiptResult {
   paymentId: string;
-  receiptId: string;
-  receiptNumber: string;
+  status: "PENDING";
   orderNumber: string;
   amount: number;
   tipAmount: number;
@@ -54,7 +51,6 @@ export interface GuestReceiptResult {
   method: string;
   splitLabel: string | null;
   payerEmail: string | null;
-  delivery: ReceiptDelivery;
   isFullyPaid: boolean;
   remainingAmount: number;
   paidAt: string;
@@ -184,9 +180,9 @@ export function GuestCheckoutModal({
       setReceipt(payload as GuestReceiptResult);
       await onSuccess();
       toast({
-        variant: payload.delivery.status === "FAILED" ? "error" : "success",
-        title: "Payment successful!",
-        description: `Receipt ${payload.receiptNumber}. ${describeDelivery(payload.delivery)}`,
+        variant: "success",
+        title: "Sent to staff",
+        description: "Your payment shows as paid once our staff confirm it.",
       });
     } catch {
       toast({
@@ -225,10 +221,10 @@ export function GuestCheckoutModal({
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center">
               <SuccessCheck className="mx-auto" />
               <p className="motion-enter mt-2 text-base font-black text-emerald-950 [animation-delay:0.5s]">
-                Payment Confirmed!
+                Waiting for staff to confirm
               </p>
-              <p className="mt-0.5 font-mono text-xs font-semibold text-emerald-800">
-                Receipt #{receipt.receiptNumber}
+              <p className="mt-0.5 text-xs font-semibold text-emerald-800">
+                Your receipt is issued as soon as they do.
               </p>
             </div>
 
@@ -252,7 +248,7 @@ export function GuestCheckoutModal({
                 </span>
               </div>
               <div className="flex justify-between border-t border-zinc-200 pt-2 text-sm font-black text-zinc-900">
-                <span>Total Paid</span>
+                <span>Total</span>
                 <span className="motion-pop [animation-delay:0.7s]">{formatCurrency(receipt.totalPaid, currency)}</span>
               </div>
               {!receipt.isFullyPaid && (
@@ -262,11 +258,6 @@ export function GuestCheckoutModal({
                 </p>
               )}
             </div>
-
-            <ReceiptDeliveryPanel
-              delivery={receipt.delivery}
-              resendUrl={`/api/public/r/${slug}/t/${token}/receipts/${receipt.receiptId}`}
-            />
 
             <div className="flex gap-2">
               <Button
@@ -478,7 +469,7 @@ export function GuestCheckoutModal({
               size="lg"
               isLoading={submitting}
             >
-              Pay {formatCurrency(totalCharge, currency)}
+              Report payment of {formatCurrency(totalCharge, currency)}
             </Button>
           </form>
         )}

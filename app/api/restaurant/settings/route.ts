@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/errors";
-import { requireTenantApiSession } from "@/lib/tenant";
+import { requireApiPermission } from "@/lib/tenant";
 import { updateSettingsSchema } from "@/lib/validations/restaurant";
 import {
   getRestaurantSettings,
@@ -9,7 +9,7 @@ import {
 
 export async function GET() {
   try {
-    const session = await requireTenantApiSession(["OWNER", "MANAGER"]);
+    const session = await requireApiPermission("settings.manage");
     const settings = await getRestaurantSettings(session.restaurantId);
     return NextResponse.json({ settings });
   } catch (error) {
@@ -19,7 +19,7 @@ export async function GET() {
 
 export async function PATCH(request: NextRequest) {
   try {
-    const session = await requireTenantApiSession(["OWNER", "MANAGER"]);
+    const session = await requireApiPermission("settings.manage");
     const body = await request.json();
     const parsed = updateSettingsSchema.parse(body);
     const settings = await updateRestaurantSettings(
