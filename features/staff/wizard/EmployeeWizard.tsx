@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -58,8 +58,25 @@ export function EmployeeWizard({
     setDirection(index > seenIndex ? "motion-from-right" : "motion-from-left");
   }
   const [saving, setSaving] = useState(false);
+  const tempPublicIdsRef = useRef<string[]>([]);
   const step = steps[index];
   const employeeId = member ? (member.employeeCode ?? "") : options.nextEmployeeId;
+
+  const trackTempUpload = (publicId: string) => {
+    tempPublicIdsRef.current.push(publicId);
+  };
+
+  const handleClose = () => {
+    const abandoned = tempPublicIdsRef.current;
+    tempPublicIdsRef.current = [];
+    for (const publicId of abandoned) {
+      void fetch(
+        `/api/staff/documents/file?publicId=${encodeURIComponent(publicId)}`,
+        { method: "DELETE" }
+      ).catch(() => {});
+    }
+    onClose();
+  };
 
   const update = (patch: Partial<Draft>) => {
     setDraft((current) => ({ ...current, ...patch }));
@@ -85,6 +102,7 @@ export function EmployeeWizard({
       const saved = member
         ? await requestJson<Saved>(`/api/staff/${member.id}`, "PATCH", profilePayload(draft, isOwner))
         : await requestJson<Saved>("/api/staff", "POST", createPayload(draft, isOwner));
+      tempPublicIdsRef.current = [];
       onSaved(saved);
     } catch (error) {
       toast({ variant: "error", title: "Could not save", description: (error as Error).message });
@@ -107,12 +125,12 @@ export function EmployeeWizard({
     <Modal
       open
       size="xl"
-      onClose={onClose}
+      onClose={handleClose}
       title={member ? `Edit ${member.name}` : "Add team member"}
       description={`Step ${index + 1} of ${steps.length}: ${TITLES[step]}`}
       footer={
         <>
-          <Button variant="outline" onClick={onClose} className="mr-auto">Cancel</Button>
+          <Button variant="outline" onClick={handleClose} className="mr-auto">Cancel</Button>
           <Button variant="outline" onClick={() => { setErrors({}); setIndex(index - 1); }} disabled={index === 0}>Back</Button>
           {/* Saving from any step keeps small edits quick. */}
           {member && !last && <Button variant="outline" onClick={() => void submit()} isLoading={saving}>Save changes</Button>}
@@ -139,7 +157,15 @@ export function EmployeeWizard({
       </ol>
 
       <div key={step} className={direction}>
-        {step === "personal" && <PersonalStep draft={draft} update={update} errors={errors} employeeId={employeeId} />}
+        {step === "personal" && (
+          <PersonalStep
+            draft={draft}
+            update={update}
+            errors={errors}
+            employeeId={employeeId}
+            onTempUploaded={trackTempUpload}
+          />
+        )}
         {step === "role" && <RoleStep draft={draft} update={update} roles={options.roles} isOwner={isOwner} />}
         {step === "assignments" && <AssignmentStep draft={draft} update={update} errors={errors} options={options} memberId={member?.id} />}
         {step === "credentials" && <CredentialStep draft={draft} update={update} errors={errors} />}

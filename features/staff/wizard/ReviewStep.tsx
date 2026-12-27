@@ -61,6 +61,7 @@ export function ReviewStep({
         ["Email", draft.email ? resolveEmail(draft.email) : "None"],
         ["Phone", draft.phone || "None"],
         ["Joining date", draft.joinedAt || "Not set"],
+        ["CV / Documents", list(draft.documents.map((d) => d.originalName))],
       ]} />
       <Summary title="Role" onEdit={() => goTo("role")} rows={[
         ["Role", custom?.name ?? ROLE_LABELS[draft.role]],

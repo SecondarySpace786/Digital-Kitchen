@@ -1,7 +1,7 @@
 import type { CountryCode } from "libphonenumber-js";
 import { normalizePhoneToE164 } from "@/components/ui/InternationalPhoneInput";
 import { PIN_LENGTH } from "@/lib/credentials";
-import { contactEmail, type WorkSchedule } from "@/lib/employee";
+import { contactEmail, type EmployeeDocument, type WorkSchedule } from "@/lib/employee";
 import { resolveEmail } from "@/lib/email-address";
 import type { PermissionMap } from "@/lib/rbac";
 import {
@@ -24,6 +24,7 @@ export interface Draft {
   avatarUrl: string;
   joinedAt: string;
   address: string;
+  documents: EmployeeDocument[];
   role: StaffRoleKey;
   customRoleId: string | null;
   permissionOverrides: PermissionMap;
@@ -54,6 +55,7 @@ export const emptyDraft = (): Draft => ({
   avatarUrl: "",
   joinedAt: new Date().toLocaleDateString("en-CA"),
   address: "",
+  documents: [],
   role: "WAITER",
   customRoleId: null,
   permissionOverrides: {},
@@ -83,6 +85,7 @@ export function draftFrom(member: StaffMember): Draft {
     avatarUrl: member.avatarUrl ?? "",
     joinedAt: member.joinedAt?.slice(0, 10) ?? "",
     address: member.address ?? "",
+    documents: workProfile.documents ?? [],
     role: (STAFF_ROLES as readonly string[]).includes(member.role) ? (member.role as StaffRoleKey) : "MANAGER",
     customRoleId: member.customRoleId,
     permissionOverrides: (member.permissionOverrides ?? {}) as PermissionMap,
@@ -103,6 +106,7 @@ const personal = (draft: Draft) => ({
   avatarUrl: draft.avatarUrl,
   joinedAt: draft.joinedAt,
   address: draft.address,
+  documents: draft.documents,
 });
 
 /** The fields shared by creating and editing. */

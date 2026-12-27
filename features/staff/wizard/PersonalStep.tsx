@@ -8,10 +8,23 @@ import { Input } from "@/components/ui/Input";
 import { InternationalPhoneInput } from "@/components/ui/InternationalPhoneInput";
 import { SmartEmailInput } from "@/components/ui/SmartEmailInput";
 import { useToast } from "@/components/ui/ToastProvider";
+import { EmployeeDocumentsField } from "../EmployeeDocumentsField";
 import { FieldError, FieldLabel } from "./fields";
 import type { Draft, Errors, Update } from "./draft";
 
-export function PersonalStep({ draft, update, errors, employeeId }: { draft: Draft; update: Update; errors: Errors; employeeId: string }) {
+export function PersonalStep({
+  draft,
+  update,
+  errors,
+  employeeId,
+  onTempUploaded,
+}: {
+  draft: Draft;
+  update: Update;
+  errors: Errors;
+  employeeId: string;
+  onTempUploaded?: (publicId: string) => void;
+}) {
   const { toast } = useToast();
   return (
     <div className="grid gap-4 sm:grid-cols-2">
@@ -37,6 +50,13 @@ export function PersonalStep({ draft, update, errors, employeeId }: { draft: Dra
       </div>
       <Input label="Joining date" type="date" value={draft.joinedAt} onChange={(e) => update({ joinedAt: e.target.value })} error={errors.joinedAt} />
       <Input label="Address (optional)" name="employee-address" autoComplete="off" value={draft.address} onChange={(e) => update({ address: e.target.value })} error={errors.address} />
+      <div className="sm:col-span-2 pt-1">
+        <EmployeeDocumentsField
+          documents={draft.documents}
+          onChange={(documents) => update({ documents })}
+          onTempUploaded={onTempUploaded}
+        />
+      </div>
     </div>
   );
 }

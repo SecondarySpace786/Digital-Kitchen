@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { isStrongPassword, isWeakPin, PIN_LENGTH } from "@/lib/credentials";
-import { SHIFT_PRESETS, WEEK_DAYS, type ShiftKey } from "@/lib/employee";
+import {
+  EMPLOYEE_DOCUMENT_CATEGORIES,
+  SHIFT_PRESETS,
+  WEEK_DAYS,
+  type EmployeeDocumentCategory,
+  type ShiftKey,
+} from "@/lib/employee";
 import { PERMISSION_DEFINITIONS, type PermissionKey } from "@/lib/rbac";
 
 export const STAFF_ROLES = [
@@ -26,6 +32,24 @@ export const passwordSchema = z
   .max(100)
   .refine(isStrongPassword, "Use 8+ characters with upper and lower case letters and a number.");
 
+export const employeeDocumentSchema = z.object({
+  id: z.string().min(1).max(80),
+  category: z.enum(
+    Object.keys(EMPLOYEE_DOCUMENT_CATEGORIES) as [
+      EmployeeDocumentCategory,
+      ...EmployeeDocumentCategory[],
+    ]
+  ),
+  label: z.string().trim().max(120),
+  originalName: z.string().trim().min(1).max(200),
+  mimeType: z.string().trim().min(1).max(120),
+  ext: z.string().trim().min(1).max(12),
+  sizeBytes: z.number().int().positive().max(10 * 1024 * 1024),
+  uploadedAt: z.string().min(1).max(60),
+  publicId: z.string().min(1).max(300),
+  provider: z.enum(["cloudinary", "local"]),
+});
+
 export const personalSchema = z.object({
   name: z.string().trim().min(2, "Full name is required.").max(80),
   email: z.union([z.literal(""), z.email("Enter a valid email.").max(200)]),
@@ -33,6 +57,7 @@ export const personalSchema = z.object({
   avatarUrl: z.union([z.literal(""), z.url().max(500)]),
   joinedAt: z.union([z.literal(""), z.iso.date("Choose a date.")]),
   address: z.string().trim().max(200),
+  documents: z.array(employeeDocumentSchema).max(20).optional(),
 });
 
 export const accessSchema = z.object({

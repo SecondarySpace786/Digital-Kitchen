@@ -211,7 +211,13 @@ export async function createStaffMember(actor: Actor, input: CreateEmployeeInput
           customRoleId: customRole?.id ?? null,
           permissionOverrides: overrides ?? undefined,
           assignedStationId: stationIds[0] ?? null,
-          workProfile: { zones: input.zones, stationIds, riderCode, schedule: input.schedule },
+          workProfile: {
+            zones: input.zones,
+            stationIds,
+            riderCode,
+            schedule: input.schedule,
+            documents: input.documents ?? [],
+          } as unknown as Prisma.InputJsonValue,
           isActive: input.status !== "INACTIVE",
           mustChangeCredential: !pending && input.mustChangeCredential,
           ...credentials,
@@ -296,7 +302,8 @@ export async function updateStaffMember(actor: Actor, targetUserId: string, inpu
           stationIds,
           riderCode,
           schedule: input.schedule === undefined ? profile.schedule : input.schedule,
-        } as Prisma.InputJsonValue,
+          documents: input.documents === undefined ? profile.documents : input.documents,
+        } as unknown as Prisma.InputJsonValue,
       },
     });
     // Tables must not stay with someone who can no longer serve them.

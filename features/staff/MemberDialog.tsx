@@ -1,13 +1,14 @@
 "use client";
 
-import React from "react";
-import { Activity, KeyRound, LogOut, Mail, Pencil, ShieldCheck, Table2, UserCheck, UserX } from "lucide-react";
+import React, { useState } from "react";
+import { Activity, Download, Eye, FileText, KeyRound, LogOut, Mail, Pencil, ShieldCheck, Table2, UserCheck, UserX } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { contactEmail, describeSchedule } from "@/lib/employee";
+import { contactEmail, describeSchedule, EMPLOYEE_DOCUMENT_CATEGORIES, type EmployeeDocument } from "@/lib/employee";
 import { ROLE_LABELS } from "@/lib/rbac";
 import { formatRelativeTime } from "@/lib/utils";
 import type { StaffMember } from "@/services/staff.service";
+import { buildDocumentUrl, DocumentPreviewModal } from "./EmployeeDocumentsField";
 import { accountStatus, assignmentSummary } from "./member";
 
 export type MemberAction =
@@ -57,6 +58,8 @@ export function MemberDialog({
         {label}
       </Button>
     );
+  const [previewDoc, setPreviewDoc] = useState<EmployeeDocument | null>(null);
+  const documents = member.workProfile.documents ?? [];
   const owner = member.role === "OWNER";
 
   return (
@@ -69,6 +72,74 @@ export function MemberDialog({
           </div>
         ))}
       </dl>
+
+      {/* Employee Documents Section */}
+      <div className="mt-4 rounded-2xl border border-zinc-200 bg-zinc-50/70 p-3.5 space-y-2.5">
+        <div className="flex items-center justify-between">
+          <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-600">
+            <FileText className="h-3.5 w-3.5 text-amber-600" />
+            Documents ({documents.length})
+          </p>
+          {canManage && (
+            <button
+              type="button"
+              onClick={() => onAction("edit")}
+              className="text-[11px] font-semibold text-amber-700 hover:underline cursor-pointer"
+            >
+              Manage / Replace
+            </button>
+          )}
+        </div>
+        {documents.length === 0 ? (
+          <p className="text-xs text-zinc-500">
+            No CV or supporting documents uploaded yet.
+          </p>
+        ) : (
+          <div className="space-y-1.5">
+            {documents.map((doc) => (
+              <div
+                key={doc.id}
+                className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold text-zinc-900">
+                    {doc.originalName}
+                  </p>
+                  <p className="text-[10px] text-zinc-500">
+                    {doc.label || EMPLOYEE_DOCUMENT_CATEGORIES[doc.category]}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewDoc(doc)}
+                    title="Preview"
+                    aria-label={`Preview ${doc.originalName}`}
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700 cursor-pointer"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                  </button>
+                  <a
+                    href={buildDocumentUrl(doc, "attachment")}
+                    title="Download"
+                    aria-label={`Download ${doc.originalName}`}
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {previewDoc && (
+        <DocumentPreviewModal
+          doc={previewDoc}
+          onClose={() => setPreviewDoc(null)}
+        />
+      )}
       <div className="mt-4 flex flex-wrap gap-2">
         {canManage && (
           <>

@@ -37,15 +37,52 @@ export interface WorkSchedule {
   days: string[];
 }
 
+export const EMPLOYEE_DOCUMENT_CATEGORIES = {
+  CV_RESUME: "CV / Resume",
+  EXPERIENCE_CERTIFICATE: "Experience Certificate",
+  EDUCATIONAL_CERTIFICATE: "Educational Certificate",
+  TRAINING_CERTIFICATE: "Training Certificate",
+  EMPLOYMENT_CONTRACT: "Employment Contract",
+  OTHER: "Other Documents",
+} as const;
+
+export type EmployeeDocumentCategory = keyof typeof EMPLOYEE_DOCUMENT_CATEGORIES;
+
+export interface EmployeeDocument {
+  id: string;
+  category: EmployeeDocumentCategory;
+  label: string;
+  originalName: string;
+  mimeType: string;
+  ext: string;
+  sizeBytes: number;
+  uploadedAt: string;
+  publicId: string;
+  provider: "cloudinary" | "local";
+}
+
 export interface WorkProfile {
   zones: string[];
   stationIds: string[];
   riderCode: string | null;
   schedule: WorkSchedule | null;
+  documents: EmployeeDocument[];
 }
 
 const strings = (value: unknown) =>
   Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+
+const parseDocuments = (value: unknown): EmployeeDocument[] =>
+  Array.isArray(value)
+    ? value.filter(
+        (v): v is EmployeeDocument =>
+          Boolean(v) &&
+          typeof v === "object" &&
+          typeof (v as EmployeeDocument).id === "string" &&
+          typeof (v as EmployeeDocument).publicId === "string" &&
+          typeof (v as EmployeeDocument).originalName === "string"
+      )
+    : [];
 
 /** Reads the stored JSON, tolerating records written before a field existed. */
 export function parseWorkProfile(value: unknown): WorkProfile {
@@ -55,6 +92,7 @@ export function parseWorkProfile(value: unknown): WorkProfile {
     stationIds: strings(raw.stationIds),
     riderCode: typeof raw.riderCode === "string" ? raw.riderCode : null,
     schedule: raw.schedule ?? null,
+    documents: parseDocuments(raw.documents),
   };
 }
 
