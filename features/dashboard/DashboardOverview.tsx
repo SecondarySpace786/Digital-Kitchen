@@ -21,6 +21,7 @@ import {
 import { FloorSnapshotCard } from "@/features/dashboard/FloorSnapshotCard";
 import { GuestsTeamCard } from "@/features/dashboard/GuestsTeamCard";
 import { HourlyRhythmCard } from "@/features/dashboard/HourlyRhythmCard";
+import { InventoryHealth } from "@/features/inventory/InventoryHealth";
 import { LiveOrderAlerts } from "@/features/dashboard/LiveOrderAlerts";
 import { ReservationsCard } from "@/features/dashboard/ReservationsCard";
 import { WelcomeHeader } from "@/features/dashboard/WelcomeHeader";
@@ -482,6 +483,8 @@ export function DashboardOverview({ data: initialData }: DashboardOverviewProps)
           </div>
         </div>
       </section>
+
+      <InventoryHealth currency={restaurant.currency} />
     </div>
   );
 }

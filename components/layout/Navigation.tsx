@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { UserRole } from "@prisma/client";
@@ -26,16 +26,31 @@ import {
   Briefcase,
   ConciergeBell,
   Sparkles,
+  AlarmClock,
+  ArrowLeftRight,
+  BarChart3,
+  Boxes,
+  ChevronDown,
+  ClipboardCheck,
+  Cog,
+  CookingPot,
+  Factory,
+  ListChecks,
+  Package,
+  Recycle,
+  SlidersHorizontal,
+  Warehouse,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useActiveIndicator } from "@/components/motion/useActiveIndicator";
 import { canVisit, type AccessSubject } from "@/lib/access";
 
-export type NavSection = "service" | "guests" | "restaurant" | "help" | "platform";
+export type NavSection = "service" | "guests" | "inventory" | "restaurant" | "help" | "platform";
 
 export const NAV_SECTION_LABELS: Record<NavSection, string> = {
   service: "Service",
   guests: "Guests",
+  inventory: "Inventory",
   restaurant: "Restaurant",
   help: "Help",
   platform: "Platform",
@@ -183,6 +198,110 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     icon: MessageSquareHeart,
   },
   {
+    label: "Inventory Overview",
+    href: "/dashboard/inventory",
+    loader: "pulse",
+    section: "inventory",
+    keywords: "stock inventory",
+    icon: Package,
+  },
+  {
+    label: "Ingredients",
+    href: "/dashboard/inventory/ingredients",
+    loader: "sequence",
+    section: "inventory",
+    keywords: "stock inventory",
+    icon: Boxes,
+  },
+  {
+    label: "Categories & Storage",
+    href: "/dashboard/inventory/categories",
+    loader: "unfold",
+    section: "inventory",
+    keywords: "stock inventory",
+    icon: Warehouse,
+  },
+  {
+    label: "Recipes & Costing",
+    href: "/dashboard/inventory/recipes",
+    loader: "steam",
+    section: "inventory",
+    keywords: "stock inventory",
+    icon: CookingPot,
+  },
+  {
+    label: "Stock Movements",
+    href: "/dashboard/inventory/movements",
+    loader: "swing",
+    section: "inventory",
+    keywords: "stock inventory",
+    icon: ArrowLeftRight,
+  },
+  {
+    label: "Suppliers",
+    href: "/dashboard/inventory/suppliers",
+    loader: "drive",
+    section: "inventory",
+    keywords: "stock inventory",
+    icon: Factory,
+  },
+  {
+    label: "Purchase Orders",
+    href: "/dashboard/inventory/purchases",
+    loader: "draw",
+    section: "inventory",
+    keywords: "stock inventory",
+    icon: ClipboardCheck,
+  },
+  {
+    label: "Stock Adjustments",
+    href: "/dashboard/inventory/adjustments",
+    loader: "sequence",
+    section: "inventory",
+    keywords: "stock inventory",
+    icon: SlidersHorizontal,
+  },
+  {
+    label: "Expiry Management",
+    href: "/dashboard/inventory/expiry",
+    loader: "rewind",
+    section: "inventory",
+    keywords: "stock inventory",
+    icon: AlarmClock,
+  },
+  {
+    label: "Food Wastage",
+    href: "/dashboard/inventory/wastage",
+    loader: "spin",
+    section: "inventory",
+    keywords: "stock inventory",
+    icon: Recycle,
+  },
+  {
+    label: "Stocktaking",
+    href: "/dashboard/inventory/stocktaking",
+    loader: "draw",
+    section: "inventory",
+    keywords: "stock inventory",
+    icon: ListChecks,
+  },
+  {
+    label: "Inventory Reports",
+    href: "/dashboard/inventory/reports",
+    loader: "unfold",
+    section: "inventory",
+    keywords: "stock inventory",
+    icon: BarChart3,
+  },
+  {
+    label: "Inventory Settings",
+    href: "/dashboard/inventory/settings",
+    loader: "spin",
+    section: "inventory",
+    keywords: "stock inventory",
+    icon: Cog,
+  },
+  {
     label: "Menu & Combos",
     href: "/dashboard/menu",
     loader: "draw",
@@ -268,7 +387,7 @@ export function getVisibleNavItems(
 
 export function isNavItemActive(pathname: string, href: string) {
   const cleanHref = href.split("#")[0];
-  return cleanHref === "/dashboard" || cleanHref === "/admin"
+  return ["/dashboard", "/dashboard/inventory", "/admin"].includes(cleanHref)
     ? pathname === cleanHref
     : pathname.startsWith(cleanHref);
 }
@@ -379,7 +498,11 @@ export function Navigation({
   variant = "restaurant",
 }: NavigationProps) {
   const pathname = usePathname();
-  const groups = groupBySection(getVisibleNavItems(viewer, variant));
+  const [inventoryOpen, setInventoryOpen] = useState(false);
+  const inventoryShown = inventoryOpen || collapsed || pathname.startsWith("/dashboard/inventory");
+  const groups = groupBySection(getVisibleNavItems(viewer, variant)).map((group) =>
+    group.section === "inventory" && !inventoryShown ? { ...group, items: [] } : group
+  );
   const [navRef, box] = useActiveIndicator<HTMLElement>('[aria-current="page"]');
   // Entrance order of every heading and link, top to bottom.
   const order = groups.flatMap(({ section, items }) => [section, ...items.map((item) => item.href)]);
@@ -402,15 +525,28 @@ export function Navigation({
       )}
       {groups.map(({ section, items }) => (
         <div key={section} role="group" aria-label={NAV_SECTION_LABELS[section]} className="space-y-1">
-          <p
-            style={{ "--i": order.indexOf(section) } as React.CSSProperties}
-            className={cn(
-              "nav-enter motion-collapse truncate px-3 text-[11px] font-semibold text-zinc-500 transition-[max-height,opacity,padding,margin]",
-              collapsed ? "-mb-1 max-h-0 pb-0 opacity-0" : "max-h-6 pb-1 opacity-100"
-            )}
-          >
-            {NAV_SECTION_LABELS[section]}
-          </p>
+          {section === "inventory" && !collapsed ? (
+            <button
+              type="button"
+              aria-expanded={inventoryShown}
+              onClick={() => setInventoryOpen(!inventoryShown)}
+              style={{ "--i": order.indexOf(section) } as React.CSSProperties}
+              className="nav-enter flex w-full cursor-pointer items-center justify-between px-3 pb-1 text-[11px] font-semibold text-zinc-500 hover:text-zinc-900"
+            >
+              {NAV_SECTION_LABELS[section]}
+              <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", inventoryShown && "rotate-180")} />
+            </button>
+          ) : (
+            <p
+              style={{ "--i": order.indexOf(section) } as React.CSSProperties}
+              className={cn(
+                "nav-enter motion-collapse truncate px-3 text-[11px] font-semibold text-zinc-500 transition-[max-height,opacity,padding,margin]",
+                collapsed ? "-mb-1 max-h-0 pb-0 opacity-0" : "max-h-6 pb-1 opacity-100"
+              )}
+            >
+              {NAV_SECTION_LABELS[section]}
+            </p>
+          )}
           {items.map((item) => (
             <NavLink
               key={item.href}

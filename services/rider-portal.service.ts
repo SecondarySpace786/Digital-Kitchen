@@ -1,3 +1,4 @@
+import { syncOrderStock } from "@/services/inventory/order-stock.service";
 import { canMoveDelivery } from "@/lib/settlement";
 import { recordBalancePayment } from "@/services/payment-ledger.service";
 import { DeliveryStatus, OrderStatus } from "@prisma/client";
@@ -186,6 +187,7 @@ export async function updateDeliveryStatusByRider(
             completedAt: now,
           },
         });
+        await syncOrderStock(tx, delivery.orderId);
       }
     }
   });

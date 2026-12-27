@@ -1,0 +1,49 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useLiveData } from "@/components/realtime/hooks";
+import { useToast } from "@/components/ui/ToastProvider";
+import { requestJson } from "@/features/staff/request";
+import type { Topic } from "@/lib/realtime/topics";
+
+const TOPICS: Topic[] = [
+  "Ingredient", "IngredientBatch", "StockMovement", "StockAdjustment", "InventoryCategory", "StorageLocation",
+  "Recipe", "Supplier", "PurchaseOrder", "SupplierPayment", "Wastage", "Stocktake", "InventorySettings", "MenuItem",
+];
+
+/** Loads one inventory resource, keeps it live and sends changes back to it. */
+export function useResource<T>(name: string, query = "") {
+  const { toast } = useToast();
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const res = await fetch(`/api/inventory/${name}${query ? `?${query}` : ""}`, { cache: "no-store" });
+    const body = await res.json().catch(() => null);
+    if (!res.ok) return setError(body?.error?.message ?? "Could not load this page.");
+    setError(null);
+    setData(body);
+  }, [name, query]);
+
+  const refresh = useLiveData(TOPICS, load);
+  useEffect(() => {
+    void refresh().catch(() => setError("Could not reach the server."));
+  }, [refresh, load]);
+
+  const run = useCallback(
+    async (action: string, input: unknown, done = "Saved", resource = name) => {
+      try {
+        const reply = await requestJson<{ pending?: boolean }>(`/api/inventory/${resource}`, "POST", { action, data: input });
+        toast({ variant: "success", title: reply?.pending ? "Sent for approval" : done });
+        await refresh();
+        return true;
+      } catch (failure) {
+        toast({ variant: "error", title: (failure as Error).message });
+        return false;
+      }
+    },
+    [name, refresh, toast]
+  );
+
+  return { data, error, refresh, run };
+}

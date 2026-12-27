@@ -1,3 +1,4 @@
+import { syncOrderStock } from "@/services/inventory/order-stock.service";
 import { randomInt } from "node:crypto";
 import type { Prisma, TableAccessMode } from "@prisma/client";
 import { AppError, ConflictError, NotFoundError } from "@/lib/errors";
@@ -102,6 +103,7 @@ export async function settleOrder(tx: Tx, orderId: string) {
   if (next === order.status) return;
 
   await tx.order.update({ where: { id: orderId }, data: { status: next, completedAt: new Date() } });
+  await syncOrderStock(tx, orderId);
   if (order.tableId) await releaseTableIfFinished(tx, order.tableId);
 }
 

@@ -1,3 +1,5 @@
+import { syncOrderStock } from "@/services/inventory/order-stock.service";
+import { refreshAvailability } from "@/services/inventory/availability.service";
 import {
   DeliveryStatus,
   OrderStatus,
@@ -261,6 +263,8 @@ export async function updateOrderStatus(
       }
     }
 
+    await syncOrderStock(tx, orderId);
+
     await recordStaffActivitySafe(tx, {
       restaurantId,
       userId,
@@ -271,6 +275,8 @@ export async function updateOrderStatus(
 
     return order;
   }, { timeout: 15000, maxWait: 10000 });
+
+  await refreshAvailability(restaurantId);
 
   if (nextStatus === "CANCELLED") {
     const rest = await prisma.restaurant.findUnique({

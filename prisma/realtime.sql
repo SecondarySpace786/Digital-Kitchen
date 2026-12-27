@@ -69,7 +69,10 @@ BEGIN
     'MenuCategory', 'MenuItem', 'ComboDeal', 'Order', 'OrderItem', 'ServiceRequest',
     'Payment', 'DigitalReceipt', 'Customer', 'LoyaltyTransaction', 'Review',
     'GameSession', 'TableBooking', 'DeliveryRider', 'Delivery',
-    'DeliveryStatusHistory', 'DeliveryMessage', 'DeliverySettings'
+    'DeliveryStatusHistory', 'DeliveryMessage', 'DeliverySettings',
+    'InventoryCategory', 'StorageLocation', 'Ingredient', 'IngredientBatch', 'StockMovement',
+    'StockAdjustment', 'Recipe', 'Supplier', 'PurchaseOrder', 'SupplierPayment', 'Wastage',
+    'Stocktake', 'InventorySettings'
   ] LOOP
     EXECUTE format(
       'CREATE OR REPLACE TRIGGER tableos_realtime AFTER INSERT OR UPDATE OR DELETE ON %I

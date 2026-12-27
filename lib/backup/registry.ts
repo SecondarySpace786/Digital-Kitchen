@@ -18,6 +18,7 @@ export const MODULES = [
   { id: "staff", label: "Staff Records" },
   { id: "attendance", label: "Attendance" },
   { id: "activity", label: "Activity History" },
+  { id: "inventory", label: "Inventory & Suppliers" },
   { id: "images", label: "Images" },
 ] as const;
 
@@ -271,6 +272,35 @@ export const ENTITIES: EntitySpec[] = [
     refs: { userId: "User" },
     naturalKey: keyOf("userId", "createdAt", "action"),
   },
+  { model: "InventoryCategory", module: "inventory", scope: tenant, naturalKey: keyOf("name") },
+  { model: "StorageLocation", module: "inventory", scope: tenant, naturalKey: keyOf("name") },
+  { model: "Supplier", module: "inventory", scope: tenant, naturalKey: keyOf("name") },
+  { model: "Ingredient", module: "inventory", scope: tenant, naturalKey: keyOf("name"), imageFields: ["imageUrl"],
+    refs: { categoryId: "InventoryCategory", locationId: "StorageLocation", supplierId: "Supplier" },
+    // Reservations are live state; restored ones are released below.
+    omit: ["reserved"] },
+  { model: "PurchaseOrder", module: "inventory", scope: tenant, naturalKey: keyOf("number"), refs: { supplierId: "Supplier" }, terminal: ["CANCELLED", "CLOSED"], imageFields: ["invoiceUrl"] },
+  { model: "PurchaseOrderItem", module: "inventory", scope: via("purchaseOrder"), refs: { purchaseOrderId: "PurchaseOrder", ingredientId: "Ingredient" },
+    naturalKey: keyOf("purchaseOrderId", "ingredientId", "unit"), follows: "purchaseOrderId" },
+  { model: "IngredientBatch", module: "inventory", scope: tenant, naturalKey: keyOf("ingredientId", "receivedAt"),
+    refs: { ingredientId: "Ingredient", locationId: "StorageLocation", supplierId: "Supplier", purchaseItemId: "PurchaseOrderItem" } },
+  { model: "Recipe", module: "inventory", scope: tenant, refs: { menuItemId: "MenuItem", outputIngredientId: "Ingredient" },
+    naturalKey: (row) => [row.menuItemId ?? row.name, row.variantName, row.modifierName].join("|").toLowerCase() },
+  { model: "RecipeLine", module: "inventory", scope: via("recipe"), refs: { recipeId: "Recipe", ingredientId: "Ingredient" },
+    naturalKey: keyOf("recipeId", "ingredientId"), follows: "recipeId" },
+  { model: "SupplierPayment", module: "inventory", scope: tenant, refs: { supplierId: "Supplier", purchaseOrderId: "PurchaseOrder" },
+    naturalKey: keyOf("supplierId", "paidAt", "amount") },
+  { model: "StockMovement", module: "inventory", scope: tenant, naturalKey: keyOf("ingredientId", "createdAt", "type", "quantity"),
+    refs: { ingredientId: "Ingredient", batchId: "IngredientBatch", locationId: "StorageLocation", orderId: "Order", purchaseOrderId: "PurchaseOrder" } },
+  { model: "StockAdjustment", module: "inventory", scope: tenant, refs: { ingredientId: "Ingredient", locationId: "StorageLocation" },
+    naturalKey: keyOf("ingredientId", "createdAt"), terminal: ["APPROVED", "REJECTED"] },
+  { model: "OrderStock", module: "inventory", scope: tenant, refs: { orderId: "Order", orderItemId: "OrderItem" }, naturalKey: keyOf("orderItemId"),
+    terminal: ["CONSUMED"],
+    restoreAs: (row) => ({ state: row.state === "RESERVED" ? "RELEASED" : row.state }) },
+  { model: "Wastage", module: "inventory", scope: tenant, refs: { ingredientId: "Ingredient", orderId: "Order" },
+    naturalKey: keyOf("ingredientId", "createdAt"), imageFields: ["imageUrl"] },
+  { model: "Stocktake", module: "inventory", scope: tenant, naturalKey: keyOf("createdAt"), terminal: ["APPROVED", "REJECTED"] },
+  { model: "InventorySettings", module: "inventory", scope: tenant, naturalKey: (row) => String(row.restaurantId) },
 ];
 
 export const entity = (model: ModelName) => ENTITIES.find((spec) => spec.model === model)!;

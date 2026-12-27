@@ -327,6 +327,8 @@ export async function updateMenuItem(
         isVegan: input.isVegan,
         isGlutenFree: input.isGlutenFree,
         isAvailable: input.isAvailable,
+        // A manual switch takes the dish out of automatic restocking.
+        ...(input.isAvailable !== existing.isAvailable ? { soldOutByStock: false } : {}),
         isFeatured: input.isFeatured,
         variants: {
           create: input.variants.map((v, idx) => ({
@@ -396,7 +398,7 @@ export async function toggleMenuItemAvailability(
 
   const updated = await prisma.menuItem.update({
     where: { id: itemId },
-    data: { isAvailable },
+    data: { isAvailable, soldOutByStock: false },
   });
 
   return { ...updated, basePrice: Number(updated.basePrice) };

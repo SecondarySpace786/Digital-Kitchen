@@ -38,6 +38,19 @@ export const PAGE_RULES: Record<string, PageRule> = {
   "/dashboard/tables": { any: ["tables.manage", "orders.serve"] },
   "/dashboard/staff": { any: ["staff.view"] },
   "/dashboard/settings": { any: ["settings.manage"] },
+  "/dashboard/inventory": { any: ["inventory.view"] },
+  "/dashboard/inventory/ingredients": { any: ["inventory.view"] },
+  "/dashboard/inventory/categories": { any: ["inventory.view"] },
+  "/dashboard/inventory/recipes": { any: ["inventory.view"] },
+  "/dashboard/inventory/movements": { any: ["inventory.view"] },
+  "/dashboard/inventory/suppliers": { any: ["inventory.suppliers"] },
+  "/dashboard/inventory/purchases": { any: ["inventory.purchase"] },
+  "/dashboard/inventory/adjustments": { any: ["inventory.stock"] },
+  "/dashboard/inventory/expiry": { any: ["inventory.view"] },
+  "/dashboard/inventory/wastage": { any: ["inventory.wastage"] },
+  "/dashboard/inventory/stocktaking": { any: ["inventory.stock"] },
+  "/dashboard/inventory/reports": { any: ["inventory.reports"] },
+  "/dashboard/inventory/settings": { any: ["settings.manage"] },
 };
 
 export function canVisit(subject: AccessSubject, href: string): boolean {

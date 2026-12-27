@@ -5,6 +5,7 @@ import { z } from "zod";
 import { can } from "@/lib/access";
 import { ForbiddenError, handleApiError } from "@/lib/errors";
 import { answerFromOwnWork } from "@/services/staff-assistant.service";
+import { answerInventory } from "@/services/inventory/assistant.service";
 import { prisma } from "@/lib/prisma";
 import { requireTenantApiSession } from "@/lib/tenant";
 import { formatCurrency } from "@/lib/utils";
@@ -65,6 +66,11 @@ export async function POST(request: NextRequest) {
         details: [],
         action: { label: "Open Settings", href: "/dashboard/settings" },
       });
+    }
+
+    if (can(session, "inventory.view")) {
+      const answer = await answerInventory({ ...session, restaurantId: session.restaurantId }, question);
+      if (answer) return NextResponse.json({ metrics: [], details: [], ...answer });
     }
 
     // The full assistant reads sales, team and guest data; others get their own queue only.

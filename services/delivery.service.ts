@@ -1,3 +1,5 @@
+import { syncOrderStock } from "@/services/inventory/order-stock.service";
+import { refreshAvailability } from "@/services/inventory/availability.service";
 import { randomBytes } from "node:crypto";
 import { canMoveDelivery } from "@/lib/settlement";
 import { recordBalancePayment } from "@/services/payment-ledger.service";
@@ -667,6 +669,8 @@ export async function createDeliveryOrder(
       });
     }
 
+    await syncOrderStock(tx, order.id);
+
     await recordStaffActivitySafe(tx, {
       restaurantId,
       userId,
@@ -851,6 +855,7 @@ export async function updateDeliveryRecord(
           ...(mappedOrderStatus === "COMPLETED" ? { completedAt: now } : {}),
         },
       });
+      await syncOrderStock(tx, existing.orderId);
     }
 
     await recordStaffActivitySafe(tx, {
@@ -863,6 +868,8 @@ export async function updateDeliveryRecord(
 
     return delivery;
   });
+
+  await refreshAvailability(restaurantId);
 
   if (updated.status === "CANCELLED") {
     const rest = await prisma.restaurant.findUnique({

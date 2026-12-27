@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { AnimatedList } from "@/components/motion/AnimatedList";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -871,6 +872,12 @@ export function MenuManager({
                       >
                         {item.isAvailable ? "Mark Sold Out" : "Restock"}
                       </button>
+                      <Link
+                        href={`/dashboard/inventory/recipes?dish=${item.id}`}
+                        className="rounded-md px-2 py-1 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-100"
+                      >
+                        Recipe &amp; cost
+                      </Link>
                       <button
                         type="button"
                         onClick={() => openEditItem(item)}

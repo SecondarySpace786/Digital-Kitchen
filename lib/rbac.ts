@@ -49,7 +49,17 @@ export type PermissionKey =
   | "reports.view"
   | "settings.manage"
   | "backup.manage"
-  | "ai.use";
+  | "ai.use"
+  | "inventory.view"
+  | "inventory.manage"
+  | "inventory.stock"
+  | "inventory.wastage"
+  | "inventory.costs"
+  | "inventory.recipes"
+  | "inventory.suppliers"
+  | "inventory.purchase"
+  | "inventory.approve"
+  | "inventory.reports";
 
 export interface PermissionDefinition {
   key: PermissionKey;
@@ -61,6 +71,7 @@ export interface PermissionDefinition {
     | "Payments"
     | "Customers"
     | "Operations"
+    | "Inventory"
     | "Administration";
   description: string;
 }
@@ -105,6 +116,16 @@ export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
   { key: "settings.manage", label: "Manage Settings", category: "Administration", description: "Configure restaurant settings and integrations" },
   { key: "backup.manage", label: "Backup & Restore", category: "Administration", description: "Export and restore restaurant backups" },
   { key: "ai.use", label: "Use AI Assistant", category: "Operations", description: "Use role-scoped AI operations assistant" },
+  { key: "inventory.view", label: "View Inventory", category: "Inventory", description: "See ingredients and stock levels" },
+  { key: "inventory.manage", label: "Manage Ingredients", category: "Inventory", description: "Add and edit ingredients, categories and locations" },
+  { key: "inventory.stock", label: "Adjust Stock", category: "Inventory", description: "Stock in and out, transfers, stocktaking and preparation" },
+  { key: "inventory.wastage", label: "Record Wastage", category: "Inventory", description: "Log wasted food and ingredients" },
+  { key: "inventory.costs", label: "View Ingredient Costs", category: "Inventory", description: "See purchase prices, values and margins" },
+  { key: "inventory.recipes", label: "Edit Recipes", category: "Inventory", description: "Create recipes and dish costing" },
+  { key: "inventory.suppliers", label: "Manage Suppliers", category: "Inventory", description: "Supplier details, bank information and payments" },
+  { key: "inventory.purchase", label: "Purchase Orders", category: "Inventory", description: "Create purchases and receive goods" },
+  { key: "inventory.approve", label: "Approve Inventory", category: "Inventory", description: "Approve purchases, adjustments and stocktakes" },
+  { key: "inventory.reports", label: "Inventory Reports", category: "Inventory", description: "View and export inventory reports" },
 ];
 
 export type PermissionMap = Partial<Record<PermissionKey, boolean>>;
@@ -150,6 +171,11 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionMap> = {
     "attendance.view_all": true,
     "reports.view": true,
     "ai.use": true,
+    "inventory.view": true,
+    "inventory.costs": true,
+    "inventory.wastage": true,
+    "inventory.purchase": true,
+    "inventory.reports": true,
   },
   KITCHEN: {
     "orders.view": true,
@@ -158,6 +184,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionMap> = {
     "kitchen.ready": true,
     "menu.view": true,
     "ai.use": true,
+    "inventory.view": true,
+    "inventory.wastage": true,
   },
   WAITER: {
     "orders.view": true,
