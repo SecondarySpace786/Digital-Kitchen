@@ -8,8 +8,8 @@
     "postinstall": "prisma generate",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test tests/*.test.ts",
-    "test:backup": "tsx --test --test-concurrency=1 tests/integration/backup.itest.ts",
+    "test": "tsx --conditions=react-server --test tests/*.test.ts",
+    "test:backup": "tsx --conditions=react-server --test --test-concurrency=1 tests/integration/backup.itest.ts",
     "db:dev": "prisma dev -n cafe_table -P 51214 -p 51213",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
@@ -33,6 +33,7 @@
     "qrcode": "^1.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "server-only": "^0.0.1",
     "tailwind-merge": "^3.7.1",
     "zod": "^4.6.7"
   },

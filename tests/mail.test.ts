@@ -4,6 +4,7 @@ import { afterEach, mock, test } from "node:test";
 import { isEmailConfigured, sendEmail } from "@/lib/email";
 
 const message = {
+  restaurantId: null,
   to: "guest@outlook.com",
   subject: "Payment Successful",
   html: "<p>Receipt</p>",

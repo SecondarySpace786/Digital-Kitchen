@@ -1,12 +1,13 @@
 "use client";
 
+import { TimeAgo } from "@/components/ui/TimeAgo";
 import React, { useState } from "react";
 import { BadgeCheck } from "lucide-react";
 import { AnimatedList } from "@/components/motion/AnimatedList";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { PaymentHistoryRow } from "@/features/payments/PaymentsManager";
-import { formatCurrency, formatRelativeTime } from "@/lib/utils";
+import { formatCurrency } from "@/lib/utils";
 
 /** Payments guests reported from their phones; money counts only after confirmation. */
 export function PendingGuestPayments({
@@ -57,7 +58,7 @@ export function PendingGuestPayments({
             <div>
               <span className="font-mono font-bold text-zinc-900">{p.orderNumber}</span> · Table{" "}
               {p.tableNumber} · {p.method.replaceAll("_", " ")}
-              <p className="mt-0.5 text-[11px] text-zinc-500">{formatRelativeTime(p.createdAt)}</p>
+              <p className="mt-0.5 text-[11px] text-zinc-500"><TimeAgo date={p.createdAt} /></p>
             </div>
             <div className="flex items-center gap-2">
               <span className="font-bold text-zinc-900">{formatCurrency(p.totalPaid, currency)}</span>

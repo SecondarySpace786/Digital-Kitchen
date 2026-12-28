@@ -1,5 +1,6 @@
 "use client";
 
+import { TimeAgo } from "@/components/ui/TimeAgo";
 import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
 import React, { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
@@ -30,7 +31,7 @@ import {
   formatRestaurantTimings,
   isRestaurantOpenNow,
 } from "@/lib/restaurant-hours";
-import { cn, formatRelativeTime } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { ParsedReviewDetail } from "@/services/reviews.service";
 
 interface PublicReviewsPageProps {
@@ -544,7 +545,7 @@ export function PublicReviewsPage({
                             {rev.tableNumber
                               ? `Table ${rev.tableNumber} · `
                               : ""}
-                            {formatRelativeTime(rev.createdAt)}
+                            <TimeAgo date={rev.createdAt} />
                           </p>
                         </div>
                       </div>

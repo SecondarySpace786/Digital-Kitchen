@@ -1,8 +1,9 @@
+import { TimeAgo } from "@/components/ui/TimeAgo";
 import React from "react";
 import { Clock, Check } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { cn, formatCurrency, formatRelativeTime } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 
 export interface OrderCardProps {
   orderNumber: string;
@@ -71,7 +72,7 @@ export function OrderCard({
           </div>
           <p className="mt-1 flex items-center gap-1 text-xs text-zinc-500">
             <Clock className="h-3 w-3" />
-            {formatRelativeTime(createdAt)}
+            <TimeAgo date={createdAt} />
           </p>
         </div>
         <Badge variant={statusVariantMap[status]}>

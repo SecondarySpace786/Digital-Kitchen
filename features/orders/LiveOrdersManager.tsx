@@ -1,5 +1,6 @@
 "use client";
 
+import { TimeAgo } from "@/components/ui/TimeAgo";
 import React, { useState } from "react";
 import { useLiveData } from "@/components/realtime/hooks";
 import { RefreshButton } from "@/components/realtime/RefreshButton";
@@ -27,7 +28,7 @@ import {
   printThermalKot,
   type ThermalRestaurantMeta,
 } from "@/lib/thermal-print";
-import { cn, formatCurrency, formatRelativeTime } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 
 export interface LiveOrderRow {
   id: string;
@@ -326,7 +327,7 @@ export function LiveOrdersManager({
                     <td className="px-4 py-2.5 font-mono font-bold text-zinc-900 whitespace-nowrap">
                       {order.orderNumber}
                       <p className="font-sans text-[10px] font-normal text-zinc-400">
-                        {formatRelativeTime(order.createdAt)}
+                        <TimeAgo date={order.createdAt} />
                       </p>
                     </td>
                     <td className="px-4 py-2.5 whitespace-nowrap">
@@ -468,7 +469,7 @@ export function LiveOrdersManager({
                     </div>
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-zinc-500">
                       <Clock className="h-3.5 w-3.5" />
-                      {formatRelativeTime(order.createdAt)}
+                      <TimeAgo date={order.createdAt} />
                       {order.guestName ? ` · ${order.guestName}` : ""}
                     </p>
                   </div>

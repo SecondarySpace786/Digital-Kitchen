@@ -1,3 +1,4 @@
+import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 /** Tokens are refused without a configured secret, never signed with a public fallback. */

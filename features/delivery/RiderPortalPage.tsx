@@ -20,7 +20,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/ToastProvider";
 import { cn, formatCurrency } from "@/lib/utils";
-import { buildWhatsAppShareUrl } from "@/lib/whatsapp";
+import { buildWhatsAppShareUrl } from "@/lib/whatsapp-link";
 import type { getRiderPortalData } from "@/services/rider-portal.service";
 
 type RiderPortalData = Awaited<ReturnType<typeof getRiderPortalData>>;

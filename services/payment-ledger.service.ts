@@ -1,3 +1,4 @@
+import "server-only";
 import type { PaymentMethod, Prisma } from "@prisma/client";
 import { balanceDue } from "@/lib/settlement";
 

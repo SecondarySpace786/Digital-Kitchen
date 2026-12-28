@@ -1,5 +1,6 @@
 "use client";
 
+import { TimeAgo } from "@/components/ui/TimeAgo";
 import React, { useCallback, useEffect, useState } from "react";
 import { History, MonitorSmartphone, Timer } from "lucide-react";
 import { AnimatedList } from "@/components/motion/AnimatedList";
@@ -7,7 +8,6 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/ToastProvider";
 import { TwoFactorCard } from "@/features/security/TwoFactorCard";
-import { formatRelativeTime } from "@/lib/utils";
 import type { listLogins } from "@/services/login-session.service";
 
 interface Overview {
@@ -81,7 +81,7 @@ export function AccountSecurity() {
                 <span className="font-semibold text-zinc-900">{login.device}</span>{" "}
                 {login.current && <Badge variant="success">This device</Badge>}
                 <p className="text-[11px] text-zinc-500">
-                  {login.ipAddress} · last used {formatRelativeTime(login.lastSeenAt)}
+                  {login.ipAddress} · last used <TimeAgo date={login.lastSeenAt} />
                 </p>
               </div>
               {!login.current && (
@@ -140,7 +140,7 @@ export function AccountSecurity() {
               </span>
               <span className={login.success ? "text-zinc-500" : "font-semibold text-rose-600"}>
                 {login.success ? "" : "Failed · "}
-                {formatRelativeTime(login.createdAt)}
+                <TimeAgo date={login.createdAt} />
               </span>
             </li>
           ))}

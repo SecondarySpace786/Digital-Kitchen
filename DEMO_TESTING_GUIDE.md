@@ -1,41 +1,50 @@
-# DEMO_TESTING_GUIDE.md
+# Demo Testing Guide
 
-## How to Use the TableOS Demo & Testing System
+## 1. Start
 
-### 1. Access the Control Panel
-1. Sign in as an **Owner** account.
-2. Open **Settings → Demo & Testing Control Panel** (`/dashboard/settings#demo-testing`).
-3. Ensure `DEMO_MODE_ENABLED="true"` if running in a production environment (enabled automatically in local development).
+1. Sign in as the **owner** of your own restaurant.
+2. Open **Settings**, then **Demo & Testing**.
+3. Press **Create demo workspace**.
+4. Choose a size and history, then **Generate complete data**.
 
-### 2. Create & Generate Demo Data
-1. Click **Create Demo Workspace** — provisions the isolated `tableos-demo` restaurant (`Digital Restaurant Demo`, PKR, `Asia/Karachi`).
-2. Select a preset (`Small`, `Medium` [default], or `Large`), historical range (`Today` to `Last 12 Months`, default `90 Days`), optional random seed, and modules.
-3. Click **Generate Demo Data**.
-4. View module-wise record counts immediately and optionally click **Download Report** for a JSON summary.
+| Size | Orders | Time measured on the local test database |
+| --- | --- | --- |
+| Small | 200 | 12 to 31 s |
+| Medium | 1,500 | 62 to 117 s |
+| Large | 10,000 | 230 s |
 
-### 3. Live Simulation (Vercel-Safe)
-- Choose speed (`Slow 60s`, `Normal 15s`, `Busy 5s`, or `Rush 2s`) and click **Start**.
-- Uses an active browser interval calling `POST /api/demo { action: "simulate" }` — no permanent serverless timers required.
-- Automatically stops after 50 events. Use **Pause**, **Resume**, or **Stop** anytime.
+## 2. Test a role
 
-### 4. One-Click Testing Scenarios
-Trigger realistic scenarios inside `tableos-demo` and click **Verify** to jump straight to the affected dashboard:
-- Dinner Rush (20 Orders)
-- Kitchen Overload (RUSH)
-- Multiple Pending Approvals
-- Ready Orders at Pass
-- Fully Occupied / Empty Restaurant
-- Multiple Waiter Calls
-- One-Star Complaint Review
-- Low Inventory Alert
+1. Press a role button (**Owner, Manager, Waiter, Kitchen, Cashier, Receptionist, Rider, Cleaning**).
+2. The amber **DEMO MODE** bar stays on every page.
+3. Change role from the bar, or press **Return to my restaurant**.
+4. For two roles at once, use a second browser or a private window. Sign in there as yourself and enter the demo.
 
-### 5. Public Demo Portals
-- Staff Login Portal: `/staff/tableos-demo` (demo staff PIN: `246810`, emails end with `@demo.tableos.invalid`)
-- Online Storefront: `/delivery/tableos-demo`
-- Public Booking: `/book/tableos-demo`
-- Public Reviews: `/reviews/tableos-demo`
+## 3. Customer journey
 
-### 6. Registering Future Modules (e.g., Phase 03 Finance)
-1. Add the new module ID and metadata to `DEMO_MODULE_REGISTRY` in `services/demo/registry.ts`.
-2. Add a `runModule("<moduleId>", async () => ...)` block in `services/demo/generator.service.ts`.
-3. Add cleanup statements for its tables inside `resetDemoWorkspace()` (always scoped to `restaurantId: rid`).
+1. As demo **Owner**, open **Tables & QR** and open a table's guest menu.
+2. Order as a guest.
+3. **Approve** it, move it to **preparing**, **ready** and **served**.
+4. Record a payment on **Payments**. No money moves.
+5. Mark the table **clean**.
+6. Check **Inventory** and **Overview**.
+7. Return to your restaurant and confirm nothing changed.
+
+## 4. Simulation and scenarios
+
+1. Pick **speed**, **event limit** and **stop after**, then press **Start**.
+2. It advances only while the control panel or a demo page is **open**.
+3. **Add 25 events now** adds records without waiting.
+4. Each **scenario** states its expected result and links to the page.
+5. **Table transfer** and **Multiple guests** need a free table. Run **Empty restaurant** first if the floor is full.
+
+## 5. Clean up
+
+1. **Reset to clean** keeps the profile and role sign-ins.
+2. **Delete workspace** removes it. Return to your restaurant first.
+
+## 6. What never leaves the server
+
+1. Demo **email** and **WhatsApp** appear in the **Demo inbox** on the panel.
+2. **Online checkout** is refused for demo orders.
+3. A **demo backup** cannot be restored into a real restaurant.

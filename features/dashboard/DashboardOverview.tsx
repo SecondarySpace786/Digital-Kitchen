@@ -1,5 +1,6 @@
 "use client";
 
+import { TimeAgo } from "@/components/ui/TimeAgo";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useLiveData, useSyncedState } from "@/components/realtime/hooks";
@@ -32,7 +33,7 @@ import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/ToastProvider";
-import { cn, formatCurrency, formatRelativeTime } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import type { DashboardOverviewData } from "@/types";
 
 interface DashboardOverviewProps {
@@ -72,7 +73,7 @@ const activityColumns: DataTableColumn<ActivityRow>[] = [
     key: "time",
     header: "When",
     className: "text-right whitespace-nowrap text-[11px] text-zinc-500",
-    render: (row) => formatRelativeTime(row.createdAt),
+    render: (row) => <TimeAgo date={row.createdAt} />,
   },
 ];
 

@@ -1,3 +1,4 @@
+import "server-only";
 import type { OrderStock, Prisma } from "@prisma/client";
 import { ConflictError } from "@/lib/errors";
 import { nextStep, requirementFor, targetState, type Combos, type RecipeRule } from "@/lib/inventory/rules";

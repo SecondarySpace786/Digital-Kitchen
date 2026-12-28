@@ -1,3 +1,4 @@
+import "server-only";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { authConfig } from "@/lib/auth.config";
@@ -6,8 +7,10 @@ import {
   PIN_DEV_USER_ID,
   verifyDevPin,
 } from "@/lib/auth-mode";
+import { cookies } from "next/headers";
+import { DEMO_RETURN_COOKIE } from "@/lib/demo/tokens";
 import { endLogins } from "@/services/login-session.service";
-import { verifyEmailLogin, verifyStaffLogin, type LoginContext } from "@/services/staff-auth.service";
+import { verifyDemoEntry, verifyEmailLogin, verifyStaffLogin, type LoginContext } from "@/services/staff-auth.service";
 import { loginSchema, pinLoginSchema } from "@/lib/validations/auth";
 
 async function authorizeTraditionalUser(
@@ -51,6 +54,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
   events: {
     async signOut(message) {
+      // Signing out of a demo session also forgets the way back to the real one.
+      (await cookies()).delete(DEMO_RETURN_COOKIE);
       const token = "token" in message ? message.token : null;
       if (token?.id && token.loginId) {
         await endLogins(token.id as string, { id: token.loginId as string });
@@ -69,12 +74,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         employeeId: { label: "Employee ID", type: "text" },
         secret: { label: "PIN or Password", type: "password" },
         otp: { label: "Verification code", type: "text" },
+        token: { label: "Demo token", type: "text" },
       },
       async authorize(credentials, request) {
         if (!credentials) {
           return null;
         }
         const context = { headers: request.headers, otp: String(credentials.otp ?? "").trim() };
+
+        // Only the server can mint this token; see app/api/demo/session.
+        if (credentials.loginType === "demo") {
+          return verifyDemoEntry(String(credentials.token ?? ""), context);
+        }
 
         if (credentials.loginType === "staff") {
           return verifyStaffLogin(

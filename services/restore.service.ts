@@ -1,3 +1,4 @@
+import "server-only";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { recordStaffActivitySafe } from "@/lib/activity";
@@ -17,6 +18,8 @@ import {
 import { planRestore, type RestorePlan } from "@/lib/backup/plan";
 import { CONTACT_FIELDS, MODULES, PAYMENT_DESTINATION_FIELDS, type ModuleId } from "@/lib/backup/registry";
 import { getBackupStorage } from "@/lib/backup/storage";
+import { containsDemoData } from "@/lib/demo/detect";
+import { isDemoRestaurant } from "@/lib/demo/sandbox";
 import { validateDocument } from "@/lib/backup/validate";
 import { deleteTenantImage, isCloudinaryConfigured, uploadTenantImage } from "@/lib/cloudinary";
 import { AppError, ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
@@ -105,6 +108,9 @@ async function open(actor: Actor, request: RestoreRequest) {
   const loaded = await loadDocument(actor.restaurantId, request);
   const access = assessAccess({ ...actor, ...loaded, mode: request.mode });
   if (access.refusal) throw new ForbiddenError(access.refusal);
+  if (containsDemoData(loaded.document.data) && !(await isDemoRestaurant(actor.restaurantId))) {
+    throw new ForbiddenError("This backup holds demo data. It can only be restored into a demo workspace.");
+  }
   const { data, errors } = validateDocument(loaded.document);
   return { ...loaded, access, data, errors };
 }

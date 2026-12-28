@@ -115,7 +115,7 @@ async function SettingsContent() {
       />
       <DataBackupPanel />
       <SystemExtensionsPanel />
-      <DemoTestingPanel />
+      {session.role === "OWNER" && <DemoTestingPanel />}
     </div>
   );
 }

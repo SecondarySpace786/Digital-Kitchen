@@ -1,3 +1,4 @@
+import "server-only";
 import { NotFoundError } from "@/lib/errors";
 import { expiryStatus, suggestReorder } from "@/lib/inventory/rules";
 import { formatQuantity, round } from "@/lib/inventory/units";

@@ -1,3 +1,4 @@
+import "server-only";
 import { z } from "zod";
 import { can } from "@/lib/access";
 import { ForbiddenError } from "@/lib/errors";

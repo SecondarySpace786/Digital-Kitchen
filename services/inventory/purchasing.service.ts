@@ -1,3 +1,4 @@
+import "server-only";
 import { z } from "zod";
 import type { Prisma, PurchaseStatus } from "@prisma/client";
 import { recordStaffActivitySafe } from "@/lib/activity";

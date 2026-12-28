@@ -9,7 +9,7 @@ import { useToast } from "@/components/ui/ToastProvider";
 import { contactEmail } from "@/lib/employee";
 import { renderLoginCard } from "@/lib/login-card";
 import { ROLE_LABELS } from "@/lib/rbac";
-import { buildWhatsAppShareUrl } from "@/lib/whatsapp";
+import { buildWhatsAppShareUrl } from "@/lib/whatsapp-link";
 import { requestJson } from "./request";
 import type { TeamOptions } from "./team";
 import type { Saved } from "./wizard/EmployeeWizard";

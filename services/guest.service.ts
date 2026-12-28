@@ -1,3 +1,5 @@
+import "server-only";
+import { billTotals } from "@/lib/bill-totals";
 import { Prisma, type OrderStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { sendWhatsAppAlert } from "@/lib/whatsapp";
@@ -738,10 +740,7 @@ export async function placeGuestOrder(
         }
       }
 
-      const discountedSubtotal = Math.max(0, Number((subtotal - discountAmount).toFixed(2)));
-      const taxAmount = Number(((discountedSubtotal * taxRate) / 100).toFixed(2));
-      const serviceCharge = Number(((discountedSubtotal * serviceChargeRate) / 100).toFixed(2));
-      const totalAmount = Number((discountedSubtotal + taxAmount + serviceCharge).toFixed(2));
+      const { taxAmount, serviceCharge, totalAmount } = billTotals(subtotal, discountAmount, taxRate, serviceChargeRate);
 
       if (input.guestEmail) {
         const customer = await tx.customer.upsert({
@@ -845,6 +844,7 @@ export async function placeGuestOrder(
 
   if (restaurant.alertNewOrder) {
     void sendWhatsAppAlert(
+      restaurant.id,
       `🔔 New Order at ${restaurant.name}\nTable: ${table.tableNumber}\nOrder: ${result.order.orderNumber}\nTotal: ${restaurant.currency} ${result.order.totalAmount.toFixed(2)}\nStatus: Waiting Staff Approval`,
       restaurant.whatsappAlertPhone || undefined
     );
@@ -879,6 +879,7 @@ export async function createGuestServiceRequest(
 
   if (restaurant.alertWaiterCall) {
     void sendWhatsAppAlert(
+      restaurant.id,
       `🚨 ${input.type.replaceAll("_", " ")} at ${restaurant.name}\nTable: ${table.tableNumber}${
         input.message ? `\nNote: ${input.message}` : ""
       }`,

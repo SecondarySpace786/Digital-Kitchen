@@ -1,11 +1,12 @@
 "use client";
 
+import { TimeAgo } from "@/components/ui/TimeAgo";
 import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
 import React, { useCallback, useState } from "react";
 import { Award, CheckCircle2, Gift, Sparkles, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/ToastProvider";
-import { cn, formatRelativeTime } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 export interface GuestLoyaltyStatus {
   found: boolean;
@@ -220,7 +221,7 @@ export function GuestRewardsPanel({
                 <div>
                   <p className="font-medium text-zinc-800">{tx.reason}</p>
                   <p className="text-[10px] text-zinc-400">
-                    {formatRelativeTime(tx.createdAt)}
+                    <TimeAgo date={tx.createdAt} />
                   </p>
                 </div>
                 <span

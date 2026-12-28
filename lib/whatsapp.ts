@@ -1,4 +1,5 @@
-import { checkWhatsAppSandbox } from "@/lib/demo/sandbox";
+import "server-only";
+import { holdForDemo } from "@/lib/demo/sandbox";
 
 export interface WhatsAppSendResult {
   sent: boolean;
@@ -39,6 +40,7 @@ export function isWhatsAppConfigured(): boolean {
  * and Meta-approved template messages. Never throws so core flows continue.
  */
 export async function sendWhatsAppAlert(
+  restaurantId: string,
   message: string,
   toOverride?: string,
   options?: WhatsAppSendOptions
@@ -47,10 +49,14 @@ export async function sendWhatsAppAlert(
     return { sent: false, reason: "CONSENT_NOT_GRANTED" };
   }
 
-  const sandbox = checkWhatsAppSandbox(toOverride);
-  if (sandbox.blocked) {
-    return { sent: false, reason: sandbox.reason };
-  }
+  const held = await holdForDemo({
+    restaurantId,
+    channel: "WHATSAPP",
+    recipient: toOverride?.trim() || "Restaurant alert number",
+    subject: message.split("\n")[0],
+    body: message,
+  });
+  if (held) return { sent: false, reason: "DEMO_SANDBOX" };
 
   const token = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
@@ -136,17 +142,6 @@ export async function sendWhatsAppAlert(
     console.warn("[WHATSAPP_ALERT_ERROR]", error);
     return { sent: false, reason: "NETWORK_ERROR" };
   }
-}
-
-/**
- * Builds a wa.me deep link for instant 1-click WhatsApp sharing without API keys.
- */
-export function buildWhatsAppShareUrl(message: string, phone?: string | null) {
-  const digits = phone ? phone.replace(/\D/g, "") : "";
-  const encoded = encodeURIComponent(message);
-  return digits
-    ? `https://wa.me/${digits}?text=${encoded}`
-    : `https://wa.me/?text=${encoded}`;
 }
 
 export interface WhatsAppWebhookPayload {

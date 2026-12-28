@@ -1,3 +1,4 @@
+import "server-only";
 import { syncOrderStock } from "@/services/inventory/order-stock.service";
 import { refreshAvailability } from "@/services/inventory/availability.service";
 import { randomBytes } from "node:crypto";
@@ -878,6 +879,7 @@ export async function updateDeliveryRecord(
     });
     if (rest) {
       void sendWhatsAppAlert(
+        restaurantId,
         `❌ Delivery Order Cancelled at ${rest.name}\nDelivery Code: ${updated.deliveryCode}`,
         rest.whatsappAlertPhone || undefined
       );

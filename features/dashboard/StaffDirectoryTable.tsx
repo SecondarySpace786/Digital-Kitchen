@@ -1,10 +1,10 @@
 "use client";
 
+import { TimeAgo } from "@/components/ui/TimeAgo";
 import React from "react";
 import type { UserRole } from "@prisma/client";
 import { Badge } from "@/components/ui/Badge";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
-import { formatRelativeTime } from "@/lib/utils";
 
 interface StaffMemberRow {
   id: string;
@@ -49,7 +49,7 @@ const columns: DataTableColumn<StaffMemberRow>[] = [
     header: "Last Login",
     className: "text-right text-xs text-zinc-500",
     render: (row) =>
-      row.lastLoginAt ? formatRelativeTime(row.lastLoginAt) : "Never",
+      row.lastLoginAt ? <TimeAgo date={row.lastLoginAt} /> : "Never",
   },
 ];
 

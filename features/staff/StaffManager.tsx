@@ -1,5 +1,6 @@
 "use client";
 
+import { TimeAgo } from "@/components/ui/TimeAgo";
 import React, { useState } from "react";
 import { Search, UserPlus } from "lucide-react";
 import { RefreshButton } from "@/components/realtime/RefreshButton";
@@ -12,7 +13,6 @@ import { useToast } from "@/components/ui/ToastProvider";
 import { contactEmail } from "@/lib/employee";
 import { ROLE_LABELS } from "@/lib/rbac";
 import { TOPICS } from "@/lib/realtime/topics";
-import { formatRelativeTime } from "@/lib/utils";
 import type { StaffMember } from "@/services/staff.service";
 import { ActivityDialog } from "./ActivityDialog";
 import { accountStatus, assignmentSummary, isRestored, mayManage } from "./member";
@@ -128,7 +128,7 @@ export function StaffManager({
       ),
     },
     { key: "status", header: "Status", render: (m) => <Badge variant={accountStatus(m).variant} className="text-[10px] whitespace-nowrap">{accountStatus(m).label}</Badge> },
-    { key: "lastLogin", header: "Last login", className: "text-[11px] text-zinc-500 whitespace-nowrap", render: (m) => (m.lastLoginAt ? formatRelativeTime(m.lastLoginAt) : "Never") },
+    { key: "lastLogin", header: "Last login", className: "text-[11px] text-zinc-500 whitespace-nowrap", render: (m) => (m.lastLoginAt ? <TimeAgo date={m.lastLoginAt} /> : "Never") },
     { key: "actions", header: "", className: "text-right", render: (m) => <Button size="sm" variant="outline" onClick={() => setOpen({ view: "profile", id: m.id })}>Manage</Button> },
   ];
 

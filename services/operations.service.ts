@@ -1,3 +1,4 @@
+import "server-only";
 import { syncOrderStock } from "@/services/inventory/order-stock.service";
 import { refreshAvailability } from "@/services/inventory/availability.service";
 import {
@@ -285,6 +286,7 @@ export async function updateOrderStatus(
     });
     if (rest) {
       void sendWhatsAppAlert(
+        viewer.restaurantId,
         `❌ Order Cancelled at ${rest.name}\nOrder: ${updated.orderNumber}\nTotal: ${rest.currency} ${Number(updated.totalAmount).toFixed(2)}`,
         rest.whatsappAlertPhone || undefined
       );
@@ -616,6 +618,7 @@ export async function recordTablePayment(
 
   const paymentTemplate = process.env.WHATSAPP_TEMPLATE_PAYMENT?.trim();
   void sendWhatsAppAlert(
+    restaurantId,
     `💳 Payment Confirmed at ${order.restaurant.name}\nOrder: ${order.orderNumber}\nReceipt: ${result.receiptNumber}\nMethod: ${input.method}\nAmount: ${order.restaurant.currency} ${totalPaid.toFixed(2)}`,
     undefined,
     paymentTemplate

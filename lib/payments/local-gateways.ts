@@ -1,3 +1,4 @@
+import "server-only";
 import { AppError } from "@/lib/errors";
 import type { PaymentGateway } from "@/lib/payments/types";
 

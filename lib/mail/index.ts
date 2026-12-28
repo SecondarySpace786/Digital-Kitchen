@@ -1,3 +1,4 @@
+import "server-only";
 import { resendProvider } from "@/lib/mail/resend";
 import { smtpProvider } from "@/lib/mail/smtp";
 import type { EmailProvider } from "@/lib/mail/types";

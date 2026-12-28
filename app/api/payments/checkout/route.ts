@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { isDemoRestaurant } from "@/lib/demo/sandbox";
 import { AppError, handleApiError, NotFoundError } from "@/lib/errors";
 import {
   getPaymentGateway,
@@ -42,6 +43,10 @@ export async function POST(request: NextRequest) {
 
     if (!order) {
       throw new NotFoundError("Order not found.");
+    }
+    // A demo order must never reach a real payment gateway.
+    if (await isDemoRestaurant(order.restaurantId)) {
+      throw new AppError("Online payment is simulated in demo mode. Record it from the Payments page.", 400, "DEMO_SANDBOX");
     }
 
     if (order.status === "CANCELLED") {

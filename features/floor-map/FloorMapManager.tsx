@@ -1,5 +1,6 @@
 "use client";
 
+import { TimeAgo } from "@/components/ui/TimeAgo";
 import React, { useState } from "react";
 import { TableVisits } from "@/features/floor-map/TableVisits";
 import { useLiveData } from "@/components/realtime/hooks";
@@ -27,7 +28,7 @@ import {
   type FloorZoneBoundary,
   type TableStatusValue,
 } from "@/lib/floor-plan";
-import { cn, formatCurrency, formatRelativeTime } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 
 export interface FloorTableNode {
   id: string;
@@ -334,7 +335,7 @@ export function FloorMapManager({
                     <p className="text-zinc-600 line-clamp-2">{req.message}</p>
                   )}
                   <p className="text-[10px] text-zinc-400">
-                    {formatRelativeTime(req.createdAt)}
+                    <TimeAgo date={req.createdAt} />
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center justify-end gap-2 self-end sm:self-center">

@@ -1,3 +1,4 @@
+import "server-only";
 import { randomBytes } from "node:crypto";
 import { Prisma, type UserRole } from "@prisma/client";
 import { isOwner } from "@/lib/access";

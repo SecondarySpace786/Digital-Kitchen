@@ -1,5 +1,6 @@
 "use client";
 
+import { TimeAgo } from "@/components/ui/TimeAgo";
 import { flyToCart } from "@/components/motion/flyToCart";
 import { exitMotion } from "@/components/motion/exitMotion";
 import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
@@ -52,7 +53,7 @@ import {
   GuestRewardsPanel,
   type GuestLoyaltyStatus,
 } from "@/features/guest/GuestRewardsPanel";
-import { cn, formatCurrency, formatRelativeTime } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import {
   formatRestaurantTimings,
   isRestaurantOpenNow,
@@ -1448,7 +1449,7 @@ export function GuestTableApp({
                           {order.orderNumber}
                         </p>
                         <p className="text-[11px] text-zinc-500">
-                          {formatRelativeTime(order.createdAt)} ·{" "}
+                          <TimeAgo date={order.createdAt} /> ·{" "}
                           {order.mine ? "Your order" : order.guestName || "Table order"}
                         </p>
                       </div>

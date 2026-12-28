@@ -1,4 +1,6 @@
+import "server-only";
 import { getEmailProvider } from "@/lib/mail";
+import { holdForDemo } from "@/lib/demo/sandbox";
 import type { EmailSendResult, OutgoingEmail } from "@/lib/mail/types";
 import {
   escapeHtml,
@@ -18,6 +20,7 @@ export interface EmailOrderItem {
 }
 
 export interface OrderConfirmationEmailParams {
+  restaurantId: string;
   to: string;
   restaurantName: string;
   currency: string;
@@ -37,6 +40,7 @@ export interface OrderConfirmationEmailParams {
 }
 
 export interface ReservationConfirmationEmailParams {
+  restaurantId: string;
   to: string;
   restaurantName: string;
   bookingId: string;
@@ -220,6 +224,16 @@ export function renderReservationConfirmationEmail(
 
 /** Never throws, so sending mail can never undo the action that triggered it. */
 export async function sendEmail(email: OutgoingEmail): Promise<EmailSendResult> {
+  const held = await holdForDemo({
+    restaurantId: email.restaurantId,
+    channel: "EMAIL",
+    recipient: email.to.trim(),
+    subject: email.subject,
+    body: email.text ?? email.html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "),
+  });
+  // A captured message counts as sent, so the demo behaves like the real flow.
+  if (held) return { sent: held === "captured", reason: "DEMO_SANDBOX" };
+
   const provider = getEmailProvider();
   if (!provider?.isConfigured()) {
     return { sent: false, reason: "EMAIL_NOT_CONFIGURED" };
@@ -242,6 +256,7 @@ export async function sendOrderConfirmationEmail(
 ): Promise<EmailSendResult> {
   return sendEmail({
     ...renderOrderConfirmationEmail(params),
+    restaurantId: params.restaurantId,
     to: params.to,
     logTag: "EMAIL_ORDER_CONFIRMATION",
   });
@@ -256,6 +271,7 @@ export async function sendReservationConfirmationEmail(
 ): Promise<EmailSendResult> {
   return sendEmail({
     ...renderReservationConfirmationEmail(params),
+    restaurantId: params.restaurantId,
     to: params.to,
     logTag: "EMAIL_RESERVATION",
   });

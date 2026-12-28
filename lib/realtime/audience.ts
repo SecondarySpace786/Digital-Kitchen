@@ -1,3 +1,4 @@
+import "server-only";
 import { isPinAuthMode, PIN_DEV_USER_ID } from "@/lib/auth-mode";
 import { auth } from "@/lib/auth";
 import { ForbiddenError, NotFoundError, UnauthorizedError } from "@/lib/errors";

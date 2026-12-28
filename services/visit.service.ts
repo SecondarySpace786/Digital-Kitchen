@@ -1,3 +1,4 @@
+import "server-only";
 import { z } from "zod";
 import { isOwner } from "@/lib/access";
 import { recordStaffActivitySafe } from "@/lib/activity";

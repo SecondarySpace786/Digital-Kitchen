@@ -1,3 +1,4 @@
+import "server-only";
 import bcrypt from "bcryptjs";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { getPublicAppUrl } from "@/lib/app-url";
@@ -98,6 +99,7 @@ export async function sendInvitation(actor: Actor, targetId: string) {
     `Restaurant code: ${actor.restaurantSlug}`,
   ];
   const result = await sendEmail({
+    restaurantId: actor.restaurantId,
     to,
     subject: `Set up your ${venue} staff account`,
     text: `${lines.join("\n")}\n\nChoose your sign-in details (link valid ${INVITE_HOURS} hours):\n${link}`,

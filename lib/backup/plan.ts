@@ -1,3 +1,4 @@
+import "server-only";
 import { randomBytes } from "node:crypto";
 import type { BackupData } from "@/lib/backup/archive";
 import { sha256 } from "@/lib/backup/crypto";

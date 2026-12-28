@@ -26,7 +26,7 @@ import { BilingualGuideModal } from "@/components/ui/BilingualGuideModal";
 import { Button } from "@/components/ui/Button";
 import { PUBLIC_DELIVERY_TRACK_GUIDE } from "@/config/system-guides";
 import { cn, formatCurrency } from "@/lib/utils";
-import { buildWhatsAppShareUrl } from "@/lib/whatsapp";
+import { buildWhatsAppShareUrl } from "@/lib/whatsapp-link";
 import type { getPublicDeliveryTracking } from "@/services/public-delivery.service";
 
 interface ChatMessageItem {

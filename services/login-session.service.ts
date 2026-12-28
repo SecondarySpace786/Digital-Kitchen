@@ -1,3 +1,4 @@
+import "server-only";
 import { describeDevice } from "@/lib/device";
 import { prisma } from "@/lib/prisma";
 import { clientIp } from "@/lib/rate-limit";
@@ -10,6 +11,7 @@ const origin = (headers: Headers) => ({
 
 async function warnAboutNewDevice(email: string, userAgent: string | null) {
   await sendEmail({
+    restaurantId: null,
     to: email,
     subject: "New sign-in to your TableOS account",
     html: `<p>Your account was just signed in from <b>${describeDevice(userAgent)}</b>.</p>

@@ -1,3 +1,4 @@
+import "server-only";
 import { lookup } from "node:dns/promises";
 import fs from "node:fs/promises";
 import { isIP } from "node:net";

@@ -1,70 +1,40 @@
-import { NextRequest, NextResponse } from "next/server";
+import { connection, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import {
-  DEMO_PRESETS,
-  HISTORICAL_RANGE_DAYS,
-  isDemoGenerationAllowed,
-  type DemoPresetKey,
-  type HistoricalRangeKey,
-} from "@/lib/demo/config";
-import { ForbiddenError, handleApiError } from "@/lib/errors";
+import { progressResponse } from "@/lib/backup/http";
+import { ConflictError, handleApiError } from "@/lib/errors";
 import { requireTenantApiSession } from "@/lib/tenant";
-import {
-  ensureDemoWorkspace,
-  generateDemoData,
-  getDemoWorkspaceStatus,
-  resetDemoWorkspace,
-} from "@/services/demo/generator.service";
-import {
-  DEMO_MODULE_REGISTRY,
-  type DemoModuleId,
-} from "@/services/demo/registry";
-import {
-  DEMO_SCENARIOS,
-  runDemoSimulationTick,
-  triggerDemoScenario,
-} from "@/services/demo/simulation.service";
+import { deleteDemo, generateDemo, generateSchema, resetDemo } from "@/services/demo/generate.service";
+import { runScenario, SCENARIOS } from "@/services/demo/scenarios";
+import { haltSimulation, resumeSimulation, runBurst, simulationSchema, startSimulation, tickSimulation } from "@/services/demo/simulation.service";
+import { demoStatus } from "@/services/demo/status.service";
+import { assertDemoEnabled, createWorkspace, demoScope, workspaceOf } from "@/services/demo/workspace.service";
+import { DEMO_MODULES } from "@/lib/demo/registry";
 
-const postSchema = z.discriminatedUnion("action", [
+export const maxDuration = 300;
+
+const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("create") }),
-  z.object({ action: z.literal("reset") }),
-  z.object({ action: z.literal("simulate") }),
-  z.object({ action: z.literal("scenario"), scenarioId: z.string().min(1) }),
-  z.object({
-    action: z.literal("generate"),
-    preset: z.enum(["small", "medium", "large", "custom"]).default("medium"),
-    range: z.enum(["today", "7d", "30d", "90d", "180d", "365d"]).default("90d"),
-    seed: z.string().max(80).default("tableos-demo"),
-    modules: z.array(z.string()).optional(),
-    customCounts: z
-      .object({
-        tables: z.number().int().min(1).max(150),
-        menuItems: z.number().int().min(1).max(300),
-        staff: z.number().int().min(1).max(100),
-        customers: z.number().int().min(1).max(2000),
-        orders: z.number().int().min(1).max(4000),
-        reservations: z.number().int().min(0).max(400),
-        deliveries: z.number().int().min(0).max(500),
-        reviews: z.number().int().min(0).max(500),
-        ingredients: z.number().int().min(0).max(200),
-        suppliers: z.number().int().min(0).max(30),
-        purchaseOrders: z.number().int().min(0).max(200),
-      })
-      .optional(),
-  }),
+  generateSchema.extend({ action: z.literal("generate") }),
+  z.object({ action: z.literal("reset"), confirm: z.literal("RESET") }),
+  z.object({ action: z.literal("delete"), confirm: z.literal("DELETE") }),
+  z.object({ action: z.literal("scenario"), id: z.string() }),
+  z.object({ action: z.literal("burst"), count: z.number().int().min(1).max(100) }),
+  simulationSchema.extend({ action: z.literal("start") }),
+  z.object({ action: z.literal("pause") }),
+  z.object({ action: z.literal("resume") }),
+  z.object({ action: z.literal("stop") }),
+  z.object({ action: z.literal("tick") }),
 ]);
 
 export async function GET() {
+  await connection();
   try {
-    await requireTenantApiSession(["OWNER"]);
-    const allowed = isDemoGenerationAllowed();
-    const status = await getDemoWorkspaceStatus();
+    const { workspace, inDemo } = await demoScope(await requireTenantApiSession(["OWNER"]));
     return NextResponse.json({
-      allowed,
-      status,
-      presets: DEMO_PRESETS,
-      modules: DEMO_MODULE_REGISTRY,
-      scenarios: DEMO_SCENARIOS,
+      inDemo,
+      modules: DEMO_MODULES.map(({ id, label }) => ({ id, label })),
+      scenarios: SCENARIOS.map(({ id, label, expect, href }) => ({ id, label, expect, href })),
+      status: workspace ? await demoStatus(workspace.restaurantId) : null,
     });
   } catch (error) {
     return handleApiError(error);
@@ -73,61 +43,56 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    await requireTenantApiSession(["OWNER"]);
-    if (!isDemoGenerationAllowed()) {
-      throw new ForbiddenError(
-        "Demo generation is disabled in production. Set DEMO_MODE_ENABLED=true to enable."
-      );
+    const session = await requireTenantApiSession();
+    const body = schema.parse(await request.json());
+
+    // Any demo screen may keep a simulation the owner started moving.
+    if (body.action === "tick") {
+      const own = await workspaceOf(session.restaurantId);
+      if (own) {
+        assertDemoEnabled();
+        return NextResponse.json(await tickSimulation(own.restaurantId));
+      }
     }
+    const { workspace, ownerId, inDemo } = await demoScope(session);
 
-    const body = await request.json();
-    const parsed = postSchema.parse(body);
-
-    if (parsed.action === "create") {
-      const workspace = await ensureDemoWorkspace();
-      return NextResponse.json({ workspace });
+    if (body.action === "create") {
+      if (!inDemo) await createWorkspace(ownerId);
+      return NextResponse.json({ success: true });
     }
+    if (!workspace) throw new ConflictError("Create the demo workspace first.");
+    const id = workspace.restaurantId;
 
-    if (parsed.action === "reset") {
-      const result = await resetDemoWorkspace();
-      return NextResponse.json({ result });
+    switch (body.action) {
+      case "generate":
+        return progressResponse((progress) => generateDemo(id, body, progress));
+      case "reset":
+        await resetDemo(id);
+        break;
+      case "delete":
+        if (inDemo) throw new ConflictError("Return to your own restaurant before deleting the demo.");
+        await deleteDemo(id);
+        break;
+      case "scenario":
+        return NextResponse.json(await runScenario(id, body.id));
+      case "burst":
+        return NextResponse.json({ events: await runBurst(id, body.count) });
+      case "start":
+        await startSimulation(id, body);
+        break;
+      case "pause":
+        await haltSimulation(id, "PAUSED");
+        break;
+      case "resume":
+        await resumeSimulation(id);
+        break;
+      case "stop":
+        await haltSimulation(id, "STOPPED");
+        break;
+      case "tick":
+        return NextResponse.json(await tickSimulation(id));
     }
-
-    if (parsed.action === "simulate") {
-      const event = await runDemoSimulationTick();
-      return NextResponse.json({ event });
-    }
-
-    if (parsed.action === "scenario") {
-      const result = await triggerDemoScenario(parsed.scenarioId);
-      return NextResponse.json({ result });
-    }
-
-    // Generate demo data
-    const preset: DemoPresetKey = parsed.preset;
-    const counts =
-      preset === "custom" && parsed.customCounts
-        ? parsed.customCounts
-        : DEMO_PRESETS[preset === "custom" ? "medium" : preset];
-    const days = HISTORICAL_RANGE_DAYS[parsed.range as HistoricalRangeKey] ?? 90;
-    const validModuleIds = new Set(DEMO_MODULE_REGISTRY.map((m) => m.id));
-    const modules = (
-      parsed.modules?.length
-        ? parsed.modules.filter((m): m is DemoModuleId =>
-            validModuleIds.has(m as DemoModuleId)
-          )
-        : DEMO_MODULE_REGISTRY.map((m) => m.id)
-    );
-
-    const summary = await generateDemoData({
-      preset,
-      counts,
-      days,
-      seed: parsed.seed || "tableos-demo",
-      modules,
-    });
-
-    return NextResponse.json({ summary });
+    return NextResponse.json({ success: true });
   } catch (error) {
     return handleApiError(error);
   }

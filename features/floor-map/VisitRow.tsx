@@ -1,10 +1,11 @@
 "use client";
 
+import { TimeAgo } from "@/components/ui/TimeAgo";
 import React, { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { VISIT_FIELD } from "@/features/floor-map/TableVisits";
 import { ALERT_LABELS, alertLevel, type AlertKind } from "@/lib/alert-thresholds";
-import { formatCurrency, formatRelativeTime } from "@/lib/utils";
+import { formatCurrency } from "@/lib/utils";
 import type { VisitOverview } from "@/services/visit.service";
 
 const STAGES = {
@@ -56,7 +57,7 @@ export function VisitRow({
             </span>
           )}
           <p className="mt-0.5 text-[11px] text-zinc-500">
-            Seated {formatRelativeTime(visit.openedAt)}
+            Seated <TimeAgo date={visit.openedAt} />
             {visit.guestCount ? ` · ${visit.guestCount} guests` : ""} · {visit.orders.length} {visit.orders.length === 1 ? "order" : "orders"} ·{" "}
             {formatCurrency(visit.total, currency)} · due{" "}
             {formatCurrency(Math.max(0, visit.total - visit.paid), currency)}

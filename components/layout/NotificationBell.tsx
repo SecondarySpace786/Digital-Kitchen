@@ -1,5 +1,6 @@
 "use client";
 
+import { TimeAgo } from "@/components/ui/TimeAgo";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -18,8 +19,8 @@ import { motionOn } from "@/components/motion/motionStore";
 import { useLiveData } from "@/components/realtime/hooks";
 import { TOPICS } from "@/lib/realtime/topics";
 import { playNotificationChime } from "@/lib/sound";
-import { buildWhatsAppShareUrl } from "@/lib/whatsapp";
-import { cn, formatRelativeTime } from "@/lib/utils";
+import { buildWhatsAppShareUrl } from "@/lib/whatsapp-link";
+import { cn } from "@/lib/utils";
 import type { LiveNotificationItem } from "@/app/api/notifications/route";
 
 const READ_STORAGE_KEY = "tableos_read_notifications_v1";
@@ -271,7 +272,7 @@ export function NotificationBell() {
                       </p>
                       <div className="mt-1 flex items-center justify-between gap-2">
                         <p className="text-[10px] text-zinc-400">
-                          {formatRelativeTime(item.createdAt)}
+                          <TimeAgo date={item.createdAt} />
                         </p>
                         <a
                           href={buildWhatsAppShareUrl(

@@ -1,11 +1,11 @@
 "use client";
 
+import { TimeAgo } from "@/components/ui/TimeAgo";
 import React, { useEffect, useState } from "react";
 import { Clock, DollarSign, ShoppingBag, Utensils } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/ToastProvider";
 import { ROLE_LABELS } from "@/lib/rbac";
-import { formatRelativeTime } from "@/lib/utils";
 import type { StaffMember } from "@/services/staff.service";
 import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
 
@@ -128,7 +128,7 @@ export function ActivityDialog({ member, onClose }: { member: StaffMember; onClo
                         <span className="text-zinc-400">({log.entityType})</span>
                       </span>
                       <span className="text-[11px] text-zinc-400">
-                        {formatRelativeTime(log.createdAt)}
+                        <TimeAgo date={log.createdAt} />
                       </span>
                     </div>
                   ))}

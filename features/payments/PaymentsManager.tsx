@@ -1,5 +1,6 @@
 "use client";
 
+import { TimeAgo } from "@/components/ui/TimeAgo";
 import { exitMotion } from "@/components/motion/exitMotion";
 import { AnimatedList } from "@/components/motion/AnimatedList";
 import React, { useState } from "react";
@@ -15,8 +16,8 @@ import { resolveEmail } from "@/lib/email-address";
 import { describeDelivery, type ReceiptDelivery } from "@/lib/receipt/delivery";
 import { Badge } from "@/components/ui/Badge";
 import { useToast } from "@/components/ui/ToastProvider";
-import { formatCurrency, formatRelativeTime } from "@/lib/utils";
-import { buildWhatsAppShareUrl } from "@/lib/whatsapp";
+import { formatCurrency } from "@/lib/utils";
+import { buildWhatsAppShareUrl } from "@/lib/whatsapp-link";
 
 export interface BillSummaryRow {
   id: string;
@@ -242,7 +243,7 @@ export function PaymentsManager({
                     <span className="ml-2 text-zinc-500">({p.splitLabel})</span>
                   )}
                   <p className="mt-0.5 text-[11px] text-zinc-400">
-                    {formatRelativeTime(p.createdAt)}
+                    <TimeAgo date={p.createdAt} />
                   </p>
                 </div>
                 <div className="flex items-center gap-3">

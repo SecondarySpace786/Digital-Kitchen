@@ -1,3 +1,4 @@
+import "server-only";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { prisma } from "@/lib/prisma";
 import { ConflictError, NotFoundError } from "@/lib/errors";

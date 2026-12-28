@@ -1,24 +1,48 @@
-# DEMO_SYSTEM_PROGRESS.md
+# Phase 02.5 Progress: Demo Workspace and Live Simulation
 
-## Status: Implemented & Isolated
+**State:** built and tested on a **throwaway** database. **Awaiting review.**
+**Nothing** is committed, deployed or applied to the live database. **Phase 03 has not started.**
 
-### Completed Components
-- **Strict Tenant Isolation & Sandbox Guards**
-  - `lib/demo/config.ts`: Defines `DEMO_RESTAURANT_SLUG = "tableos-demo"`, `DEMO_EMAIL_DOMAIN = "@demo.tableos.invalid"`, `small` / `medium` / `large` presets, and `isDemoGenerationAllowed()` (disabled by default in production unless `DEMO_MODE_ENABLED="true"`).
-  - `lib/demo/sandbox.ts`: Blocks outbound Resend emails & Meta WhatsApp alerts for demo records (`lib/whatsapp.ts` wired).
-  - `components/layout/DemoModeBanner.tsx`: Sticky amber `DEMO MODE` indicator whenever viewing `tableos-demo`.
-- **Deterministic Seeded Generator Engine**
-  - `lib/demo/prng.ts`: Mulberry32 seeded PRNG with realistic meal-rush hour weighting.
-  - `services/demo/registry.ts`: Extensible `DEMO_MODULE_REGISTRY` (13 modules with dependency declarations).
-  - `services/demo/seed-data.ts`: Authentic Pakistani restaurant dataset (`Digital Restaurant Demo`, 6 floor zones, 15 menu categories, 100+ dishes in PKR, 15+ combos, English/Urdu/Roman Urdu reviews, 44+ ingredients, 15 suppliers).
-  - `services/demo/generator.service.ts`: Modular generator (`ensureDemoWorkspace`, `generateDemoData`, `getDemoWorkspaceStatus`, `resetDemoWorkspace` strictly guarded to `tableos-demo`).
-- **Live Simulation & One-Click Testing Scenarios**
-  - `services/demo/simulation.service.ts`: Vercel-safe step-by-step `runDemoSimulationTick()` + 9 one-click scenarios (`dinner_rush`, `kitchen_overload`, `pending_approvals`, `ready_at_pass`, `full_house`, `empty_floor`, `waiter_calls`, `one_star_review`, `low_inventory`).
-- **API & Settings Control Panel**
-  - `app/api/demo/route.ts`: `OWNER`-authorized `GET` / `POST` API (`create`, `generate`, `reset`, `simulate`, `scenario`).
-  - `features/settings/DemoTestingPanel.tsx`: Full control panel mounted inside `/dashboard/settings#demo-testing`.
+## 1. Apply before using it
 
-### Safety Guarantees
-- Real restaurant workspaces and production data are **never** modified, truncated, or queried by reset operations.
-- No destructive database migrations or resets were performed.
-- No git commits, pushes, or deployments were executed.
+1. **Stop the dev server** and back up the database.
+2. Add the two new tables (changes nothing existing):
+
+```powershell
+pnpm exec prisma db execute --file prisma/phase02_5.sql --schema prisma/schema.prisma
+```
+
+3. Regenerate the client:
+
+```powershell
+pnpm exec prisma generate
+```
+
+4. Production only: set `DEMO_MODE_ENABLED="true"`. `AUTH_SECRET` must be set in every environment.
+
+**Rollback:** delete demo workspaces in Settings, then run `prisma/phase02_5.rollback.sql`.
+
+## 2. How it fits together
+
+```
+Real owner ──enter (signed 60s token)──> Demo role sign-in
+     ^                                        |
+     └──── return (httpOnly cookie, 4h) ──────┘
+
+DemoWorkspace row  ──>  which restaurant may be wiped or simulated
+holdForDemo()      ──>  email / WhatsApp stay in the demo inbox
+DEMO_MODULES       ──>  lib/demo/generators  ──>  one transaction
+```
+
+## 3. Adding demo data for a new feature
+
+1. Write a generator in `lib/demo/generators/` that pushes rows into `ctx.world`.
+2. Add its models to `World` and `WORLD_KEYS` in `lib/demo/context.ts`.
+3. Register it in `DEMO_MODULES` (`lib/demo/registry.ts`) with its dependencies.
+4. Add the models to `lib/backup/registry.ts`. **Reset** uses that list to clean up.
+5. Add live events in `services/demo/events.ts` and scenarios in `services/demo/scenarios.ts`.
+6. Any new outbound channel must call **`holdForDemo`** first.
+
+## 4. Open items
+
+See section 5 of [PHASE_02_5_AUDIT_REPORT.md](PHASE_02_5_AUDIT_REPORT.md).

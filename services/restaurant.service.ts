@@ -1,3 +1,4 @@
+import "server-only";
 import bcrypt from "bcryptjs";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { prisma } from "@/lib/prisma";

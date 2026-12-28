@@ -138,7 +138,40 @@ enum DiningSessionStatus {
   CLOSED
 }
 
+model DemoWorkspace {
+  restaurantId String     @id
+  ownerId      String     @unique
+  seed         String
+  history      Json       @default("[]")
+  simStatus    String     @default("STOPPED")
+  simInterval  Int        @default(15000)
+  simMaxEvents Int        @default(100)
+  simEvents    Int        @default(0)
+  simEndsAt    DateTime?
+  nextTickAt   DateTime   @default(now())
+  busyUntil    DateTime   @default(now())
+  simLog       Json       @default("[]")
+  createdAt    DateTime   @default(now())
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+}
+
+/// Messages a demo workspace would have sent.
+model DemoMessage {
+  id           String     @id @default(cuid())
+  restaurantId String
+  channel      String
+  recipient    String
+  subject      String
+  body         String
+  createdAt    DateTime   @default(now())
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, createdAt])
+}
+
 model Restaurant {
+  demoWorkspace DemoWorkspace?
+  demoMessages  DemoMessage[]
   id                     String             @id @default(cuid())
   name                   String
   slug                   String             @unique

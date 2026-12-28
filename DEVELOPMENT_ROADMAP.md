@@ -9,6 +9,7 @@ Each phase starts only after the owner **approves** the one before it.
 | --- | --- | --- |
 | 01 | System audit, stability, security and smart dining sessions | **In Progress** (awaiting review) |
 | 02 | Smart inventory and supplier management | **Testing** (awaiting review) |
+| 02.5 | Demo workspace, data generator and live simulation | **Testing** (awaiting review) |
 | 03 | Finance, expenses and profit management | Not Started |
 | 04 | Advanced POS and counter billing | Not Started |
 | 05 | Advanced staff and workforce management | Not Started |
@@ -22,7 +23,7 @@ Each phase starts only after the owner **approves** the one before it.
 | 13 | Digital menu customization and branding | Not Started |
 | 14 | SaaS and platform super admin system | Not Started |
 
-Details: [PHASE_01_PROGRESS.md](PHASE_01_PROGRESS.md), [PHASE_02_PROGRESS.md](PHASE_02_PROGRESS.md).
+Details: [PHASE_01_PROGRESS.md](PHASE_01_PROGRESS.md), [PHASE_02_PROGRESS.md](PHASE_02_PROGRESS.md), [DEMO_SYSTEM_PROGRESS.md](DEMO_SYSTEM_PROGRESS.md).
 
 ## Before starting a new session
 
@@ -30,4 +31,4 @@ Details: [PHASE_01_PROGRESS.md](PHASE_01_PROGRESS.md), [PHASE_02_PROGRESS.md](PH
 2. Check `git status` and keep uncommitted work.
 3. Never test against the live database in `.env`.
 
-**Next task:** owner review of Phases 01 and 02, then close their open items.
+**Next task:** owner review of Phases 01, 02 and 02.5, then close their open items.

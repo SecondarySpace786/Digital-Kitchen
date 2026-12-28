@@ -1,3 +1,4 @@
+import "server-only";
 import { randomUUID } from "node:crypto";
 import type { TableAccessMode } from "@prisma/client";
 import { createToken, readToken } from "@/lib/signed-token";

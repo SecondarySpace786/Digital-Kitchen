@@ -1,3 +1,4 @@
+import "server-only";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 
 /** Encrypts small secrets at rest. Changing AUTH_SECRET makes stored values unreadable. */

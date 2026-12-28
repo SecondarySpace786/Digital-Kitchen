@@ -1,3 +1,4 @@
+import "server-only";
 import { Prisma, type InventorySettings, type StockMovementType } from "@prisma/client";
 import { ConflictError, NotFoundError } from "@/lib/errors";
 import { weightedAverage } from "@/lib/inventory/costing";

@@ -1,3 +1,4 @@
+import "server-only";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 /** Time-based one-time codes (RFC 6238): SHA-1, 30 second steps, 6 digits. */

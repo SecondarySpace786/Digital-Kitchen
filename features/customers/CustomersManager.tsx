@@ -1,5 +1,6 @@
 "use client";
 
+import { TimeAgo } from "@/components/ui/TimeAgo";
 import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
 import { AnimatedList } from "@/components/motion/AnimatedList";
 import React, { useMemo, useState } from "react";
@@ -24,7 +25,7 @@ import { TOPICS } from "@/lib/realtime/topics";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { cn, formatCurrency, formatRelativeTime } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import type { CustomerDirectoryRow } from "@/services/customer.service";
 
 const EVENT_TEMPLATES = {
@@ -352,7 +353,7 @@ export function CustomersManager({
                       {customer.loyaltyPoints} pts
                     </p>
                     <p className="mt-0.5 text-[10px] text-zinc-400">
-                      Last: {formatRelativeTime(customer.lastVisitAt)}
+                      Last: <TimeAgo date={customer.lastVisitAt} />
                     </p>
                   </div>
                 </div>
@@ -494,7 +495,7 @@ export function CustomersManager({
                           {ord.orderNumber}
                         </p>
                         <p className="text-[11px] text-zinc-500">
-                          {formatRelativeTime(ord.createdAt)}
+                          <TimeAgo date={ord.createdAt} />
                         </p>
                       </div>
                       <div className="text-right">

@@ -8,6 +8,7 @@ import {
 } from "@/lib/email";
 
 const order: OrderConfirmationEmailParams = {
+  restaurantId: "r1",
   to: "guest@example.com",
   restaurantName: "Cafe <One>",
   currency: "PKR",
@@ -26,6 +27,7 @@ const order: OrderConfirmationEmailParams = {
 };
 
 const reservation: ReservationConfirmationEmailParams = {
+  restaurantId: "r1",
   to: "guest@example.com",
   restaurantName: "Cafe One",
   bookingId: "booking-1",

@@ -459,9 +459,10 @@ export function KitchenStationsManager({
                                 : "bg-emerald-100 text-emerald-700"
                             )}
                             title={`Placed ${formatRelativeTime(order.createdAt)}`}
+                            suppressHydrationWarning
                           >
                             <Clock className="h-3 w-3" />
-                            <span>{timerText}</span>
+                            <span suppressHydrationWarning>{timerText}</span>
                           </div>
                         </div>
                       </div>

@@ -1,3 +1,4 @@
+import "server-only";
 import { requirementFor, servings } from "@/lib/inventory/rules";
 import { round } from "@/lib/inventory/units";
 import { prisma } from "@/lib/prisma";

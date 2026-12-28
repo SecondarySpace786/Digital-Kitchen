@@ -1,3 +1,4 @@
+import "server-only";
 import { AppError, ForbiddenError } from "@/lib/errors";
 import { isPinAuthMode } from "@/lib/auth-mode";
 import { prisma } from "@/lib/prisma";

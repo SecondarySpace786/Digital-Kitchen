@@ -1,5 +1,6 @@
 "use client";
 
+import { TimeAgo } from "@/components/ui/TimeAgo";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   History,
@@ -14,7 +15,7 @@ import { TOPICS } from "@/lib/realtime/topics";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/ToastProvider";
-import { cn, formatRelativeTime } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 interface AuditLogItem {
   id: string;
@@ -289,7 +290,7 @@ export function SystemExtensionsPanel() {
                     </span>
                   </div>
                   <span className="text-[11px] text-zinc-400 shrink-0">
-                    {formatRelativeTime(log.createdAt)}
+                    <TimeAgo date={log.createdAt} />
                   </span>
                 </div>
               ))}

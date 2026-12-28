@@ -1,3 +1,4 @@
+import "server-only";
 import { syncOrderStock } from "@/services/inventory/order-stock.service";
 import { canMoveDelivery } from "@/lib/settlement";
 import { recordBalancePayment } from "@/services/payment-ledger.service";

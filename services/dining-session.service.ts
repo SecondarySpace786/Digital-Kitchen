@@ -1,3 +1,4 @@
+import "server-only";
 import { syncOrderStock } from "@/services/inventory/order-stock.service";
 import { randomInt } from "node:crypto";
 import type { Prisma, TableAccessMode } from "@prisma/client";

@@ -1,3 +1,4 @@
+import "server-only";
 import crypto from "node:crypto";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { prisma } from "@/lib/prisma";

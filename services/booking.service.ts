@@ -1,3 +1,4 @@
+import "server-only";
 import { ensureSession, setVisitDetails } from "@/services/dining-session.service";
 import { parseZonedDateTime } from "@/lib/timezone";
 import { BookingStatus, BookingType, Prisma } from "@prisma/client";
@@ -444,6 +445,7 @@ export async function createPublicBooking(
 
   if (restaurant.alertNewBooking) {
     void sendWhatsAppAlert(
+      restaurant.id,
       `📅 New ${input.type} at ${restaurant.name}\nGuest: ${input.guestName} (${input.partySize} ppl)${
         booking.tableNumber ? `\nPreferred Table: ${booking.tableNumber}` : ""
       }\nPhone: ${input.guestPhone}${
@@ -455,6 +457,7 @@ export async function createPublicBooking(
 
   if (input.guestEmail) {
     void sendReservationConfirmationEmail({
+      restaurantId: restaurant.id,
       to: input.guestEmail,
       restaurantName: restaurant.name,
       bookingId: booking.id,
@@ -588,6 +591,7 @@ export async function updateRestaurantBooking(
     )}`;
 
     void sendWhatsAppAlert(
+      restaurantId,
       `✅ Booking CONFIRMED at ${existing.restaurant.name}!\n` +
         `Guest: ${existing.guestName} (${existing.partySize} guests)\n` +
         `${
@@ -603,6 +607,7 @@ export async function updateRestaurantBooking(
 
   if (input.status === "READY" && existing.guestPhone) {
     void sendWhatsAppAlert(
+      restaurantId,
       `✅ Hi ${existing.guestName}, your table${
         updated.tableNumber ? ` (${updated.tableNumber})` : ""
       } is READY at ${existing.restaurant.name}! Please head to the host desk.`,

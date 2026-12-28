@@ -1,3 +1,4 @@
+import "server-only";
 import { PaymentMethod, Prisma } from "@prisma/client";
 import { isValidPhoneNumber, parsePhoneNumber } from "libphonenumber-js";
 import { z } from "zod";
@@ -491,6 +492,7 @@ export async function createPublicDeliveryOrder(
 
   if (restaurant.alertNewOrder) {
     void sendWhatsAppAlert(
+      restaurant.id,
       `🛵 New Online Delivery Order at ${restaurant.name}\nOrder: ${orderNumber} (${deliveryCode})\nCustomer: ${input.customerName} (${input.customerPhone})\nAddress: ${fullAddress}\nTotal: ${restaurant.currency} ${totalAmount.toFixed(
         2
       )}`,
@@ -502,6 +504,7 @@ export async function createPublicDeliveryOrder(
     const appBaseUrl =
       process.env.NEXT_PUBLIC_APP_URL?.trim()?.replace(/\/+$/, "") || "";
     await sendOrderConfirmationEmail({
+      restaurantId: restaurant.id,
       to: input.customerEmail,
       restaurantName: restaurant.name,
       currency: restaurant.currency,

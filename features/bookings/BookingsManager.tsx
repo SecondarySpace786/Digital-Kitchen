@@ -1,5 +1,6 @@
 "use client";
 
+import { TimeAgo } from "@/components/ui/TimeAgo";
 import { AnimatedList } from "@/components/motion/AnimatedList";
 import React, {
   useCallback,
@@ -29,8 +30,8 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/ToastProvider";
-import { cn, formatRelativeTime } from "@/lib/utils";
-import { buildWhatsAppShareUrl } from "@/lib/whatsapp";
+import { cn } from "@/lib/utils";
+import { buildWhatsAppShareUrl } from "@/lib/whatsapp-link";
 
 export interface BookingRow {
   id: string;
@@ -378,7 +379,7 @@ export function BookingsManager({
                   )}
                   {b.notes && <p className="text-zinc-500">Note: {b.notes}</p>}
                   <p className="text-[10px] text-zinc-400">
-                    Requested {formatRelativeTime(b.createdAt)}
+                    Requested <TimeAgo date={b.createdAt} />
                   </p>
                 </div>
 

@@ -1,3 +1,4 @@
+import "server-only";
 import bcrypt from "bcryptjs";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { sendEmail } from "@/lib/email";
@@ -28,6 +29,7 @@ export async function sendPasswordReset(email: string) {
   const link = `${base}/reset-password#${createResetToken(user.id, user.passwordHash)}`;
   const note = `This link works once, for ${RESET_LINK_MINUTES} minutes. If you did not ask for it, ignore this email.`;
   await sendEmail({
+    restaurantId: null,
     to: user.email,
     subject: "Reset your TableOS password",
     html: `<p><a href="${link}">Choose a new password</a></p><p>${note}</p>`,

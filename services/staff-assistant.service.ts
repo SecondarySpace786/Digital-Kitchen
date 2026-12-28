@@ -1,3 +1,4 @@
+import "server-only";
 import { can, canVisit } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { getRoleLandingRoute, ROLE_LABELS } from "@/lib/rbac";

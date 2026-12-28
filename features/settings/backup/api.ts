@@ -34,6 +34,11 @@ export async function requestWithProgress<T>(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+  return readProgress<T>(response, onProgress);
+}
+
+/** Reads a newline-delimited progress stream up to its result. */
+export async function readProgress<T>(response: Response, onProgress: (progress: ProgressState) => void): Promise<T> {
   if (!response.ok || !response.body) throw await failure(response);
 
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();

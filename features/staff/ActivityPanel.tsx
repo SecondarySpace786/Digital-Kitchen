@@ -1,9 +1,9 @@
 "use client";
 
+import { TimeAgo } from "@/components/ui/TimeAgo";
 import { useState } from "react";
 import { useLiveData } from "@/components/realtime/hooks";
 import { TOPICS } from "@/lib/realtime/topics";
-import { formatRelativeTime } from "@/lib/utils";
 
 interface Entry {
   id: string;
@@ -33,7 +33,7 @@ export function ActivityPanel() {
           <span className="text-zinc-800">
             <strong>{entry.user?.name ?? "Former staff"}</strong> {entry.action}
           </span>
-          <span className="text-zinc-500">{formatRelativeTime(entry.createdAt)}</span>
+          <span className="text-zinc-500"><TimeAgo date={entry.createdAt} /></span>
         </li>
       ))}
     </ul>

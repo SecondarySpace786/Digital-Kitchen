@@ -1,3 +1,4 @@
+import "server-only";
 import { payfastGateway, safepayGateway } from "@/lib/payments/local-gateways";
 import { stripeGateway } from "@/lib/payments/stripe";
 import type {
@@ -202,6 +203,7 @@ export async function recordVerifiedGatewayPayment(params: {
     if (receiptId) await emailReceiptAfterPayment(receiptId, recipientEmail);
 
     void sendWhatsAppAlert(
+      order.restaurantId,
       `💳 Online Payment Confirmed (${params.provider.toUpperCase()})\nRestaurant: ${order.restaurant.name}\nOrder: ${order.orderNumber}\nAmount: ${order.restaurant.currency} ${amountToSave.toFixed(2)}`,
       order.restaurant.whatsappAlertPhone || undefined
     );

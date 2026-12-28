@@ -1,6 +1,9 @@
+import "server-only";
 import bcrypt from "bcryptjs";
 import { CredentialsSignin } from "next-auth";
 import { recordStaffActivitySafe } from "@/lib/activity";
+import { entryBinding } from "@/lib/demo/tokens";
+import { readToken } from "@/lib/signed-token";
 import { afterFailedAttempt, isLocked, MAX_ATTEMPTS } from "@/lib/login-guard";
 import { prisma } from "@/lib/prisma";
 import { isTrustedDevice } from "@/lib/trusted-device";
@@ -95,6 +98,15 @@ async function verify(
     where: { id: user.id },
     data: { lastLoginAt: new Date(), failedLoginCount: 0, lockedUntil: null },
   });
+  return { ...sessionUser(user), loginId: await startLogin(user, headers) };
+}
+
+/** Passwordless entry into a demo account, or back out of one, with a server-signed token. */
+export async function verifyDemoEntry(token: string, { headers }: LoginContext) {
+  const entry = readToken(token);
+  if (!entry) return null;
+  const user = await prisma.user.findUnique({ where: { id: entry.subject }, select: userSelect });
+  if (!user?.isActive || !user.restaurant?.isActive || !entry.matches(entryBinding(user.passwordHash))) return null;
   return { ...sessionUser(user), loginId: await startLogin(user, headers) };
 }
 

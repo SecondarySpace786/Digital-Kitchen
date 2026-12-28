@@ -1,4 +1,6 @@
 export interface OutgoingEmail {
+  /** The sending restaurant, so demo mail is held back. Null for platform mail. */
+  restaurantId: string | null;
   to: string;
   subject: string;
   html: string;

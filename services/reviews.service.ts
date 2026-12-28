@@ -1,3 +1,4 @@
+import "server-only";
 import { NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 

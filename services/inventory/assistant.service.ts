@@ -1,3 +1,4 @@
+import "server-only";
 import { formatQuantity } from "@/lib/inventory/units";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency } from "@/lib/utils";

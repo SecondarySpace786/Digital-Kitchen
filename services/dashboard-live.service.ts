@@ -1,3 +1,4 @@
+import "server-only";
 import type { BookingStatus, DeliveryStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getZonedParts, startOfZonedDay } from "@/lib/timezone";

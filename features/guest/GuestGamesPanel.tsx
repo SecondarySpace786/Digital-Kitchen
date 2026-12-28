@@ -1,5 +1,6 @@
 "use client";
 
+import { TimeAgo } from "@/components/ui/TimeAgo";
 import React, { useState } from "react";
 import {
   Brain,
@@ -14,7 +15,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/ToastProvider";
-import { cn, formatRelativeTime } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 export interface GuestGameSessionItem {
   id: string;
@@ -478,7 +479,7 @@ export function GuestGamesPanel({
                         : `Table ${g.hostTableNumber}`}
                     </p>
                     <p className="text-[11px] text-zinc-500">
-                      {formatRelativeTime(g.updatedAt)}
+                      <TimeAgo date={g.updatedAt} />
                     </p>
                   </div>
                   <span
@@ -588,7 +589,7 @@ export function GuestGamesPanel({
                   </p>
                 )}
                 <p className="mt-1 text-[11px] text-zinc-500">
-                  {formatRelativeTime(g.updatedAt)}
+                  <TimeAgo date={g.updatedAt} />
                 </p>
               </div>
             ))}

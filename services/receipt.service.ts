@@ -1,3 +1,4 @@
+import "server-only";
 import { Prisma } from "@prisma/client";
 import { getPublicAppUrl } from "@/lib/app-url";
 import { sendEmail } from "@/lib/email";
@@ -169,7 +170,7 @@ async function claimAttempt(receiptId: string, recipient: string) {
       where: { id: receiptId },
       data: { recipientEmail: recipient, payload: toJson({ ...payload, delivery: record }) },
     });
-    return { payload, record, paymentId: receipt.paymentId };
+    return { payload, record, paymentId: receipt.paymentId, restaurantId: receipt.restaurantId };
   });
 }
 
@@ -177,12 +178,13 @@ export async function deliverReceipt(
   receiptId: string,
   recipient: string
 ): Promise<ReceiptDelivery> {
-  const { payload, record, paymentId } = await claimAttempt(receiptId, recipient);
+  const { payload, record, paymentId, restaurantId } = await claimAttempt(receiptId, recipient);
 
   let result: Awaited<ReturnType<typeof sendEmail>>;
   try {
     const model = await loadReceiptModel(receiptId);
     result = await sendEmail({
+      restaurantId,
       to: recipient,
       ...renderReceiptEmail(model),
       fromName: model.restaurant.name,

@@ -1,3 +1,4 @@
+import "server-only";
 import { categoriesResource, ingredientsResource } from "./catalog.service";
 import type { Resource } from "./context";
 import { adjustmentsResource, expiryResource, movementsResource, stocktakingResource, wastageResource } from "./operations.service";
