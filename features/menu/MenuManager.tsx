@@ -873,6 +873,14 @@ export function MenuManager({
                         {item.isAvailable ? "Mark Sold Out" : "Restock"}
                       </button>
                       <Link
+                        href={`/dashboard/marketing?itemId=${item.id}`}
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-amber-700 hover:bg-amber-50"
+                        title="Generate AI Social Media Post"
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        AI Post
+                      </Link>
+                      <Link
                         href={`/dashboard/inventory/recipes?dish=${item.id}`}
                         className="rounded-md px-2 py-1 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-100"
                       >
@@ -1030,6 +1038,13 @@ export function MenuManager({
               </div>
 
               <div className="mt-4 flex justify-end gap-1 border-t border-zinc-100 pt-3">
+                <Link
+                  href={`/dashboard/marketing?comboId=${combo.id}`}
+                  className="mr-auto inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-amber-700 hover:bg-amber-50"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Generate AI Post
+                </Link>
                 <Button
                   size="sm"
                   variant="ghost"

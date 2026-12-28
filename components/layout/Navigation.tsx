@@ -51,11 +51,12 @@ import { cn } from "@/lib/utils";
 import { useActiveIndicator } from "@/components/motion/useActiveIndicator";
 import { canVisit, type AccessSubject } from "@/lib/access";
 
-export type NavSection = "service" | "guests" | "finance" | "inventory" | "restaurant" | "help" | "platform";
+export type NavSection = "service" | "guests" | "marketing" | "finance" | "inventory" | "restaurant" | "help" | "platform";
 
 export const NAV_SECTION_LABELS: Record<NavSection, string> = {
   service: "Service",
   guests: "Guests",
+  marketing: "Marketing",
   finance: "Finance",
   inventory: "Inventory",
   restaurant: "Restaurant",
@@ -387,6 +388,62 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     section: "restaurant",
     keywords: "shifts permissions",
     icon: Users,
+  },
+  {
+    label: "Marketing Studio",
+    href: "/dashboard/marketing",
+    loader: "pulse",
+    section: "marketing",
+    keywords: "ai post poster social media instagram facebook",
+    icon: Sparkles,
+  },
+  {
+    label: "My Designs",
+    href: "/dashboard/marketing/designs",
+    loader: "sequence",
+    section: "marketing",
+    keywords: "saved posters drafts",
+    icon: Boxes,
+  },
+  {
+    label: "Templates",
+    href: "/dashboard/marketing/templates",
+    loader: "unfold",
+    section: "marketing",
+    keywords: "poster templates styles",
+    icon: ListChecks,
+  },
+  {
+    label: "Campaigns",
+    href: "/dashboard/marketing/campaigns",
+    loader: "breathe",
+    section: "marketing",
+    keywords: "promotions offers ads",
+    icon: BarChart3,
+  },
+  {
+    label: "Brand Kit",
+    href: "/dashboard/marketing/brand-kit",
+    loader: "pulse",
+    section: "marketing",
+    keywords: "logo colors fonts brand",
+    icon: SlidersHorizontal,
+  },
+  {
+    label: "AI Usage",
+    href: "/dashboard/marketing/usage",
+    loader: "draw",
+    section: "marketing",
+    keywords: "openai gemini tokens cost",
+    icon: ChartColumn,
+  },
+  {
+    label: "Marketing Settings",
+    href: "/dashboard/marketing/settings",
+    loader: "spin",
+    section: "marketing",
+    keywords: "ai provider keys",
+    icon: Cog,
   },
   {
     label: "Settings",
