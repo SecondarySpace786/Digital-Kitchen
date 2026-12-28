@@ -21,6 +21,7 @@ enum UserRole {
   RIDER
   RECEPTIONIST
   CLEANING
+  ACCOUNTANT
 }
 
 enum SubscriptionTier {
@@ -170,8 +171,16 @@ model DemoMessage {
 }
 
 model Restaurant {
-  demoWorkspace DemoWorkspace?
-  demoMessages  DemoMessage[]
+  financeAccounts        FinanceAccount[]
+  journalEntries         JournalEntry[]
+  expenses               Expense[]
+  expensePayments        ExpensePayment[]
+  recurringExpenses      RecurringExpense[]
+  cashSessions           CashSession[]
+  budgets                Budget[]
+  financeSettings        FinanceSettings?
+  demoWorkspace          DemoWorkspace?
+  demoMessages           DemoMessage[]
   id                     String             @id @default(cuid())
   name                   String
   slug                   String             @unique
@@ -1360,4 +1369,193 @@ model InventorySettings {
   adjustmentApproval Boolean    @default(false)
   autoAvailability   Boolean    @default(false)
   expiryWarningDays  Int        @default(7)
+}
+
+// Finance: every money report is read from JournalLine.
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  COGS
+  EXPENSE
+}
+
+enum ExpenseStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  REVERSED
+}
+
+enum Recurrence {
+  DAILY
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+model FinanceAccount {
+  id           String      @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  code         String
+  name         String
+  type         AccountType
+  /// Money the restaurant can spend: cash, bank or wallet.
+  isCash       Boolean     @default(false)
+  isSystem     Boolean     @default(false)
+  isActive     Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+
+  lines   JournalLine[]
+  budgets Budget[]
+
+  @@unique([restaurantId, code])
+}
+
+/// Never edited after posting. A correction is a second, reversing entry.
+model JournalEntry {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  /// Identifies the business record, so it can only ever be posted once.
+  sourceKey    String
+  sourceType   String
+  sourceId     String?
+  date         DateTime
+  description  String
+  createdBy    String?
+  approvedBy   String?
+  reversalOfId String?    @unique
+  createdAt    DateTime   @default(now())
+
+  lines JournalLine[]
+
+  @@unique([restaurantId, sourceKey])
+  @@index([restaurantId, date])
+}
+
+model JournalLine {
+  id        String         @id @default(cuid())
+  entryId   String
+  entry     JournalEntry   @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  accountId String
+  account   FinanceAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  debit     Decimal        @default(0) @db.Decimal(14, 2)
+  credit    Decimal        @default(0) @db.Decimal(14, 2)
+
+  @@index([entryId])
+  @@index([accountId])
+}
+
+model Expense {
+  id            String        @id @default(cuid())
+  restaurantId  String
+  restaurant    Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  title         String
+  categoryCode  String
+  amount        Decimal       @db.Decimal(14, 2)
+  date          DateTime
+  dueDate       DateTime?
+  payee         String?
+  invoiceNumber String?
+  department    String?
+  notes         String?
+  status        ExpenseStatus @default(PENDING_APPROVAL)
+  paidAmount    Decimal       @default(0) @db.Decimal(14, 2)
+  recurringId   String?
+  submittedById String?
+  submittedBy   String?
+  approvedBy    String?
+  decidedAt     DateTime?
+  decisionNote  String?
+  createdAt     DateTime      @default(now())
+
+  payments ExpensePayment[]
+
+  @@unique([recurringId, date])
+  @@index([restaurantId, date])
+  @@index([restaurantId, status])
+}
+
+model ExpensePayment {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  expenseId    String
+  expense      Expense    @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  accountCode  String
+  amount       Decimal    @db.Decimal(14, 2)
+  paidAt       DateTime   @default(now())
+  paidBy       String?
+
+  @@index([restaurantId, paidAt])
+  @@index([expenseId])
+}
+
+model RecurringExpense {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  title        String
+  categoryCode String
+  amount       Decimal    @db.Decimal(14, 2)
+  payee        String?
+  frequency    Recurrence
+  every        Int        @default(1)
+  nextDate     DateTime
+  isActive     Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+
+  @@index([restaurantId, nextDate])
+}
+
+model CashSession {
+  id            String     @id @default(cuid())
+  restaurantId  String
+  restaurant    Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  cashierId     String
+  cashierName   String
+  openingFloat  Decimal    @db.Decimal(14, 2)
+  openedAt      DateTime   @default(now())
+  closedAt      DateTime?
+  expected      Decimal?   @db.Decimal(14, 2)
+  counted       Decimal?   @db.Decimal(14, 2)
+  denominations Json?
+  reason        String?
+  closedBy      String?
+  approvedBy    String?
+
+  @@index([restaurantId, openedAt])
+}
+
+model Budget {
+  id           String         @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  name         String
+  accountId    String
+  account      FinanceAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  startDate    DateTime
+  endDate      DateTime
+  amount       Decimal        @db.Decimal(14, 2)
+  createdAt    DateTime       @default(now())
+
+  @@index([restaurantId, startDate])
+}
+
+model FinanceSettings {
+  id                   String     @id @default(cuid())
+  restaurantId         String     @unique
+  restaurant           Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  /// Nothing is posted until the owner switches finance on.
+  activatedAt          DateTime?
+  /// Business records dated before this are not posted.
+  startDate            DateTime?
+  lockedThrough        DateTime?
+  managerApprovalLimit Decimal    @default(25000) @db.Decimal(14, 2)
 }

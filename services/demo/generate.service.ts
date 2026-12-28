@@ -6,6 +6,7 @@ import { WORLD_KEYS, type World } from "@/lib/demo/context";
 import { SeededRandom } from "@/lib/demo/prng";
 import { buildWorld } from "@/lib/demo/registry";
 import { prisma } from "@/lib/prisma";
+import { syncLedger } from "@/services/finance/ledger.service";
 import { withLease } from "./lease";
 import { accountId, DEMO_ROLES, wipeWorkspace } from "./workspace.service";
 
@@ -87,6 +88,10 @@ export async function generateDemo(restaurantId: string, options: z.infer<typeof
       },
       { timeout: 290_000, maxWait: 15_000 }
     );
+    if (owned.has("journalEntry")) {
+      progress("Posting the books", 0, 1);
+      await syncLedger(restaurantId);
+    }
 
     const entry = {
       at: now.toISOString(),

@@ -38,6 +38,19 @@ export const PAGE_RULES: Record<string, PageRule> = {
   "/dashboard/tables": { any: ["tables.manage", "orders.serve"] },
   "/dashboard/staff": { any: ["staff.view"] },
   "/dashboard/settings": { any: ["settings.manage"] },
+  "/dashboard/finance": { any: ["finance.view"] },
+  "/dashboard/finance/transactions": { any: ["finance.reports"] },
+  "/dashboard/finance/expenses": { any: ["finance.submit", "finance.approve", "finance.view"] },
+  "/dashboard/finance/accounts": { any: ["finance.reports"] },
+  "/dashboard/finance/drawer": { any: ["finance.drawer"] },
+  "/dashboard/finance/receivable": { any: ["finance.reports"] },
+  "/dashboard/finance/payable": { any: ["finance.reports"] },
+  "/dashboard/finance/profit-loss": { any: ["finance.reports"] },
+  "/dashboard/finance/menu-profit": { any: ["finance.reports"] },
+  "/dashboard/finance/budgets": { any: ["finance.reports"] },
+  "/dashboard/finance/reports": { any: ["finance.reports"] },
+  "/dashboard/finance/ledger": { any: ["finance.reports"] },
+  "/dashboard/finance/settings": { any: ["finance.settings"] },
   "/dashboard/inventory": { any: ["inventory.view"] },
   "/dashboard/inventory/ingredients": { any: ["inventory.view"] },
   "/dashboard/inventory/categories": { any: ["inventory.view"] },
@@ -81,7 +94,7 @@ export function canSetTableStatus(
   return can(subject, "tables.clean") && from === "NEEDS_CLEANING" && to === "AVAILABLE";
 }
 
-const PRIVILEGED_ROLES: UserRole[] = ["SUPER_ADMIN", "OWNER", "MANAGER"];
+const PRIVILEGED_ROLES: UserRole[] = ["SUPER_ADMIN", "OWNER", "MANAGER", "ACCOUNTANT"];
 
 /** Only owners may manage owners and managers, or hand out those roles. */
 export function canManageStaff(actor: UserRole, ...roles: (UserRole | undefined)[]): boolean {

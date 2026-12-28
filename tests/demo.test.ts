@@ -109,3 +109,20 @@ test("choosing a module brings what it depends on", () => {
   assert.deepEqual(resolveModules(["delivery"]).map((m) => m.id), ["stations", "staff", "tables", "menu", "orders", "delivery"]);
   assert.equal(resolveModules([]).length, DEMO_MODULES.length);
 });
+
+test("demo books balance and cover every finance area", () => {
+  assert.ok(world.expense.length >= 250, `${world.expense.length} expenses`);
+  for (const entry of world.journalEntry) {
+    const lines = world.journalLine.filter((l) => l.entryId === entry.id);
+    assert.equal(sum(lines.map((l) => Number(l.debit))), sum(lines.map((l) => Number(l.credit))), entry.description);
+  }
+  assert.ok(world.cashSession.some((s) => Number(s.counted) < Number(s.expected)), "no shortage");
+  assert.ok(world.cashSession.some((s) => Number(s.counted) > Number(s.expected)), "no surplus");
+  assert.ok(world.recurringExpense.length && world.budget.length && world.expense.some((e) => e.status === "PENDING_APPROVAL"));
+});
+
+test("demo expenses and budgets use real accounts", () => {
+  const codes = new Set(world.financeAccount.map((a) => a.code));
+  for (const expense of world.expense) assert.ok(codes.has(expense.categoryCode), `${expense.title} -> ${expense.categoryCode}`);
+  for (const plan of world.recurringExpense) assert.ok(codes.has(plan.categoryCode), plan.title);
+});

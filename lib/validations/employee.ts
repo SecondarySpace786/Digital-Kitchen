@@ -17,6 +17,7 @@ export const STAFF_ROLES = [
   "RIDER",
   "RECEPTIONIST",
   "CLEANING",
+  "ACCOUNTANT",
 ] as const;
 
 const PERMISSION_KEYS = PERMISSION_DEFINITIONS.map((p) => p.key) as [PermissionKey, ...PermissionKey[]];

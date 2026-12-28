@@ -12,7 +12,7 @@ import { GeneratorCard, type GenerateOptions } from "@/features/demo/GeneratorCa
 import { SimulationCard } from "@/features/demo/SimulationCard";
 import { saveBlob, type ProgressState } from "@/features/settings/backup/api";
 
-const ROLES = ["OWNER", "MANAGER", "WAITER", "KITCHEN", "CASHIER", "RECEPTIONIST", "RIDER", "CLEANING"];
+const ROLES = ["OWNER", "MANAGER", "WAITER", "KITCHEN", "CASHIER", "RECEPTIONIST", "RIDER", "CLEANING", "ACCOUNTANT"];
 const titleOf = (value: string) => value[0] + value.slice(1).toLowerCase();
 
 interface Confirm {

@@ -9,6 +9,7 @@ import { consumeStock, levelsOf, lockIngredients } from "@/services/inventory/st
 import {
   approveOrder, callWaiter, demoEnv, guestArrives, leaveReview, makeReservation, newDelivery, takePayment, type DemoEnv,
 } from "./events";
+import { FINANCE_SCENARIOS } from "./finance-scenarios";
 import { withLease } from "./lease";
 import { appendLog } from "./simulation.service";
 
@@ -184,7 +185,16 @@ export const SCENARIOS: Scenario[] = [
   },
   { id: "high-revenue", label: "High-revenue day", expect: "Ten large bills served and paid.", href: "/dashboard/analytics", run: (env) => times(10, async () => { await orderAt(env, "SERVED"); await takePayment(env); }) },
   { id: "low-revenue", label: "Low-revenue day", expect: "Open unpaid orders are cancelled.", href: "/dashboard/analytics", run: cancelActive },
+  { id: "customer-invoice", label: "Customer outstanding invoice", expect: "A served bill is left unpaid.", href: "/dashboard/finance/receivable", run: (env) => orderAt(env, "SERVED") },
+  { id: "partial-refund", label: "Partial refund", expect: "Half of a paid bill is refunded.", href: "/dashboard/payments", run: async (env) => {
+    const order = await orderAt(env, "SERVED");
+    const half = Number(order.totalAmount) / 2;
+    const payment = { restaurantId: env.restaurantId, orderId: order.id, amount: half, totalPaid: half, method: "CARD" as const, provider: "MANUAL" as const, isTestMode: true };
+    await prisma.payment.createMany({ data: [{ ...payment, status: "SUCCEEDED" }, { ...payment, status: "REFUNDED" }] });
+  } },
+  { id: "excess-wastage", label: "Excessive wastage", expect: "Costly stock is thrown away.", href: "/dashboard/inventory/wastage", run: (env) => drain(env, 5, 1.5, "WASTAGE") },
   { id: "loss-day", label: "Business loss day", expect: "Heavy wastage of costly stock.", href: "/dashboard/inventory", run: (env) => drain(env, 8, 1, "WASTAGE") },
+  ...FINANCE_SCENARIOS,
 ];
 
 export async function runScenario(restaurantId: string, id: string) {

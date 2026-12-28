@@ -9,7 +9,7 @@ import { ForbiddenError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import type { TenantSession } from "@/types";
 
-export const DEMO_ROLES: UserRole[] = ["OWNER", "MANAGER", "WAITER", "KITCHEN", "CASHIER", "RECEPTIONIST", "RIDER", "CLEANING"];
+export const DEMO_ROLES: UserRole[] = ["OWNER", "MANAGER", "WAITER", "KITCHEN", "CASHIER", "RECEPTIONIST", "RIDER", "CLEANING", "ACCOUNTANT"];
 
 export const accountId = (restaurantId: string, role: UserRole) => `${restaurantId}_${role.toLowerCase()}`;
 

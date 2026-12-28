@@ -6,6 +6,7 @@ import { can } from "@/lib/access";
 import { ForbiddenError, handleApiError } from "@/lib/errors";
 import { answerFromOwnWork } from "@/services/staff-assistant.service";
 import { answerInventory } from "@/services/inventory/assistant.service";
+import { answerFinance } from "@/services/finance/assistant.service";
 import { prisma } from "@/lib/prisma";
 import { requireTenantApiSession } from "@/lib/tenant";
 import { formatCurrency } from "@/lib/utils";
@@ -67,6 +68,10 @@ export async function POST(request: NextRequest) {
         action: { label: "Open Settings", href: "/dashboard/settings" },
       });
     }
+
+    // Falls through to the other assistants if the books cannot be read.
+    const finance = await answerFinance({ ...session, restaurantId: session.restaurantId }, question).catch(() => null);
+    if (finance) return NextResponse.json(finance);
 
     if (can(session, "inventory.view")) {
       const answer = await answerInventory({ ...session, restaurantId: session.restaurantId }, question);

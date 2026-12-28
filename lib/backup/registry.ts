@@ -19,6 +19,7 @@ export const MODULES = [
   { id: "attendance", label: "Attendance" },
   { id: "activity", label: "Activity History" },
   { id: "inventory", label: "Inventory & Suppliers" },
+  { id: "finance", label: "Finance & Accounting" },
   { id: "images", label: "Images" },
 ] as const;
 
@@ -301,6 +302,19 @@ export const ENTITIES: EntitySpec[] = [
     naturalKey: keyOf("ingredientId", "createdAt"), imageFields: ["imageUrl"] },
   { model: "Stocktake", module: "inventory", scope: tenant, naturalKey: keyOf("createdAt"), terminal: ["APPROVED", "REJECTED"] },
   { model: "InventorySettings", module: "inventory", scope: tenant, naturalKey: (row) => String(row.restaurantId) },
+  { model: "FinanceAccount", module: "finance", scope: tenant, naturalKey: keyOf("code") },
+  { model: "RecurringExpense", module: "finance", scope: tenant, naturalKey: keyOf("title", "frequency", "categoryCode") },
+  { model: "Expense", module: "finance", scope: tenant, refs: { recurringId: "RecurringExpense" }, naturalKey: keyOf("title", "date", "amount"), terminal: ["REVERSED"] },
+  { model: "ExpensePayment", module: "finance", scope: tenant, refs: { expenseId: "Expense" }, naturalKey: keyOf("expenseId", "paidAt", "amount") },
+  { model: "CashSession", module: "finance", scope: tenant, naturalKey: keyOf("openedAt"),
+    // A drawer that was open when the backup was taken must not reopen.
+    restoreAs: (row) => ({ closedAt: row.closedAt ?? row.openedAt }) },
+  // Entries follow their sources, whose new ids are written into "sourceKey".
+  { model: "JournalEntry", module: "finance", scope: tenant, naturalKey: keyOf("sourceKey") },
+  { model: "JournalLine", module: "finance", scope: via("entry"), refs: { entryId: "JournalEntry", accountId: "FinanceAccount" },
+    naturalKey: keyOf("entryId", "accountId", "debit", "credit"), follows: "entryId" },
+  { model: "Budget", module: "finance", scope: tenant, refs: { accountId: "FinanceAccount" }, naturalKey: keyOf("name", "startDate") },
+  { model: "FinanceSettings", module: "finance", scope: tenant, naturalKey: (row) => String(row.restaurantId) },
 ];
 
 export const entity = (model: ModelName) => ENTITIES.find((spec) => spec.model === model)!;

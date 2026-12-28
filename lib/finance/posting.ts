@@ -1,0 +1,144 @@
+import type { PaymentMethod, StockMovementType } from "@prisma/client";
+import { ACCOUNT, METHOD_ACCOUNT, payableFor } from "./accounts";
+import { fromMinor, toMinor } from "./money";
+
+export interface Line {
+  account: string;
+  debit: number;
+  credit: number;
+}
+
+export interface Posting {
+  sourceKey: string;
+  sourceType: string;
+  sourceId: string;
+  date: Date;
+  description: string;
+  lines: Line[];
+}
+
+/** Positive amounts are debits, negative are credits. Empty sides are dropped. */
+export function lines(...parts: [account: string, amount: number][]): Line[] {
+  const result = parts
+    .map(([account, amount]) => ({ account, minor: toMinor(amount) }))
+    .filter((part) => part.minor !== 0)
+    .map(({ account, minor }) => ({ account, debit: fromMinor(Math.max(0, minor)), credit: fromMinor(Math.max(0, -minor)) }));
+  const difference = result.reduce((sum, l) => sum + toMinor(l.debit) - toMinor(l.credit), 0);
+  if (difference !== 0) throw new Error(`Unbalanced entry by ${fromMinor(difference)}`);
+  return result;
+}
+
+const posting = (sourceType: string, sourceId: string, date: Date, description: string, entryLines: Line[]): Posting => ({
+  sourceKey: `${sourceType}:${sourceId}`, sourceType, sourceId, date, description, lines: entryLines,
+});
+
+type Amount = unknown;
+
+export interface SaleSource {
+  id: string; orderNumber: string; date: Date;
+  totalAmount: Amount; taxAmount: Amount; serviceCharge: Amount; deliveryFee: Amount; discountAmount: Amount;
+}
+
+/** Revenue is recognised when the food is served, however and whenever it is paid. */
+export function sale(order: SaleSource): Posting {
+  const [total, tax, service, delivery, discount] = [order.totalAmount, order.taxAmount, order.serviceCharge, order.deliveryFee, order.discountAmount].map(toMinor);
+  const food = total + discount - tax - service - delivery;
+  return posting("ORDER", order.id, order.date, `Sale ${order.orderNumber}`, lines(
+    [ACCOUNT.receivable, fromMinor(total)],
+    [ACCOUNT.discounts, fromMinor(discount)],
+    [ACCOUNT.foodSales, -fromMinor(food)],
+    [ACCOUNT.tax, -fromMinor(tax)],
+    [ACCOUNT.serviceIncome, -fromMinor(service)],
+    [ACCOUNT.deliveryIncome, -fromMinor(delivery)],
+  ));
+}
+
+export interface PaymentSource {
+  id: string; orderNumber: string; date: Date; method: PaymentMethod;
+  amount: Amount; tipAmount: Amount;
+}
+
+/** Money collected. Tips are held for staff and are never income. */
+export function receipt(payment: PaymentSource): Posting {
+  const amount = toMinor(payment.amount);
+  const tip = toMinor(payment.tipAmount);
+  return posting("PAYMENT", payment.id, payment.date, `Payment for ${payment.orderNumber}`, lines(
+    [METHOD_ACCOUNT[payment.method], fromMinor(amount + tip)],
+    [ACCOUNT.receivable, -fromMinor(amount)],
+    [ACCOUNT.tips, -fromMinor(tip)],
+  ));
+}
+
+export interface RefundSource extends PaymentSource {
+  orderTotal: Amount;
+  orderTax: Amount;
+}
+
+/** A refund returns money and reverses the matching share of sales and tax. */
+export function refund(payment: RefundSource): Posting {
+  const amount = toMinor(payment.amount);
+  const tip = toMinor(payment.tipAmount);
+  const total = toMinor(payment.orderTotal);
+  const tax = total ? Math.round((amount * toMinor(payment.orderTax)) / total) : 0;
+  return posting("REFUND", payment.id, payment.date, `Refund for ${payment.orderNumber}`, lines(
+    [ACCOUNT.salesReturns, fromMinor(amount - tax)],
+    [ACCOUNT.tax, fromMinor(tax)],
+    [ACCOUNT.tips, fromMinor(tip)],
+    [METHOD_ACCOUNT[payment.method], -fromMinor(amount + tip)],
+  ));
+}
+
+const STOCK_COUNTERPART: Partial<Record<StockMovementType, string>> = {
+  OPENING: ACCOUNT.openingEquity,
+  PURCHASE: ACCOUNT.payable,
+  PURCHASE_RETURN: ACCOUNT.payable,
+  CONSUMPTION: ACCOUNT.ingredients,
+  WASTAGE: ACCOUNT.wastage,
+  STOCK_IN: ACCOUNT.stockAdjustments,
+  STOCK_OUT: ACCOUNT.stockAdjustments,
+  CORRECTION: ACCOUNT.stockAdjustments,
+  PREPARATION: ACCOUNT.stockAdjustments,
+};
+
+/** Reservations and transfers move no value, so they are not posted. */
+export const POSTABLE_MOVEMENTS = Object.keys(STOCK_COUNTERPART) as StockMovementType[];
+
+export interface MovementSource {
+  id: string; date: Date; type: StockMovementType; quantity: Amount; cost: Amount; ingredient: string;
+}
+
+/** Buying adds to inventory; only using or losing stock is a cost. */
+export function stockMovement(movement: MovementSource): Posting | null {
+  const counterpart = STOCK_COUNTERPART[movement.type];
+  const value = Math.sign(Number(movement.quantity)) * Number(movement.cost);
+  if (!counterpart || !value) return null;
+  return posting("STOCK", movement.id, movement.date, `${movement.type.replaceAll("_", " ").toLowerCase()}: ${movement.ingredient}`,
+    lines([ACCOUNT.inventory, value], [counterpart, -value]));
+}
+
+const SUPPLIER_METHODS: [RegExp, string][] = [
+  [/bank|cheque|transfer/i, ACCOUNT.bank], [/jazz/i, ACCOUNT.jazzcash], [/easy/i, ACCOUNT.easypaisa], [/card/i, ACCOUNT.cardClearing],
+];
+
+export function supplierPayment(payment: { id: string; date: Date; amount: Amount; method: string | null; supplier: string }): Posting {
+  const account = SUPPLIER_METHODS.find(([pattern]) => pattern.test(payment.method ?? ""))?.[1] ?? ACCOUNT.cash;
+  return posting("SUPPLIER_PAYMENT", payment.id, payment.date, `Paid ${payment.supplier}`,
+    lines([ACCOUNT.payable, Number(payment.amount)], [account, -Number(payment.amount)]));
+}
+
+export function supplierOpening(supplier: { id: string; date: Date; openingBalance: Amount; name: string }): Posting {
+  return posting("SUPPLIER_OPENING", supplier.id, supplier.date, `Opening balance owed to ${supplier.name}`,
+    lines([ACCOUNT.openingEquity, Number(supplier.openingBalance)], [ACCOUNT.payable, -Number(supplier.openingBalance)]));
+}
+
+export function expenseBill(expense: { id: string; date: Date; amount: Amount; categoryCode: string; title: string }): Posting {
+  return posting("EXPENSE", expense.id, expense.date, expense.title,
+    lines([expense.categoryCode, Number(expense.amount)], [payableFor(expense.categoryCode), -Number(expense.amount)]));
+}
+
+export function expensePayment(payment: { id: string; date: Date; amount: Amount; accountCode: string; categoryCode: string; title: string }): Posting {
+  return posting("EXPENSE_PAYMENT", payment.id, payment.date, `Paid: ${payment.title}`,
+    lines([payableFor(payment.categoryCode), Number(payment.amount)], [payment.accountCode, -Number(payment.amount)]));
+}
+
+export const reverse = (entryLines: Line[]): Line[] => entryLines.map((l) => ({ account: l.account, debit: l.credit, credit: l.debit }));

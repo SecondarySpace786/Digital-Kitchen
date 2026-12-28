@@ -15,7 +15,7 @@ import { useResource } from "./useResource";
 type Data = Awaited<ReturnType<typeof inventoryOverview>>;
 type Point = { label: string; value: number; other?: number };
 
-function BarChart({ title, points, currency, series }: { title: string; points: Point[]; currency: string; series?: [string, string] }) {
+export function BarChart({ title, points, currency, series }: { title: string; points: Point[]; currency: string; series?: [string, string] }) {
   const top = Math.max(1, ...points.flatMap((p) => [p.value, p.other ?? 0]));
   const bar = (value: number, color: string, name: string) => (
     <div className="h-2 rounded-full bg-zinc-100">

@@ -72,7 +72,9 @@ BEGIN
     'DeliveryStatusHistory', 'DeliveryMessage', 'DeliverySettings',
     'InventoryCategory', 'StorageLocation', 'Ingredient', 'IngredientBatch', 'StockMovement',
     'StockAdjustment', 'Recipe', 'Supplier', 'PurchaseOrder', 'SupplierPayment', 'Wastage',
-    'Stocktake', 'InventorySettings'
+    'Stocktake', 'InventorySettings',
+    'FinanceAccount', 'JournalEntry', 'Expense', 'ExpensePayment', 'RecurringExpense',
+    'CashSession', 'Budget', 'FinanceSettings'
   ] LOOP
     EXECUTE format(
       'CREATE OR REPLACE TRIGGER tableos_realtime AFTER INSERT OR UPDATE OR DELETE ON %I

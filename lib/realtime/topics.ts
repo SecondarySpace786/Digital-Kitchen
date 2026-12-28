@@ -39,7 +39,7 @@ export const TOPICS = {
   tables: ["Table", "Restaurant", "User"],
   staff: ["User", "StaffShift", "KitchenStation"],
   shifts: ["StaffShift", "User"],
-  notifications: ["Order", "ServiceRequest", "Payment", "TableBooking"],
+  notifications: ["Order", "ServiceRequest", "Payment", "TableBooking", "Expense"],
   settings: ["Restaurant"],
   audit: ["StaffActivityLog"],
   delivery: [...DELIVERY, "MenuItem"],
@@ -51,4 +51,8 @@ export const TOPICS = {
   tracking: DELIVERY,
   rider: [...DELIVERY, "DeliveryMessage"],
   loyalty: ["LoyaltyTransaction", "Customer"],
+  finance: [
+    "Order", "Payment", "StockMovement", "SupplierPayment", "PurchaseOrder", "Expense", "ExpensePayment",
+    "JournalEntry", "CashSession", "Budget", "FinanceSettings",
+  ],
 } satisfies Record<string, Topic[]>;

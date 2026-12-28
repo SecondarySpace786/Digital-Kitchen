@@ -132,6 +132,21 @@ function mapImages(spec: EntitySpec, row: Row, resolve: PlanInput["resolveImage"
 const imageFieldsOf = (spec: EntitySpec) =>
   spec.model === "Restaurant" ? [...spec.imageFields!, "guestGuideImages"] : (spec.imageFields ?? []);
 
+/** Which model the id inside each kind of journal key belongs to. */
+const SOURCE_MODEL: Record<string, ModelName> = {
+  ORDER: "Order", PAYMENT: "Payment", REFUND: "Payment", STOCK: "StockMovement", SUPPLIER_PAYMENT: "SupplierPayment",
+  SUPPLIER_OPENING: "Supplier", EXPENSE: "Expense", EXPENSE_PAYMENT: "ExpensePayment", DRAWER: "CashSession", REVERSAL: "JournalEntry",
+};
+
+/** Points a journal entry at its source's new id, so a restore can never post it twice. */
+function followSource(row: Row, ids: Map<string, string>) {
+  const [type, id] = String(row.sourceKey).split(":");
+  const next = ids.get(`${SOURCE_MODEL[type]}:${id}`);
+  if (next) row.sourceKey = `${type}:${next}`;
+  if (row.sourceId) row.sourceId = ids.get(`${SOURCE_MODEL[String(row.sourceType)] ?? SOURCE_MODEL[type]}:${row.sourceId}`) ?? row.sourceId;
+  if (row.reversalOfId) row.reversalOfId = ids.get(`JournalEntry:${row.reversalOfId}`) ?? row.reversalOfId;
+}
+
 /** Pairs each backup record with its destination record and settles its destination id. */
 function matchRecords(input: PlanInput, ids: Map<string, string>, warnings: string[]) {
   const candidates: Candidate[] = [];
@@ -149,7 +164,9 @@ function matchRecords(input: PlanInput, ids: Map<string, string>, warnings: stri
     const required = new Set(fieldsOf(spec.model).filter((f) => f.isRequired).map((f) => f.name));
     let lostLinks = 0;
 
-    for (const source of input.incoming[spec.model] ?? []) {
+    // Originals first: a reversal needs the new id of the entry it undoes.
+    const incoming = [...(input.incoming[spec.model] ?? [])].sort((a, b) => Number(!!a.reversalOfId) - Number(!!b.reversalOfId));
+    for (const source of incoming) {
       const sourceId = source.id as string;
       const row: Row = { ...source };
       if (hasRestaurantId) row.restaurantId = input.restaurantId;
@@ -165,6 +182,7 @@ function matchRecords(input: PlanInput, ids: Map<string, string>, warnings: stri
         else lostLinks += 1;
       }
       if (orphaned) continue;
+      if (spec.model === "JournalEntry") followSource(row, ids);
 
       const free = (row: Row | undefined) => (row && !claimed.has(row) ? row : undefined);
       const derived = derivedId(input.restaurantId, spec.model, sourceId);
@@ -254,7 +272,7 @@ export function planRestore(input: PlanInput): RestorePlan {
       for (const field of fields) {
         if (field.type === "Json" && row[field.name]) row[field.name] = remapDeep(row[field.name], loose);
       }
-      for (const field of ["entityId", "changedBy"]) {
+      for (const field of ["entityId", "changedBy", "cashierId", "submittedById"]) {
         if (typeof row[field] === "string") row[field] = loose.get(row[field] as string) ?? row[field];
       }
       if (withImages) mapImages(spec, row, input.resolveImage);

@@ -7,12 +7,26 @@ import { requireTenantApiSession } from "@/lib/tenant";
 
 export interface LiveNotificationItem {
   id: string;
-  kind: "NEW_ORDER" | "ORDER_READY" | "SERVICE_REQUEST" | "PAYMENT";
+  kind: "NEW_ORDER" | "ORDER_READY" | "SERVICE_REQUEST" | "PAYMENT" | "FINANCE";
   title: string;
   message: string;
   href: string;
   severity: "urgent" | "warning" | "success";
   createdAt: string;
+}
+
+/** Empty until the finance tables exist, so the bell keeps working before the migration. */
+async function pendingExpenses(restaurantId: string) {
+  try {
+    return await prisma.expense.findMany({
+      where: { restaurantId, status: "PENDING_APPROVAL" },
+      select: { id: true, title: true, submittedBy: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    });
+  } catch {
+    return [];
+  }
 }
 
 export async function GET() {
@@ -24,6 +38,8 @@ export async function GET() {
     }
 
     const thirtyMinsAgo = new Date(Date.now() - 30 * 60_000);
+
+    const approvals = can(session, "finance.approve") ? await pendingExpenses(session.restaurantId) : [];
 
     const [orders, requests, payments] = await Promise.all([
       prisma.order.findMany({
@@ -93,6 +109,15 @@ export async function GET() {
           createdAt: order.updatedAt.toISOString(),
         };
       }),
+      ...approvals.map((expense) => ({
+        id: `expense:${expense.id}`,
+        kind: "FINANCE" as const,
+        title: "Expense needs approval",
+        message: `${expense.title}${expense.submittedBy ? ` · ${expense.submittedBy}` : ""}`,
+        href: "/dashboard/finance/expenses",
+        severity: "warning" as const,
+        createdAt: expense.createdAt.toISOString(),
+      })),
       ...requests.map((req) => ({
         id: `req:${req.id}`,
         kind: "SERVICE_REQUEST" as const,

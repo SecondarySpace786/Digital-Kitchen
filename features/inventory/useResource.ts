@@ -11,21 +11,23 @@ const TOPICS: Topic[] = [
   "Recipe", "Supplier", "PurchaseOrder", "SupplierPayment", "Wastage", "Stocktake", "InventorySettings", "MenuItem",
 ];
 
-/** Loads one inventory resource, keeps it live and sends changes back to it. */
-export function useResource<T>(name: string, query = "") {
+const INVENTORY = { base: "/api/inventory", topics: TOPICS };
+
+/** Loads one resource, keeps it live and sends changes back to it. */
+export function useResource<T>(name: string, query = "", { base, topics } = INVENTORY) {
   const { toast } = useToast();
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const res = await fetch(`/api/inventory/${name}${query ? `?${query}` : ""}`, { cache: "no-store" });
+    const res = await fetch(`${base}/${name}${query ? `?${query}` : ""}`, { cache: "no-store" });
     const body = await res.json().catch(() => null);
     if (!res.ok) return setError(body?.error?.message ?? "Could not load this page.");
     setError(null);
     setData(body);
-  }, [name, query]);
+  }, [base, name, query]);
 
-  const refresh = useLiveData(TOPICS, load);
+  const refresh = useLiveData(topics, load);
   useEffect(() => {
     void refresh().catch(() => setError("Could not reach the server."));
   }, [refresh, load]);
@@ -33,7 +35,7 @@ export function useResource<T>(name: string, query = "") {
   const run = useCallback(
     async (action: string, input: unknown, done = "Saved", resource = name) => {
       try {
-        const reply = await requestJson<{ pending?: boolean }>(`/api/inventory/${resource}`, "POST", { action, data: input });
+        const reply = await requestJson<{ pending?: boolean }>(`${base}/${resource}`, "POST", { action, data: input });
         toast({ variant: "success", title: reply?.pending ? "Sent for approval" : done });
         await refresh();
         return true;
@@ -42,7 +44,7 @@ export function useResource<T>(name: string, query = "") {
         return false;
       }
     },
-    [name, refresh, toast]
+    [base, name, refresh, toast]
   );
 
   return { data, error, refresh, run };

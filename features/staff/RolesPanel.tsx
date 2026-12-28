@@ -19,7 +19,7 @@ import {
 import { PermissionChecklist } from "./PermissionChecklist";
 import type { TeamMember, TeamRole } from "./team";
 
-const BASE_ROLES: UserRole[] = ["MANAGER", "KITCHEN", "WAITER", "CASHIER", "RIDER", "RECEPTIONIST", "CLEANING"];
+const BASE_ROLES: UserRole[] = ["MANAGER", "KITCHEN", "WAITER", "CASHIER", "RIDER", "RECEPTIONIST", "CLEANING", "ACCOUNTANT"];
 
 const SCOPES: [DataVisibilityScope, string][] = [
   ["ENTIRE_RESTAURANT", "All tables and orders"],

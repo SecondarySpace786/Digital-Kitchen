@@ -12,6 +12,7 @@ export const createCustomRoleSchema = z.object({
     "RIDER",
     "RECEPTIONIST",
     "CLEANING",
+    "ACCOUNTANT",
   ]),
   color: z.string().trim().max(20).optional(),
   scope: z

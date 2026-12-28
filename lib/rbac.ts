@@ -59,7 +59,14 @@ export type PermissionKey =
   | "inventory.suppliers"
   | "inventory.purchase"
   | "inventory.approve"
-  | "inventory.reports";
+  | "inventory.reports"
+  | "finance.view"
+  | "finance.submit"
+  | "finance.approve"
+  | "finance.post"
+  | "finance.reports"
+  | "finance.drawer"
+  | "finance.settings";
 
 export interface PermissionDefinition {
   key: PermissionKey;
@@ -72,6 +79,7 @@ export interface PermissionDefinition {
     | "Customers"
     | "Operations"
     | "Inventory"
+    | "Finance"
     | "Administration";
   description: string;
 }
@@ -126,6 +134,13 @@ export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
   { key: "inventory.purchase", label: "Purchase Orders", category: "Inventory", description: "Create purchases and receive goods" },
   { key: "inventory.approve", label: "Approve Inventory", category: "Inventory", description: "Approve purchases, adjustments and stocktakes" },
   { key: "inventory.reports", label: "Inventory Reports", category: "Inventory", description: "View and export inventory reports" },
+  { key: "finance.view", label: "View Finance", category: "Finance", description: "See the financial overview, expenses and balances" },
+  { key: "finance.submit", label: "Submit Expenses", category: "Finance", description: "Raise expense requests" },
+  { key: "finance.approve", label: "Approve Expenses", category: "Finance", description: "Approve or reject expenses within the limit" },
+  { key: "finance.post", label: "Post Transactions", category: "Finance", description: "Record payments, transfers, reversals and reconciliations" },
+  { key: "finance.reports", label: "Financial Reports", category: "Finance", description: "Statements, ledger and exports" },
+  { key: "finance.drawer", label: "Cash Drawer", category: "Finance", description: "Open, use and close a cash drawer shift" },
+  { key: "finance.settings", label: "Finance Settings", category: "Finance", description: "Activate finance, lock periods and set limits" },
 ];
 
 export type PermissionMap = Partial<Record<PermissionKey, boolean>>;
@@ -176,6 +191,10 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionMap> = {
     "inventory.wastage": true,
     "inventory.purchase": true,
     "inventory.reports": true,
+    "finance.view": true,
+    "finance.submit": true,
+    "finance.approve": true,
+    "finance.drawer": true,
   },
   KITCHEN: {
     "orders.view": true,
@@ -213,6 +232,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionMap> = {
     "delivery.view": true,
     "delivery.manage": true,
     "ai.use": true,
+    "finance.drawer": true,
   },
   RIDER: {
     "delivery.view": true,
@@ -232,6 +252,18 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionMap> = {
     "tables.view": true,
     "tables.clean": true,
   },
+  ACCOUNTANT: {
+    "finance.view": true,
+    "finance.submit": true,
+    "finance.approve": true,
+    "finance.post": true,
+    "finance.reports": true,
+    "finance.drawer": true,
+    "inventory.view": true,
+    "inventory.costs": true,
+    "inventory.reports": true,
+    "ai.use": true,
+  },
 };
 
 export const ROLE_LABELS: Record<UserRole, string> = {
@@ -244,6 +276,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   RIDER: "Delivery Rider",
   RECEPTIONIST: "Receptionist",
   CLEANING: "Cleaning Staff",
+  ACCOUNTANT: "Accountant",
 };
 
 export const ROLE_LANDING_ROUTES: Record<UserRole, string> = {
@@ -256,6 +289,7 @@ export const ROLE_LANDING_ROUTES: Record<UserRole, string> = {
   RIDER: "/dashboard/rider",
   RECEPTIONIST: "/dashboard/reception",
   CLEANING: "/dashboard/cleaning",
+  ACCOUNTANT: "/dashboard/finance",
 };
 
 export function getRoleLandingRoute(role: UserRole): string {

@@ -40,16 +40,22 @@ import {
   Recycle,
   SlidersHorizontal,
   Warehouse,
+  ChartColumn,
+  HandCoins,
+  Landmark,
+  Receipt,
+  Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useActiveIndicator } from "@/components/motion/useActiveIndicator";
 import { canVisit, type AccessSubject } from "@/lib/access";
 
-export type NavSection = "service" | "guests" | "inventory" | "restaurant" | "help" | "platform";
+export type NavSection = "service" | "guests" | "finance" | "inventory" | "restaurant" | "help" | "platform";
 
 export const NAV_SECTION_LABELS: Record<NavSection, string> = {
   service: "Service",
   guests: "Guests",
+  finance: "Finance",
   inventory: "Inventory",
   restaurant: "Restaurant",
   help: "Help",
@@ -196,6 +202,54 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     section: "guests",
     keywords: "ratings feedback",
     icon: MessageSquareHeart,
+  },
+  {
+    label: "Financial Overview",
+    href: "/dashboard/finance",
+    loader: "sequence",
+    section: "finance",
+    keywords: "finance money profit sales",
+    icon: Wallet,
+  },
+  {
+    label: "Expenses",
+    href: "/dashboard/finance/expenses",
+    loader: "sequence",
+    section: "finance",
+    keywords: "finance bills rent salary approvals",
+    icon: Receipt,
+  },
+  {
+    label: "Cash & Banking",
+    href: "/dashboard/finance/accounts",
+    loader: "sequence",
+    section: "finance",
+    keywords: "finance bank drawer transactions wallet",
+    icon: Landmark,
+  },
+  {
+    label: "Money Owed",
+    href: "/dashboard/finance/payable",
+    loader: "sequence",
+    section: "finance",
+    keywords: "finance receivable payable outstanding",
+    icon: HandCoins,
+  },
+  {
+    label: "Profit & Reports",
+    href: "/dashboard/finance/profit-loss",
+    loader: "sequence",
+    section: "finance",
+    keywords: "finance ledger balance sheet budgets menu profitability",
+    icon: ChartColumn,
+  },
+  {
+    label: "Financial Settings",
+    href: "/dashboard/finance/settings",
+    loader: "sequence",
+    section: "finance",
+    keywords: "finance activate lock period",
+    icon: SlidersHorizontal,
   },
   {
     label: "Inventory Overview",
@@ -387,7 +441,7 @@ export function getVisibleNavItems(
 
 export function isNavItemActive(pathname: string, href: string) {
   const cleanHref = href.split("#")[0];
-  return ["/dashboard", "/dashboard/inventory", "/admin"].includes(cleanHref)
+  return ["/dashboard", "/dashboard/inventory", "/dashboard/finance", "/admin"].includes(cleanHref)
     ? pathname === cleanHref
     : pathname.startsWith(cleanHref);
 }

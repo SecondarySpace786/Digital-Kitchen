@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Bike, Briefcase, CalendarCheck, ChefHat, ConciergeBell, ShieldCheck, Sparkles, Wallet } from "lucide-react";
+import { Bike, Briefcase, CalendarCheck, Calculator, ChefHat, ConciergeBell, ShieldCheck, Sparkles, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { defaultScope } from "@/lib/access";
 import { PERMISSION_DEFINITIONS, resolveEffectivePermissions, ROLE_LABELS, type PermissionKey } from "@/lib/rbac";
@@ -19,6 +19,7 @@ const ROLE_CARDS: Record<StaffRoleKey, { icon: typeof Briefcase; text: string }>
   RIDER: { icon: Bike, text: "Delivers and collects payment." },
   RECEPTIONIST: { icon: CalendarCheck, text: "Handles bookings and the waitlist." },
   CLEANING: { icon: Sparkles, text: "Turns tables around." },
+  ACCOUNTANT: { icon: Calculator, text: "Keeps the books and pays the bills." },
 };
 
 const CATEGORIES = [...new Set(PERMISSION_DEFINITIONS.map((p) => p.category))];
@@ -52,7 +53,7 @@ export function RoleStep({ draft, update, roles, isOwner }: { draft: Draft; upda
   return (
     <div className="space-y-5">
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {STAFF_ROLES.filter((role) => isOwner || role !== "MANAGER").map((role) =>
+        {STAFF_ROLES.filter((role) => isOwner || (role !== "MANAGER" && role !== "ACCOUNTANT")).map((role) =>
           card(role, !custom && draft.role === role, ROLE_CARDS[role].icon, ROLE_LABELS[role], ROLE_CARDS[role].text, () => choose(role, null))
         )}
         {isOwner &&

@@ -1,4 +1,5 @@
 import { createContext, type DemoAccount, type GeneratorContext, type GeneratorInput, type World, type WorldKey } from "./context";
+import { finance } from "./generators/finance";
 import { menu } from "./generators/menu";
 import { orders } from "./generators/orders";
 import { pantry } from "./generators/pantry";
@@ -31,6 +32,7 @@ export const DEMO_MODULES: DemoModule[] = [
   { id: "reservations", label: "Reservations and waitlist", dependsOn: ["tables"], generate: reservations, owns: ["tableBooking"] },
   { id: "delivery", label: "Delivery and riders", dependsOn: ["orders"], generate: deliveries, owns: ["deliveryRider", "delivery", "deliveryStatusHistory", "deliveryMessage"] },
   { id: "reviews", label: "Reviews and feedback", dependsOn: ["orders"], generate: reviews, owns: ["review", "gameSession"] },
+  { id: "finance", label: "Finance, expenses and cash", dependsOn: ["staff", "orders", "stock"], generate: finance, owns: ["financeAccount", "recurringExpense", "expense", "expensePayment", "cashSession", "journalEntry", "journalLine", "budget", "financeSettings"] },
 ];
 
 /** The chosen modules plus everything they need, in generation order. */
