@@ -15,6 +15,7 @@ export function AiAssistantLauncher({ onOpen }: { onOpen: () => void }) {
       type="button"
       onClick={onOpen}
       aria-label="Open AI Assistant"
+      data-ai-launcher
       style={{
         bottom: `max(calc(env(safe-area-inset-bottom) + 1.25rem), ${overlap + FOOTER_GAP}px)`,
       }}

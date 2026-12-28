@@ -171,6 +171,8 @@ model DemoMessage {
 }
 
 model Restaurant {
+  posHeldOrders          PosHeldOrder[]
+  posSettings            PosSettings?
   financeAccounts        FinanceAccount[]
   journalEntries         JournalEntry[]
   expenses               Expense[]
@@ -1558,4 +1560,35 @@ model FinanceSettings {
   startDate            DateTime?
   lockedThrough        DateTime?
   managerApprovalLimit Decimal    @default(25000) @db.Decimal(14, 2)
+}
+
+/// A saved, unsent cart at the counter. Not an order: it reaches no kitchen, stock or accounts.
+model PosHeldOrder {
+  id            String   @id @default(cuid())
+  restaurantId  String
+  reference     String
+  total         Decimal  @db.Decimal(12, 2)
+  payload       Json
+  createdById   String?
+  createdByName String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, updatedAt])
+}
+
+model PosSettings {
+  id                 String    @id @default(cuid())
+  restaurantId       String    @unique
+  maxDiscountPercent Decimal   @default(100) @db.Decimal(5, 2)
+  requireDrawer      Boolean   @default(false)
+  receiptWidth       Int       @default(80)
+  defaultOrderType   OrderType @default(DINE_IN)
+  showImages         Boolean   @default(true)
+  barcodes           Json      @default("{}")
+  updatedAt          DateTime  @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 }

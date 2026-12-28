@@ -1,116 +1,81 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Utensils } from "lucide-react";
+import React, { useSyncExternalStore } from "react";
+import { CheckCircle2, Utensils } from "lucide-react";
+import { DISPLAY_KEY } from "@/features/pos/storage";
+import type { PosTotals } from "@/lib/pos/totals";
 import { formatCurrency } from "@/lib/utils";
 
 interface DisplayState {
-  restaurantName: string;
-  logoUrl?: string | null;
+  restaurant: string;
   currency: string;
-  orderType: string;
-  tableNumber?: string | null;
-  guestName?: string;
-  items: Array<{ name: string; quantity: number; total: number }>;
-  totals: {
-    subtotal: number;
-    totalDiscount: number;
-    taxAmount: number;
-    serviceCharge: number;
-    deliveryFee: number;
-    grandTotal: number;
-  };
+  taxLabel: string;
+  items: { name: string; quantity: number; total: number }[];
+  totals: PosTotals;
+  paid: { total: number; change: number } | null;
 }
 
-export default function PosCustomerDisplayPage() {
-  const [state, setState] = useState<DisplayState | null>(null);
+/** Storage events arrive the moment the till on this computer changes its cart. */
+function subscribe(change: () => void) {
+  window.addEventListener("storage", change);
+  return () => window.removeEventListener("storage", change);
+}
 
-  useEffect(() => {
-    const read = () => {
-      try {
-        const raw = window.localStorage.getItem("tableos_pos_customer_display");
-        if (raw) setState(JSON.parse(raw) as DisplayState);
-      } catch {
-        // ignore
-      }
-    };
-    read();
-    const id = setInterval(read, 800);
-    window.addEventListener("storage", read);
-    return () => {
-      clearInterval(id);
-      window.removeEventListener("storage", read);
-    };
-  }, []);
+export default function CustomerDisplayPage() {
+  const raw = useSyncExternalStore(subscribe, () => window.localStorage.getItem(DISPLAY_KEY), () => null);
+  const state = raw ? (JSON.parse(raw) as DisplayState) : null;
+  const money = (value: number) => formatCurrency(value, state?.currency ?? "PKR");
 
-  if (!state) {
+  if (!state?.items.length) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#f8f7f4] p-8 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-zinc-900 text-amber-400">
-          <Utensils className="h-8 w-8" />
-        </div>
-        <h1 className="mt-4 text-2xl font-bold text-zinc-900">Welcome!</h1>
-        <p className="mt-1 text-sm text-zinc-500">
-          Your order summary will appear here as items are added.
-        </p>
-      </div>
+      <main className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#f8f7f4] p-8 text-center">
+        {state?.paid ? <CheckCircle2 className="h-16 w-16 text-emerald-600" /> : <Utensils className="h-16 w-16 text-amber-600" />}
+        <h1 className="text-3xl font-bold text-zinc-900">{state?.paid ? "Thank you!" : "Welcome"}</h1>
+        {state?.paid ? (
+          <p className="text-lg text-zinc-600">
+            Paid {money(state.paid.total)}{state.paid.change > 0 && ` · Change ${money(state.paid.change)}`}
+          </p>
+        ) : (
+          <p className="text-zinc-500">{state?.restaurant ?? "Your order will appear here."}</p>
+        )}
+      </main>
     );
   }
 
+  const { totals } = state;
+  const charges: [string, number][] = [
+    ["Subtotal", totals.subtotal],
+    ["Discount", -totals.discount],
+    [state.taxLabel, totals.tax],
+    ["Service charge", totals.serviceCharge],
+    ["Delivery", totals.deliveryFee],
+  ];
+
   return (
-    <div className="flex min-h-screen flex-col bg-[#f8f7f4] p-6 sm:p-10">
-      <header className="flex items-center justify-between border-b border-zinc-200 pb-5">
-        <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-900 text-amber-400">
-            <Utensils className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-zinc-900">
-              {state.restaurantName}
-            </h1>
-            <p className="text-xs text-zinc-500">
-              {state.orderType.replaceAll("_", " ")}
-              {state.tableNumber ? ` · Table ${state.tableNumber}` : ""}
-            </p>
-          </div>
-        </div>
-        <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
-          {state.guestName || "Guest"}
-        </span>
-      </header>
-
-      <main className="flex-1 py-6">
-        {state.items.length === 0 ? (
-          <div className="flex h-64 items-center justify-center text-lg font-semibold text-zinc-400">
-            Thank you for visiting! Ready for your order.
-          </div>
-        ) : (
-          <div className="divide-y divide-zinc-200 rounded-3xl border border-zinc-200 bg-white px-6 py-2 shadow-xs">
-            {state.items.map((item, idx) => (
-              <div
-                key={`${item.name}-${idx}`}
-                className="flex items-center justify-between py-4 text-base"
-              >
-                <span className="font-semibold text-zinc-900">
-                  {item.quantity} × {item.name}
-                </span>
-                <span className="font-bold text-zinc-900">
-                  {formatCurrency(item.total, state.currency)}
-                </span>
-              </div>
-            ))}
-          </div>
+    <main className="flex min-h-screen flex-col gap-4 bg-[#f8f7f4] p-6 sm:p-10">
+      <h1 className="text-2xl font-bold text-zinc-900">{state.restaurant}</h1>
+      <ul className="flex-1 divide-y divide-zinc-200 rounded-3xl border border-zinc-200 bg-white px-6">
+        {state.items.map((item, index) => (
+          <li key={index} className="flex justify-between gap-4 py-4 text-base">
+            <span className="min-w-0 break-words font-semibold text-zinc-900">{item.quantity} × {item.name}</span>
+            <span className="shrink-0 font-bold text-zinc-900">{money(item.total)}</span>
+          </li>
+        ))}
+      </ul>
+      <dl className="rounded-3xl border border-zinc-200 bg-white p-6 text-zinc-600">
+        {charges.map(([label, value]) =>
+          value ? (
+            <div key={label} className="flex justify-between">
+              <dt>{label}</dt>
+              <dd>{money(value)}</dd>
+            </div>
+          ) : null,
         )}
-      </main>
-
-      <footer className="rounded-3xl border border-zinc-200 bg-zinc-900 p-6 text-white shadow-lg">
-        <div className="flex items-center justify-between text-2xl font-extrabold sm:text-3xl">
-          <span>Total Due</span>
-          <span className="text-amber-400">
-            {formatCurrency(state.totals.grandTotal, state.currency)}
-          </span>
+        <div className="mt-2 flex justify-between border-t border-zinc-200 pt-2 text-3xl font-extrabold text-zinc-900">
+          <dt>Total</dt>
+          <dd className="text-amber-600">{money(totals.total)}</dd>
         </div>
-      </footer>
-    </div>
+      </dl>
+    </main>
   );
 }

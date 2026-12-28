@@ -1,0 +1,304 @@
+import "server-only";
+import type { Prisma } from "@prisma/client";
+import { can } from "@/lib/access";
+import { sumMoney } from "@/lib/finance/money";
+import { NotFoundError } from "@/lib/errors";
+import { describeOptions } from "@/lib/order-options";
+import { lineTotal } from "@/lib/pos/totals";
+import type { SlipData } from "@/lib/pos/receipt";
+import { prisma } from "@/lib/prisma";
+import { orderScope, tableScope } from "@/lib/scope";
+import { balanceDue, CLOSED_ORDER_STATUSES } from "@/lib/settlement";
+import { LOYALTY_DISCOUNT_PERCENT, LOYALTY_REWARD_THRESHOLD } from "@/services/guest.service";
+import type { PosActor } from "./context";
+import { listHolds } from "./hold.service";
+import { getPosSettings } from "./settings.service";
+
+const PAGE_SIZE = 20;
+
+export function posPermissions(actor: PosActor) {
+  return {
+    create: can(actor, "orders.create"),
+    pay: can(actor, "payments.process"),
+    discount: can(actor, "payments.discount"),
+    refund: can(actor, "payments.refund"),
+    cancel: can(actor, "orders.cancel"),
+    approve: can(actor, "orders.approve"),
+    customers: can(actor, "customers.view", "customers.manage", "payments.process"),
+    loyalty: can(actor, "customers.loyalty", "payments.discount"),
+    settings: can(actor, "settings.manage"),
+  };
+}
+
+const paidOf = (payments: { status: string; amount: Prisma.Decimal }[]) =>
+  sumMoney(payments.filter((p) => p.status === "SUCCEEDED").map((p) => p.amount));
+
+export async function getPosData(actor: PosActor) {
+  const restaurantId = actor.restaurantId;
+  const monthAgo = new Date(Date.now() - 30 * 86_400_000);
+  const [restaurant, categories, dishes, combos, tables, popular, holds, posSettings, drawer] = await Promise.all([
+    prisma.restaurant.findUniqueOrThrow({
+      where: { id: restaurantId },
+      select: {
+        id: true, name: true, address: true, phone: true, currency: true, timezone: true,
+        taxRate: true, serviceChargeRate: true, taxLabel: true, taxRegistrationNumber: true, receiptFooterNote: true,
+        deliverySettings: { select: { defaultFee: true, freeDeliveryThreshold: true } },
+      },
+    }),
+    prisma.menuCategory.findMany({
+      where: { restaurantId, isActive: true },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      select: { id: true, name: true },
+    }),
+    prisma.menuItem.findMany({
+      where: { restaurantId },
+      orderBy: [{ isFeatured: "desc" }, { sortOrder: "asc" }, { name: "asc" }],
+      include: {
+        variants: { orderBy: { sortOrder: "asc" } },
+        modifiers: { orderBy: [{ groupName: "asc" }, { sortOrder: "asc" }] },
+      },
+    }),
+    prisma.comboDeal.findMany({
+      where: {
+        restaurantId,
+        isActive: true,
+        AND: [
+          { OR: [{ validFrom: null }, { validFrom: { lte: new Date() } }] },
+          { OR: [{ validUntil: null }, { validUntil: { gte: new Date() } }] },
+        ],
+      },
+      orderBy: { name: "asc" },
+      include: { items: { include: { menuItem: { select: { name: true } } } } },
+    }),
+    prisma.table.findMany({
+      where: { restaurantId, isActive: true, ...tableScope(actor) },
+      orderBy: [{ zone: "asc" }, { number: "asc" }],
+      include: {
+        assignedWaiter: { select: { name: true } },
+        activeSession: { select: { id: true, guestCount: true, openedAt: true } },
+        orders: {
+          where: {
+            status: { notIn: CLOSED_ORDER_STATUSES },
+            OR: [{ diningSessionId: null }, { diningSession: { status: "OPEN" } }],
+          },
+          orderBy: { createdAt: "asc" },
+          include: { payments: true },
+        },
+      },
+    }),
+    prisma.orderItem.groupBy({
+      by: ["menuItemId"],
+      where: { menuItemId: { not: null }, order: { restaurantId, createdAt: { gte: monthAgo } } },
+      _sum: { quantity: true },
+      orderBy: { _sum: { quantity: "desc" } },
+      take: 16,
+    }),
+    listHolds(restaurantId),
+    getPosSettings(restaurantId),
+    prisma.cashSession.findFirst({ where: { restaurantId, closedAt: null }, select: { cashierName: true } }),
+  ]);
+  const { deliverySettings, taxRate, serviceChargeRate, receiptFooterNote, ...profile } = restaurant;
+
+  return {
+    restaurant: {
+      ...profile,
+      footer: receiptFooterNote,
+      taxLabel: restaurant.taxLabel ?? "Tax",
+      taxRate: Number(taxRate),
+      serviceRate: Number(serviceChargeRate),
+      deliveryFee: Number(deliverySettings?.defaultFee ?? 0),
+      freeDeliveryOver: deliverySettings?.freeDeliveryThreshold ? Number(deliverySettings.freeDeliveryThreshold) : null,
+    },
+    user: { name: actor.name },
+    permissions: posPermissions(actor),
+    loyalty: { threshold: LOYALTY_REWARD_THRESHOLD, percent: LOYALTY_DISCOUNT_PERCENT },
+    settings: posSettings.settings,
+    ready: posSettings.ready,
+    drawerCashier: drawer?.cashierName ?? null,
+    categories,
+    dishes: dishes.map((dish) => ({
+      id: dish.id,
+      name: dish.name,
+      imageUrl: dish.imageUrl,
+      categoryId: dish.categoryId,
+      basePrice: Number(dish.basePrice),
+      prepTimeMinutes: dish.prepTimeMinutes,
+      isAvailable: dish.isAvailable,
+      isFeatured: dish.isFeatured,
+      isVegetarian: dish.isVegetarian,
+      createdAt: dish.createdAt.getTime(),
+      variants: dish.variants.map((v) => ({ id: v.id, name: v.name, priceDelta: Number(v.priceDelta) })),
+      modifiers: dish.modifiers.map((m) => ({
+        id: m.id, name: m.name, groupName: m.groupName, isRequired: m.isRequired, maxSelect: m.maxSelect,
+        priceDelta: Number(m.priceDelta),
+      })),
+    })),
+    combos: combos.map((combo) => ({
+      id: combo.id,
+      name: combo.name,
+      price: Number(combo.comboPrice),
+      originalPrice: Number(combo.originalPrice),
+      contents: combo.items.map((i) => `${i.quantity}x ${i.menuItem.name}`).join(" + "),
+    })),
+    popularIds: popular.flatMap((row) => row.menuItemId ?? []),
+    tables: tables.map((table) => ({
+      id: table.id,
+      number: table.number,
+      zone: table.zone,
+      capacity: table.capacity,
+      status: table.status,
+      waiter: table.assignedWaiter?.name ?? null,
+      guests: table.activeSession?.guestCount ?? null,
+      openedAt: table.activeSession?.openedAt.toISOString() ?? null,
+      orders: table.orders.map((order) => ({
+        id: order.id,
+        orderNumber: order.orderNumber,
+        status: order.status,
+        total: Number(order.totalAmount),
+        balance: balanceDue(Number(order.totalAmount), paidOf(order.payments)),
+        awaitingReview: order.payments.some((p) => p.status === "PENDING"),
+        fromGuest: Boolean(order.guestKey),
+      })),
+    })),
+    holds,
+  };
+}
+
+export type PosData = Awaited<ReturnType<typeof getPosData>>;
+
+export function searchCustomers(actor: PosActor, query: string) {
+  const match = { contains: query, mode: "insensitive" as const };
+  return prisma.customer.findMany({
+    where: { restaurantId: actor.restaurantId, ...(query ? { OR: [{ name: match }, { phone: match }, { email: match }] } : {}) },
+    orderBy: { updatedAt: "desc" },
+    take: 25,
+    select: { id: true, name: true, phone: true, email: true, loyaltyPoints: true, totalVisits: true },
+  });
+}
+
+const HISTORY_FILTERS: Record<string, Prisma.OrderWhereInput> = {
+  all: {},
+  open: { status: { notIn: CLOSED_ORDER_STATUSES } },
+  completed: { status: "COMPLETED" },
+  cancelled: { status: "CANCELLED" },
+  refunded: { payments: { some: { status: "REFUNDED" } } },
+};
+
+export async function getHistory(actor: PosActor, query: { q: string; filter: string; page: number; today: boolean }) {
+  const match = { contains: query.q, mode: "insensitive" as const };
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+  const where: Prisma.OrderWhereInput = {
+    restaurantId: actor.restaurantId,
+    AND: [
+      orderScope(actor),
+      HISTORY_FILTERS[query.filter] ?? {},
+      query.today ? { createdAt: { gte: startOfDay } } : {},
+      query.q
+        ? { OR: [{ orderNumber: match }, { guestName: match }, { table: { number: match } }, { receipts: { some: { receiptNumber: match } } }] }
+        : {},
+    ],
+  };
+  const [total, orders] = await Promise.all([
+    prisma.order.count({ where }),
+    prisma.order.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (query.page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+      include: {
+        table: { select: { number: true } },
+        payments: { orderBy: { createdAt: "asc" } },
+        items: { include: { kitchenStation: { select: { name: true } } } },
+      },
+    }),
+  ]);
+  return {
+    pages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
+    orders: orders.map((order) => ({
+      id: order.id,
+      orderNumber: order.orderNumber,
+      orderType: order.orderType,
+      status: order.status,
+      tableNumber: order.table?.number ?? null,
+      customer: order.guestName,
+      total: Number(order.totalAmount),
+      balance: order.status === "CANCELLED" ? 0 : balanceDue(Number(order.totalAmount), paidOf(order.payments)),
+      createdAt: order.createdAt.toISOString(),
+      payments: order.payments.map((p) => ({ id: p.id, method: p.method, status: p.status, amount: Number(p.totalPaid) })),
+      items: order.items.map((item) => ({
+        name: item.nameSnapshot,
+        quantity: item.quantity,
+        notes: item.notes,
+        options: describeOptions(item.selectedVariant, item.selectedModifiers),
+        station: item.kitchenStation?.name ?? null,
+      })),
+    })),
+  };
+}
+
+export type PosHistory = Awaited<ReturnType<typeof getHistory>>;
+
+/** One printable slip for the orders settled together, built from what was stored, not from the live menu. */
+export async function getSlip(actor: PosActor, orderIds: string[]): Promise<SlipData> {
+  const [restaurant, orders] = await Promise.all([
+    prisma.restaurant.findUniqueOrThrow({ where: { id: actor.restaurantId } }),
+    prisma.order.findMany({
+      where: { id: { in: orderIds }, restaurantId: actor.restaurantId, AND: orderScope(actor) },
+      orderBy: { createdAt: "asc" },
+      include: {
+        items: { orderBy: { createdAt: "asc" } },
+        table: { select: { number: true } },
+        payments: { where: { status: "SUCCEEDED" }, orderBy: { createdAt: "asc" } },
+        receipts: { orderBy: { createdAt: "desc" } },
+      },
+    }),
+  ]);
+  if (!orders.length) throw new NotFoundError("Order not found.");
+
+  const payments = orders.flatMap((o) => o.payments);
+  const latest = orders.flatMap((o) => o.receipts).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+  const payload = (latest?.payload ?? {}) as { cashier?: string; cashReceived?: number; change?: number };
+  const sum = (pick: (order: (typeof orders)[number]) => Prisma.Decimal) => sumMoney(orders.map(pick));
+  const total = sum((o) => o.totalAmount);
+
+  return {
+    restaurant: {
+      name: restaurant.name,
+      address: restaurant.address,
+      phone: restaurant.phone,
+      taxRegistrationNumber: restaurant.taxRegistrationNumber,
+      footer: restaurant.receiptFooterNote,
+      taxLabel: restaurant.taxLabel ?? "Tax",
+    },
+    currency: restaurant.currency,
+    receiptNumber: latest?.receiptNumber ?? null,
+    orderNumber: orders.map((o) => o.orderNumber).join(", "),
+    orderType: orders[0].orderType,
+    tableNumber: orders[0].table?.number ?? null,
+    cashier: payload.cashier ?? null,
+    customer: orders[0].guestName,
+    date: (latest?.createdAt ?? orders[0].createdAt).toLocaleString("en-GB", { timeZone: restaurant.timezone }),
+    items: orders.flatMap((o) =>
+      o.items.map((item) => ({
+        name: item.nameSnapshot,
+        options: describeOptions(item.selectedVariant, item.selectedModifiers),
+        notes: item.notes,
+        quantity: item.quantity,
+        unitPrice: Number(item.unitPrice),
+        total: lineTotal(Number(item.unitPrice), item.quantity),
+      })),
+    ),
+    subtotal: sum((o) => o.subtotal),
+    discount: sum((o) => o.discountAmount),
+    tax: sum((o) => o.taxAmount),
+    serviceCharge: sum((o) => o.serviceCharge),
+    deliveryFee: sum((o) => o.deliveryFee),
+    total,
+    tip: sumMoney(payments.map((p) => p.tipAmount)),
+    payments: payments.map((p) => ({ method: p.method, amount: Number(p.totalPaid), label: p.splitLabel })),
+    balance: balanceDue(total, sumMoney(payments.map((p) => p.amount))),
+    cashReceived: payload.cashReceived,
+    change: payload.change,
+  };
+}

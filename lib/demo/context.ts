@@ -55,6 +55,8 @@ export interface World {
   journalLine: P.JournalLineCreateManyInput[];
   budget: P.BudgetCreateManyInput[];
   financeSettings: P.FinanceSettingsCreateManyInput[];
+  posHeldOrder: P.PosHeldOrderCreateManyInput[];
+  posSettings: P.PosSettingsCreateManyInput[];
 }
 
 export type WorldKey = keyof World;
@@ -67,6 +69,7 @@ export const WORLD_KEYS: WorldKey[] = [
   "stockAdjustment", "orderStock", "supplierPayment", "wastage", "stocktake", "tableBooking", "deliveryRider",
   "delivery", "deliveryStatusHistory", "deliveryMessage", "review", "gameSession", "staffActivityLog",
   "financeAccount", "recurringExpense", "expense", "expensePayment", "cashSession", "journalEntry", "journalLine", "budget", "financeSettings",
+  "posHeldOrder", "posSettings",
 ];
 
 export const emptyWorld = () => Object.fromEntries(WORLD_KEYS.map((key) => [key, []])) as unknown as World;

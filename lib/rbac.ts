@@ -223,6 +223,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionMap> = {
   },
   CASHIER: {
     "orders.view": true,
+    "orders.create": true,
     "payments.view": true,
     "payments.process": true,
     "payments.discount": true,

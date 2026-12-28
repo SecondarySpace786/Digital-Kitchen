@@ -51,6 +51,7 @@ export const TOPICS = {
   tracking: DELIVERY,
   rider: [...DELIVERY, "DeliveryMessage"],
   loyalty: ["LoyaltyTransaction", "Customer"],
+  pos: [...ORDERS, ...MENU, "PosHeldOrder", "PosSettings", "CashSession"],
   finance: [
     "Order", "Payment", "StockMovement", "SupplierPayment", "PurchaseOrder", "Expense", "ExpensePayment",
     "JournalEntry", "CashSession", "Budget", "FinanceSettings",

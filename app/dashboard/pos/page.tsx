@@ -1,7 +1,7 @@
 import React, { Suspense } from "react";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
 import { requirePageAccess } from "@/lib/tenant";
-import { getPosBootstrapData } from "@/services/pos.service";
+import { getPosData } from "@/services/pos/catalog.service";
 import { PosWorkspace } from "@/features/pos/PosWorkspace";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
@@ -10,7 +10,7 @@ async function PosContent() {
   if (!session.restaurantId) {
     return <WorkspaceNoticeBanner />;
   }
-  const data = await getPosBootstrapData(session.restaurantId);
+  const data = await getPosData({ ...session, restaurantId: session.restaurantId });
   return <PosWorkspace initialData={data} />;
 }
 

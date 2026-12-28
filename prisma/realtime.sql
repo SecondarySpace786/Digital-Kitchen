@@ -74,8 +74,10 @@ BEGIN
     'StockAdjustment', 'Recipe', 'Supplier', 'PurchaseOrder', 'SupplierPayment', 'Wastage',
     'Stocktake', 'InventorySettings',
     'FinanceAccount', 'JournalEntry', 'Expense', 'ExpensePayment', 'RecurringExpense',
-    'CashSession', 'Budget', 'FinanceSettings'
+    'CashSession', 'Budget', 'FinanceSettings', 'PosHeldOrder', 'PosSettings'
   ] LOOP
+    -- A table added by a later update may not exist here yet.
+    CONTINUE WHEN to_regclass(format('%I', table_name)) IS NULL;
     EXECUTE format(
       'CREATE OR REPLACE TRIGGER tableos_realtime AFTER INSERT OR UPDATE OR DELETE ON %I
        FOR EACH ROW EXECUTE FUNCTION tableos_notify_change()',

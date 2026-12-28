@@ -20,6 +20,7 @@ export const MODULES = [
   { id: "activity", label: "Activity History" },
   { id: "inventory", label: "Inventory & Suppliers" },
   { id: "finance", label: "Finance & Accounting" },
+  { id: "pos", label: "Point of Sale" },
   { id: "images", label: "Images" },
 ] as const;
 
@@ -315,6 +316,8 @@ export const ENTITIES: EntitySpec[] = [
     naturalKey: keyOf("entryId", "accountId", "debit", "credit"), follows: "entryId" },
   { model: "Budget", module: "finance", scope: tenant, refs: { accountId: "FinanceAccount" }, naturalKey: keyOf("name", "startDate") },
   { model: "FinanceSettings", module: "finance", scope: tenant, naturalKey: (row) => String(row.restaurantId) },
+  { model: "PosHeldOrder", module: "pos", scope: tenant, naturalKey: keyOf("reference", "createdAt") },
+  { model: "PosSettings", module: "pos", scope: tenant, naturalKey: (row) => String(row.restaurantId) },
 ];
 
 export const entity = (model: ModelName) => ENTITIES.find((spec) => spec.model === model)!;

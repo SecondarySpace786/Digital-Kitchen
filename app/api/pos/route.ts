@@ -1,109 +1,81 @@
 import { connection, NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
-import { handleApiError } from "@/lib/errors";
-import { requireTenantApiSession } from "@/lib/tenant";
-import {
-  cancelHeldPosOrder,
-  createPosOrder,
-  getPosBootstrapData,
-} from "@/services/pos.service";
+import { can } from "@/lib/access";
+import { ForbiddenError, handleApiError } from "@/lib/errors";
+import { posActionSchema, type PosAction } from "@/lib/validations/pos";
+import { requireApiPermission } from "@/lib/tenant";
+import { getHistory, getPosData, getSlip, searchCustomers } from "@/services/pos/catalog.service";
+import { assertCan, type PosActor } from "@/services/pos/context";
+import { createCustomer } from "@/services/pos/customer.service";
+import { discardHold, saveHold } from "@/services/pos/hold.service";
+import { cancelOrder, refundPayment, submitSale } from "@/services/pos/sale.service";
+import { savePosSettings } from "@/services/pos/settings.service";
+import { updateOrderStatus } from "@/services/operations.service";
 
-const itemSchema = z.object({
-  menuItemId: z.string().nullable().optional(),
-  comboDealId: z.string().nullable().optional(),
-  name: z.string().min(1).max(160),
-  unitPrice: z.number().min(0),
-  quantity: z.number().int().min(1).max(99),
-  variantName: z.string().nullable().optional(),
-  variantDelta: z.number().optional(),
-  modifiers: z
-    .array(z.object({ name: z.string(), priceDelta: z.number() }))
-    .optional(),
-  notes: z.string().max(250).nullable().optional(),
-});
+const POS_ACCESS = ["orders.create", "payments.process", "orders.approve"] as const;
 
-const paymentSchema = z.object({
-  method: z.enum([
-    "CASH",
-    "BANK_TRANSFER",
-    "CARD",
-    "APPLE_PAY",
-    "GOOGLE_PAY",
-    "EASYPAISA",
-    "JAZZCASH",
-  ]),
-  amount: z.number().positive(),
-  tipAmount: z.number().min(0).optional(),
-  splitLabel: z.string().max(40).optional(),
-});
+const session = () => requireApiPermission(...POS_ACCESS);
 
-const postSchema = z.discriminatedUnion("action", [
-  z.object({
-    action: z.literal("cancel_hold"),
-    orderId: z.string().min(1),
-  }),
-  z.object({
-    action: z.literal("create_order"),
-    orderType: z.enum(["DINE_IN", "TAKEAWAY", "DELIVERY"]).default("DINE_IN"),
-    mode: z.enum(["HOLD", "SEND_TO_KITCHEN", "CHECKOUT"]),
-    tableId: z.string().nullable().optional(),
-    customerId: z.string().nullable().optional(),
-    guestName: z.string().max(100).nullable().optional(),
-    guestEmail: z.string().email().nullable().optional().or(z.literal("")),
-    deliveryAddress: z.string().max(250).nullable().optional(),
-    deliveryPhone: z.string().max(40).nullable().optional(),
-    deliveryFee: z.number().min(0).optional(),
-    discountType: z.enum(["NONE", "FIXED", "PERCENT"]).optional(),
-    discountValue: z.number().min(0).optional(),
-    discountReason: z.string().max(120).nullable().optional(),
-    loyaltyDiscount: z.number().min(0).optional(),
-    tipAmount: z.number().min(0).optional(),
-    notes: z.string().max(300).nullable().optional(),
-    holdReference: z.string().max(80).nullable().optional(),
-    existingOrderId: z.string().nullable().optional(),
-    items: z.array(itemSchema).min(1),
-    payments: z.array(paymentSchema).optional(),
-  }),
-]);
-
-export async function GET() {
+export async function GET(request: NextRequest) {
   await connection();
   try {
-    const session = await requireTenantApiSession([
-      "OWNER",
-      "MANAGER",
-      "CASHIER",
-      "WAITER",
-    ]);
-    const data = await getPosBootstrapData(session.restaurantId);
-    return NextResponse.json(data);
+    const actor = await session();
+    const query = request.nextUrl.searchParams;
+    const q = (query.get("q") ?? "").slice(0, 80);
+    switch (query.get("view")) {
+      case "customers":
+        if (!can(actor, "customers.view", "customers.manage", "payments.process")) throw new ForbiddenError();
+        return NextResponse.json(await searchCustomers(actor, q));
+      case "history":
+        return NextResponse.json(
+          await getHistory(actor, {
+            q,
+            filter: query.get("filter") ?? "all",
+            page: Math.max(1, Number(query.get("page")) || 1),
+            today: query.get("today") === "1",
+          }),
+        );
+      case "receipt":
+        return NextResponse.json(await getSlip(actor, (query.get("orderIds") ?? "").split(",").slice(0, 50)));
+      default:
+        return NextResponse.json(await getPosData(actor));
+    }
   } catch (error) {
     return handleApiError(error);
+  }
+}
+
+async function run(actor: PosActor, input: PosAction) {
+  switch (input.action) {
+    case "submit":
+      return submitSale(actor, input);
+    case "hold":
+      assertCan(actor, "orders.create");
+      return saveHold(actor, input);
+    case "discard_hold":
+      assertCan(actor, "orders.create");
+      return discardHold(actor, input.holdId);
+    case "approve_order":
+      assertCan(actor, "orders.approve");
+      return updateOrderStatus(actor, input.orderId, "APPROVED");
+    case "cancel_order":
+      return cancelOrder(actor, input.orderId);
+    case "refund":
+      return refundPayment(actor, input.paymentId, input.reason);
+    case "create_customer":
+      assertCan(actor, "customers.manage", "payments.process");
+      return createCustomer(actor, input);
+    case "save_settings":
+      assertCan(actor, "settings.manage");
+      return savePosSettings(actor, input.settings);
   }
 }
 
 export async function POST(request: NextRequest) {
   await connection();
   try {
-    const session = await requireTenantApiSession([
-      "OWNER",
-      "MANAGER",
-      "CASHIER",
-      "WAITER",
-    ]);
-    const body = await request.json();
-    const parsed = postSchema.parse(body);
-
-    if (parsed.action === "cancel_hold") {
-      const res = await cancelHeldPosOrder(session.restaurantId, parsed.orderId);
-      return NextResponse.json(res);
-    }
-
-    const result = await createPosOrder(session.restaurantId, session.userId, {
-      ...parsed,
-      guestEmail: parsed.guestEmail || null,
-    });
-    return NextResponse.json(result, { status: 201 });
+    const actor = await session();
+    const input = posActionSchema.parse(await request.json());
+    return NextResponse.json((await run(actor, input)) ?? { ok: true });
   } catch (error) {
     return handleApiError(error);
   }

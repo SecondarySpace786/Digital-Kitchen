@@ -183,5 +183,10 @@ export async function createRichWorkspace(prisma: PrismaClient, tag: string) {
   await prisma.staffActivityLog.create({
     data: { ...scope, userId: workspace.owner.id, action: "Updated menu", entityType: "MenuItem", entityId: dish.id, createdAt: at },
   });
+  await prisma.posSettings.create({ data: { restaurantId, barcodes: { "8901": dish.id } } });
+  await prisma.posHeldOrder.create({
+    data: { restaurantId, reference: "Held", total: 100, createdByName: "Owner", payload: { items: [{ menuItemId: dish.id }] } },
+  });
+
   return { ...workspace, waiter, dish, customer, table };
 }

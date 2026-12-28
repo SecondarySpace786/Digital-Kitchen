@@ -11,7 +11,7 @@ Each phase starts only after the owner **approves** the one before it.
 | 02 | Smart inventory and supplier management | **Testing** (awaiting review) |
 | 02.5 | Demo workspace, data generator and live simulation | **Testing** (awaiting review) |
 | 03 | Finance, expenses and profit management | **Testing** (awaiting review) |
-| 04 | Advanced POS and counter billing | Not Started |
+| 04 | Advanced POS and counter billing | In Review: core done, see PHASE_04_AUDIT_REPORT.md |
 | 05 | Advanced staff and workforce management | Not Started |
 | 06 | Premium customer experience | Not Started |
 | 07 | Loyalty, membership and marketing | Not Started |

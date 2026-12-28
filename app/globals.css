@@ -415,3 +415,8 @@ html[data-theme]:not([data-theme="default"]):not(.dark) textarea {
   background-color: var(--input-background) !important;
   border-color: var(--input-border) !important;
 }
+
+/* The till fills the screen, so the floating assistant would sit on its payment buttons. */
+body:has([data-pos-terminal]) [data-ai-launcher] {
+  display: none;
+}
