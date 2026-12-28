@@ -27,6 +27,7 @@ export const PAGE_RULES: Record<string, PageRule> = {
   "/dashboard/reception": hub("RECEPTIONIST"),
   "/dashboard/cleaning": hub("CLEANING"),
   "/dashboard/floor-map": { any: ["reservations.view"] },
+  "/dashboard/pos": { any: ["orders.create", "payments.process", "orders.approve"] },
   "/dashboard/orders": { any: ["orders.approve", "orders.serve", "payments.process"] },
   "/dashboard/kitchen": { any: ["kitchen.view"] },
   "/dashboard/delivery": { any: ["delivery.manage"] },

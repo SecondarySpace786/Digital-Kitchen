@@ -44,6 +44,7 @@ import {
   HandCoins,
   Landmark,
   Receipt,
+  ShoppingBag,
   Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -146,6 +147,14 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     section: "service",
     keywords: "tables layout occupancy",
     icon: Map,
+  },
+  {
+    label: "Point of Sale",
+    href: "/dashboard/pos",
+    loader: "pulse",
+    section: "service",
+    keywords: "pos billing counter checkout terminal",
+    icon: ShoppingBag,
   },
   {
     label: "Orders",
