@@ -16,6 +16,7 @@ import { MotionSettingsCard } from "@/components/motion/MotionSettingsCard";
 import { SystemExtensionsPanel } from "@/features/settings/SystemExtensionsPanel";
 import { DemoTestingPanel } from "@/features/settings/DemoTestingPanel";
 import { TableSessionSettings } from "@/features/settings/TableSessionSettings";
+import { CustomerExperienceSettingsPanel } from "@/features/settings/CustomerExperienceSettingsPanel";
 import { AccountSecurity } from "@/features/security/AccountSecurity";
 import { FinanceScreen } from "@/features/finance/FinanceScreen";
 import { InventoryScreen } from "@/features/inventory/InventoryScreen";
@@ -138,7 +139,7 @@ async function SettingsContent() {
       ),
     },
     { id: "appearance", sections: ["general"], content: <div className="space-y-6"><AppearanceSettingsPanel /><MotionSettingsCard /></div> },
-    { id: "tables", sections: ["orders"], content: <TableSessionSettings /> },
+    { id: "tables", sections: ["orders"], content: <div className="space-y-6"><TableSessionSettings /><CustomerExperienceSettingsPanel /></div> },
     { id: "pos", sections: ["pos"], content: <PosSettingsPanel /> },
     { id: "inventory", sections: ["inventory"], content: <InventoryScreen {...screen} /> },
     { id: "finance", sections: ["finance"], content: <FinanceScreen {...screen} /> },

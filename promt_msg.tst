@@ -1,1603 +1,2010 @@
-Act as a senior Next.js developer, software architect and professional SaaS UI/UX designer.
+PHASE 06 — ADVANCED CUSTOMER EXPERIENCE
+TABLEOS — SMART RESTAURANT MANAGEMENT SOFTWARE
 
-I want you to completely reorganize and improve the navigation system of my existing TableOS restaurant management software.
+Act as a senior full-stack software engineer, restaurant technology specialist, database architect and professional SaaS UI/UX designer.
 
-The application has grown significantly and currently contains approximately 51 navigation links across multiple modules. The sidebar has become too long, difficult to navigate and requires excessive scrolling.
+I want you to implement Phase 06 of my existing TableOS restaurant management software.
 
-Your responsibility is to implement a clean, scalable, professional, intelligent and well-organized navigation system while preserving my existing software design, functionality, database, business logic and permissions.
+PHASE NAME
 
-Complete the actual implementation, including frontend, backend integration where necessary, responsive behaviour and testing.
+Advanced Customer Experience
+
+This phase focuses on improving the complete customer journey, starting from scanning a restaurant table QR code, browsing the digital menu, placing orders, interacting with restaurant staff, tracking food preparation, splitting bills, making payments, receiving receipts and submitting feedback.
+
+The application must provide a professional, modern, responsive, reliable and enjoyable customer experience.
+
+Implement the complete working functionality with proper frontend, backend, database integration, permissions, real-time synchronization, demo data and testing.
+
+Do not stop after creating a plan or frontend mockups.
 
 ==================================================
-01 — FIRST AUDIT THE EXISTING APPLICATION
+01 — PROJECT CONTEXT AND DEVELOPMENT ROADMAP
 ==================================================
 
-Before implementing anything, inspect the complete existing navigation architecture.
+The existing project is TableOS, a multi-tenant restaurant management software.
+
+Existing development phases include:
+
+Phase 01 — System Audit & Stability
+Phase 02 — Smart Inventory & Suppliers
+Phase 02.5 — Demo Data & Live Simulation
+Phase 03 — Finance & Accounting
+Phase 04 — Advanced POS System
+Phase 04.5 — AI Marketing Studio
+Phase 05 — Staff, HR & Payroll Management
+
+Current phase:
+
+Phase 06 — Advanced Customer Experience
+
+Future phases:
+
+Phase 07 — Loyalty & Marketing Automation
+Phase 08 — Advanced Delivery Management
+Phase 09 — Business Intelligence & Analytics
+Phase 10 — Advanced AI Assistant
+Phase 11 — PWA & Offline Management
+Phase 12 — Multi-Branch Management
+Phase 13 — Menu & QR Customization
+Phase 14 — SaaS & Super Admin
+
+Implement Phase 06 only.
+
+Preserve integration compatibility with future phases.
+
+Do not independently change this roadmap or phase numbering.
+
+==================================================
+02 — COMPLETE EXISTING SYSTEM AUDIT
+==================================================
+
+Before implementing anything, thoroughly inspect the current application.
 
 Review:
 
-- Dashboard layout
-- Sidebar components
-- Header components
-- Breadcrumb system
-- Navigation configuration
-- Existing routes and nested routes
-- Mobile navigation
-- Collapsed sidebar
-- Global search and command palette
-- Role-based permissions
-- Authentication system
-- Existing animations
+- Customer-facing restaurant pages
+- QR code ordering flow
+- Restaurant public routes
+- Table ordering routes
+- Existing digital menu
+- Shopping cart
+- Dish customization
+- Existing order placement
+- Customer authentication
+- Customer identification
+- Table sessions
+- Existing split bill functionality
+- Tip calculations
+- Existing payment methods
+- Payment confirmation
+- Email receipts
+- Customer rewards
+- Customer games
+- Guest reviews
+- Waiter requests
+- Wi-Fi information
+- Customer service tabs
+- Reservations
+- Customer CRM
+- Live Floor Map
+- Kitchen Display
+- POS
+- Inventory
+- Finance
+- Workforce
 - Real-time synchronization
-- Dashboard page loaders
-- Existing module tabs
 - Demo workspace
-- Settings architecture
+- Backup and restore
 
-Identify every existing navigation link and its destination.
+Inspect the actual Prisma schema, API endpoints, server actions, components, existing routes and current database relationships.
 
-Create an internal mapping of existing links to their new locations.
+Identify which requested features already exist.
 
-Check for duplicated functionality, route conflicts, incorrect active states and unnecessary navigation links.
+Improve existing implementations wherever possible.
 
-Every existing functional page must remain accessible after restructuring.
+Avoid duplicate functionality, database models, APIs and components.
 
-Do not accidentally remove any existing feature.
+Preserve existing working business logic.
 
 ==================================================
-02 — STRICT DESIGN PRESERVATION
+03 — STRICT ORIGINAL DESIGN PRESERVATION
 ==================================================
 
-This is extremely important.
+This is one of the most important requirements.
 
 My current working branch contains my original TableOS design.
 
-Preserve the existing visual identity and design system throughout the application.
+All new functionality must follow the existing application design system.
 
-Keep:
+Preserve:
 
-- Original TableOS logo
-- Restaurant OS subtitle
-- Original restaurant logo
-- Restaurant workspace card
-- Animated green Live workspace indicator
-- Existing typography and fonts
-- Existing color palette
+- Original TableOS branding
+- Restaurant's original logo
+- Restaurant's dynamic branding
+- Existing typography
+- Existing font family
 - Existing orange and golden accents
-- Existing dark active navigation background
-- Existing orange active link indicator
+- Existing dark charcoal buttons
+- Existing background colors
+- Existing card design
 - Existing rounded corners
-- Existing spacing system
-- Existing icons and icon library
-- Existing header design
-- Existing footer design
-- Existing AI Assistant
-- Existing sidebar collapse button at the top
+- Existing input styling
+- Existing modal design
+- Existing icons
 - Existing light and dark themes
-- Existing page layouts and design language
+- Existing animations
+- Existing dashboard layout
+- Existing sidebar structure
+- Existing header and footer
 
-Improve the organization, usability and interaction of the sidebar.
+You may professionally improve customer-facing layouts, visual hierarchy, spacing, usability and interaction while maintaining the original identity.
 
-Do not introduce a completely different dashboard theme.
+The customer experience should feel premium, modern, clean and mobile-first.
 
-Do not replace my logo with a letter or placeholder.
+Do not introduce an unrelated design system.
 
-Do not add another collapse button at the bottom.
+Do not replace existing restaurant branding with placeholders.
 
-Do not introduce unnecessary decorative elements.
+Do not use emojis as production UI icons.
 
-Use professional Lucide icons consistent with the existing application.
-
-Do not use emojis as production navigation icons.
+Use the existing icon library and reusable components.
 
 ==================================================
-03 — FINAL SIDEBAR STRUCTURE
+04 — SMART CUSTOMER WELCOME EXPERIENCE
 ==================================================
 
-Implement the following navigation hierarchy.
+Improve the customer experience immediately after scanning a restaurant QR code.
 
-The sidebar should have a fixed branding area, a scrollable navigation area and a compact bottom utility area.
-
-------------------------------
-TOP BRANDING AREA
-------------------------------
-
-- Original TableOS logo
-- TableOS
-- Restaurant OS
-- Existing collapse/expand button
-
-Restaurant workspace card:
+Display relevant dynamic information:
 
 - Restaurant logo
-- Dynamic restaurant name
-- Animated green Live workspace indicator
-
-Below the restaurant workspace card, add a compact sidebar search field.
-
-Placeholder:
-
-Search menu...
-
-Display Ctrl + K where appropriate and integrate it with the existing command palette.
-
-------------------------------
-QUICK ACCESS
-------------------------------
-
-These links should remain directly accessible without opening an accordion.
-
-1. Overview
-2. Point of Sale
-3. Orders
-
-Use the existing routes, icons and functionality.
-
-Display relevant live notification badges where applicable.
-
-------------------------------
-FAVOURITES
-------------------------------
-
-Display this section only when the current user has pinned at least one page.
-
-Allow a maximum of five favourites.
-
-Detailed requirements are provided below.
-
-------------------------------
-MAIN COLLAPSIBLE MODULES
-------------------------------
-
-Create the following groups in this exact order.
-
-1. Service & Operations
-2. Menu & Restaurant
-3. Customers & CRM
-4. Inventory & Suppliers
-5. Finance & Accounting
-6. Team & Workforce
-7. Marketing
-8. Reports & Analytics
-
-------------------------------
-BOTTOM UTILITIES
-------------------------------
-
-- Settings
-- Help & Support
-- Open online store
-
-Preserve the existing functionality of Open online store.
-
-Keep the bottom utility area compact and accessible without excessive scrolling.
-
-==================================================
-04 — SERVICE & OPERATIONS
-==================================================
-
-Create a collapsible group named:
-
-Service & Operations
-
-Include:
-
-- Live Floor Map
-- Kitchen Display
-- Delivery
-- Payments
-- Bookings & Waitlist
-
-Move Bookings & Waitlist from the existing Guests group into this group.
-
-Payments should remain related to customer billing and payment collection.
-
-Preserve all existing functionality including:
-
-- Live table statuses
-- Waiter requests
-- Order preparation
-- Kitchen tickets
-- Delivery tracking
-- Bill payments
-- Split payments
-- Tips
-- Digital receipts
-- Reservations
-- Waitlist management
-
-Overview, POS and Orders are already available in Quick Access, so avoid duplicating them here.
-
-==================================================
-05 — MENU & RESTAURANT
-==================================================
-
-Create a collapsible group named:
-
-Menu & Restaurant
-
-Include:
-
-- Menu & Combos
-- Tables & QR
-- Kitchen Stations
-
-If Kitchen Stations currently exists inside another settings or management page, expose its existing functionality through a dedicated navigation destination.
-
-Reuse the existing implementation and database records.
-
-Preserve:
-
-- Menu categories
-- Dishes
-- Dish sizes and variations
-- Add-ons
-- Combo deals
-- Dish availability
-- Menu images
-- Pricing
-- Kitchen station assignments
-- Restaurant zones
-- Tables
-- Seating capacities
-- QR codes
-- Floor configuration
-
-Move Team & Roles out of the Restaurant group and place it inside Team & Workforce.
-
-Move general Settings and Security into the central Settings area.
-
-==================================================
-06 — CUSTOMERS & CRM
-==================================================
-
-Create a collapsible group named:
-
-Customers & CRM
-
-Include:
-
-- Customers
-- Guest Reviews
-- Loyalty & Rewards
-
-Inspect the existing loyalty and rewards functionality.
-
-If loyalty management already exists inside another page, provide a direct destination to that existing functionality.
-
-Preserve:
-
-- Customer profiles
-- Customer order history
-- Contact details
-- Loyalty points
-- Rewards
-- Redemption history
-- Guest feedback
-- Ratings
-- Reviews
-- Customer spending information
-
-Do not add empty or non-functional navigation links.
-
-If a requested management feature does not exist, document it clearly for future implementation.
-
-==================================================
-07 — INVENTORY & SUPPLIERS
-==================================================
-
-The existing Inventory group contains too many individual links.
-
-Consolidate the existing inventory navigation into six main destinations.
-
-Group name:
-
-Inventory & Suppliers
-
-Main links:
-
-1. Inventory Overview
-2. Ingredients
-3. Recipes & Costing
-4. Stock Management
-5. Suppliers & Purchases
-6. Waste & Expiry
-
-Organize related functionality using page-level tabs.
-
-------------------------------
-Inventory Overview
-------------------------------
-
-Include existing dashboard functionality and available stock alerts.
-
-- Inventory dashboard
-- Stock summary
-- Low stock alerts
-- Out-of-stock alerts
-- Expiring stock
-- Existing inventory KPIs
-
-------------------------------
-Ingredients
-------------------------------
-
-Page tabs:
-
-- Ingredients
-- Categories & Storage
-
-------------------------------
-Recipes & Costing
-------------------------------
-
-Page tabs where supported:
-
-- Recipes
-- Food Costing
-
-Preserve existing recipe mapping, ingredient consumption and costing functionality.
-
-------------------------------
-Stock Management
-------------------------------
-
-Page tabs:
-
-- Stock Movements
-- Stock Adjustments
-- Stocktaking
-
-------------------------------
-Suppliers & Purchases
-------------------------------
-
-Page tabs:
-
-- Suppliers
-- Purchase Orders
-
-------------------------------
-Waste & Expiry
-------------------------------
-
-Page tabs:
-
-- Food Wastage
-- Expiry Management
-
-------------------------------
-Additional relocation
-------------------------------
-
-Move:
-
-- Inventory Reports → Reports & Analytics
-- Inventory Settings → Settings → Inventory Settings
-
-Preserve all existing inventory features, APIs, calculations, automated deductions and relationships.
-
-Do not duplicate inventory transactions.
-
-==================================================
-08 — FINANCE & ACCOUNTING
-==================================================
-
-Create a collapsible group named:
-
-Finance & Accounting
-
-Include:
-
-- Financial Overview
-- Expenses
-- Cash & Banking
-- Money Owed
-
-Preserve all current functionality including:
-
-- Financial dashboard
-- Expenses
-- Expense categories
-- Cash accounts
-- Bank accounts
-- Cash flow
-- Income
-- Receivables
-- Payables
-- Supplier balances
-- Customer outstanding balances
-- Existing financial transactions
-
-Move:
-
-- Profit & Reports → Reports & Analytics
-- Financial Settings → Settings → Financial Settings
-
-Maintain all existing integrations with:
-
-- POS
-- Orders
-- Payments
-- Inventory
-- Suppliers
-- Payroll
-- Expenses
-
-Do not modify financial calculations as part of navigation restructuring.
-
-==================================================
-09 — TEAM & WORKFORCE
-==================================================
-
-Currently Team & Roles and Workforce are separated.
-
-Combine them into one organized collapsible group.
-
-Group name:
-
-Team & Workforce
-
-Main links:
-
-1. Workforce Overview
-2. Team & Roles
-3. Attendance & Shifts
-4. Payroll
-5. Leave Management
-6. Tasks & Announcements
-7. HR Documents
-
-------------------------------
-Workforce Overview
-------------------------------
-
-Preserve existing workforce dashboard information.
-
-- Total employees
-- Active employees
-- Employees on shift
-- Attendance summary
-- Pending leave requests
-- Payroll summary
-- Existing workforce statistics
-
-------------------------------
-Team & Roles
-------------------------------
-
-Preserve existing functionality and relevant tabs.
-
-- Employees
-- Live Team
-- Assignments
-- Roles & Permissions
-- Preview as Role
-- Activity
-
-Preserve:
-
-- Add Team Member wizard
-- Employee ID generation
-- Profile pictures
-- CV uploads
-- Employee documents
-- Staff PIN login
-- Password login
-- Secure setup links
-- Staff login QR codes
-- Staff portal
-- Kitchen station assignments
-- Role permissions
-- Employee activation and deactivation
-
-Review existing attendance-related tabs and consolidate duplicate functionality with Attendance & Shifts.
-
-------------------------------
-Attendance & Shifts
-------------------------------
-
-Page tabs:
-
-- Attendance
-- Duty Schedule
-- Shift History
-
-Reuse existing attendance, clock-in, clock-out and scheduling logic.
-
-------------------------------
-Payroll
-------------------------------
-
-Organize existing functionality into appropriate tabs.
-
-- Payroll
-- Salaries
-- Advances
-- Deductions
-- Payment History
-
-Only display tabs supported by existing functionality.
-
-Preserve Finance integration.
-
-------------------------------
-Leave Management
-------------------------------
-
-Preserve leave requests, approvals and existing leave management functionality.
-
-------------------------------
-Tasks & Announcements
-------------------------------
-
-Page tabs:
-
-- Tasks
-- Announcements
-
-------------------------------
-HR Documents
-------------------------------
-
-Include existing employee document management.
-
-- CVs
-- Contracts
-- Employee files
-- Other supported documents
-
-Respect existing document access permissions.
-
-Move Workforce Settings into the central Settings area where applicable.
-
-==================================================
-10 — MARKETING
-==================================================
-
-Reduce the existing Marketing navigation from seven individual links to three main destinations.
-
-Group name:
-
-Marketing
-
-Main links:
-
-1. Marketing Studio
-2. Campaigns
-3. Brand Kit
-
-------------------------------
-Marketing Studio
-------------------------------
-
-Create page-level tabs:
-
-- Create Post
-- My Designs
-- Templates
-
-Preserve:
-
-- Existing poster editor
-- Dish and combo selection
-- Visual styles
-- Poster preview
-- Gemini caption generation
-- Existing image options
-- Saved designs
-- Templates
-- Export PNG
-- Export PDF
-- Existing branding functionality
-
-------------------------------
-Campaigns
-------------------------------
-
-Preserve the existing campaign management page and functionality.
-
-------------------------------
-Brand Kit
-------------------------------
-
-Preserve restaurant branding settings, colors, logos and existing assets.
-
-------------------------------
-Additional relocation
-------------------------------
-
-Move:
-
-- AI Usage → Settings → Marketing → AI Usage
-- Marketing Settings → Settings → Marketing → Gemini Integration
-
-Preserve the current Gemini-only integration.
-
-Do not reintroduce OpenAI.
-
-Do not make caption generation dependent on paid image generation.
-
-Do not make any paid AI requests during navigation testing.
-
-==================================================
-11 — REPORTS & ANALYTICS
-==================================================
-
-Create a dedicated collapsible group named:
-
-Reports & Analytics
-
-Centralize existing reporting functionality.
-
-Organize available reports under:
-
-- Sales Reports
-- Profit & Loss
-- Inventory Reports
-- Workforce Reports
-- Customer Analytics
-- Marketing Analytics
-- Daily Z-Report
-
-Move existing Profit & Reports and Inventory Reports into this group.
-
-Reuse existing reporting components and calculations.
-
-Preserve existing Daily Z-Report functionality on the Overview page as well.
-
-The Overview report and dedicated report destination should share the same underlying data and reporting logic.
-
-Preserve existing:
-
-- Date filters
-- Date range selection
-- Financial calculations
-- Export functionality
-- PDF export
-- CSV export
-- Print functionality
-- Charts
-- Tables
-- Existing analytics
-
-Only expose report destinations that have working functionality.
-
-Do not create fake reports, static statistics, placeholder dashboards or fabricated calculations.
-
-List missing reporting modules separately in the final implementation report.
-
-==================================================
-12 — CENTRALIZED SETTINGS
-==================================================
-
-Create one main Settings destination in the bottom utility area of the sidebar.
-
-Avoid displaying separate settings links throughout every module.
-
-Inside Settings, create an organized settings navigation system using the existing design language.
-
-Organize existing settings into these categories:
-
-1. General & Restaurant Profile
-
-- Restaurant information
-- Restaurant logo
-- Contact information
-- Address
-- Currency
-- Timezone
-- Business hours
-- Existing restaurant preferences
-
-2. Orders & Service
-
-- Ordering configuration
-- Table service
-- Delivery settings
-- Booking settings
-- Existing order preferences
-
-3. Payments & Receipts
-
-- Payment methods
-- Bank details
-- Easypaisa
-- JazzCash
-- Taxes
-- Service charges
-- Tips
-- Receipt preferences
-
-4. POS Settings
-
-- Receipt width
-- Maximum discounts
-- Cash drawer
-- Default order type
-- Barcode configuration
-- Existing POS preferences
-
-5. Inventory Settings
-
-- Existing stock configuration
-- Inventory preferences
-- Existing stock alert configuration
-
-6. Financial Settings
-
-- Existing accounting preferences
-- Existing financial configuration
-
-7. Workforce Settings
-
-- Existing attendance preferences
-- Shift configuration
-- Payroll preferences
-- Existing workforce settings
-
-8. Marketing & AI
-
-Internal tabs:
-
-- Gemini Integration
-- AI Usage
-- Existing marketing preferences
-
-9. Notifications & Integrations
-
-- Email configuration
-- WhatsApp configuration
-- Existing notification settings
-- Existing integrations
-
-10. Security
-
-- Account security
-- Password management
-- Active sessions
-- Existing security preferences
-
-11. Backup & Restore
-
-- Complete backup
-- Selective backup
-- Existing cloud backups
-- Restore
-- Migration
-- Backup history
-
-12. Demo & Testing
-
-- Demo workspace
-- Demo data
-- Demo simulation
-- Existing testing tools
-
-Use only existing settings and functionality where available.
-
-Do not duplicate database records or create redundant settings sources.
-
-Add a settings search field to quickly locate an existing setting.
-
-Allow users to deep-link directly to individual settings categories.
-
-When a user refreshes the browser, preserve the currently selected settings category.
-
-==================================================
-13 — HELP & SUPPORT
-==================================================
-
-Create a collapsible Help & Support section near the bottom.
-
-Include:
-
-- FAQ & Help
-- About TableOS
-
-Preserve existing functionality and content.
-
-Keep Open online store as a separate bottom action.
-
-==================================================
-14 — PROFESSIONAL ACCORDION NAVIGATION
-==================================================
-
-Convert all main navigation groups into professional collapsible accordions.
-
-Requirements:
-
-- Each group must have a relevant icon.
-- Each group must have a chevron indicator.
-- Clicking the group should expand its children.
-- Clicking an expanded group should collapse it.
-- Opening another group should automatically close the previously opened group.
-- Only one main accordion should normally remain expanded at a time.
-- Quick Access must remain independent.
-- Automatically expand the group containing the current route when navigating.
-- Allow the user to manually collapse the active group.
-- Preserve sidebar scroll position where appropriate.
-- Automatically bring the selected link into view when necessary.
-
-Use a subtle vertical connecting line or indentation for child links.
-
-Maintain the original TableOS visual style.
-
-Do not create deeply nested accordions.
-
-Use a maximum of two sidebar navigation levels.
-
-Additional related functionality should be organized inside page-level tabs.
-
-==================================================
-15 — FAVOURITES AND PINNED PAGES
-==================================================
-
-Implement a personal favourites system.
-
-Users should be able to pin frequently accessed pages.
-
-Requirements:
-
-- Show a small pin or star action on hover and keyboard focus.
-- Allow pinning from the sidebar.
-- Allow pinning from page headers where appropriate.
-- Allow pinning individual page tabs.
-- Allow unpinning.
-- Allow reordering favourite links.
-- Maximum five favourites per user per restaurant.
-- Prevent duplicate favourites.
-- Hide the entire section when empty.
-- Support mobile interactions.
-- Preserve favourites after logout and login.
-- Synchronize favourites across devices.
-
-Store favourites per authenticated user and restaurant workspace.
-
-Do not share favourites between different accounts or restaurants.
-
-If a user's role or permissions change, automatically hide favourites they are no longer authorized to access.
-
-A favourite destination must never bypass authorization.
-
-Use an existing user preference system if available.
-
-==================================================
-16 — SMART SIDEBAR SEARCH
-==================================================
-
-Add a compact search input below the restaurant workspace card.
-
-Placeholder:
-
-Search menu...
-
-Integrate it with the existing global search and Ctrl + K command palette.
-
-Avoid implementing two conflicting search systems.
-
-Search should include:
-
-- Main navigation groups
-- Navigation links
-- Page-level tabs
-- Settings categories
-- Reports
-- Existing searchable navigation destinations
-- Relevant alternative keywords
-
-Examples:
-
-Searching "Stock" should return:
-
-- Inventory Overview
-- Stock Management
-- Stock Movements
-- Stock Adjustments
-- Stocktaking
-
-Searching "Salary" should return:
-
-- Payroll
-- Salaries
-- Advances
-- Deductions
-
-Searching "AI" should return:
-
-- Marketing Studio
-- AI Usage
-- Gemini Integration
-
-Searching "Backup" should return:
-
-- Backup & Restore
-
-Searching "Staff" should return:
-
-- Team & Roles
-- Workforce Overview
-- Attendance & Shifts
-
-Support:
-
-- Instant filtering
-- Keyboard navigation
-- Arrow keys
-- Enter to navigate
-- Escape to clear or close
-- Search result highlighting
-- Clear search button
-- Empty results message
-- Permission-aware results
-
-Show the parent group or page name with each result to help users understand its location.
-
-Search must never expose unauthorized pages or restricted information.
-
-==================================================
-17 — REAL-TIME NAVIGATION BADGES
-==================================================
-
-Integrate dynamic navigation badges with the existing real-time synchronization system.
-
-Examples:
-
-Orders:
-Pending or awaiting approval orders.
-
-Kitchen Display:
-Active preparation tickets.
-
-Delivery:
-Active deliveries.
-
-Bookings & Waitlist:
-Upcoming or pending reservations requiring attention.
-
-Inventory & Suppliers:
-Low-stock and out-of-stock alerts.
-
-Leave Management:
-Pending leave requests.
-
-Tasks & Announcements:
-Pending tasks or unread announcements.
-
-Payments:
-Outstanding payments requiring action.
-
-Requirements:
-
-- Use real database information.
-- Update badges automatically when relevant data changes.
-- Hide zero-value badges.
-- Use compact badges.
-- Display 99+ for large counts.
-- Avoid duplicate counting.
-- Respect restaurant timezone.
-- Respect user roles and permissions.
-- Prevent confidential counts from being exposed.
-- Avoid layout shifts when counts change.
-
-When a group is collapsed, show a compact summary indicator where relevant.
-
-When expanded, show the detailed badges on child links.
-
-Reuse existing real-time infrastructure.
-
-Avoid creating an individual polling interval for every sidebar link.
-
-Do not introduce excessive database queries or API calls.
-
-==================================================
-18 — CORRECT ACTIVE LINK DETECTION
-==================================================
-
-Fix all existing navigation active-state problems across the entire application.
-
-I previously experienced an issue where Marketing Studio remained highlighted even when I opened My Designs, Templates or Marketing Settings.
-
-The selected page text also became white on a white background.
-
-Correct this throughout the application.
-
-Requirements:
-
-- Only the correct primary navigation destination should be active.
-- Use accurate pathname and route matching.
-- Resolve nested routes using the most specific matching destination.
-- Do not rely only on startsWith matching.
-- Handle query parameters and tab-specific routes correctly.
-- Preserve active state after refresh.
-- Preserve active state after browser back and forward.
-- Support dynamic routes.
-- Keep active text readable in light and dark mode.
-- Distinguish between hover, focus and active states.
-- Use the existing dark active background.
-- Use the existing golden/orange icon.
-- Preserve the left-side active indicator.
-
-The parent accordion may have a subtle active indication when one of its children is selected.
-
-Avoid showing multiple selected navigation backgrounds for the same destination.
-
-==================================================
-19 — DYNAMIC BREADCRUMBS
-==================================================
-
-Update the existing breadcrumb system according to the new navigation hierarchy.
-
-Examples:
-
-Service & Operations / Live Floor Map
-
-Inventory & Suppliers / Stock Management / Stocktaking
-
-Inventory & Suppliers / Suppliers & Purchases / Purchase Orders
-
-Team & Workforce / Attendance & Shifts / Duty Schedule
-
-Marketing / Marketing Studio / My Designs
-
-Settings / Marketing & AI / Gemini Integration
-
-Reports & Analytics / Profit & Loss
-
-Requirements:
-
-- Always display the correct current page.
-- Update when switching page tabs.
-- Support clickable parent destinations where available.
-- Preserve browser navigation.
-- Support dynamic routes.
-- Avoid hardcoded incorrect titles.
-- Use consistent page titles across the header, sidebar and browser title.
-
-Use a shared navigation configuration as the source of truth for route names, breadcrumbs, permissions, icons and search destinations.
-
-==================================================
-20 — REUSABLE PAGE-LEVEL TABS
-==================================================
-
-Create or improve a reusable page-level tab component.
-
-Use it for consolidated pages throughout the application.
-
-Requirements:
-
-- Match existing TableOS tabs.
-- Preserve current active tab styling.
-- Smooth tab transitions.
-- Relevant icons where appropriate.
-- Responsive layout.
-- Horizontal scrolling on small screens.
-- Keyboard accessibility.
-- URL-based active tab state.
-- Browser back and forward support.
-- Direct URL sharing.
-- Preserve selected tab after refresh.
-- Permission-aware visibility.
-- Avoid unnecessary full page reloads.
-- Preserve filters and pagination wherever practical.
-- Protect unsaved form changes.
-- Avoid unnecessarily loading all tab content simultaneously.
+- Restaurant name
+- Welcome message
+- Table number
+- Seating area or zone
+- Current restaurant status
+- Opening and closing information
+- Language selection
+- Available customer services
 
 Example:
 
-Stock Management
+Welcome to Digital Restaurant
+Table T-10 · Main Hall
+Enjoy your dining experience.
 
-[Stock Movements] [Stock Adjustments] [Stocktaking]
+Provide quick actions:
 
-Each tab must open its actual existing functionality.
+- Browse Menu
+- View My Orders
+- Call Waiter
+- Join Group Order
+- View Wi-Fi
+- How to Order
 
-Old bookmarks and existing routes must continue working through route compatibility or appropriate redirects.
+Detect an existing valid customer session and restore relevant information.
 
-==================================================
-21 — COLLAPSED SIDEBAR EXPERIENCE
-==================================================
+For returning identified customers, provide a personalized welcome when their identity has been verified.
 
-Preserve the existing sidebar collapse button at the top.
+Allow guest checkout without requiring account creation.
 
-When the sidebar is collapsed:
+Avoid unnecessary onboarding screens or mandatory steps that delay ordering.
 
-- Display compact navigation icons.
-- Preserve the restaurant branding.
-- Display accessible tooltips.
-- Show active module indicators.
-- Show compact notification indicators.
-- Allow users to open module flyout menus.
-- Display child navigation links inside the flyout.
-- Support mouse, keyboard and touch.
-- Close flyouts on outside click or Escape.
-- Prevent flyouts from being clipped by scroll containers.
-- Prevent flyouts from overlapping incorrectly with the header.
-- Automatically reposition flyouts when near viewport edges.
+Handle invalid, disabled, expired or unavailable table sessions with a clear recovery screen.
 
-Remember the user's preferred sidebar collapsed state.
-
-Avoid layout flickering during initial page loading.
+Never expose previous customers' private information.
 
 ==================================================
-22 — PROFESSIONAL ANIMATIONS
+05 — ADVANCED DIGITAL MENU
 ==================================================
 
-Use the existing animation system wherever possible.
-
-Maintain my previous animation requirements.
+Improve the existing customer digital menu.
 
 Implement:
 
-- Smooth sidebar expand and collapse.
-- Smooth accordion opening and closing.
-- Chevron rotation.
-- Subtle group hover transitions.
-- Child links entering from the left one by one.
-- Smooth active indicator transitions.
-- Favourite pin and unpin animation.
-- Subtle badge update animations.
-- Smooth flyout transitions.
-- Search result animations.
-- Page-level tab transitions.
+- Professional food cards
+- Clear dish images
+- Dish names
+- Short descriptions
+- Prices
+- Original and discounted prices where applicable
+- Availability indicators
+- Estimated preparation time
+- Dish variations
+- Add-ons
+- Dietary information
+- Spice level
+- Ingredient information
+- Existing review information where available
 
-Recommended animation timing:
+Support functional badges where supported by real data:
 
-- Hover transitions: 150–200ms
-- Accordion transitions: 220–300ms
-- Sidebar transitions: 250–350ms
-- Child link stagger: 30–45ms
+- Bestseller
+- Popular
+- Recommended
+- New
+- Limited Time
+- Out of Stock
+- Vegetarian
+- Spicy
+- Chef's Special
 
-Preserve existing:
+Do not display fabricated ratings, availability or promotional labels.
 
-- Animated KPI counters
-- Card entrance animations
-- Button interactions
-- Page loading skeletons
-- Page-specific icon loaders
-- Live workspace pulsing indicator
+MENU BROWSING
 
-Do not unnecessarily replay sidebar entrance animations on every real-time data update.
+Implement:
 
-Respect prefers-reduced-motion.
-
-Animations should feel smooth, professional and responsive.
-
-==================================================
-23 — ROLE-BASED NAVIGATION
-==================================================
-
-Integrate the complete navigation system with the existing role and permission architecture.
-
-Examples of expected navigation visibility:
-
-OWNER
-- Complete authorized restaurant functionality.
-
-MANAGER
-- Assigned management modules.
-
-WAITER
-- Live Floor Map
-- Orders
-- Relevant bookings
-- Assigned tasks
-- Personal attendance and shifts
-
-KITCHEN
-- Kitchen Display
-- Assigned kitchen stations
-- Authorized stock information
-- Personal tasks and shifts
-
-CASHIER
-- Point of Sale
-- Orders
-- Payments
-- Authorized cash drawer functionality
-
-ACCOUNTANT
-- Finance & Accounting
-- Authorized reports
-- Expenses
-- Relevant financial information
-
-HR MANAGER
-- Authorized Team & Workforce functionality
-
-MARKETING STAFF
-- Marketing Studio
-- Campaigns
-- Brand Kit
-- Authorized marketing settings
-
-Use existing role definitions and permission records.
-
-Do not invent new roles automatically or grant additional permissions.
-
-Hide empty navigation groups automatically.
-
-Hide unauthorized:
-
-- Links
-- Tabs
-- Search results
+- Category navigation
+- Sticky category selector
+- Smooth category scrolling
+- Active category highlighting
+- Search
+- Filters
+- Sorting
 - Favourites
-- Badges
-- Settings categories
-- Reports
+- Recently viewed dishes
+- Clear filters
+- Search result count
+- Empty result state
 
-Continue enforcing authorization on the server, API routes, server actions and database queries.
+FILTER OPTIONS
 
-A user must never gain access simply by manually entering a restricted URL.
+- Price range
+- Category
+- Availability
+- Dietary preferences
+- Spice level
+- Preparation time
+- Popularity
+- Rating where available
+
+SORT OPTIONS
+
+- Recommended
+- Most Popular
+- Price Low to High
+- Price High to Low
+- Preparation Time
+- Highest Rated
+- Newest
+
+Ensure fast browsing even with large menus.
+
+Optimize image loading, pagination and rendering.
 
 ==================================================
-24 — RESPONSIVE MOBILE AND TABLET DESIGN
+06 — PROFESSIONAL DISH DETAIL EXPERIENCE
 ==================================================
 
-Optimize the new navigation system for:
+When a customer selects a dish, display a professional responsive detail modal or mobile bottom sheet.
 
-- Desktop
-- Laptop
-- Tablet
-- Mobile
-- Touchscreen POS devices
-- Small-height displays
+Include:
 
-On mobile:
+- Large dish image
+- Image gallery where available
+- Dish name
+- Description
+- Price
+- Available sizes
+- Variations
+- Add-ons
+- Extra toppings
+- Quantity selection
+- Special instructions
+- Ingredients
+- Allergens
+- Dietary labels
+- Spice level
+- Estimated preparation time
+- Customer rating where available
 
-- Use the existing mobile drawer architecture.
-- Display expandable navigation groups.
-- Provide touch-friendly navigation links.
-- Automatically close the drawer after successful navigation.
-- Keep search easily accessible.
-- Support favourites.
-- Prevent background scrolling while the drawer is open.
-- Ensure the bottom actions remain accessible.
-- Prevent horizontal overflow.
-- Ensure tabs work correctly on small screens.
-- Preserve the selected page and group.
+Implement real-time price calculation as the customer changes:
+
+- Size
+- Quantity
+- Add-ons
+- Extras
+- Customizations
+
+Display a clear final action.
+
+Example:
+
+Add to Order — PKR 1,450.00
+
+Validate required choices before adding the dish.
+
+Handle unavailable variations and add-ons correctly.
+
+Support editing an existing item from the shopping cart.
+
+Prevent duplicate identical items from producing confusing cart rows.
+
+Keep differently customized items separate.
+
+==================================================
+07 — SMART FOOD RECOMMENDATIONS
+==================================================
+
+Implement a practical recommendation system using existing restaurant data.
+
+Recommendation sections may include:
+
+- Frequently Ordered Together
+- Complete Your Meal
+- Popular With This Dish
+- Recommended Drinks
+- Recommended Desserts
+- Trending Today
+- Chef's Recommendations
+- Based on Previous Orders
+
+Example:
+
+If a customer selects a burger, suggest relevant fries and beverages.
+
+If a customer selects a pizza, suggest relevant drinks or sides.
+
+Use:
+
+- Existing order history
+- Menu categories
+- Existing combo deals
+- Actual dish popularity
+- Customer preferences where permitted
+- Current availability
+- Restaurant-configured recommendations
+
+Do not require a paid AI API.
+
+Use deterministic recommendation logic and existing restaurant data.
+
+Exclude unavailable items and respect disclosed dietary restrictions.
+
+Allow the restaurant to enable or disable recommendations.
+
+Avoid intrusive popups and repeated recommendations.
+
+==================================================
+08 — ADVANCED SHARED TABLE AND GROUP ORDERING
+==================================================
+
+This is a major feature of Phase 06.
+
+Allow multiple customers sitting at the same restaurant table to participate in a shared dining session using their own mobile devices.
+
+Example:
+
+Four friends sit at Table T-10.
+
+Each person scans the same restaurant QR code.
+
+Each person can join the current authorized dining session and add their own dishes.
+
+SESSION FEATURES
+
+- Unique dining session
+- Restaurant and table association
+- Session creation time
+- Active participants
+- Participant display names
+- Participant identifiers
+- Individual carts
+- Shared cart
+- Participant-specific order items
+- Session organizer
+- Session status
+- Real-time synchronization
+
+Provide customer options:
+
+- Order Individually
+- Start Group Order
+- Join Group Order
+
+GROUP ORDERING INTERFACE
+
+Example:
+
+Table T-10
+
+Participants:
+
+Abdul
+Bilal
+Ahmed
+Sara
+
+Each customer can identify their own items.
+
+Display sections:
+
+- My Items
+- Shared Items
+- Everyone's Order
+- My Total
+- Table Total
+
+Allow shared items such as drinks, fries and desserts to be assigned to multiple participants.
+
+Allow customers to decide whether they want to share specific dishes.
+
+Provide a clear submission flow that prevents duplicate orders.
+
+Allow the organizer to submit authorized shared items.
+
+Allow individual customers to submit their own items according to restaurant configuration.
+
+GROUP SESSION SECURITY
+
+A static restaurant table QR code identifies the table.
+
+It must not automatically grant access to all private information from an ongoing or previous session.
+
+Implement an appropriate secure join mechanism such as:
+
+- Short-lived session invitation
+- Join code
+- Organizer approval
+- Staff-authorized session
+
+Prevent unauthorized participation.
+
+Customers must not be able to:
+
+- Modify another customer's private items without permission
+- Remove another customer's submitted dishes
+- Access another table's session
+- Read historical customers' personal information
+- Manipulate prices
+- Manipulate payment status
+
+Handle simultaneous updates, reconnects, participant departure, duplicate operations and session expiration.
+
+Ending a table session must invalidate previous participant access.
+
+==================================================
+09 — ADVANCED SHOPPING CART
+==================================================
+
+Improve the existing shopping cart with:
+
+- Sticky cart summary
+- Live item count
+- Live subtotal
+- Item images
+- Selected variations
+- Add-on details
+- Quantity controls
+- Edit item
+- Remove item
+- Undo removal where practical
+- Special instructions
+- Participant name
+- Shared item indicator
+- Estimated preparation time
+
+Display a complete financial breakdown.
+
+- Subtotal
+- Existing discounts
+- Existing loyalty redemption
+- Taxes
+- Service charges
+- Other configured charges
+- Final total
+
+Preserve existing loyalty logic.
+
+Do not implement the full Phase 07 marketing automation system.
+
+Validate all prices, discounts and availability on the server.
+
+If prices change while a cart is open, inform the customer before final submission.
+
+If stock becomes unavailable, clearly identify affected items and provide alternatives where possible.
+
+Preserve valid cart data after accidental refresh.
+
+Keep cart data isolated between restaurants and table sessions.
+
+==================================================
+10 — PROFESSIONAL ORDER CONFIRMATION
+==================================================
+
+Before placing an order, provide a clear confirmation summary.
+
+Display:
+
+- Restaurant
+- Table
+- Customer name
+- Selected dishes
+- Quantities
+- Variations
+- Add-ons
+- Special instructions
+- Charges
+- Discounts
+- Final payable amount
+- Estimated preparation time
+
+Preserve the existing name and email experience.
+
+Support:
+
+- Optional email where permitted
+- Existing editable Gmail suffix functionality
+- Other valid email domains
+- Phone number with country code where appropriate
+
+Do not force customers to enter a Gmail address.
+
+Prevent duplicate order submission caused by:
+
+- Double-clicking
+- Slow connections
+- Browser retries
+- Multiple devices
+- Accidental refresh
+
+Use server-side idempotency for order submission.
+
+After successful placement, show:
+
+- Order number
+- Order status
+- Estimated preparation time
+- Order summary
+- Track Order action
+- Continue Ordering action
+
+==================================================
+11 — ADVANCED LIVE ORDER TRACKING
+==================================================
+
+Improve the existing customer Orders section.
+
+Provide a professional real-time order tracking timeline.
+
+Use existing business statuses and map them to meaningful customer-facing labels.
+
+Example:
+
+1. Order Received
+2. Awaiting Approval
+3. Order Confirmed
+4. Preparing Your Food
+5. Ready to Serve
+6. Served
+7. Payment Completed
+
+Display:
+
+- Order number
+- Order date and time
+- Current status
+- Estimated remaining time
+- Ordered items
+- Current preparation status
+- Completed items
+- Pending items
+- Payment status
+- Status history
+- Relevant customer actions
+
+Support multiple orders within a dining session.
+
+If different dishes are prepared at different kitchen stations, show accurate item-level progress when available.
+
+Support:
+
+- Partially prepared orders
+- Partially served orders
+- Rejected orders
+- Cancelled orders
+- Delayed orders
+- Unavailable dishes
+
+Provide meaningful customer explanations.
+
+Do not expose internal staff notes.
+
+Do not display fabricated preparation progress or inaccurate timers.
+
+Use the existing real-time infrastructure.
+
+Customers should receive status changes without manual page refresh under normal connected conditions.
+
+==================================================
+12 — SMART PREPARATION TIME
+==================================================
+
+Improve estimated preparation time using available information.
+
+Consider:
+
+- Dish preparation time
+- Existing kitchen workload
+- Kitchen station assignments
+- Number of pending tickets
+- Item quantities
+- Concurrent preparation
+- Existing preparation history
+
+Display estimates honestly.
+
+Example:
+
+Estimated preparation time: 15–20 minutes
+
+When a delay occurs:
+
+Your order is taking a little longer than expected.
+The kitchen is preparing your meal.
+
+Do not guarantee exact preparation times.
+
+Avoid artificial countdowns that continue showing inaccurate information after an order is delayed.
+
+==================================================
+13 — ADVANCED WAITER AND CUSTOMER ASSISTANCE
+==================================================
+
+Expand the existing Call Waiter functionality into a customer service request system.
+
+Provide quick request options:
+
+- Call Waiter
+- Request Water
+- Request Tissues
+- Request Cutlery
+- Request Sauces
+- Request Extra Plates
+- Request Table Cleaning
+- Request Bill
+- Request Payment Assistance
+- Report an Issue
+- Other Request
+
+Allow optional notes.
+
+Each request should contain:
+
+- Restaurant
+- Table
+- Session
+- Request type
+- Customer note
+- Created time
+- Assigned staff member where applicable
+- Request status
+- Completion time
+
+REQUEST STATUS
+
+- Requested
+- Acknowledged
+- On the Way
+- Completed
+- Cancelled
+
+Integrate requests with:
+
+- Waiter workspace
+- Relevant staff dashboards
+- Live Floor Map
+- Existing notification system
+- Existing task management where appropriate
+
+Customers should see live request progress.
+
+Prevent repeated accidental submissions and duplicate active requests.
+
+Allow customers to cancel eligible pending requests.
+
+Track response and completion time for operational reporting.
+
+Do not create duplicate waiter notification systems.
+
+==================================================
+14 — CUSTOMER NOTIFICATION CENTER
+==================================================
+
+Implement a compact customer-facing notification experience.
+
+Provide notifications for:
+
+- Order received
+- Order approved
+- Food preparation started
+- Food ready
+- Food served
+- Order delayed
+- Order cancelled
+- Waiter coming
+- Service request completed
+- Bill requested
+- Payment confirmed
+- Receipt available
+
+Requirements:
+
+- Real-time in-app notifications
+- Unread count
+- Mark as read
+- Clear relevant notifications
+- Timestamp
+- Relevant destination link
+- Deduplication
+- Session isolation
+
+Provide optional notification sound and vibration preferences where supported.
+
+Respect user permissions and preferences.
+
+Do not repeatedly interrupt the customer.
+
+Keep browser push notifications or full background offline support compatible with future Phase 11.
+
+==================================================
+15 — ADVANCED SPLIT BILL MANAGEMENT
+==================================================
+
+Improve the existing split bill system.
+
+Support the following payment modes:
+
+1. Pay Full Bill
+2. Split Equally
+3. Pay for My Items
+4. Pay for Selected Items
+5. Enter Custom Amount
+6. Pay for Another Participant
+7. Split Shared Items
+
+EXAMPLE
+
+Abdul ordered a burger worth PKR 650.
+
+Bilal ordered a pizza worth PKR 1,200.
+
+Ahmed ordered pasta worth PKR 850.
+
+They ordered shared drinks worth PKR 300.
+
+The system should calculate individual responsibilities and allow the shared drinks to be divided correctly.
+
+Display:
+
+- Original bill
+- Paid amount
+- Remaining amount
+- Individual share
+- Shared item share
+- Applicable taxes
+- Service charges
+- Discounts
+- Optional tip
+- Final amount payable
+
+Ensure accurate allocation of taxes, discounts and service charges.
+
+Use decimal-safe calculations and the existing currency rules.
+
+Handle rounding differences deterministically.
+
+Prevent:
+
+- Double payment
+- Overpayment
+- Duplicate settlement
+- Concurrent payment conflicts
+- Multiple customers paying for the same allocated items
+- Incorrect remaining balances
+- Duplicate financial ledger entries
+
+Use transactional server-side validation.
+
+Track pending, confirmed, failed and reversed payments using the existing payment architecture.
+
+Never mark a payment as successful based only on a customer-side button click.
+
+Support staff confirmation or verified provider confirmation according to the existing payment method.
+
+==================================================
+16 — CUSTOMER PAYMENT EXPERIENCE
+==================================================
+
+Improve the existing payment interface.
+
+Preserve supported payment methods including:
+
+- Cash
+- Card where supported
+- Easypaisa
+- JazzCash
+- Bank Transfer
+- Other already configured payment methods
+
+Display payment methods according to restaurant configuration.
+
+Preserve existing payment verification logic.
+
+Improve:
+
+- Payment method selection
+- Payment instructions
+- Payment confirmation
+- Pending payment status
+- Staff verification
+- Failed payment recovery
+- Retry behaviour
+- Remaining balance
+- Payment history
+
+TIP MANAGEMENT
+
+Provide configurable tip options.
+
+Example:
+
+- No Tip
+- 5%
+- 10%
+- 15%
+- Custom Tip
+
+Clearly show the selected tip and final amount.
+
+Ensure tips integrate correctly with existing finance and reporting logic.
+
+Do not add fake payment gateways.
+
+Do not transfer real money during development or testing.
+
+==================================================
+17 — DIGITAL RECEIPTS
+==================================================
+
+Improve the existing digital receipt experience.
+
+Display a professional branded receipt after confirmed payment.
+
+Include where available:
+
+- Restaurant logo
+- Restaurant name
+- Address
+- Contact information
+- Receipt number
+- Order number
+- Table number
+- Date and time
+- Ordered items
+- Quantities
+- Unit prices
+- Add-ons
+- Subtotal
+- Taxes
+- Service charges
+- Discounts
+- Loyalty redemption
+- Tip
+- Payment method
+- Split bill information
+- Amount paid
+- Remaining balance where appropriate
+
+Provide actions:
+
+- Download PDF
+- Print Receipt
+- Email Receipt
+- Resend Receipt
+- Share Receipt through supported device sharing
+- Rate Visit
+
+EMAIL RECEIPTS
+
+Preserve the existing Gmail SMTP integration.
+
+Use the actual customer-entered recipient address.
+
+Never hardcode a test recipient.
+
+Create a professional responsive HTML email.
+
+Verify:
+
+- Proper label and amount alignment
+- Mobile readability
+- Desktop readability
+- Light and dark mode compatibility
+- Clear financial breakdown
+- Restaurant branding
+- Plain-text fallback
+
+Email failure must never reverse a successful payment.
+
+Show accurate email delivery status.
+
+Only allow authorized receipt access.
+
+Avoid exposing another participant's personal or payment information.
+
+==================================================
+18 — CUSTOMER PROFILES AND PREFERENCES
+==================================================
+
+Improve the existing customer CRM integration.
+
+Allow customers to continue as guests.
+
+Where supported, provide an optional verified customer profile containing:
+
+- Name
+- Email
+- Phone
+- Preferred language
+- Favourite dishes
+- Dietary preferences
+- Allergy information
+- Spice preferences
+- Previous orders
+- Existing loyalty balance
+- Existing rewards
+- Saved addresses where applicable
+
+Ensure customers can manage their own preferences.
+
+Do not identify customers solely through an unverified email or phone number.
+
+Use existing secure verification mechanisms or implement an appropriate secure verification flow if necessary.
+
+Prevent unauthorized people from accessing order history or personal customer information.
+
+Keep all customer records isolated by restaurant and applicable account permissions.
+
+==================================================
+19 — FAVOURITE DISHES AND REORDER
+==================================================
+
+Allow customers to save favourite dishes.
+
+Features:
+
+- Favourite and unfavourite
+- Favourite dishes section
+- Recently viewed dishes
+- Previous order history
+- Reorder a previous order
+- Reorder selected dishes
+- Edit previous customizations
+
+During reorder:
+
+- Check current availability.
+- Check current pricing.
+- Check current variations.
+- Check available add-ons.
+- Inform customers about changed prices.
+- Inform customers about unavailable dishes.
+- Recalculate totals using current business rules.
+
+Never automatically charge a customer during reorder.
+
+Require a fresh order confirmation.
+
+==================================================
+20 — FOOD ALLERGIES AND DIETARY PREFERENCES
+==================================================
+
+Add structured ingredient, allergen and dietary information to dish management and customer-facing menu pages.
+
+Support restaurant-configured information for:
+
+- Milk
+- Eggs
+- Peanuts
+- Tree nuts
+- Wheat
+- Gluten
+- Soy
+- Fish
+- Shellfish
+- Sesame
+- Other allergens
+
+Support dietary labels where verified by the restaurant:
+
+- Vegetarian
+- Vegan
+- Halal
+- Gluten-free
+- Dairy-free
+- Other configured dietary requirements
+
+Allow customers to disclose allergy information voluntarily.
+
+Show clear warnings when customer preferences conflict with dish information.
+
+Include variation and add-on allergen information.
+
+Ensure kitchen staff receive relevant allergy instructions.
+
+Do not automatically certify a dish as safe based only on incomplete ingredient data.
+
+Clearly indicate unknown allergen information.
+
+Support restaurant-configured cross-contact warnings.
+
+Allergy information must be handled as sensitive customer information.
+
+==================================================
+21 — MULTILINGUAL CUSTOMER EXPERIENCE
+==================================================
+
+Implement customer-facing language support for:
+
+- English
+- Urdu
+- Roman Urdu
+
+Translate customer interface elements including:
+
+- Navigation
+- Menu controls
+- Dish customization labels
+- Shopping cart
+- Checkout
+- Order tracking
+- Payment interface
+- Service requests
+- Notifications
+- Feedback
+- Error messages
+
+Provide proper RTL layout support for Urdu.
+
+Keep English and Roman Urdu left-to-right.
+
+Support restaurant-provided translated dish names and descriptions.
+
+When a translation is missing, fall back to the original dish information.
+
+Do not fabricate missing translations.
+
+Preserve the selected language during navigation and refresh.
+
+Ensure typography remains readable across all supported languages.
+
+Do not require a paid translation API.
+
+==================================================
+22 — CUSTOMER FEEDBACK AND COMPLAINTS
+==================================================
+
+Improve the existing Guest Reviews system.
+
+Allow customers to rate:
+
+- Food quality
+- Taste
+- Service
+- Cleanliness
+- Ambience
+- Value for money
+- Overall experience
+
+Support:
+
+- Star ratings
+- Written feedback
+- Dish-specific feedback
+- Optional staff service feedback
+- Suggestions
+- Complaint submission
+
+Separate private complaints from public reviews.
+
+COMPLAINT MANAGEMENT
+
+Provide statuses:
+
+- Submitted
+- Acknowledged
+- In Progress
+- Resolved
+- Closed
+
+Include:
+
+- Complaint reference
+- Related order
+- Table
+- Category
+- Description
+- Created date
+- Assigned staff member
+- Resolution notes
+
+Provide an owner or authorized manager interface to manage complaints.
+
+Allow customers to view appropriate resolution updates through authorized access.
+
+Prevent duplicate reward claims.
+
+Preserve existing review reward calculations.
+
+Do not manipulate ratings or suppress legitimate negative feedback.
+
+==================================================
+23 — CUSTOMER ENTERTAINMENT AND GAMES
+==================================================
+
+Inspect the existing customer Games section.
+
+Improve the current experience while waiting for food.
+
+Preserve existing working games.
+
+Where appropriate, add lightweight original games such as:
+
+- Food Memory Match
+- Restaurant Trivia
+- Ingredient Guessing
+- Food Puzzle
+
+Requirements:
+
+- Mobile-friendly
+- Lightweight
+- Fast loading
+- Optional sound controls
+- Pause and resume
+- No interference with ordering
+- Order status remains accessible
+- No mandatory participation
+
+Use original assets and original game designs.
+
+Do not introduce gambling mechanics.
+
+Do not introduce new redeemable financial rewards without existing authorized business rules.
+
+==================================================
+24 — CUSTOMER SERVICE INFORMATION
+==================================================
+
+Improve the existing Service section.
+
+Include available restaurant information:
+
+- Wi-Fi information
+- Opening and closing hours
+- Restaurant contact
+- Restaurant address
+- Available services
+- Payment methods
+- Restaurant policies
+- Customer ordering guide
+- Frequently asked questions
+- Service request history
+
+Preserve existing Wi-Fi and customer guide functionality.
+
+Support copy actions where appropriate.
+
+Display useful information dynamically from restaurant settings.
+
+==================================================
+25 — PROFESSIONAL MOBILE-FIRST NAVIGATION
+==================================================
+
+The majority of customers will access the restaurant using mobile phones.
+
+Improve the existing customer-facing navigation.
+
+Preserve all existing functional destinations.
+
+Organize important customer actions clearly.
+
+Recommended primary mobile navigation:
+
+- Menu
+- Orders
+- Cart
+- Rewards
+- More
+
+Organize additional functionality inside More or relevant page sections:
+
+- Games
+- Feedback
+- Service
+- Favourites
+- Order History
+- Preferences
+
+Adapt this recommendation to the existing architecture.
+
+Requirements:
+
+- Sticky navigation where appropriate
+- Accessible cart
+- Live cart count
+- Order status indicator
+- Large touch targets
+- Safe-area support
+- No overlapping buttons
+- No hidden content behind floating elements
+- Responsive bottom sheets
+- Smooth modal behaviour
+- Proper mobile keyboard handling
+- No horizontal overflow
+- Clear loading states
+- Professional empty states
+- User-friendly error messages
+
+Ensure desktop and tablet layouts also remain polished.
+
+==================================================
+26 — CUSTOMER EXPERIENCE DASHBOARD
+==================================================
+
+Provide owners and authorized managers with customer experience insights using existing operational data.
+
+Include where available:
+
+- Total customers
+- New customers
+- Returning customers
+- Average order value
+- Average visit duration
+- Average preparation time
+- Average service response time
+- Average customer rating
+- Pending complaints
+- Resolved complaints
+- Most requested services
+- Most popular dishes
+- Customer satisfaction trends
+
+Use actual database records.
+
+Provide date filters:
+
+- Today
+- Yesterday
+- Last 7 Days
+- Last 30 Days
+- Custom Range
+
+Integrate this information into the existing Customers & CRM and Reports & Analytics architecture.
+
+Avoid duplicating future Phase 09 advanced business intelligence functionality.
+
+==================================================
+27 — OWNER CONFIGURATION AND SETTINGS
+==================================================
+
+Add relevant customer experience configuration inside the existing centralized Settings architecture.
+
+Create a Customer Experience settings category or appropriate subsection.
+
+Provide controls for:
+
+- Enable guest ordering
+- Enable group ordering
+- Group session joining rules
+- Maximum group participants
+- Enable individual payments
+- Enable shared dish splitting
+- Enable custom split payments
+- Enable customer recommendations
+- Enable favourite dishes
+- Enable reorder
+- Enable customer games
+- Enable customer feedback
+- Enable complaints
+- Enable waiter requests
+- Available service request types
+- Supported languages
+- Default language
+- Customer welcome message
+- Display preparation time
+- Display ingredient information
+- Display allergen information
+- Receipt preferences
+- Customer notification preferences
+
+Use safe defaults.
+
+All configurations must be restaurant-specific.
+
+Respect existing permissions.
+
+Do not introduce duplicate settings sources.
+
+==================================================
+28 — EXISTING MODULE INTEGRATION
+==================================================
+
+Integrate Phase 06 with existing modules.
+
+ADVANCED POS
+
+- Customer orders
+- Shared dining sessions
+- Split bill allocation
+- Payment confirmation
+- Receipt generation
+
+LIVE FLOOR MAP
+
+- Session status
+- Active customer count where available
+- Table order totals
+- Customer service requests
+- Payment progress
+- Table availability
+
+KITCHEN DISPLAY
+
+- New orders
+- Dish customizations
+- Allergy instructions
+- Special preparation instructions
+- Item-level preparation
+- Customer-facing status updates
+
+INVENTORY
+
+- Ingredient availability
+- Out-of-stock dishes
+- Recipe availability
+- Existing stock deduction logic
+
+FINANCE
+
+- Payments
+- Taxes
+- Discounts
+- Tips
+- Partial settlements
+- Refunds
+- Existing financial reports
+
+WORKFORCE
+
+- Assigned waiters
+- Service requests
+- Staff response times
+- Relevant assignments
+- Existing staff permissions
+
+CUSTOMER CRM
+
+- Customer profiles
+- Order history
+- Preferences
+- Existing loyalty information
+- Customer reviews
+- Complaints
+
+NOTIFICATIONS
+
+- New orders
+- Service requests
+- Payment requests
+- Complaints
+- Relevant staff alerts
+
+Ensure every business event is processed exactly once where applicable using appropriate transactional and idempotency controls.
+
+Do not duplicate inventory deductions, orders, payments, loyalty entries or financial records.
+
+==================================================
+29 — SIDEBAR AND NAVIGATION REQUIREMENTS
+==================================================
+
+I recently reorganized my complete sidebar.
+
+Do not create unnecessary new sidebar links for Phase 06.
+
+Use existing navigation groups.
+
+Customers & CRM:
+
+- Customers
+- Guest Reviews
+- Loyalty & Rewards where supported
+
+Organize new customer-related functionality using relevant page-level tabs.
+
+Recommended Customers page tabs:
+
+- Customers
+- Customer Profiles
+- Order History
+- Preferences
+- Service History
+
+Recommended Guest Reviews page tabs:
+
+- Reviews
+- Complaints
+- Suggestions
+- Satisfaction
+
+Use the existing Reports & Analytics group for appropriate reporting.
+
+Use centralized Settings for configuration.
+
+Preserve:
+
+- Original sidebar link styling
+- Single-open accordion behaviour
+- Existing active link design
+- Existing icons
+- Existing search
+- Existing favourites
+- Existing breadcrumbs
+- Existing collapsed sidebar
+- Existing mobile navigation
+
+Do not reintroduce excessive sidebar clutter.
+
+==================================================
+30 — REAL-TIME SYNCHRONIZATION
+==================================================
+
+Use the existing application-wide real-time synchronization architecture.
+
+Synchronize relevant changes across:
+
+- Customer mobile devices
+- Shared group ordering participants
+- Owner dashboard
+- POS
+- Kitchen Display
+- Live Floor Map
+- Waiter workspace
+- Customer CRM
+- Payments
+- Finance
+- Inventory
+- Notifications
+
+Examples:
+
+When a customer adds a shared item, authorized participants should receive the update.
+
+When a customer places an order, relevant restaurant dashboards should update.
+
+When a kitchen marks an item ready, the customer should receive the update.
+
+When a waiter acknowledges a request, the customer should see the updated status.
+
+When a payment is confirmed, the remaining balance should update across authorized devices.
+
+Provide automatic recovery after temporary connection loss.
+
+Prevent stale information and duplicate event processing.
+
+Avoid implementing excessive polling intervals.
+
+Preserve manual Refresh actions where appropriate.
+
+Measure actual synchronization latency using independent sessions.
+
+Report measured results honestly.
+
+Do not claim guaranteed millisecond synchronization without evidence.
+
+==================================================
+31 — COMPLETE DEMO DATA AND LIVE SIMULATION
+==================================================
+
+This is a mandatory requirement.
+
+Integrate every new Phase 06 feature with my existing Demo & Testing workspace.
+
+Create realistic, connected and reusable demo data.
+
+Include:
+
+- Multiple restaurant tables
+- Individual dining sessions
+- Group dining sessions
+- Different customer participants
+- Customer profiles
+- Favourite dishes
+- Customer preferences
+- Dietary preferences
+- Food allergen information
+- Shared carts
+- Individual carts
+- Customized dishes
+- Add-ons
+- Active orders
+- Pending orders
+- Preparing orders
+- Ready orders
+- Served orders
+- Rejected orders
+- Cancelled orders
+- Partially paid orders
+- Fully paid orders
+- Individual payments
+- Shared payments
+- Split bills
+- Tips
+- Digital receipts
+- Service requests
+- Completed service requests
+- Delayed service requests
+- Customer reviews
+- Customer complaints
+- Resolved complaints
+- Customer notifications
+- Previous order history
+- Reorder scenarios
+
+Include realistic customer-facing examples using synthetic Pakistani restaurant data and PKR currency.
+
+DEMO SIMULATION
+
+Extend the existing demo simulation system with scenarios such as:
+
+- Customer joins a table
+- Multiple customers join a group
+- Customer adds a shared dish
+- Customer customizes an order
+- Customer submits an order
+- Kitchen starts preparation
+- Food becomes ready
+- Customer calls waiter
+- Waiter acknowledges request
+- Customer requests bill
+- Multiple customers split payment
+- Payment is simulated
+- Receipt is generated
+- Customer submits review
+- Table session ends
+
+Allow practical testing of the complete customer journey.
+
+Demo mode must never:
+
+- Send real emails
+- Send real WhatsApp messages
+- Charge real payments
+- Modify real restaurant records
+- Deduct real inventory
+- Create real financial transactions
+- Consume paid AI services
+
+Preserve complete isolation between demo and real workspaces.
+
+==================================================
+32 — BACKUP AND RESTORE INTEGRATION
+==================================================
+
+Update the existing backup and restore architecture for every new persistent Phase 06 entity.
+
+Include appropriate business records:
+
+- Customer experience settings
+- Customer profiles
+- Customer preferences
+- Historical dining sessions
+- Group ordering history
+- Order item allocations
+- Payment allocations
+- Service requests
+- Customer feedback
+- Complaints
+- Resolution history
+- Allergen records
+- Dish dietary information
+- Existing relevant customer records
+
+Preserve database relationships and historical financial integrity.
+
+Support existing relevant restore modes:
+
+- Merge
+- Complete
+- Selective
+- Move to this account
+
+Ensure restaurant ownership migration respects data ownership and security boundaries.
+
+Do not restore active customer authentication sessions, live session credentials, temporary join codes or expired authorization tokens.
+
+Do not automatically transfer previous owners' personal preferences or credentials.
+
+Review compatibility with older backup files.
+
+Ensure new database entities do not break backup statistics, validation, export or restore.
+
+==================================================
+33 — SECURITY AND DATA ISOLATION
+==================================================
+
+Implement strong server-side authorization and restaurant isolation.
+
+Protect against:
+
+- Cross-restaurant data access
+- Unauthorized table session access
+- Unauthorized customer profile access
+- Unauthorized receipt access
+- Price manipulation
+- Discount manipulation
+- Duplicate payment submission
+- Unauthorized order modification
+- Unauthorized service request access
+
+Ensure:
+
+- Secure temporary session identifiers
+- Appropriate session expiration
+- Server-side validation
+- Appropriate request rate limiting
+- Safe handling of customer information
+- Input sanitization
+- Transactional payment allocation
+- Safe error handling
+- Restricted employee permissions
+
+Never expose sensitive customer data through public endpoints.
+
+Never expose database credentials, API secrets or internal server errors through customer interfaces.
+
+==================================================
+34 — TECHNICAL REQUIREMENTS
+==================================================
+
+Follow the existing project stack and inspect actual installed versions.
+
+Current architecture includes:
+
+- Next.js App Router
+- React
+- TypeScript
+- Prisma
+- Neon PostgreSQL
+- NextAuth
+- Tailwind CSS
+- Lucide React
+- Cloudinary
+- Gmail SMTP
+- pnpm
+- Vercel
+
+Reuse existing services, components, validation utilities, APIs and database architecture.
+
+Keep Prisma server-only.
+
+Maintain appropriate server and client boundaries.
+
+Avoid:
+
+- Prisma browser bundling errors
+- Missing database table errors
+- Hydration mismatches
+- Next.js prerendering errors
+- Circular imports
+- Duplicate API requests
+- Duplicate subscriptions
+- Unnecessary dependencies
+- Excessive component rerenders
+- Inconsistent calculations
+
+Optimize customer-facing pages for mobile networks and slower devices.
+
+==================================================
+35 — DATABASE SAFETY
+==================================================
+
+My existing Neon PostgreSQL database contains valuable restaurant records.
+
+Never reset, delete or overwrite existing business data.
+
+Before changing the Prisma schema:
+
+- Inspect existing models and relationships.
+- Reuse existing records where appropriate.
+- Identify necessary additional models and fields.
+- Use backward-compatible schema changes.
+- Preserve existing foreign keys.
+- Preserve existing orders.
+- Preserve existing payments.
+- Preserve existing customer records.
+- Preserve existing inventory records.
+- Preserve existing finance records.
+
+My project has previously used Prisma db push.
+
+Inspect the actual database migration strategy before selecting an approach.
+
+Provide:
+
+- Prisma schema changes
+- Exact database diff
+- Required SQL or database synchronization commands
+- Explanation of each database change
+- Rollback instructions
+- Safe deployment instructions
+
+Test database changes against an isolated development database.
+
+Never use:
+
+- prisma migrate reset
+- prisma db push --force-reset
+- prisma db push --accept-data-loss
+
+Do not modify the live Neon database without my explicit authorization.
+
+Do not leave the application referencing missing database tables after deployment.
+
+Clearly report any pending database synchronization.
+
+==================================================
+36 — ANIMATIONS AND USER EXPERIENCE
+==================================================
+
+Preserve and improve my existing animation system.
+
+Add professional animations where appropriate:
+
+- Menu card entrance
+- Category transitions
+- Add-to-cart feedback
+- Cart quantity changes
+- Favourite toggle
+- Modal transitions
+- Mobile bottom sheets
+- Order confirmation
+- Order status timeline
+- Service request status
+- Payment confirmation
+- Receipt appearance
+- Notification transitions
+- Loading skeletons
+
+Animations should be smooth and lightweight.
+
+Avoid unnecessary delays during ordering and payment.
+
+Respect reduced-motion preferences.
+
+Maintain usable loading states during slow network conditions.
+
+==================================================
+37 — COMPLETE PRACTICAL TESTING
+==================================================
+
+Perform actual functional and integration testing.
+
+Test the complete customer journey.
+
+SCENARIO 01
+
+A customer scans a QR code, browses the menu, customizes a dish, places an order, tracks preparation, receives food, pays and downloads a receipt.
+
+SCENARIO 02
+
+Four customers join the same table from four independent sessions, add individual dishes, share items and split their bill.
+
+SCENARIO 03
+
+Two customers attempt to pay for the same remaining balance simultaneously.
+
+Verify that duplicate payment is prevented.
+
+SCENARIO 04
+
+A selected dish becomes unavailable before order submission.
+
+Verify customer notification and safe cart recovery.
+
+SCENARIO 05
+
+A customer submits an allergy preference and selects a conflicting dish.
+
+Verify clear warnings and relevant kitchen instructions.
+
+SCENARIO 06
+
+A customer requests a waiter.
+
+A waiter acknowledges and completes the request.
+
+Verify live updates on both devices.
+
+SCENARIO 07
+
+A customer submits a complaint.
+
+An authorized manager reviews and resolves it.
+
+SCENARIO 08
+
+A customer returns and reorders a previous order containing changed prices or unavailable items.
+
+SCENARIO 09
+
+A dining session ends and a new customer scans the same table QR.
+
+Verify that previous customer information is inaccessible.
+
+SCENARIO 10
+
+A customer temporarily loses internet connectivity and reconnects.
+
+Verify correct session recovery and duplicate prevention.
+
+SCENARIO 11
+
+Test English, Urdu and Roman Urdu.
+
+Verify RTL layout and translated customer interface.
+
+SCENARIO 12
+
+Run complete demo scenarios.
+
+Confirm no external messages or real transactions occur.
+
+SCENARIO 13
+
+Export a backup and restore it into an isolated test workspace.
+
+Verify Phase 06 relationships and historical records.
+
+SCENARIO 14
+
+Verify POS, inventory and finance integrations.
+
+Confirm that orders, stock deductions, payments and financial entries are recorded correctly without duplication.
+
+SCENARIO 15
+
+Verify existing Phase 01 through Phase 05 functionality for regressions.
+
+RESPONSIVE TESTING
 
 Test at minimum:
 
 - 320px
 - 375px
 - 390px
+- 430px
 - 768px
 - 1024px
 - 1366px
-- 1440px
 - 1920px
 
-==================================================
-25 — TECHNICAL REQUIREMENTS
-==================================================
+Run available project checks:
 
-Follow the existing project architecture.
-
-Current technology stack includes:
-
-- Next.js App Router
-- React
-- TypeScript
-- Prisma
-- PostgreSQL / Neon
-- NextAuth
-- Tailwind CSS
-- Lucide React
-- pnpm
-- Vercel
-
-Inspect the actual installed versions and existing conventions.
-
-Implement a centralized, strongly typed navigation configuration.
-
-It should support:
-
-- Unique navigation IDs
-- Labels
-- Icons
-- Routes
-- Parent groups
-- Child destinations
-- Permission requirements
-- Search keywords
-- Breadcrumbs
-- Badge definitions
-- Tab destinations
-- Favourite eligibility
-- Active route matching
-
-Avoid scattering duplicate navigation definitions throughout the project.
-
-Keep components modular and reusable.
-
-Avoid unnecessary dependencies.
-
-Avoid unnecessary client-side JavaScript.
-
-Keep Prisma and database-related imports server-only.
-
-Do not introduce:
-
-- Prisma browser bundling errors
-- Hydration errors
-- Next.js prerendering errors
-- Circular imports
-- Broken server/client boundaries
-- Excessive API requests
-- Duplicate real-time subscriptions
-- Memory leaks
-- Stale navigation states
-- Unnecessary database queries
-
-Maintain compatibility with the existing Vercel deployment.
-
-==================================================
-26 — DATABASE SAFETY
-==================================================
-
-The existing application uses a Neon PostgreSQL database with valuable restaurant records.
-
-Navigation restructuring should require minimal database changes.
-
-If favourites or navigation preferences require database persistence, inspect existing preference models first.
-
-If schema changes are necessary:
-
-- Use additive, backward-compatible changes.
-- Preserve existing data.
-- Preserve existing foreign keys.
-- Preserve existing relationships.
-- Preserve tenant isolation.
-- Provide the exact schema changes.
-- Provide SQL or Prisma migration instructions.
-- Provide rollback instructions.
-- Test using an isolated database or safe development database.
-
-Do not execute destructive database operations.
-
-Do not reset the database.
-
-Do not drop existing tables or columns.
-
-Do not use Prisma force-reset.
-
-Do not use accept-data-loss.
-
-Do not overwrite production data.
-
-Do not apply changes to the live Neon database without explicit authorization.
-
-Prevent missing-table runtime errors when introducing new Prisma models.
-
-Clearly report any required database synchronization before deployment.
-
-==================================================
-27 — DEMO WORKSPACE AND BACKUP COMPATIBILITY
-==================================================
-
-Ensure the new navigation works correctly in both:
-
-- Real restaurant workspaces
-- Demo restaurant workspaces
-
-Verify all navigation destinations against existing demo data.
-
-Ensure demo navigation does not expose real restaurant information.
-
-If new database-backed preferences are introduced, review their compatibility with backup and restore.
-
-Personal favourites must remain associated with the correct user and workspace.
-
-During restaurant ownership migration, do not automatically transfer the previous owner's personal navigation preferences to the new owner.
-
-Preserve the existing backup, migration and demo isolation systems.
-
-==================================================
-28 — PERFORMANCE AND USER EXPERIENCE
-==================================================
-
-The main goal is to reduce navigation complexity and excessive scrolling.
-
-The final default desktop sidebar should approximately contain:
-
-QUICK ACCESS
-
-- Overview
-- Point of Sale
-- Orders
-
-MAIN MODULES
-
-- Service & Operations
-- Menu & Restaurant
-- Customers & CRM
-- Inventory & Suppliers
-- Finance & Accounting
-- Team & Workforce
-- Marketing
-- Reports & Analytics
-
-BOTTOM UTILITIES
-
-- Settings
-- Help & Support
-- Open online store
-
-Favourites should appear only when configured.
-
-The sidebar should remain compact when all accordions are closed.
-
-Avoid excessive empty spacing.
-
-Ensure important daily operations are accessible within one or two clicks wherever possible.
-
-Keep module headings easy to scan.
-
-Avoid unnecessary scrollbars.
-
-Use the available screen height intelligently.
-
-==================================================
-29 — COMPLETE TESTING
-==================================================
-
-After implementation, perform actual functional testing.
-
-Do not stop after writing code.
-
-Test:
-
-1. Every existing navigation link.
-2. Every new navigation group.
-3. Accordion opening and closing.
-4. Automatic active group expansion.
-5. Active link highlighting.
-6. Nested route matching.
-7. Breadcrumb updates.
-8. Search functionality.
-9. Keyboard navigation.
-10. Favourites persistence.
-11. Favourite removal and reordering.
-12. Favourite permission restrictions.
-13. Page-level tabs.
-14. Direct URL navigation.
-15. Existing bookmarks.
-16. Browser back and forward.
-17. Browser refresh.
-18. Collapsed sidebar.
-19. Sidebar flyout menus.
-20. Mobile drawer.
-21. Light mode.
-22. Dark mode.
-23. Notification badges.
-24. Real-time badge updates.
-25. Owner account.
-26. Manager account.
-27. Waiter account.
-28. Kitchen account.
-29. Cashier account.
-30. Other supported roles.
-31. Demo workspace.
-32. Restaurant workspace isolation.
-33. Settings navigation.
-34. Reports navigation.
-35. Financial functionality.
-36. Inventory functionality.
-37. Workforce functionality.
-38. Marketing functionality.
-39. Existing animations.
-40. Page loading behaviour.
-
-Perform practical browser testing using the available browser tools.
-
-Verify that every original page is still reachable.
-
-Test multiple viewport sizes.
-
-Run the project's available:
-
-- TypeScript checks
-- ESLint checks
 - Prisma validation
+- TypeScript checks
+- ESLint
 - Unit tests
 - Integration tests
-- Navigation tests
+- End-to-end tests
 - Production build
 
-Use pnpm and the existing project scripts.
+Add relevant automated regression tests.
 
-Fix errors introduced by this implementation.
+Use actual browser testing tools where available.
 
-Clearly distinguish pre-existing issues from newly introduced issues.
-
-Never claim that a test passed if it was not actually executed.
+Do not claim tests passed unless they were executed.
 
 ==================================================
-30 — FINAL IMPLEMENTATION REPORT
+38 — FINAL IMPLEMENTATION REPORT
 ==================================================
 
-After completing the implementation, provide a detailed report containing:
+After completing Phase 06, provide a detailed implementation report.
 
-1. Original navigation structure.
-2. Final navigation structure.
-3. Original navigation link count.
-4. Final default visible navigation entry count.
-5. Complete old-to-new route mapping.
-6. Links moved into page-level tabs.
-7. Links moved into centralized Settings.
-8. Reports moved into Reports & Analytics.
-9. Duplicate navigation removed.
-10. New reusable components.
-11. Files created and modified.
-12. Database changes, if any.
-13. Permission verification results.
-14. Real-time synchronization results.
-15. Mobile responsiveness results.
-16. Light and dark mode results.
-17. Browser testing results.
-18. TypeScript and build results.
-19. Remaining issues.
-20. Missing functionality requiring future implementation.
+Include:
 
-Provide screenshots of the updated sidebar where browser tools are available.
+1. Existing customer experience audit.
+2. Features already available before implementation.
+3. Existing features improved.
+4. Newly implemented features.
+5. Customer-facing routes.
+6. Owner-facing management features.
+7. Shared ordering architecture.
+8. Split bill calculation verification.
+9. Real-time synchronization results.
+10. Customer session isolation.
+11. Inventory integration.
+12. Finance integration.
+13. POS integration.
+14. Workforce integration.
+15. Customer CRM integration.
+16. Demo data and simulation.
+17. Backup and restore integration.
+18. Prisma schema changes.
+19. Required database synchronization.
+20. Files created and modified.
+21. Dependencies added.
+22. Automated test results.
+23. Practical browser testing results.
+24. Mobile responsiveness results.
+25. Production build results.
+26. Remaining issues and limitations.
+27. Manual testing instructions.
 
-Include screenshots showing:
+Create a Phase 06 implementation document inside the project for a subsequent independent code review.
 
-- Default sidebar
-- Expanded Inventory group
-- Expanded Workforce group
-- Collapsed sidebar
-- Sidebar flyout
-- Favourites
-- Search results
-- Centralized Settings
-- Page-level tabs
-- Mobile navigation
-- Dark mode
+For every major requirement, clearly indicate:
 
-Create a navigation audit document in the project containing the complete route mapping and testing results for a subsequent independent code review.
+- Already working
+- Implemented
+- Improved
+- Tested
+- Partially completed
+- Blocked
+- Not tested
+
+Provide screenshots where available.
 
 ==================================================
 FINAL IMPORTANT INSTRUCTIONS
 ==================================================
 
-Implement this feature completely in my existing project.
+Implement Phase 06 completely in my existing TableOS project.
 
-Preserve my original TableOS design.
+Preserve my original software design.
 
-Preserve all existing business functionality.
+Preserve my existing customer-facing functionality.
 
 Preserve existing database records.
 
-Preserve all existing roles and permissions.
+Preserve all existing permissions.
 
-Preserve real-time synchronization.
+Preserve my newly organized sidebar.
 
-Preserve existing animations.
+Preserve existing real-time synchronization.
 
-Preserve existing URLs and bookmarks.
+Preserve existing financial calculations.
 
-Preserve existing financial and inventory calculations.
+Preserve existing inventory calculations.
 
-Preserve existing backup and demo functionality.
+Preserve existing POS functionality.
 
-Do not rebuild the entire software.
+Preserve existing staff and workforce functionality.
 
-Do not create a separate application.
+Preserve demo workspace isolation.
 
-Do not generate placeholder pages.
+Preserve backup and restore functionality.
 
-Do not introduce fake functionality.
+Do not create unnecessary sidebar links.
 
-Do not remove working features simply to reduce the navigation count.
+Do not introduce fake data outside demo mode.
 
-Do not modify unrelated modules unnecessarily.
+Do not create non-functional buttons or placeholder pages.
 
-Do not start implementing another project phase.
+Do not require paid AI services.
 
-Do not commit, push or deploy changes unless I explicitly request it.
+Do not make real payments or send external customer messages during development.
 
-First inspect the actual codebase, then implement the restructuring, test everything thoroughly and provide the final implementation report.
+Do not start Phase 07.
 
-The final result should feel like a mature, professional, scalable restaurant management SaaS application while maintaining the original identity of TableOS.
+Do not commit, push or deploy without my explicit instruction.
+
+Divide the implementation internally into manageable stages, maintain a progress checklist and continue through all stages.
+
+If one external dependency is blocked, complete all independent functionality before reporting the blocker.
+
+Inspect first, implement thoroughly, test practically and provide an honest completion report.
+
+The final result should provide a professional, premium, reliable and enjoyable customer dining experience while remaining consistent with my existing TableOS software.

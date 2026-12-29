@@ -4,6 +4,7 @@ import { requirePageAccess } from "@/lib/tenant";
 import { listRestaurantCustomers } from "@/services/customer.service";
 import { getRestaurantSettings } from "@/services/restaurant.service";
 import { CustomersManager } from "@/features/customers/CustomersManager";
+import { CxInsightsBar } from "@/features/customers/CxInsightsBar";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
 async function CustomersContent() {
@@ -47,11 +48,14 @@ async function CustomersContent() {
   }
 
   return (
-    <CustomersManager
-      currency={currency}
-      initialCustomers={customers}
-      pageSize={pageSize}
-    />
+    <>
+      <CxInsightsBar currency={currency} />
+      <CustomersManager
+        currency={currency}
+        initialCustomers={customers}
+        pageSize={pageSize}
+      />
+    </>
   );
 }
 
