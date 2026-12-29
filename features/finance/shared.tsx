@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
 import { useResource } from "@/features/inventory/useResource";
 import { TOPICS } from "@/lib/realtime/topics";
 import { PERIODS, type PeriodKey } from "@/lib/finance/period";
@@ -27,20 +26,6 @@ export function usePeriod(initial: PeriodKey = "this_month") {
     </div>
   );
   return { query, picker };
-}
-
-export function Tabs({ items, active }: { items: [href: string, label: string][]; active: string }) {
-  return (
-    <nav aria-label="Finance sections" className="flex gap-1 overflow-x-auto rounded-2xl border border-zinc-200 bg-white p-1 print:hidden">
-      {items.map(([href, label]) => (
-        <Link key={href} href={href} aria-current={href === active ? "page" : undefined}
-          className={cn("whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors",
-            href === active ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-zinc-100")}>
-          {label}
-        </Link>
-      ))}
-    </nav>
-  );
 }
 
 export function Panel({ title, children, note }: { title: string; note?: string; children: React.ReactNode }) {

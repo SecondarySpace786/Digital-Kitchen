@@ -17,6 +17,19 @@ import { SystemExtensionsPanel } from "@/features/settings/SystemExtensionsPanel
 import { DemoTestingPanel } from "@/features/settings/DemoTestingPanel";
 import { TableSessionSettings } from "@/features/settings/TableSessionSettings";
 import { AccountSecurity } from "@/features/security/AccountSecurity";
+import { FinanceScreen } from "@/features/finance/FinanceScreen";
+import { InventoryScreen } from "@/features/inventory/InventoryScreen";
+import { GeminiSettingsPanel } from "@/features/marketing/GeminiSettingsPanel";
+import { UsagePanel } from "@/features/marketing/UsagePanel";
+import { PosSettingsPanel } from "@/features/pos/PosSettingsPanel";
+import { IntegrationStatusCard } from "@/features/settings/IntegrationStatusCard";
+import { SettingsWorkspace, type SettingsPanel } from "@/features/settings/SettingsWorkspace";
+import { WorkforceSettings } from "@/features/settings/WorkforceSettings";
+import { can, isOwner } from "@/lib/access";
+import { isEmailConfigured } from "@/lib/email";
+import { prisma } from "@/lib/prisma";
+import { PERMISSION_DEFINITIONS } from "@/lib/rbac";
+import { isWhatsAppConfigured } from "@/lib/whatsapp";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
 async function SettingsContent() {
@@ -59,63 +72,99 @@ async function SettingsContent() {
   }
 
   const revision = new Date(settings.updatedAt).toISOString();
+  const owner = isOwner(session.role);
+  const granted = PERMISSION_DEFINITIONS.map((p) => p.key).filter((key) => can(session, key));
+  const screen = { section: "settings", permissions: granted, currency: settings.currency, params: {} };
+  const venue = owner
+    ? await prisma.restaurant.findUnique({ where: { id: session.restaurantId! }, select: { pinDevicesOnly: true } })
+    : null;
 
-  return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <LiveRefreshBar topics={TOPICS.settings} label="Refresh Settings" />
-      <LiveFormBoundary revision={revision}>
-        <RestaurantSettingsForm initialSettings={settings} />
-      </LiveFormBoundary>
-      <LiveFormBoundary revision={revision}>
-        <OperationsSettingsPanels
-          initial={{
-            taxLabel: settings.taxLabel,
-            taxRegistrationNumber: settings.taxRegistrationNumber,
-            receiptFooterNote: settings.receiptFooterNote,
-            showWifiOnBill: settings.showWifiOnBill,
-            reservationSlotMinutes: settings.reservationSlotMinutes,
-            onlineBookingEnabled: settings.onlineBookingEnabled,
-            waitlistEnabled: settings.waitlistEnabled,
-            maxBookingPartySize: settings.maxBookingPartySize,
-            whatsappAlertPhone: settings.whatsappAlertPhone,
-            alertNewOrder: settings.alertNewOrder,
-            alertWaiterCall: settings.alertWaiterCall,
-            alertNewBooking: settings.alertNewBooking,
-            soundAlertsEnabled: settings.soundAlertsEnabled,
-            acceptedPaymentMethods: settings.acceptedPaymentMethods,
-            bankAccountTitle: settings.bankAccountTitle,
-            bankIban: settings.bankIban,
-            easypaisaNumber: settings.easypaisaNumber,
-            jazzcashNumber: settings.jazzcashNumber,
-            publicReviewsEnabled: settings.publicReviewsEnabled,
-            reviewsPerPage: settings.reviewsPerPage,
+  const panels: SettingsPanel[] = [
+    {
+      id: "restaurant",
+      sections: ["general", "payments"],
+      content: (
+        <LiveFormBoundary revision={revision}>
+          <RestaurantSettingsForm initialSettings={settings} />
+        </LiveFormBoundary>
+      ),
+    },
+    {
+      id: "operations",
+      sections: ["orders", "payments", "notifications"],
+      content: (
+        <LiveFormBoundary revision={revision}>
+          <OperationsSettingsPanels
+            initial={{
+                taxLabel: settings.taxLabel,
+                taxRegistrationNumber: settings.taxRegistrationNumber,
+                receiptFooterNote: settings.receiptFooterNote,
+                showWifiOnBill: settings.showWifiOnBill,
+                reservationSlotMinutes: settings.reservationSlotMinutes,
+                onlineBookingEnabled: settings.onlineBookingEnabled,
+                waitlistEnabled: settings.waitlistEnabled,
+                maxBookingPartySize: settings.maxBookingPartySize,
+                whatsappAlertPhone: settings.whatsappAlertPhone,
+                alertNewOrder: settings.alertNewOrder,
+                alertWaiterCall: settings.alertWaiterCall,
+                alertNewBooking: settings.alertNewBooking,
+                soundAlertsEnabled: settings.soundAlertsEnabled,
+                acceptedPaymentMethods: settings.acceptedPaymentMethods,
+                bankAccountTitle: settings.bankAccountTitle,
+                bankIban: settings.bankIban,
+                easypaisaNumber: settings.easypaisaNumber,
+                jazzcashNumber: settings.jazzcashNumber,
+                publicReviewsEnabled: settings.publicReviewsEnabled,
+                reviewsPerPage: settings.reviewsPerPage,
+            }}
+          />
+        </LiveFormBoundary>
+      ),
+    },
+    {
+      id: "plan",
+      sections: ["general", "security"],
+      content: (
+        <SecurityAndPlanPanel
+          plan={{
+            tier: settings.subscriptionTier,
+            status: settings.subscriptionStatus,
+            tablesCount: settings._count?.tables ?? 0,
+            staffCount: settings._count?.users ?? 0,
+            menuItemsCount: settings._count?.menuItems ?? 0,
+            ordersCount: settings._count?.orders ?? 0,
           }}
         />
-      </LiveFormBoundary>
-      <SecurityAndPlanPanel
-        plan={{
-          tier: settings.subscriptionTier,
-          status: settings.subscriptionStatus,
-          tablesCount: settings._count?.tables ?? 0,
-          staffCount: settings._count?.users ?? 0,
-          menuItemsCount: settings._count?.menuItems ?? 0,
-          ordersCount: settings._count?.orders ?? 0,
-        }}
-      />
-      <TableSessionSettings />
-      <section id="security" className="space-y-3">
-        <h2 className="text-base font-bold text-zinc-900">Security &amp; Devices</h2>
-        <AccountSecurity />
-      </section>
-      <AppearanceSettingsPanel />
-      <MotionSettingsCard />
-      <AiSettingsPanel
-        initialAiAssistantEnabled={settings.aiAssistantEnabled}
-        initialAiMenuEnabled={settings.aiMenuEnabled}
-      />
-      <DataBackupPanel />
-      <SystemExtensionsPanel />
-      {session.role === "OWNER" && <DemoTestingPanel />}
+      ),
+    },
+    { id: "appearance", sections: ["general"], content: <div className="space-y-6"><AppearanceSettingsPanel /><MotionSettingsCard /></div> },
+    { id: "tables", sections: ["orders"], content: <TableSessionSettings /> },
+    { id: "pos", sections: ["pos"], content: <PosSettingsPanel /> },
+    { id: "inventory", sections: ["inventory"], content: <InventoryScreen {...screen} /> },
+    { id: "finance", sections: ["finance"], content: <FinanceScreen {...screen} /> },
+    { id: "workforce", sections: ["workforce"], content: <WorkforceSettings pinDevicesOnly={venue?.pinDevicesOnly ?? null} /> },
+    {
+      id: "ai",
+      sections: ["marketing"],
+      content: <AiSettingsPanel initialAiAssistantEnabled={settings.aiAssistantEnabled} initialAiMenuEnabled={settings.aiMenuEnabled} />,
+    },
+    { id: "gemini", sections: ["marketing"], view: "gemini", content: <GeminiSettingsPanel /> },
+    { id: "ai-usage", sections: ["marketing"], view: "usage", content: <UsagePanel /> },
+    {
+      id: "integrations",
+      sections: ["notifications"],
+      content: <IntegrationStatusCard status={{ email: isEmailConfigured(), whatsapp: isWhatsAppConfigured(), gemini: Boolean(process.env.GEMINI_API_KEY?.trim()) }} />,
+    },
+    { id: "extensions", sections: ["notifications"], content: <SystemExtensionsPanel /> },
+    { id: "account", sections: ["security"], content: <AccountSecurity /> },
+    { id: "backup", sections: ["backup"], content: <DataBackupPanel /> },
+    ...(session.role === "OWNER" ? [{ id: "demo", sections: ["demo"], content: <DemoTestingPanel /> }] : []),
+  ];
+
+  return (
+    <div className="space-y-5">
+      <LiveRefreshBar topics={TOPICS.settings} label="Refresh Settings" />
+      <SettingsWorkspace panels={panels} />
     </div>
   );
 }

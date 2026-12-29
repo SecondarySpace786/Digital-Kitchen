@@ -4,6 +4,7 @@ import { TimeAgo } from "@/components/ui/TimeAgo";
 import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
 import { AnimatedList } from "@/components/motion/AnimatedList";
 import React, { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Award,
   Calendar,
@@ -19,7 +20,7 @@ import {
   UserCheck,
   Users,
 } from "lucide-react";
-import { useLiveData } from "@/components/realtime/hooks";
+import { useLiveData, useSyncedState } from "@/components/realtime/hooks";
 import { RefreshButton } from "@/components/realtime/RefreshButton";
 import { TOPICS } from "@/lib/realtime/topics";
 import { Badge } from "@/components/ui/Badge";
@@ -64,9 +65,10 @@ export function CustomersManager({
 }) {
   const [customers, setCustomers] = useState(initialCustomers);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<
+  const loyaltyView = useSearchParams().get("view") === "loyalty";
+  const [filter, setFilter] = useSyncedState<
     "ALL" | "REPEAT" | "REWARD_READY" | "INACTIVE"
-  >("ALL");
+  >(loyaltyView ? "REWARD_READY" : "ALL");
   const [inactiveDays, setInactiveDays] = useState(30);
   const [nowMs] = useState(() => Date.now());
   const [page, setPage] = useState(1);

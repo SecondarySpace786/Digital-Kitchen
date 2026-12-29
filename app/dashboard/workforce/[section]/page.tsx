@@ -1,20 +1,26 @@
 import React, { Suspense } from "react";
+import { notFound } from "next/navigation";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
 import { requirePageAccess } from "@/lib/tenant";
 import { getWorkforceDashboardData } from "@/services/workforce.service";
 import { WorkforceHub } from "@/features/workforce/WorkforceHub";
+import { StaffShiftsPanel } from "@/features/staff/StaffShiftsPanel";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
+
+const SECTIONS = ["attendance", "schedule", "shifts", "payroll", "leave", "tasks", "announcements", "documents"];
 
 async function WorkforceSectionContent({
   params,
 }: {
   params: Promise<{ section: string }>;
 }) {
+  const { section } = await params;
+  if (!SECTIONS.includes(section)) notFound();
   const session = await requirePageAccess("/dashboard/workforce");
   if (!session.restaurantId) {
     return <WorkspaceNoticeBanner />;
   }
-  const { section } = await params;
+  if (section === "shifts") return <StaffShiftsPanel />;
   const data = await getWorkforceDashboardData(session.restaurantId);
   return <WorkforceHub initialData={data} section={section} />;
 }

@@ -9,12 +9,10 @@ import { ActivityPanel } from "@/features/staff/ActivityPanel";
 import { AssignmentsPanel } from "@/features/staff/AssignmentsPanel";
 import { LiveTeamPanel } from "@/features/staff/LiveTeamPanel";
 import { PreviewPanel, RolesPanel } from "@/features/staff/RolesPanel";
-import { PinDeviceControls } from "@/features/staff/PinDeviceControls";
 import { StaffLoginQrCard } from "@/features/staff/StaffLoginQrCard";
-import { prisma } from "@/lib/prisma";
 import { TeamTabs } from "@/features/staff/TeamTabs";
 import type { TeamMember, TeamRole } from "@/features/staff/team";
-import { isOwner } from "@/lib/access";
+import { canVisit, isOwner } from "@/lib/access";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
 const EMPTY_OPTIONS = { roles: [], tables: [], stations: [], riders: [], nextEmployeeId: "" };
@@ -79,10 +77,6 @@ async function StaffContent() {
   const members = staffData.rows as unknown as TeamMember[];
   const roles = staffData.options.roles as unknown as TeamRole[];
   const options = { ...staffData.options, roles, stations: staffData.stations };
-  const venue = owner
-    ? await prisma.restaurant.findUnique({ where: { id: session.restaurantId! }, select: { pinDevicesOnly: true } })
-    : null;
-
   return (
     <div className="space-y-6">
       {session.restaurantSlug && (
@@ -91,7 +85,6 @@ async function StaffContent() {
           restaurantSlug={session.restaurantSlug}
         />
       )}
-      {venue && <PinDeviceControls required={venue.pinDevicesOnly} />}
       <TeamTabs
         tabs={[
           {
@@ -109,7 +102,10 @@ async function StaffContent() {
                 { id: "preview", label: "Preview as role", content: <PreviewPanel members={members} /> },
               ]
             : []),
-          { id: "shifts", label: "Shifts and attendance", content: <StaffShiftsPanel /> },
+          // People who can open Workforce find shift history there.
+          ...(canVisit(session, "/dashboard/workforce")
+            ? []
+            : [{ id: "shifts", label: "Shifts and attendance", content: <StaffShiftsPanel /> }]),
           { id: "activity", label: "Activity", content: <ActivityPanel /> },
         ]}
       />

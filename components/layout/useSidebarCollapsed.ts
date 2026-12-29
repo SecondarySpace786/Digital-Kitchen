@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { SIDEBAR_COOKIE } from "@/lib/navigation/sidebar-cookie";
 
-const STORAGE_KEY = "tableos_sidebar_collapsed";
+const STORAGE_KEY = SIDEBAR_COOKIE;
 const CHANGE_EVENT = "tableos-sidebar-change";
+const YEAR = 31_536_000;
 
 function subscribe(callback: () => void) {
   window.addEventListener(CHANGE_EVENT, callback);
@@ -25,9 +27,16 @@ function readCollapsed() {
   }
 }
 
+/** The server reads this cookie, so the first paint already has the right width. */
+const writeCookie = (collapsed: boolean) => {
+  document.cookie = `${SIDEBAR_COOKIE}=${collapsed ? "1" : "0"}; path=/; max-age=${YEAR}; samesite=lax`;
+};
+
 /** Sidebar collapse state that survives page refreshes. */
-export function useSidebarCollapsed() {
-  const collapsed = useSyncExternalStore(subscribe, readCollapsed, () => false);
+export function useSidebarCollapsed(onServer = false) {
+  const collapsed = useSyncExternalStore(subscribe, readCollapsed, () => onServer);
+
+  useEffect(() => writeCookie(collapsed), [collapsed]);
 
   const toggle = useCallback(() => {
     fallback = !readCollapsed();

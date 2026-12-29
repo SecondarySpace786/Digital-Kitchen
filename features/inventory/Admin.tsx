@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useUrlParam } from "@/components/navigation/useUrlParam";
 import { Button } from "@/components/ui/Button";
 import { PageShell, RecordTable } from "./parts";
 import type { ScreenProps } from "./screen";
@@ -9,7 +10,7 @@ import { useResource } from "./useResource";
 type ReportData = { list: { key: string; title: string; dated: boolean }[]; type: string; title: string; columns: string[]; rows: (string | number | null)[][] };
 
 export function Reports({ params }: ScreenProps) {
-  const [type, setType] = useState(params.type ?? "stock");
+  const [type, setType] = useUrlParam("type", params.type ?? "stock");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const query = new URLSearchParams({ type, ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString();

@@ -3,6 +3,7 @@
 import { TimeAgo } from "@/components/ui/TimeAgo";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useLiveData, useSyncedState } from "@/components/realtime/hooks";
 import { TOPICS } from "@/lib/realtime/topics";
 import {
@@ -79,6 +80,7 @@ const activityColumns: DataTableColumn<ActivityRow>[] = [
 
 export function DashboardOverview({ data: initialData }: DashboardOverviewProps) {
   const { toast } = useToast();
+  const view = useSearchParams().get("view");
   const [data, setData] = useSyncedState(initialData);
   const [refreshing, setRefreshing] = useState(false);
   const refresh = useLiveData(TOPICS.overview, async () => {
@@ -156,6 +158,91 @@ export function DashboardOverview({ data: initialData }: DashboardOverviewProps)
     win.document.close();
   };
 
+  const zReportCard = (
+    <div className="flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="flex items-center gap-2 text-sm font-bold text-zinc-900">
+              <Receipt className="h-4 w-4 text-emerald-600" />
+              Daily Z-Report
+            </h3>
+            <p className="text-xs text-zinc-500">Today&apos;s closing summary</p>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handlePrintZReport}
+            leftIcon={<Printer className="h-3.5 w-3.5" />}
+          >
+            Print
+          </Button>
+        </div>
+
+        <div className="space-y-2 rounded-xl border border-zinc-100 bg-zinc-50/80 p-3.5 text-xs">
+          <div className="flex justify-between text-zinc-600">
+            <span>Orders Today</span>
+            <strong className="text-zinc-900">
+              <AnimatedCounter value={analytics.zReport.ordersToday} />
+            </strong>
+          </div>
+          <div className="flex justify-between text-zinc-600">
+            <span>Gross Sales</span>
+            <strong className="text-zinc-900">
+              <AnimatedCounter value={formatCurrency(analytics.zReport.grossSales, restaurant.currency)} />
+            </strong>
+          </div>
+          <div className="flex justify-between text-emerald-700">
+            <span>Loyalty Discounts</span>
+            <strong>
+              -
+              <AnimatedCounter value={formatCurrency(analytics.zReport.discountsToday, restaurant.currency)} />
+            </strong>
+          </div>
+          <div className="flex justify-between text-zinc-600">
+            <span>Tips Collected</span>
+            <strong className="text-zinc-900">
+              <AnimatedCounter value={formatCurrency(analytics.zReport.tipsToday, restaurant.currency)} />
+            </strong>
+          </div>
+          <div className="flex justify-between border-t border-zinc-200 pt-2 text-sm font-bold text-zinc-900">
+            <span>Net Collected</span>
+            <span className="text-emerald-700">
+              <AnimatedCounter value={formatCurrency(analytics.zReport.netCollected, restaurant.currency)} />
+            </span>
+          </div>
+        </div>
+
+        <div>
+          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+            By Payment Method
+          </p>
+          {analytics.zReport.byMethod.length === 0 ? (
+            <p className="text-xs text-zinc-400">No payments today yet.</p>
+          ) : (
+            <div className="space-y-1.5 text-xs">
+              {analytics.zReport.byMethod.map((m) => (
+                <div
+                  key={m.method}
+                  className="flex items-center justify-between rounded-lg bg-zinc-50 px-2.5 py-1.5"
+                >
+                  <span className="font-medium text-zinc-700">
+                    {m.method.replaceAll("_", " ")} ({m.count})
+                  </span>
+                  <span className="font-bold text-zinc-900">
+                    {formatCurrency(m.total, restaurant.currency)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  if (view === "z-report") return <div className="max-w-xl">{zReportCard}</div>;
+
   return (
     <div className="space-y-6">
       <WelcomeHeader
@@ -179,7 +266,7 @@ export function DashboardOverview({ data: initialData }: DashboardOverviewProps)
               {refreshing ? "..." : "Refresh"}
             </Button>
             <Link
-              href="/dashboard/kitchen"
+              href="/dashboard/kitchen?tab=stations"
               className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold text-zinc-800 hover:bg-zinc-50 whitespace-nowrap transition-colors"
             >
               <span className="sm:hidden">Stations</span>
@@ -322,87 +409,7 @@ export function DashboardOverview({ data: initialData }: DashboardOverviewProps)
           </div>
         </div>
 
-        {/* Daily Closing Z-Report */}
-        <div className="flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="flex items-center gap-2 text-sm font-bold text-zinc-900">
-                  <Receipt className="h-4 w-4 text-emerald-600" />
-                  Daily Z-Report
-                </h3>
-                <p className="text-xs text-zinc-500">Today&apos;s closing summary</p>
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handlePrintZReport}
-                leftIcon={<Printer className="h-3.5 w-3.5" />}
-              >
-                Print
-              </Button>
-            </div>
-
-            <div className="space-y-2 rounded-xl border border-zinc-100 bg-zinc-50/80 p-3.5 text-xs">
-              <div className="flex justify-between text-zinc-600">
-                <span>Orders Today</span>
-                <strong className="text-zinc-900">
-                  <AnimatedCounter value={analytics.zReport.ordersToday} />
-                </strong>
-              </div>
-              <div className="flex justify-between text-zinc-600">
-                <span>Gross Sales</span>
-                <strong className="text-zinc-900">
-                  <AnimatedCounter value={formatCurrency(analytics.zReport.grossSales, restaurant.currency)} />
-                </strong>
-              </div>
-              <div className="flex justify-between text-emerald-700">
-                <span>Loyalty Discounts</span>
-                <strong>
-                  -
-                  <AnimatedCounter value={formatCurrency(analytics.zReport.discountsToday, restaurant.currency)} />
-                </strong>
-              </div>
-              <div className="flex justify-between text-zinc-600">
-                <span>Tips Collected</span>
-                <strong className="text-zinc-900">
-                  <AnimatedCounter value={formatCurrency(analytics.zReport.tipsToday, restaurant.currency)} />
-                </strong>
-              </div>
-              <div className="flex justify-between border-t border-zinc-200 pt-2 text-sm font-bold text-zinc-900">
-                <span>Net Collected</span>
-                <span className="text-emerald-700">
-                  <AnimatedCounter value={formatCurrency(analytics.zReport.netCollected, restaurant.currency)} />
-                </span>
-              </div>
-            </div>
-
-            <div>
-              <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-                By Payment Method
-              </p>
-              {analytics.zReport.byMethod.length === 0 ? (
-                <p className="text-xs text-zinc-400">No payments today yet.</p>
-              ) : (
-                <div className="space-y-1.5 text-xs">
-                  {analytics.zReport.byMethod.map((m) => (
-                    <div
-                      key={m.method}
-                      className="flex items-center justify-between rounded-lg bg-zinc-50 px-2.5 py-1.5"
-                    >
-                      <span className="font-medium text-zinc-700">
-                        {m.method.replaceAll("_", " ")} ({m.count})
-                      </span>
-                      <span className="font-bold text-zinc-900">
-                        {formatCurrency(m.total, restaurant.currency)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+        {zReportCard}
       </section>
 
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-12">

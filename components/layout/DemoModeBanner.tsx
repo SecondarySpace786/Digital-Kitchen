@@ -57,7 +57,7 @@ export function DemoModeBanner({ restaurantSlug }: { restaurantSlug?: string | n
           </>
         )}
         {session.role === "OWNER" && (
-          <Link href="/dashboard/settings#demo-testing" className="underline">Demo controls</Link>
+          <Link href="/dashboard/settings?section=demo" className="underline">Demo controls</Link>
         )}
       </span>
     </div>

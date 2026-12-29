@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useLiveData, useLiveRouterRefresh, useSyncedState } from "@/components/realtime/hooks";
+import { useUrlParam } from "@/components/navigation/useUrlParam";
 import { RefreshButton } from "@/components/realtime/RefreshButton";
 import { TOPICS } from "@/lib/realtime/topics";
 import type { Topic } from "@/lib/realtime/topics";
@@ -63,7 +64,7 @@ export function KitchenStationsManager({
   const router = useRouter();
   const { toast } = useToast();
 
-  const [activeTab, setActiveTab] = useState<"kds" | "stations">("kds");
+  const [activeTab, setActiveTab] = useUrlParam("tab", "kds", ["kds", "stations"]);
   const [stations, setStations] = useSyncedState(initialStations);
   const [orders, setOrders] = useState<LiveOrderRow[]>(initialOrders);
   const [kdsFilter, setKdsFilter] = useState<

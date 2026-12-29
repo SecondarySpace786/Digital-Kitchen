@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState } from "react";
+import { useUnsaved } from "@/components/navigation/unsaved";
 
 const MarkCleanContext = createContext<() => void>(() => {});
 
@@ -20,6 +21,7 @@ export function LiveFormBoundary({
 }) {
   const [applied, setApplied] = useState(revision);
   const [dirty, setDirty] = useState(false);
+  useUnsaved(dirty);
 
   if (!dirty && applied !== revision) setApplied(revision);
 

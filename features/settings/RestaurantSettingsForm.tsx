@@ -14,6 +14,7 @@ import {
   Wifi,
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
+import { SettingsBlock } from "./SettingsBlock";
 import { Button } from "@/components/ui/Button";
 import { ImageUploadField } from "@/components/ui/ImageUploadField";
 import { Input } from "@/components/ui/Input";
@@ -251,7 +252,7 @@ export function RestaurantSettingsForm({
       </div>
 
       {/* Branding & Profile */}
-      <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
+      <SettingsBlock in="general" className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
         <div className="flex items-center gap-2 border-b border-zinc-100 pb-3">
           <Building2 className="h-4 w-4 shrink-0 text-amber-700" />
           <h3 className="text-sm font-bold text-zinc-900">
@@ -334,10 +335,10 @@ export function RestaurantSettingsForm({
           onChange={setGuestGuideImages}
           folder="general"
         />
-      </section>
+      </SettingsBlock>
 
       {/* Restaurant Timings / Operating Hours */}
-      <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
+      <SettingsBlock in="general" className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
         <div className="flex items-center gap-2 border-b border-zinc-100 pb-3">
           <Clock className="h-4 w-4 shrink-0 text-amber-700" />
           <div>
@@ -400,10 +401,10 @@ export function RestaurantSettingsForm({
             )}
           </div>
         </div>
-      </section>
+      </SettingsBlock>
 
       {/* Guest Wi-Fi */}
-      <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
+      <SettingsBlock in="general" className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
         <div className="flex items-center gap-2 border-b border-zinc-100 pb-3">
           <Wifi className="h-4 w-4 text-amber-700" />
           <div>
@@ -448,10 +449,10 @@ export function RestaurantSettingsForm({
             }
           />
         </div>
-      </section>
+      </SettingsBlock>
 
       {/* Currency, Tax & Service Charge */}
-      <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
+      <SettingsBlock in="payments" className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
         <div className="flex items-center gap-2 border-b border-zinc-100 pb-3">
           <Percent className="h-4 w-4 text-amber-700" />
           <h3 className="text-sm font-bold text-zinc-900">
@@ -548,7 +549,7 @@ export function RestaurantSettingsForm({
             error={fieldErrors.serviceChargeRate}
           />
         </div>
-      </section>
+      </SettingsBlock>
     </form>
   );
 }

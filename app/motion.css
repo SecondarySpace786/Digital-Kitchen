@@ -54,6 +54,16 @@ html:not([data-motion-off~="sidebar"]) .motion-collapse {
   transition-duration: calc(var(--motion-scale) * 280ms);
   transition-timing-function: var(--ease-out-soft);
 }
+/* Groups open and close by height; their links then arrive from the left, one by one. */
+.nav-accordion { grid-template-rows: 0fr; }
+.nav-accordion[data-group-open="true"] { grid-template-rows: 1fr; }
+html:not([data-motion-off~="sidebar"]) .nav-accordion {
+  transition: grid-template-rows calc(var(--motion-scale) * 280ms) var(--ease-out-soft);
+}
+html:not([data-motion-off~="sidebar"]) [data-group-open="true"] .nav-reveal {
+  animation: motion-slide-left calc(var(--motion-scale) * 260ms) var(--ease-out-soft) backwards;
+  animation-delay: calc(var(--motion-scale) * var(--i, 0) * 30ms);
+}
 html:not([data-motion-off~="sidebar"]) .motion-indicator {
   animation: motion-fade calc(var(--motion-scale) * 300ms) backwards;
   transition: translate calc(var(--motion-scale) * 300ms) var(--ease-out-soft),

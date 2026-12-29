@@ -328,10 +328,10 @@ export const ENTITIES: EntitySpec[] = [
 
 export const entity = (model: ModelName) => ENTITIES.find((spec) => spec.model === model)!;
 
-/** Sign-in history belongs to the account, never to a restaurant backup. */
+/** Sign-in history and sidebar favourites belong to the account, never to a restaurant backup. */
 export const EXCLUDED_MODELS: ModelName[] = [
   "DemoWorkspace",
-  "DemoMessage","LoginSession"];
+  "DemoMessage","LoginSession","NavigationPreference"];
 
 /** Settings travel in settings.json, everything else in database.json. */
 export const SETTINGS_MODELS: ModelName[] = ["Restaurant", "DeliverySettings"];

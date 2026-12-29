@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
+import { SettingsBlock } from "./SettingsBlock";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/ToastProvider";
 import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
@@ -82,7 +83,7 @@ export function SecurityAndPlanPanel({
   return (
     <div className="space-y-6">
       {/* Subscription & Plan Info */}
-      <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
+      <SettingsBlock in="general" className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-3">
           <div className="flex items-center gap-2">
             <Crown className="h-4 w-4 text-amber-600" />
@@ -143,10 +144,10 @@ export function SecurityAndPlanPanel({
             View Plans &amp; Features
           </Link>
         </div>
-      </section>
+      </SettingsBlock>
 
       {/* Security & Change Password */}
-      <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
+      <SettingsBlock in="security" className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
         <div className="flex items-center gap-2 border-b border-zinc-100 pb-3">
           <ShieldCheck className="h-4 w-4 text-amber-700" />
           <div>
@@ -202,7 +203,7 @@ export function SecurityAndPlanPanel({
             </Button>
           </div>
         </form>
-      </section>
+      </SettingsBlock>
     </div>
   );
 }

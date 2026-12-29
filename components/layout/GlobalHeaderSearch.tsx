@@ -13,9 +13,12 @@ import {
   Users,
 } from "lucide-react";
 import type { GlobalSearchResultItem } from "@/app/api/search/route";
-import { getVisibleNavItems } from "@/components/layout/Navigation";
+import { navIcon } from "@/components/layout/nav-icons";
 import { useGlobalSearch } from "@/components/layout/useGlobalSearch";
-import type { AccessSubject } from "@/lib/access";
+import { useNavigation } from "@/components/navigation/NavigationProvider";
+import { mayLeave } from "@/components/navigation/unsaved";
+import { breadcrumbsOf } from "@/lib/navigation/items";
+import { highlightParts, searchItems } from "@/lib/navigation/search";
 import { cn } from "@/lib/utils";
 
 type Icon = React.ComponentType<{ className?: string }>;
@@ -30,23 +33,16 @@ const RECORD_META: Record<
   CUSTOMER: { icon: Users, page: "/dashboard/customers" },
 };
 
-const PAGE_ORDER = [
-  "/dashboard",
-  "/dashboard/floor-map",
-  "/dashboard/orders",
-  "/dashboard/kitchen",
-  "/dashboard/delivery",
-  "/dashboard/payments",
-  "/dashboard/bookings",
-  "/dashboard/customers",
-  "/dashboard/reviews",
-  "/dashboard/menu",
-  "/dashboard/tables",
-  "/dashboard/staff",
-  "/dashboard/settings",
-  "/dashboard/faq",
-  "/dashboard/about",
-];
+const OPEN_EVENT = "tableos-open-search";
+
+/** Opens the search palette from anywhere in the dashboard. */
+export const openSearch = () => window.dispatchEvent(new Event(OPEN_EVENT));
+
+function Highlighted({ text, query }: { text: string; query: string }) {
+  return highlightParts(text, query).map(({ text: part, match }, index) =>
+    match ? <mark key={index} className="rounded-sm bg-amber-200 text-inherit dark:bg-amber-500/40">{part}</mark> : part
+  );
+}
 
 interface SearchEntry {
   id: string;
@@ -58,15 +54,11 @@ interface SearchEntry {
   icon: Icon;
 }
 
-interface GlobalHeaderSearchProps {
-  viewer: AccessSubject;
-  variant?: "restaurant" | "admin";
-}
-
 const noSubscription = () => () => {};
 
 /** Command palette (Ctrl/⌘+K): jump to any page or find live records. */
-export function GlobalHeaderSearch({ viewer, variant = "restaurant" }: GlobalHeaderSearchProps) {
+export function GlobalHeaderSearch() {
+  const { items: navItems, links, variant } = useNavigation();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -94,8 +86,17 @@ export function GlobalHeaderSearch({ viewer, variant = "restaurant" }: GlobalHea
         setOpen(false);
       }
     };
+    const onOpen = () => {
+      setQuery("");
+      setActiveIndex(0);
+      setOpen(true);
+    };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener(OPEN_EVENT, onOpen);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener(OPEN_EVENT, onOpen);
+    };
   }, []);
 
   useEffect(() => {
@@ -109,20 +110,15 @@ export function GlobalHeaderSearch({ viewer, variant = "restaurant" }: GlobalHea
     };
   }, [open]);
 
-  const navItems = getVisibleNavItems(viewer, variant);
-  const needle = query.trim().toLowerCase();
-  const pages: SearchEntry[] = navItems
-    .filter((item) =>
-      `${item.label} ${item.keywords ?? ""}`.toLowerCase().includes(needle)
-    )
-    .sort((a, b) => PAGE_ORDER.indexOf(a.href) - PAGE_ORDER.indexOf(b.href))
-    .map((item) => ({
-      id: `page-${item.href}`,
-      group: "Go to",
-      title: item.label,
-      href: item.href,
-      icon: item.icon,
-    }));
+  // Before typing, the list is the sidebar; typing also finds tabs and settings.
+  const pages: SearchEntry[] = (query.trim() ? searchItems(navItems, query) : links).map((item) => ({
+    id: `page-${item.href}`,
+    group: "Go to",
+    title: item.label,
+    subtitle: breadcrumbsOf(item, navItems).slice(0, -1).map((crumb) => crumb.label).join(" / "),
+    href: item.href,
+    icon: navIcon(item.icon),
+  }));
   const records: SearchEntry[] = results
     .filter((item) => navItems.some((nav) => nav.href === RECORD_META[item.category].page))
     .map((item) => ({
@@ -134,11 +130,11 @@ export function GlobalHeaderSearch({ viewer, variant = "restaurant" }: GlobalHea
       href: item.href,
       icon: RECORD_META[item.category].icon,
     }));
-  const entries = [...records, ...pages];
+  const entries = [...pages, ...records];
   const safeIndex = Math.min(activeIndex, Math.max(0, entries.length - 1));
 
   const select = (entry: SearchEntry | undefined) => {
-    if (!entry) return;
+    if (!entry || !mayLeave(entry.href)) return;
     close();
     router.push(entry.href);
   };
@@ -192,7 +188,7 @@ export function GlobalHeaderSearch({ viewer, variant = "restaurant" }: GlobalHea
               setQuery(e.target.value);
               setActiveIndex(0);
             }}
-            placeholder="Search tables, orders, guests, or pages"
+            placeholder="Search pages, settings, orders, guests"
             className="h-12 min-w-0 flex-1 !border-0 !bg-transparent text-sm text-zinc-900 outline-none placeholder:text-zinc-400"
           />
           {loading && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-zinc-400" />}
@@ -244,7 +240,7 @@ export function GlobalHeaderSearch({ viewer, variant = "restaurant" }: GlobalHea
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-zinc-900">
-                      {entry.title}
+                      <Highlighted text={entry.title} query={query} />
                     </span>
                     {entry.subtitle && (
                       <span className="block truncate text-xs text-zinc-500">{entry.subtitle}</span>

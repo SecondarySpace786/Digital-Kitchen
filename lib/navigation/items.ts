@@ -1,0 +1,235 @@
+import type { UserRole } from "@prisma/client";
+import { canVisit, isOwner, type AccessSubject } from "@/lib/access";
+import { trailOf, topLevelItems, type MatchableNavItem } from "@/lib/nav-match";
+
+/**
+ * Every destination of the dashboard: sidebar links, page tabs and settings
+ * categories. The sidebar, header, search, favourites and loader all read this list.
+ */
+
+export const NAV_SECTION_LABELS = {
+  quick: "Quick Access",
+  service: "Service & Operations",
+  menu: "Menu & Restaurant",
+  customers: "Customers & CRM",
+  inventory: "Inventory & Suppliers",
+  finance: "Finance & Accounting",
+  workforce: "Team & Workforce",
+  marketing: "Marketing",
+  reports: "Reports & Analytics",
+  settings: "Settings",
+  help: "Help & Support",
+  platform: "Platform",
+} as const;
+
+export type NavSection = keyof typeof NAV_SECTION_LABELS;
+
+/** Groups in the scrolling part of the sidebar. "help" is a group too, but sits at the bottom. */
+export const MAIN_GROUPS: NavSection[] = [
+  "service", "menu", "customers", "inventory", "finance", "workforce", "marketing", "reports",
+];
+
+export const isAccordionGroup = (section: NavSection) => section === "help" || MAIN_GROUPS.includes(section);
+
+export const SETTINGS_HREF = "/dashboard/settings";
+export const settingsHref = (section: string) => `${SETTINGS_HREF}?section=${section}`;
+
+export interface NavEntry extends MatchableNavItem {
+  section: NavSection;
+  /** Name of the icon in components/layout/nav-icons.ts. */
+  icon: string;
+  /** Name on the page's own tab bar, when it differs from the sidebar label. */
+  tab?: string;
+  /** The page draws its own tabs, so the shared tab bar stays away. */
+  ownTabs?: boolean;
+  /** Listed only in this role's menu. */
+  home?: UserRole;
+  roles?: UserRole[];
+  /** Page whose access rule applies, when it is not this one's own path. */
+  rule?: string;
+  /** Left out for people who can open this other page, where the same screen lives. */
+  unless?: string;
+  /** Animation of the icon on the page loader; see app/motion.css. */
+  loader?: string;
+  /** Extra words that help search find the page. */
+  keywords?: string;
+}
+
+const OWNERS_AND_MANAGERS: UserRole[] = ["OWNER", "MANAGER"];
+const INVENTORY = "/dashboard/inventory";
+const FINANCE = "/dashboard/finance";
+const WORKFORCE = "/dashboard/workforce";
+const MARKETING = "/dashboard/marketing";
+const STAFF = "/dashboard/staff";
+
+const SERVICE: NavEntry[] = [
+  { label: "Overview", href: "/dashboard", section: "quick", icon: "dashboard", loader: "sequence", keywords: "home dashboard today revenue" },
+  { label: "Point of Sale", href: "/dashboard/pos", section: "quick", icon: "bag", loader: "pulse", keywords: "pos billing counter checkout terminal receipt" },
+  { label: "Orders", href: "/dashboard/orders", section: "quick", icon: "clipboard", loader: "draw", keywords: "live orders tickets queue approve" },
+  { label: "Manager Hub", href: "/dashboard/manager", section: "quick", icon: "briefcase", loader: "breathe", keywords: "operations manager dashboard", home: "MANAGER" },
+  { label: "Waiter Hub", href: "/dashboard/waiter", section: "quick", icon: "bell", loader: "swing", keywords: "tables calls serve waiter", home: "WAITER" },
+  { label: "Cashier Counter", href: "/dashboard/cashier", section: "quick", icon: "card", loader: "pulse", keywords: "billing cashier shift counter", home: "CASHIER" },
+  { label: "Rider Console", href: "/dashboard/rider", section: "quick", icon: "bike", loader: "drive", keywords: "delivery rider assigned", home: "RIDER" },
+  { label: "Reception Desk", href: "/dashboard/reception", section: "quick", icon: "calendar", loader: "sequence", keywords: "receptionist check-in waitlist booking", home: "RECEPTIONIST" },
+  { label: "Cleaning Queue", href: "/dashboard/cleaning", section: "quick", icon: "sparkles", loader: "breathe", keywords: "cleaning staff tables", home: "CLEANING" },
+
+  { label: "Live Floor Map", href: "/dashboard/floor-map", section: "service", icon: "map", loader: "unfold", keywords: "tables layout occupancy" },
+  { label: "Kitchen Display", href: "/dashboard/kitchen", section: "service", icon: "chef", loader: "steam", keywords: "kds tickets prep cooking", ownTabs: true },
+  { label: "Delivery", href: "/dashboard/delivery", section: "service", icon: "truck", loader: "drive", keywords: "riders dispatch" },
+  { label: "Payments", href: "/dashboard/payments", section: "service", icon: "card", loader: "pulse", keywords: "receipts bills cash split" },
+  { label: "Bookings & Waitlist", href: "/dashboard/bookings", section: "service", icon: "calendar", loader: "sequence", keywords: "reservations queue" },
+
+  { label: "Menu & Combos", href: "/dashboard/menu", section: "menu", icon: "utensils", loader: "draw", keywords: "dishes items", ownTabs: true, tab: "Dishes" },
+  { label: "Menu Categories", href: "/dashboard/menu?tab=categories", parent: "/dashboard/menu", section: "menu", icon: "utensils", keywords: "menu sections" },
+  { label: "Combo Deals", href: "/dashboard/menu?tab=combos", parent: "/dashboard/menu", section: "menu", icon: "bag", keywords: "bundles offers" },
+  { label: "Tables & QR", href: "/dashboard/tables", section: "menu", icon: "qr", loader: "scan", keywords: "qr codes print" },
+  { label: "Kitchen Stations", href: "/dashboard/kitchen?tab=stations", section: "menu", icon: "layers", loader: "steam", keywords: "grill bar routing setup", roles: OWNERS_AND_MANAGERS },
+
+  { label: "Customers", href: "/dashboard/customers", section: "customers", icon: "customer", loader: "sequence", keywords: "crm guests visits customer analytics" },
+  { label: "Guest Reviews", href: "/dashboard/reviews", section: "customers", icon: "review", loader: "twinkle", keywords: "ratings feedback" },
+  { label: "Loyalty & Rewards", href: "/dashboard/customers?view=loyalty", section: "customers", icon: "gift", loader: "sequence", keywords: "points reward ready" },
+];
+
+const STOCK: NavEntry[] = [
+  { label: "Inventory Overview", href: INVENTORY, section: "inventory", icon: "package", loader: "pulse", keywords: "stock inventory dashboard" },
+  { label: "Ingredients", href: `${INVENTORY}/ingredients`, section: "inventory", icon: "boxes", loader: "sequence", keywords: "stock levels low" },
+  { label: "Categories & Storage", href: `${INVENTORY}/categories`, parent: `${INVENTORY}/ingredients`, section: "inventory", icon: "warehouse", loader: "unfold", keywords: "storage locations ingredients" },
+  { label: "Recipes & Costing", href: `${INVENTORY}/recipes`, section: "inventory", icon: "pot", loader: "steam", keywords: "recipe ingredients dish cost", tab: "Recipes" },
+  { label: "Food Costing", href: `${INVENTORY}/reports?type=recipes`, parent: `${INVENTORY}/recipes`, section: "inventory", icon: "chart", loader: "steam", keywords: "recipe cost gross profit margin" },
+  { label: "Stock Management", href: `${INVENTORY}/movements`, section: "inventory", icon: "arrows", loader: "swing", keywords: "stock movements history", tab: "Stock Movements" },
+  { label: "Stock Adjustments", href: `${INVENTORY}/adjustments`, parent: `${INVENTORY}/movements`, section: "inventory", icon: "sliders", loader: "sequence", keywords: "corrections approve" },
+  { label: "Stocktaking", href: `${INVENTORY}/stocktaking`, parent: `${INVENTORY}/movements`, section: "inventory", icon: "checklist", loader: "draw", keywords: "stock count physical" },
+  { label: "Suppliers & Purchases", href: `${INVENTORY}/suppliers`, section: "inventory", icon: "factory", loader: "drive", keywords: "supplier vendors", tab: "Suppliers" },
+  { label: "Purchase Orders", href: `${INVENTORY}/purchases`, parent: `${INVENTORY}/suppliers`, section: "inventory", icon: "clipboardCheck", loader: "draw", keywords: "po supplier orders receive" },
+  { label: "Waste & Expiry", href: `${INVENTORY}/wastage`, section: "inventory", icon: "recycle", loader: "spin", keywords: "food wastage spoiled", tab: "Food Wastage" },
+  { label: "Expiry Management", href: `${INVENTORY}/expiry`, parent: `${INVENTORY}/wastage`, section: "inventory", icon: "alarm", loader: "rewind", keywords: "expired expiring stock batches" },
+];
+
+const MONEY: NavEntry[] = [
+  { label: "Financial Overview", href: FINANCE, section: "finance", icon: "wallet", loader: "sequence", keywords: "finance money profit sales accounting" },
+  { label: "Expenses", href: `${FINANCE}/expenses`, section: "finance", icon: "receipt", loader: "sequence", keywords: "expense bills rent salary approvals" },
+  { label: "Cash & Banking", href: `${FINANCE}/accounts`, section: "finance", icon: "bank", loader: "sequence", keywords: "bank accounts wallet", tab: "Cash & Bank" },
+  { label: "Transactions", href: `${FINANCE}/transactions`, parent: `${FINANCE}/accounts`, section: "finance", icon: "arrows", loader: "sequence", keywords: "transfers money in out" },
+  { label: "Cash Drawer", href: `${FINANCE}/drawer`, parent: `${FINANCE}/accounts`, section: "finance", icon: "drawer", loader: "sequence", keywords: "till float count shift" },
+  { label: "Money Owed", href: `${FINANCE}/receivable`, section: "finance", icon: "coins", loader: "sequence", keywords: "receivable outstanding customers owe", tab: "Receivable" },
+  { label: "Payable", href: `${FINANCE}/payable`, parent: `${FINANCE}/receivable`, section: "finance", icon: "coins", loader: "sequence", keywords: "money owed supplier bills outstanding" },
+  { label: "Financial Settings", href: `${FINANCE}/settings`, unless: SETTINGS_HREF, section: "finance", icon: "sliders", loader: "sequence", keywords: "finance settings lock period" },
+];
+
+const PEOPLE: NavEntry[] = [
+  { label: "Workforce Overview", href: WORKFORCE, section: "workforce", icon: "users", loader: "sequence", keywords: "hr employees workforce dashboard" },
+  { label: "Team & Roles", href: STAFF, section: "workforce", icon: "shield", loader: "sequence", keywords: "employee staff accounts", tab: "Employees", ownTabs: true },
+  { label: "Live Team", href: `${STAFF}?tab=live`, parent: STAFF, section: "workforce", icon: "users", keywords: "employee on duty now" },
+  { label: "Assignments", href: `${STAFF}?tab=assignments`, parent: STAFF, section: "workforce", icon: "clipboard", keywords: "employee tables stations zones" },
+  { label: "Roles & Permissions", href: `${STAFF}?tab=roles`, parent: STAFF, section: "workforce", icon: "shield", keywords: "access custom role security", roles: ["OWNER"] },
+  { label: "Preview as Role", href: `${STAFF}?tab=preview`, parent: STAFF, section: "workforce", icon: "shield", keywords: "view as employee", roles: ["OWNER"] },
+  { label: "Shifts & Attendance", href: `${STAFF}?tab=shifts`, parent: STAFF, unless: WORKFORCE, section: "workforce", icon: "alarm", keywords: "clock in out" },
+  { label: "Staff Activity", href: `${STAFF}?tab=activity`, parent: STAFF, section: "workforce", icon: "checklist", keywords: "audit log employee history", tab: "Activity" },
+  { label: "Attendance & Shifts", href: `${WORKFORCE}/attendance`, section: "workforce", icon: "alarm", loader: "pulse", keywords: "clock in clock out", tab: "Attendance" },
+  { label: "Duty Schedule", href: `${WORKFORCE}/schedule`, parent: `${WORKFORCE}/attendance`, section: "workforce", icon: "calendar", loader: "unfold", keywords: "roster shift calendar" },
+  { label: "Shift History", href: `${WORKFORCE}/shifts`, parent: `${WORKFORCE}/attendance`, section: "workforce", icon: "alarm", loader: "rewind", keywords: "attendance hours past shifts" },
+  { label: "Payroll", href: `${WORKFORCE}/payroll`, section: "workforce", icon: "wallet", loader: "draw", keywords: "salary salaries payslip overtime deductions" },
+  { label: "Leave Management", href: `${WORKFORCE}/leave`, section: "workforce", icon: "leave", loader: "breathe", keywords: "time off absence holiday" },
+  { label: "Tasks & Announcements", href: `${WORKFORCE}/tasks`, section: "workforce", icon: "checklist", loader: "sequence", keywords: "checklist to do", tab: "Tasks" },
+  { label: "Announcements", href: `${WORKFORCE}/announcements`, parent: `${WORKFORCE}/tasks`, section: "workforce", icon: "review", loader: "pulse", keywords: "team notices" },
+  { label: "HR Documents", href: `${WORKFORCE}/documents`, section: "workforce", icon: "clipboardCheck", loader: "unfold", keywords: "cv resume contracts certificates employee" },
+];
+
+const PROMOTION: NavEntry[] = [
+  { label: "Marketing Studio", href: MARKETING, section: "marketing", icon: "sparkles", loader: "pulse", keywords: "ai post poster social media instagram gemini", tab: "Create Post" },
+  { label: "My Designs", href: `${MARKETING}/designs`, parent: MARKETING, section: "marketing", icon: "boxes", loader: "sequence", keywords: "saved posters drafts" },
+  { label: "Templates", href: `${MARKETING}/templates`, parent: MARKETING, section: "marketing", icon: "checklist", loader: "unfold", keywords: "poster templates styles" },
+  { label: "Campaigns", href: `${MARKETING}/campaigns`, section: "marketing", icon: "chart", loader: "breathe", keywords: "promotions offers ads" },
+  { label: "Brand Kit", href: `${MARKETING}/brand-kit`, section: "marketing", icon: "sliders", loader: "pulse", keywords: "logo colors fonts brand" },
+  { label: "Marketing Settings", href: `${MARKETING}/settings`, unless: SETTINGS_HREF, section: "marketing", icon: "cog", loader: "spin", keywords: "ai gemini provider" },
+  { label: "AI Usage", href: `${MARKETING}/usage`, unless: SETTINGS_HREF, section: "marketing", icon: "columns", loader: "draw", keywords: "gemini tokens cost marketing analytics" },
+];
+
+const salesReport = (report: string) => `${FINANCE}/reports?report=${report}`;
+const REPORTS: NavEntry[] = [
+  { label: "Sales Reports", href: salesReport("daily_sales"), section: "reports", icon: "chart", loader: "sequence", keywords: "daily revenue report", tab: "Daily" },
+  { label: "Weekly Sales", href: salesReport("weekly_sales"), parent: salesReport("daily_sales"), section: "reports", icon: "chart", keywords: "sales report", tab: "Weekly" },
+  { label: "Monthly Sales", href: salesReport("monthly_sales"), parent: salesReport("daily_sales"), section: "reports", icon: "chart", keywords: "sales report", tab: "Monthly" },
+  { label: "Annual Sales", href: salesReport("annual"), parent: salesReport("daily_sales"), section: "reports", icon: "chart", keywords: "yearly sales report", tab: "Annual" },
+  { label: "Profit & Loss", href: `${FINANCE}/profit-loss`, section: "reports", icon: "columns", loader: "sequence", keywords: "pnl income statement balance sheet report" },
+  { label: "Menu Profitability", href: `${FINANCE}/menu-profit`, parent: `${FINANCE}/profit-loss`, section: "reports", icon: "utensils", loader: "sequence", keywords: "dish margin report" },
+  { label: "Budgets", href: `${FINANCE}/budgets`, parent: `${FINANCE}/profit-loss`, section: "reports", icon: "coins", loader: "sequence", keywords: "budget performance" },
+  { label: "All Financial Reports", href: `${FINANCE}/reports`, parent: `${FINANCE}/profit-loss`, section: "reports", icon: "chart", loader: "sequence", keywords: "tax cash flow trial balance discounts refunds report", tab: "All Reports" },
+  { label: "Ledger", href: `${FINANCE}/ledger`, parent: `${FINANCE}/profit-loss`, section: "reports", icon: "receipt", loader: "sequence", keywords: "general ledger journal" },
+  { label: "Inventory Reports", href: `${INVENTORY}/reports`, section: "reports", icon: "package", loader: "unfold", keywords: "stock valuation consumption report" },
+  { label: "Workforce Reports", href: salesReport("salary"), section: "reports", icon: "users", loader: "sequence", keywords: "salary cost payroll report" },
+  { label: "Daily Z-Report", href: "/dashboard?view=z-report", section: "reports", icon: "receipt", loader: "draw", keywords: "daily closing end of day report" },
+];
+
+const inSettings = (label: string, section: string, icon: string, keywords: string, extra: Partial<NavEntry> = {}): NavEntry => ({
+  label, href: settingsHref(section), parent: SETTINGS_HREF, section: "settings", icon, keywords, ...extra,
+});
+
+const CONFIGURATION: NavEntry[] = [
+  { label: "Settings", href: SETTINGS_HREF, section: "settings", icon: "cog", loader: "spin", keywords: "workspace preferences", ownTabs: true },
+  inSettings("General & Restaurant Profile", "general", "building", "restaurant name logo address hours wifi theme appearance motion plan subscription"),
+  inSettings("Orders & Service", "orders", "clipboard", "booking rules waitlist table sessions qr waiting alerts public reviews"),
+  inSettings("Payments & Receipts", "payments", "card", "currency timezone tax service charge bank iban easypaisa jazzcash receipt footer printer"),
+  inSettings("POS Settings", "pos", "bag", "point of sale discount limit receipt paper barcode"),
+  inSettings("Inventory Settings", "inventory", "package", "stock deduct expiry warning", { rule: `${INVENTORY}/settings` }),
+  inSettings("Financial Settings", "finance", "wallet", "accounting lock period approval limit", { rule: `${FINANCE}/settings` }),
+  inSettings("Workforce Settings", "workforce", "users", "staff employee pin devices sign-in", { rule: STAFF }),
+  inSettings("Marketing & AI", "marketing", "sparkles", "ai assistant smart menu"),
+  { label: "Gemini Integration", href: `${settingsHref("marketing")}&view=gemini`, parent: settingsHref("marketing"), rule: MARKETING, section: "settings", icon: "sparkles", keywords: "ai key marketing settings limits" },
+  { label: "AI Usage", href: `${settingsHref("marketing")}&view=usage`, parent: settingsHref("marketing"), rule: MARKETING, section: "settings", icon: "columns", keywords: "gemini tokens cost spend marketing analytics" },
+  inSettings("Notifications & Integrations", "notifications", "bell", "whatsapp gmail smtp email sound webhooks printer hardware audit log"),
+  inSettings("Security", "security", "shield", "password two-factor devices sign out idle lock"),
+  inSettings("Backup & Restore", "backup", "archive", "export import data copy"),
+  inSettings("Demo & Testing", "demo", "flask", "demo workspace sample data simulation", { roles: ["OWNER"] }),
+  { label: "Security", href: "/dashboard/security", unless: SETTINGS_HREF, section: "settings", icon: "shield", loader: "pulse", keywords: "password two-factor devices sign out" },
+];
+
+const HELP: NavEntry[] = [
+  { label: "FAQ & Help", href: "/dashboard/faq", section: "help", icon: "help", loader: "pulse", keywords: "support questions guide" },
+  { label: "About TableOS", href: "/dashboard/about", section: "help", icon: "info", loader: "ripple", keywords: "plans features version" },
+];
+
+export const RESTAURANT_NAV: NavEntry[] = [
+  ...SERVICE, ...STOCK, ...MONEY, ...PEOPLE, ...PROMOTION, ...REPORTS, ...CONFIGURATION, ...HELP,
+];
+
+export const ADMIN_NAV: NavEntry[] = [
+  { label: "Platform Overview", href: "/admin", section: "platform", icon: "shield", loader: "breathe" },
+  { label: "Restaurants", href: "/admin#tenants", section: "platform", icon: "building" },
+];
+
+function isAllowed(viewer: AccessSubject, item: NavEntry): boolean {
+  if (item.home && item.home !== viewer.role) return false;
+  if (item.roles && !item.roles.includes(viewer.role) && !(isOwner(viewer.role) && item.roles.includes("OWNER"))) return false;
+  if (item.unless && canVisit(viewer, item.unless)) return false;
+  return canVisit(viewer, item.href) && (!item.rule || canVisit(viewer, item.rule));
+}
+
+/** Destinations this person may open. Pages still check access on the server. */
+export function visibleNav(viewer: AccessSubject, variant: "restaurant" | "admin" = "restaurant"): NavEntry[] {
+  return variant === "admin" ? ADMIN_NAV : RESTAURANT_NAV.filter((item) => isAllowed(viewer, item));
+}
+
+/** The page's tabs, starting with the page itself. Empty when there is nothing to switch between. */
+export function tabsOf<T extends NavEntry>(active: T | null, items: readonly T[]): T[] {
+  const root = trailOf(active, items)[0];
+  if (!root || root.ownTabs) return [];
+  const tabs = [root, ...items.filter((item) => item.parent === root.href)];
+  return tabs.length > 1 ? tabs : [];
+}
+
+export interface Crumb {
+  label: string;
+  href?: string;
+}
+
+/** "Inventory & Suppliers / Stock Management / Stocktaking". */
+export function breadcrumbsOf<T extends NavEntry>(active: T | null, items: readonly T[]): Crumb[] {
+  const trail = trailOf(active, items);
+  if (!trail.length) return [];
+  const group = NAV_SECTION_LABELS[trail[0].section];
+  const crumbs: Crumb[] = trail.map(({ label, href }) => ({ label, href }));
+  return trail[0].label === group ? crumbs : [{ label: group }, ...crumbs];
+}
+
+export { topLevelItems };

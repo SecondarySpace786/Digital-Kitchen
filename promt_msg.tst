@@ -1,2379 +1,1603 @@
-PHASE 05 — ADVANCED STAFF, HR, PAYROLL &
-WORKFORCE MANAGEMENT SYSTEM
+Act as a senior Next.js developer, software architect and professional SaaS UI/UX designer.
 
-Project: Digital Restaurant / TableOS
+I want you to completely reorganize and improve the navigation system of my existing TableOS restaurant management software.
 
-Act as a senior full-stack developer, HR management
-software architect, payroll system specialist,
-database engineer and professional UI/UX designer.
+The application has grown significantly and currently contains approximately 51 navigation links across multiple modules. The sidebar has become too long, difficult to navigate and requires excessive scrolling.
 
-Implement a comprehensive Staff, Human Resources,
-Payroll and Workforce Management System inside my
-existing Digital Restaurant / TableOS application.
+Your responsibility is to implement a clean, scalable, professional, intelligent and well-organized navigation system while preserving my existing software design, functionality, database, business logic and permissions.
 
-The objective is to allow restaurant owners to manage
-their entire workforce from a single application.
-
-Employees should also have access to their own
-authorized self-service workspace.
-
-Implement actual frontend, backend, database models,
-business logic, integrations and testing.
-
-Do not create a frontend-only demonstration.
-
-This implementation will be independently audited
-afterwards by another developer, so maintain clear
-architecture, documentation and implementation tracking.
+Complete the actual implementation, including frontend, backend integration where necessary, responsive behaviour and testing.
 
 ==================================================
-01. EXISTING APPLICATION AND PREVIOUS PHASES
+01 — FIRST AUDIT THE EXISTING APPLICATION
 ==================================================
 
-The following development phases have already been
-worked on:
+Before implementing anything, inspect the complete existing navigation architecture.
 
-Phase 01 — System Audit and Stability
-Phase 02 — Smart Inventory and Suppliers
-Phase 02.5 — Demo Workspace and Live Simulation
-Phase 03 — Finance and Accounting
-Phase 04 — Advanced POS System
-Phase 04.5 — AI Marketing Studio
+Review:
 
-Before implementing Phase 05, carefully inspect the
-existing codebase and previous phase documentation.
-
-Review the actual implementation of:
-
-- Team & Roles
-- Employee accounts
-- Staff login portal
-- Employee IDs
-- Staff QR login
-- PIN and password authentication
+- Dashboard layout
+- Sidebar components
+- Header components
+- Breadcrumb system
+- Navigation configuration
+- Existing routes and nested routes
+- Mobile navigation
+- Collapsed sidebar
+- Global search and command palette
 - Role-based permissions
-- Custom roles
-- Employee profile pictures
-- Employee CV uploads
-- Staff assignments
-- Kitchen station assignments
-- Attendance
-- Clock-in and clock-out
-- Shift management
-- Header shift timer
-- Staff activity history
-- Finance and salary records
-- POS cashier shifts
-- Notifications
-- Email delivery
-- WhatsApp integration
+- Authentication system
+- Existing animations
 - Real-time synchronization
-- Demo Workspace
-- Backup and restore
+- Dashboard page loaders
+- Existing module tabs
+- Demo workspace
+- Settings architecture
 
-Upgrade the existing functionality.
+Identify every existing navigation link and its destination.
 
-Do not create duplicate employee, authentication,
-attendance, shift, salary or accounting systems.
+Create an internal mapping of existing links to their new locations.
 
-Preserve existing employee accounts, IDs, passwords,
-PINs, permissions and historical records.
+Check for duplicated functionality, route conflicts, incorrect active states and unnecessary navigation links.
+
+Every existing functional page must remain accessible after restructuring.
+
+Do not accidentally remove any existing feature.
 
 ==================================================
-02. EXISTING DESIGN SYSTEM — MANDATORY
+02 — STRICT DESIGN PRESERVATION
 ==================================================
 
-My application already has an established design system.
+This is extremely important.
 
-Before creating new interfaces, inspect the existing
-dashboard, Team & Roles, Finance, Inventory and POS pages.
+My current working branch contains my original TableOS design.
 
-Strictly follow the existing TableOS visual identity.
+Preserve the existing visual identity and design system throughout the application.
+
+Keep:
+
+- Original TableOS logo
+- Restaurant OS subtitle
+- Original restaurant logo
+- Restaurant workspace card
+- Animated green Live workspace indicator
+- Existing typography and fonts
+- Existing color palette
+- Existing orange and golden accents
+- Existing dark active navigation background
+- Existing orange active link indicator
+- Existing rounded corners
+- Existing spacing system
+- Existing icons and icon library
+- Existing header design
+- Existing footer design
+- Existing AI Assistant
+- Existing sidebar collapse button at the top
+- Existing light and dark themes
+- Existing page layouts and design language
+
+Improve the organization, usability and interaction of the sidebar.
+
+Do not introduce a completely different dashboard theme.
+
+Do not replace my logo with a letter or placeholder.
+
+Do not add another collapse button at the bottom.
+
+Do not introduce unnecessary decorative elements.
+
+Use professional Lucide icons consistent with the existing application.
+
+Do not use emojis as production navigation icons.
+
+==================================================
+03 — FINAL SIDEBAR STRUCTURE
+==================================================
+
+Implement the following navigation hierarchy.
+
+The sidebar should have a fixed branding area, a scrollable navigation area and a compact bottom utility area.
+
+------------------------------
+TOP BRANDING AREA
+------------------------------
+
+- Original TableOS logo
+- TableOS
+- Restaurant OS
+- Existing collapse/expand button
+
+Restaurant workspace card:
+
+- Restaurant logo
+- Dynamic restaurant name
+- Animated green Live workspace indicator
+
+Below the restaurant workspace card, add a compact sidebar search field.
+
+Placeholder:
+
+Search menu...
+
+Display Ctrl + K where appropriate and integrate it with the existing command palette.
+
+------------------------------
+QUICK ACCESS
+------------------------------
+
+These links should remain directly accessible without opening an accordion.
+
+1. Overview
+2. Point of Sale
+3. Orders
+
+Use the existing routes, icons and functionality.
+
+Display relevant live notification badges where applicable.
+
+------------------------------
+FAVOURITES
+------------------------------
+
+Display this section only when the current user has pinned at least one page.
+
+Allow a maximum of five favourites.
+
+Detailed requirements are provided below.
+
+------------------------------
+MAIN COLLAPSIBLE MODULES
+------------------------------
+
+Create the following groups in this exact order.
+
+1. Service & Operations
+2. Menu & Restaurant
+3. Customers & CRM
+4. Inventory & Suppliers
+5. Finance & Accounting
+6. Team & Workforce
+7. Marketing
+8. Reports & Analytics
+
+------------------------------
+BOTTOM UTILITIES
+------------------------------
+
+- Settings
+- Help & Support
+- Open online store
+
+Preserve the existing functionality of Open online store.
+
+Keep the bottom utility area compact and accessible without excessive scrolling.
+
+==================================================
+04 — SERVICE & OPERATIONS
+==================================================
+
+Create a collapsible group named:
+
+Service & Operations
+
+Include:
+
+- Live Floor Map
+- Kitchen Display
+- Delivery
+- Payments
+- Bookings & Waitlist
+
+Move Bookings & Waitlist from the existing Guests group into this group.
+
+Payments should remain related to customer billing and payment collection.
+
+Preserve all existing functionality including:
+
+- Live table statuses
+- Waiter requests
+- Order preparation
+- Kitchen tickets
+- Delivery tracking
+- Bill payments
+- Split payments
+- Tips
+- Digital receipts
+- Reservations
+- Waitlist management
+
+Overview, POS and Orders are already available in Quick Access, so avoid duplicating them here.
+
+==================================================
+05 — MENU & RESTAURANT
+==================================================
+
+Create a collapsible group named:
+
+Menu & Restaurant
+
+Include:
+
+- Menu & Combos
+- Tables & QR
+- Kitchen Stations
+
+If Kitchen Stations currently exists inside another settings or management page, expose its existing functionality through a dedicated navigation destination.
+
+Reuse the existing implementation and database records.
 
 Preserve:
 
-- Original restaurant branding
-- Original TableOS logo
-- Existing typography
-- Warm background colors
-- Orange accent colors
-- Header
-- Sidebar
-- Footer
-- Existing cards
-- Button styles
-- Input fields
-- Dropdowns
+- Menu categories
+- Dishes
+- Dish sizes and variations
+- Add-ons
+- Combo deals
+- Dish availability
+- Menu images
+- Pricing
+- Kitchen station assignments
+- Restaurant zones
 - Tables
-- Modal designs
-- Border radius
-- Shadows
-- Spacing
-- Light mode
-- Dark mode
-- Existing animation system
+- Seating capacities
+- QR codes
+- Floor configuration
 
-Do not introduce an unrelated HR dashboard design.
+Move Team & Roles out of the Restaurant group and place it inside Team & Workforce.
 
-Every employee role must use the same underlying design
-system and application layout.
-
-Only authorized content, navigation and available actions
-should change according to the employee's role.
-
-Reuse existing components wherever possible.
+Move general Settings and Security into the central Settings area.
 
 ==================================================
-03. WORKFORCE SIDEBAR NAVIGATION
+06 — CUSTOMERS & CRM
 ==================================================
 
-Create a dedicated sidebar navigation group named:
+Create a collapsible group named:
 
-Workforce
-
-Include permission-based navigation for:
-
-- Workforce Overview
-- Team & Roles
-- Attendance
-- Duty Schedule
-- Shifts
-- Leave Management
-- Payroll
-- Salary Advances
-- Tasks
-- Performance
-- Staff Chat
-- Announcements
-- Documents
-- Workforce Reports
-- Workforce Settings
-
-Organize related functionality into tabs where necessary
-to avoid an overcrowded sidebar.
-
-Preserve the existing Team & Roles functionality and
-route compatibility.
-
-Do not create duplicate navigation links.
-
-Ensure:
-
-- Correct active route highlighting.
-- Correct header breadcrumbs.
-- Correct page loader icons.
-- Collapsible navigation groups.
-- Correct hover and focus styling.
-- Readable text in light and dark modes.
-- Proper mobile navigation.
-- Role-based visibility.
-
-Use the centralized navigation architecture where
-available.
-
-==================================================
-04. WORKFORCE OVERVIEW DASHBOARD
-==================================================
-
-Create a professional Workforce Overview dashboard.
-
-Use a clean, bannerless heading following the existing
-Overview page design.
+Customers & CRM
 
 Include:
 
-- Dynamic greeting
-- Restaurant name
-- Current date
-- Current working shift
-- Live workforce status
-- Refresh button
-- Add Employee button
-- Create Schedule button
-- Process Payroll button
+- Customers
+- Guest Reviews
+- Loyalty & Rewards
 
-PRIMARY KPI CARDS
+Inspect the existing loyalty and rewards functionality.
 
-- Total Employees
-- Currently On Shift
-- Present Today
-- Absent Today
+If loyalty management already exists inside another page, provide a direct destination to that existing functionality.
 
-ADDITIONAL WORKFORCE METRICS
+Preserve:
 
-- Late Arrivals
-- Employees on Leave
-- Available Employees
-- Employees on Break
-- Upcoming Shifts
-- Pending Leave Requests
-- Pending Tasks
-- Overtime Hours
-- Monthly Labour Cost
-- Outstanding Salaries
-- Salary Advances
-- New Employees
+- Customer profiles
+- Customer order history
+- Contact details
+- Loyalty points
+- Rewards
+- Redemption history
+- Guest feedback
+- Ratings
+- Reviews
+- Customer spending information
 
-DASHBOARD SECTIONS
+Do not add empty or non-functional navigation links.
 
+If a requested management feature does not exist, document it clearly for future implementation.
+
+==================================================
+07 — INVENTORY & SUPPLIERS
+==================================================
+
+The existing Inventory group contains too many individual links.
+
+Consolidate the existing inventory navigation into six main destinations.
+
+Group name:
+
+Inventory & Suppliers
+
+Main links:
+
+1. Inventory Overview
+2. Ingredients
+3. Recipes & Costing
+4. Stock Management
+5. Suppliers & Purchases
+6. Waste & Expiry
+
+Organize related functionality using page-level tabs.
+
+------------------------------
+Inventory Overview
+------------------------------
+
+Include existing dashboard functionality and available stock alerts.
+
+- Inventory dashboard
+- Stock summary
+- Low stock alerts
+- Out-of-stock alerts
+- Expiring stock
+- Existing inventory KPIs
+
+------------------------------
+Ingredients
+------------------------------
+
+Page tabs:
+
+- Ingredients
+- Categories & Storage
+
+------------------------------
+Recipes & Costing
+------------------------------
+
+Page tabs where supported:
+
+- Recipes
+- Food Costing
+
+Preserve existing recipe mapping, ingredient consumption and costing functionality.
+
+------------------------------
+Stock Management
+------------------------------
+
+Page tabs:
+
+- Stock Movements
+- Stock Adjustments
+- Stocktaking
+
+------------------------------
+Suppliers & Purchases
+------------------------------
+
+Page tabs:
+
+- Suppliers
+- Purchase Orders
+
+------------------------------
+Waste & Expiry
+------------------------------
+
+Page tabs:
+
+- Food Wastage
+- Expiry Management
+
+------------------------------
+Additional relocation
+------------------------------
+
+Move:
+
+- Inventory Reports → Reports & Analytics
+- Inventory Settings → Settings → Inventory Settings
+
+Preserve all existing inventory features, APIs, calculations, automated deductions and relationships.
+
+Do not duplicate inventory transactions.
+
+==================================================
+08 — FINANCE & ACCOUNTING
+==================================================
+
+Create a collapsible group named:
+
+Finance & Accounting
+
+Include:
+
+- Financial Overview
+- Expenses
+- Cash & Banking
+- Money Owed
+
+Preserve all current functionality including:
+
+- Financial dashboard
+- Expenses
+- Expense categories
+- Cash accounts
+- Bank accounts
+- Cash flow
+- Income
+- Receivables
+- Payables
+- Supplier balances
+- Customer outstanding balances
+- Existing financial transactions
+
+Move:
+
+- Profit & Reports → Reports & Analytics
+- Financial Settings → Settings → Financial Settings
+
+Maintain all existing integrations with:
+
+- POS
+- Orders
+- Payments
+- Inventory
+- Suppliers
+- Payroll
+- Expenses
+
+Do not modify financial calculations as part of navigation restructuring.
+
+==================================================
+09 — TEAM & WORKFORCE
+==================================================
+
+Currently Team & Roles and Workforce are separated.
+
+Combine them into one organized collapsible group.
+
+Group name:
+
+Team & Workforce
+
+Main links:
+
+1. Workforce Overview
+2. Team & Roles
+3. Attendance & Shifts
+4. Payroll
+5. Leave Management
+6. Tasks & Announcements
+7. HR Documents
+
+------------------------------
+Workforce Overview
+------------------------------
+
+Preserve existing workforce dashboard information.
+
+- Total employees
+- Active employees
+- Employees on shift
+- Attendance summary
+- Pending leave requests
+- Payroll summary
+- Existing workforce statistics
+
+------------------------------
+Team & Roles
+------------------------------
+
+Preserve existing functionality and relevant tabs.
+
+- Employees
 - Live Team
-- Today's Attendance
-- Upcoming Shifts
-- Department Distribution
-- Attendance Trends
-- Employee Performance
-- Upcoming Birthdays
-- Work Anniversaries
-- Pending Approvals
-- Expiring Documents
-- Recent Staff Activities
-- Payroll Summary
-- Important Announcements
+- Assignments
+- Roles & Permissions
+- Preview as Role
+- Activity
 
-Provide clickable metrics that open relevant filtered
-records.
+Preserve:
 
-Show conditional alerts only when actual records exist.
-
-==================================================
-05. ADVANCED EMPLOYEE MANAGEMENT
-==================================================
-
-Upgrade the existing Team & Roles page.
-
-Provide:
-
-- Employee table view
-- Employee card view
-- Employee search
-- Department filters
-- Role filters
-- Employment status filters
-- Shift filters
-- Joining date filters
-- Sorting
-- Pagination
-- Bulk authorized actions
-- Export employee records
-
-Each employee should have a dedicated profile.
-
-PERSONAL INFORMATION
-
-- Profile picture
-- Full name
-- Employee ID
-- Father or guardian name where appropriate
-- Date of birth
-- Gender where voluntarily provided
-- Phone number
-- WhatsApp number
-- Work email
-- Residential address
-- City
-- Country
-
-EMPLOYMENT INFORMATION
-
-- Department
-- Designation
-- Assigned role
-- Employment type
-- Joining date
-- Probation period
-- Employment status
-- Reporting manager
-- Assigned kitchen station
-- Assigned tables
-- Assigned dining zone
-- Default shift
-- Weekly working days
-
-EMERGENCY CONTACT
-
-- Contact person
-- Relationship
-- Phone number
-- Alternative contact
-
-FINANCIAL INFORMATION
-
-- Salary type
-- Basic salary
-- Allowances
-- Payment method
-- Payment account details
-- Salary payment date
-
-Make sensitive personal and financial fields optional
-where appropriate and restrict access.
-
-Do not collect unnecessary sensitive information.
-
-==================================================
-06. IMPROVE ADD TEAM MEMBER WIZARD
-==================================================
-
-Upgrade my existing Add Team Member multi-step modal.
-
-Preserve the current design and existing functionality.
-
-Organize the wizard into logical steps:
-
-STEP 1 — Personal Information
-
-- Profile picture
-- Full name
-- Generated employee ID
-- Email
-- Phone and WhatsApp
-- Address
-- Date of birth
-- Emergency contact
-
-STEP 2 — Employment Information
-
-- Department
-- Designation
-- Employment type
-- Joining date
-- Probation
-- Reporting manager
-
-STEP 3 — Role & Permissions
-
-- Existing role selection
-- Custom roles
-- Permission preview
-- Additional authorized permissions
-
-STEP 4 — Work Assignments
-
-- Kitchen station
-- Table assignments
-- Dining zone
-- Default shift
-- Working days
-
-STEP 5 — Salary Information
-
-- Salary type
-- Basic salary
-- Allowances
-- Overtime eligibility
-- Payment method
-- Payment schedule
-
-STEP 6 — Documents
-
-- CV
-- Employment agreement
-- Identification documents where required
-- Certificates
-- Other relevant documents
-
-STEP 7 — Login Credentials
-
-- Account status
-- Employee ID
-- PIN login
+- Add Team Member wizard
+- Employee ID generation
+- Profile pictures
+- CV uploads
+- Employee documents
+- Staff PIN login
 - Password login
-- Generate PIN
-- Generate password
-- Confirm PIN
-- Confirm password
-- Require password change
-- Secure email setup link
+- Secure setup links
+- Staff login QR codes
+- Staff portal
+- Kitchen station assignments
+- Role permissions
+- Employee activation and deactivation
 
-STEP 8 — Review & Confirm
+Review existing attendance-related tabs and consolidate duplicate functionality with Attendance & Shifts.
 
-Display an organized summary of entered information
-with Edit buttons for individual sections.
+------------------------------
+Attendance & Shifts
+------------------------------
+
+Page tabs:
+
+- Attendance
+- Duty Schedule
+- Shift History
+
+Reuse existing attendance, clock-in, clock-out and scheduling logic.
+
+------------------------------
+Payroll
+------------------------------
+
+Organize existing functionality into appropriate tabs.
+
+- Payroll
+- Salaries
+- Advances
+- Deductions
+- Payment History
+
+Only display tabs supported by existing functionality.
+
+Preserve Finance integration.
+
+------------------------------
+Leave Management
+------------------------------
+
+Preserve leave requests, approvals and existing leave management functionality.
+
+------------------------------
+Tasks & Announcements
+------------------------------
+
+Page tabs:
+
+- Tasks
+- Announcements
+
+------------------------------
+HR Documents
+------------------------------
+
+Include existing employee document management.
+
+- CVs
+- Contracts
+- Employee files
+- Other supported documents
+
+Respect existing document access permissions.
+
+Move Workforce Settings into the central Settings area where applicable.
+
+==================================================
+10 — MARKETING
+==================================================
+
+Reduce the existing Marketing navigation from seven individual links to three main destinations.
+
+Group name:
+
+Marketing
+
+Main links:
+
+1. Marketing Studio
+2. Campaigns
+3. Brand Kit
+
+------------------------------
+Marketing Studio
+------------------------------
+
+Create page-level tabs:
+
+- Create Post
+- My Designs
+- Templates
+
+Preserve:
+
+- Existing poster editor
+- Dish and combo selection
+- Visual styles
+- Poster preview
+- Gemini caption generation
+- Existing image options
+- Saved designs
+- Templates
+- Export PNG
+- Export PDF
+- Existing branding functionality
+
+------------------------------
+Campaigns
+------------------------------
+
+Preserve the existing campaign management page and functionality.
+
+------------------------------
+Brand Kit
+------------------------------
+
+Preserve restaurant branding settings, colors, logos and existing assets.
+
+------------------------------
+Additional relocation
+------------------------------
+
+Move:
+
+- AI Usage → Settings → Marketing → AI Usage
+- Marketing Settings → Settings → Marketing → Gemini Integration
+
+Preserve the current Gemini-only integration.
+
+Do not reintroduce OpenAI.
+
+Do not make caption generation dependent on paid image generation.
+
+Do not make any paid AI requests during navigation testing.
+
+==================================================
+11 — REPORTS & ANALYTICS
+==================================================
+
+Create a dedicated collapsible group named:
+
+Reports & Analytics
+
+Centralize existing reporting functionality.
+
+Organize available reports under:
+
+- Sales Reports
+- Profit & Loss
+- Inventory Reports
+- Workforce Reports
+- Customer Analytics
+- Marketing Analytics
+- Daily Z-Report
+
+Move existing Profit & Reports and Inventory Reports into this group.
+
+Reuse existing reporting components and calculations.
+
+Preserve existing Daily Z-Report functionality on the Overview page as well.
+
+The Overview report and dedicated report destination should share the same underlying data and reporting logic.
+
+Preserve existing:
+
+- Date filters
+- Date range selection
+- Financial calculations
+- Export functionality
+- PDF export
+- CSV export
+- Print functionality
+- Charts
+- Tables
+- Existing analytics
+
+Only expose report destinations that have working functionality.
+
+Do not create fake reports, static statistics, placeholder dashboards or fabricated calculations.
+
+List missing reporting modules separately in the final implementation report.
+
+==================================================
+12 — CENTRALIZED SETTINGS
+==================================================
+
+Create one main Settings destination in the bottom utility area of the sidebar.
+
+Avoid displaying separate settings links throughout every module.
+
+Inside Settings, create an organized settings navigation system using the existing design language.
+
+Organize existing settings into these categories:
+
+1. General & Restaurant Profile
+
+- Restaurant information
+- Restaurant logo
+- Contact information
+- Address
+- Currency
+- Timezone
+- Business hours
+- Existing restaurant preferences
+
+2. Orders & Service
+
+- Ordering configuration
+- Table service
+- Delivery settings
+- Booking settings
+- Existing order preferences
+
+3. Payments & Receipts
+
+- Payment methods
+- Bank details
+- Easypaisa
+- JazzCash
+- Taxes
+- Service charges
+- Tips
+- Receipt preferences
+
+4. POS Settings
+
+- Receipt width
+- Maximum discounts
+- Cash drawer
+- Default order type
+- Barcode configuration
+- Existing POS preferences
+
+5. Inventory Settings
+
+- Existing stock configuration
+- Inventory preferences
+- Existing stock alert configuration
+
+6. Financial Settings
+
+- Existing accounting preferences
+- Existing financial configuration
+
+7. Workforce Settings
+
+- Existing attendance preferences
+- Shift configuration
+- Payroll preferences
+- Existing workforce settings
+
+8. Marketing & AI
+
+Internal tabs:
+
+- Gemini Integration
+- AI Usage
+- Existing marketing preferences
+
+9. Notifications & Integrations
+
+- Email configuration
+- WhatsApp configuration
+- Existing notification settings
+- Existing integrations
+
+10. Security
+
+- Account security
+- Password management
+- Active sessions
+- Existing security preferences
+
+11. Backup & Restore
+
+- Complete backup
+- Selective backup
+- Existing cloud backups
+- Restore
+- Migration
+- Backup history
+
+12. Demo & Testing
+
+- Demo workspace
+- Demo data
+- Demo simulation
+- Existing testing tools
+
+Use only existing settings and functionality where available.
+
+Do not duplicate database records or create redundant settings sources.
+
+Add a settings search field to quickly locate an existing setting.
+
+Allow users to deep-link directly to individual settings categories.
+
+When a user refreshes the browser, preserve the currently selected settings category.
+
+==================================================
+13 — HELP & SUPPORT
+==================================================
+
+Create a collapsible Help & Support section near the bottom.
+
+Include:
+
+- FAQ & Help
+- About TableOS
+
+Preserve existing functionality and content.
+
+Keep Open online store as a separate bottom action.
+
+==================================================
+14 — PROFESSIONAL ACCORDION NAVIGATION
+==================================================
+
+Convert all main navigation groups into professional collapsible accordions.
 
 Requirements:
 
-- Preserve progress between steps.
-- Validate every required field.
-- Show inline validation errors.
-- Prevent duplicate employee IDs.
-- Prevent duplicate accounts according to existing rules.
-- Prevent browser autofill from inserting owner credentials.
-- Mask passwords and PINs by default.
-- Validate password confirmation in real time.
-- Allow skipping optional sections.
-- Allow saving an incomplete employee profile as a draft
-  without enabling login.
-- Ensure mobile responsiveness.
-- Keep navigation buttons accessible.
+- Each group must have a relevant icon.
+- Each group must have a chevron indicator.
+- Clicking the group should expand its children.
+- Clicking an expanded group should collapse it.
+- Opening another group should automatically close the previously opened group.
+- Only one main accordion should normally remain expanded at a time.
+- Quick Access must remain independent.
+- Automatically expand the group containing the current route when navigating.
+- Allow the user to manually collapse the active group.
+- Preserve sidebar scroll position where appropriate.
+- Automatically bring the selected link into view when necessary.
 
-Never display existing stored passwords or PINs.
+Use a subtle vertical connecting line or indentation for child links.
 
-==================================================
-07. EMPLOYEE PROFILE PAGE
-==================================================
+Maintain the original TableOS visual style.
 
-Create a professional individual employee profile.
+Do not create deeply nested accordions.
 
-Include a profile header with:
+Use a maximum of two sidebar navigation levels.
 
-- Employee picture
-- Full name
-- Employee ID
-- Designation
-- Department
-- Role
-- Employment status
-- Current shift status
-- Joining date
-
-Provide tabs:
-
-- Overview
-- Personal Information
-- Employment
-- Attendance
-- Duty Schedule
-- Salary & Payroll
-- Leaves
-- Tasks
-- Performance
-- Documents
-- Activity History
-- Security
-
-Authorized employee actions:
-
-- Edit profile
-- Change role
-- Update permissions
-- Assign shift
-- Assign task
-- Record attendance correction
-- Update salary
-- Upload document
-- Generate setup link
-- Reset login credentials
-- Suspend access
-- Reactivate employee
-- Record resignation
-- Archive employee
-
-Preserve historical employee records.
-
-Do not permanently delete employees who are referenced
-by historical orders, payments, payroll or audit records.
+Additional related functionality should be organized inside page-level tabs.
 
 ==================================================
-08. DEPARTMENT MANAGEMENT
+15 — FAVOURITES AND PINNED PAGES
 ==================================================
 
-Create configurable employee departments.
+Implement a personal favourites system.
 
-Default departments:
+Users should be able to pin frequently accessed pages.
 
-- Management
-- Front Desk
-- Waiter & Service
-- Kitchen
-- BBQ & Grill
-- Bar & Beverages
-- Bakery & Desserts
-- Cashier & Accounts
-- Delivery
-- Inventory
-- Cleaning
-- Marketing
-- Administration
+Requirements:
 
-Allow authorized owners to:
+- Show a small pin or star action on hover and keyboard focus.
+- Allow pinning from the sidebar.
+- Allow pinning from page headers where appropriate.
+- Allow pinning individual page tabs.
+- Allow unpinning.
+- Allow reordering favourite links.
+- Maximum five favourites per user per restaurant.
+- Prevent duplicate favourites.
+- Hide the entire section when empty.
+- Support mobile interactions.
+- Preserve favourites after logout and login.
+- Synchronize favourites across devices.
 
-- Create departments
-- Edit departments
-- Assign department managers
-- Assign employees
-- Configure working shifts
-- Define staffing requirements
-- Archive departments
+Store favourites per authenticated user and restaurant workspace.
 
-Display employee counts, attendance and authorized
-department performance summaries.
+Do not share favourites between different accounts or restaurants.
+
+If a user's role or permissions change, automatically hide favourites they are no longer authorized to access.
+
+A favourite destination must never bypass authorization.
+
+Use an existing user preference system if available.
 
 ==================================================
-09. ADVANCED ATTENDANCE SYSTEM
+16 — SMART SIDEBAR SEARCH
 ==================================================
 
-Upgrade existing attendance functionality.
+Add a compact search input below the restaurant workspace card.
 
-Support:
+Placeholder:
 
-- Clock In
-- Clock Out
-- Start Break
-- End Break
-- Resume Shift
-- Authorized manual attendance
-- Attendance correction requests
-- Attendance approval
-- Attendance history
+Search menu...
 
-Attendance statuses:
+Integrate it with the existing global search and Ctrl + K command palette.
 
-- Present
-- Absent
-- Late
-- Early Departure
-- Half Day
-- Paid Leave
-- Unpaid Leave
-- Sick Leave
-- Weekly Off
-- Holiday
-- On Break
-- Missing Clock Out
+Avoid implementing two conflicting search systems.
 
-Automatically calculate:
+Search should include:
 
-- Scheduled start time
-- Actual clock-in time
-- Scheduled end time
-- Actual clock-out time
-- Total shift duration
-- Paid break duration
-- Unpaid break duration
-- Net working hours
-- Late arrival minutes
-- Early departure minutes
-- Eligible overtime
-
-Prevent:
-
-- Duplicate clock-ins
-- Overlapping shifts
-- Invalid clock-out times
-- Duplicate attendance records
-- Negative working durations
-- Unauthorized attendance modifications
-
-Support overnight shifts correctly.
-
-Example:
-
-Clock In: 8:00 PM
-Clock Out: 2:00 AM next day
-Break: 30 minutes
-
-Expected net working time:
-5 hours and 30 minutes.
-
-Use the restaurant's configured timezone.
-
-Preserve original attendance events and audit all
-authorized corrections.
-
-==================================================
-10. LIVE EMPLOYEE STATUS
-==================================================
-
-Create a live workforce monitoring section.
-
-Display:
-
-- Employee photo
-- Employee name
-- Role
-- Department
-- Current status
-- Assigned station
-- Current task
-- Clock-in time
-- Current break
-- Working duration
-- Last authorized activity
-
-Live statuses:
-
-- On Shift
-- Available
-- Busy
-- On Break
-- Off Duty
-- On Leave
-- Offline
-
-Distinguish login connection status from attendance
-and actual work status.
-
-Integrate with the existing header shift timer.
-
-When an employee clocks in or out, all relevant authorized
-screens should update automatically.
-
-Provide direct actions for authorized managers:
-
-- Assign task
-- Send message
-- View attendance
-- View shift
-- Request shift correction
-
-==================================================
-11. DUTY SCHEDULE AND SHIFT PLANNER
-==================================================
-
-Implement an interactive employee scheduling calendar.
-
-Views:
-
-- Daily
-- Weekly
-- Monthly
-- Department
-- Employee
-- Kitchen Station
-
-Support:
-
-- Drag and drop shift assignment
-- Copy previous week's schedule
-- Duplicate shift
-- Recurring shifts
-- Assign multiple employees
-- Shift templates
-- Draft schedule
-- Publish schedule
-- Print schedule
-- Export PDF
-- Employee availability
-- Weekly days off
-
-Default shift examples:
-
-Morning Shift
-8:00 AM – 4:00 PM
-
-Evening Shift
-4:00 PM – 12:00 AM
-
-Night Shift
-12:00 AM – 8:00 AM
-
-Split Shift
-11:00 AM – 3:00 PM
-6:00 PM – 10:00 PM
-
-These must be fully configurable.
-
-Detect scheduling conflicts:
-
-- Overlapping shifts
-- Approved leave
-- Employee unavailability
-- Insufficient rest according to configured policy
-- Excessive scheduled hours
-- Missing required staff
-- Understaffed kitchen stations
-- Duplicate assignments
-
-Notify employees when a schedule is published or changed.
-
-Do not notify employees about unpublished drafts.
-
-==================================================
-12. SMART STAFF SCHEDULING
-==================================================
-
-Use existing restaurant operational information to
-provide staffing recommendations.
-
-Analyze:
-
-- Historical order volume
-- Peak hours
-- Dining occupancy
-- Weekend rush
-- Delivery demand
-- Kitchen workload
-- Employee availability
-- Approved leaves
-- Required roles
-
-Provide suggestions such as:
-
-- Two additional waiters recommended for Friday dinner.
-- Additional cashier recommended during evening rush.
-- Main Kitchen is understaffed tomorrow.
-- One employee has overlapping shifts.
-
-Show the data behind each recommendation.
-
-Provide a Generate Suggested Schedule feature.
-
-Generated schedules must remain drafts until approved
-by an authorized manager.
-
-Do not assign shifts automatically without approval.
-
-Provide deterministic recommendations without requiring
-an external AI service.
-
-==================================================
-13. SHIFT SWAP AND AVAILABILITY
-==================================================
-
-Allow employees to:
-
-- Submit weekly availability.
-- Request a shift swap.
-- Request shift coverage.
-- Accept eligible shift requests.
-- Request a schedule change.
-
-Support approval workflows:
-
-- Pending
-- Accepted by colleague
-- Pending manager approval
-- Approved
-- Rejected
-- Cancelled
-
-Validate that replacement employees have appropriate
-roles, qualifications and availability.
-
-Update the published schedule only after completing
-the required approvals.
-
-==================================================
-14. LEAVE MANAGEMENT
-==================================================
-
-Create a complete leave management system.
-
-Configurable leave types:
-
-- Annual Leave
-- Casual Leave
-- Sick Leave
-- Emergency Leave
-- Paid Leave
-- Unpaid Leave
-- Half-Day Leave
-- Other Custom Leave
-
-Allow owners to configure:
-
-- Annual entitlement
-- Accrual rules
-- Carry-forward rules
-- Approval requirements
-- Required notice
-- Supporting documents
-- Leave eligibility
-
-Employee leave request form:
-
-- Leave type
-- Start date
-- End date
-- Half-day option
-- Reason
-- Supporting document
-- Suggested replacement employee
-
-Display:
-
-- Total entitlement
-- Used leave
-- Pending leave
-- Remaining balance
-- Upcoming leave
-- Leave history
-
-Provide manager approval and rejection options.
-
-Prevent overlapping leave requests and duplicate
-deductions.
-
-Approved leave must synchronize with:
-
-- Attendance
-- Shift schedules
-- Payroll
-- Employee availability
-- Workforce dashboard
-
-Do not deduct salary for paid leave.
-
-Do not hardcode jurisdiction-specific leave laws.
-
-==================================================
-15. ADVANCED PAYROLL MANAGEMENT
-==================================================
-
-Integrate with the existing Phase 03 Finance system.
-
-Create a complete payroll processing workflow.
-
-Support compensation types:
-
-- Monthly salary
-- Weekly wages
-- Daily wages
-- Hourly wages
-- Per-shift payments
-- Commission-based earnings
-- Hybrid salary arrangements
-
-SALARY COMPONENTS
-
-- Basic salary
-- Housing allowance
-- Transport allowance
-- Food allowance
-- Mobile allowance
-- Other allowances
-- Overtime
-- Performance bonus
-- Commission
-- Authorized tip distribution
-- Additional earnings
-
-DEDUCTIONS
-
-- Approved unpaid leave
-- Salary advance repayment
-- Loan repayment
-- Authorized adjustments
-- Configured applicable taxes
-- Other documented deductions
-
-Make compensation policies configurable.
-
-Do not introduce automatic financial penalties or
-arbitrary salary deductions.
-
-Calculate:
-
-Gross Earnings =
-Basic Pay + Eligible Allowances + Overtime
-+ Bonuses + Commission + Other Eligible Earnings
-
-Net Pay =
-Gross Earnings - Authorized Deductions
-
-Display payroll components individually.
-
-Keep salary calculation rules transparent and auditable.
-
-==================================================
-16. AUTOMATIC SALARY CALCULATION
-==================================================
-
-Calculate payroll from:
-
-- Employee salary configuration
-- Effective-dated salary history
-- Approved attendance
-- Actual eligible working hours
-- Approved overtime
-- Paid leave
-- Unpaid leave
-- Approved bonuses
-- Authorized deductions
-- Salary advances
-- Applicable configured payroll policies
-
-Example deterministic payroll test:
-
-Basic Salary: PKR 40,000
-Food Allowance: PKR 3,000
-Transport Allowance: PKR 2,000
-Overtime: PKR 2,500
-Bonus: PKR 1,500
-
-Gross Earnings: PKR 49,000
-
-Salary Advance Repayment: PKR 5,000
-Approved Unpaid Leave Adjustment: PKR 2,000
-
-Expected Net Salary: PKR 42,000
-
-Use exact monetary calculations.
-
-Support:
-
-- Employees joining during a payroll period
-- Employees leaving during a payroll period
-- Changes in salary during the month
-- Overnight shifts
-- Partial attendance
-- Multiple payment schedules
-- Configurable proration methods
-
-Do not assume every month has 30 working days.
-
-Preserve historical finalized payroll calculations.
-
-A future salary change must never silently modify
-previously finalized payslips.
-
-==================================================
-17. PAYROLL PROCESSING WORKFLOW
-==================================================
-
-Create a professional payroll processing wizard.
-
-STEP 1 — Select Payroll Period
-
-- Month
-- Year
-- Department
-- Employees
-- Payroll frequency
-
-STEP 2 — Attendance Review
-
-- Present days
-- Approved leaves
-- Missing attendance
-- Overtime
-- Attendance conflicts
-
-STEP 3 — Earnings Review
-
-- Basic pay
-- Allowances
-- Overtime
-- Bonuses
-- Commission
-
-STEP 4 — Deductions Review
-
-- Advances
-- Loan installments
-- Approved deductions
-- Unpaid leave
-
-STEP 5 — Payroll Preview
-
-Display every employee's gross earnings, deductions
-and calculated net salary.
-
-STEP 6 — Approval
-
-Require appropriate payroll authorization.
-
-STEP 7 — Payment Recording
-
-Support:
-
-- Cash
-- Bank transfer
-- JazzCash
-- Easypaisa
-- Other configured payment methods
-
-STEP 8 — Generate Payslips
-
-Generate individual salary slips.
-
-Payroll statuses:
-
-- Draft
-- Calculated
-- Pending Approval
-- Approved
-- Partially Paid
-- Paid
-- Reversed
-
-Prevent duplicate payroll processing for the same
-employee and overlapping payroll period.
-
-Support authorized corrections through documented
-adjustments and reversals.
-
-Never automatically transfer real money.
-
-==================================================
-18. PROFESSIONAL SALARY SLIPS
-==================================================
-
-Generate professional downloadable PDF payslips.
-
-Include:
-
-- Restaurant logo
-- Restaurant name
-- Restaurant address
-- Payslip number
-- Employee name
-- Employee ID
-- Department
-- Designation
-- Salary period
-- Joining date
-- Attendance summary
-- Working days
-- Working hours
-- Overtime
-- Paid leaves
-- Unpaid leaves
-- Basic salary
-- Allowances
-- Bonuses
-- Commission
-- Deductions
-- Gross earnings
-- Net salary
-- Amount paid
-- Outstanding balance
-- Payment date
-- Payment reference
-- Authorized signature area
-- Employee acknowledgement area
-
-Provide:
-
-- Preview
-- Download PDF
-- Print
-- Individual authorized email delivery
-- Bulk payslip generation
-- Secure employee portal access
-
-Use professional document styling with proper alignment
-and readable typography.
-
-Never expose an employee's payslip to another employee.
-
-Do not include unmasked banking or identity details.
-
-==================================================
-19. SALARY ADVANCES AND EMPLOYEE LOANS
-==================================================
-
-Create a dedicated Salary Advances and Loans module.
-
-Allow employees to request:
-
-- Salary advance
-- Emergency advance
-- Employee loan where enabled
-
-Request information:
-
-- Requested amount
-- Reason
-- Requested date
-- Proposed repayment schedule
-
-Management options:
-
-- Approve
-- Reject
-- Modify approved amount
-- Record disbursement
-- Configure installment amount
-- Record manual repayment
-- Review remaining balance
-
-Display:
-
-- Original amount
-- Amount disbursed
-- Amount repaid
-- Outstanding balance
-- Next installment
-- Remaining installments
-- Complete repayment history
-
-Integrate approved repayments into payroll.
-
-Prevent duplicate deductions and repayments exceeding
-the outstanding balance.
-
-Maintain accurate financial records.
-
-Do not count ordinary salary advance disbursement as
-an additional salary expense.
-
-==================================================
-20. OVERTIME MANAGEMENT
-==================================================
-
-Create configurable overtime policies.
-
-Support:
-
-- Hourly overtime rate
-- Fixed overtime amount
-- Configurable rate multiplier
-- Weekend overtime
-- Holiday overtime
-- Approved additional shifts
-
-Display:
-
-- Scheduled working hours
-- Actual working hours
-- Potential overtime
-- Approved overtime
-- Overtime amount
-
-Require approval where configured.
-
-Provide monthly overtime summaries.
-
-Do not assume that additional attendance automatically
-qualifies for paid overtime.
-
-Keep payroll rules configurable according to the
-restaurant's applicable requirements.
-
-==================================================
-21. STAFF TASK MANAGEMENT
-==================================================
-
-Create a complete task assignment system.
-
-Allow authorized managers to assign tasks to:
-
-- Individual employees
-- Multiple employees
-- Departments
-- Kitchen stations
-- Assigned shift teams
-
-Task creation fields:
-
-- Task title
-- Description
-- Priority
-- Assigned employee
-- Department
-- Start date
-- Due date
-- Due time
-- Attachments
-- Checklist
-- Recurrence
-- Completion evidence
-
-Task priorities:
-
-- Low
-- Normal
-- High
-- Urgent
-
-Task statuses:
-
-- Assigned
-- Accepted
-- In Progress
-- Awaiting Review
-- Completed
-- Overdue
-- Cancelled
+- Main navigation groups
+- Navigation links
+- Page-level tabs
+- Settings categories
+- Reports
+- Existing searchable navigation destinations
+- Relevant alternative keywords
 
 Examples:
 
-- Clean dining area.
-- Prepare kitchen station.
-- Check refrigerator temperature records.
-- Verify incoming stock.
-- Clean Table T-10.
-- Complete closing checklist.
-- Prepare delivery packaging.
+Searching "Stock" should return:
 
-Provide:
+- Inventory Overview
+- Stock Management
+- Stock Movements
+- Stock Adjustments
+- Stocktaking
 
-- List view
-- Kanban board
-- Calendar view
-- My Tasks
-- Department tasks
-- Recurring tasks
-- Completion history
+Searching "Salary" should return:
 
-Support optional photo evidence and manager review.
+- Payroll
+- Salaries
+- Advances
+- Deductions
 
-==================================================
-22. RESTAURANT OPENING AND CLOSING CHECKLISTS
-==================================================
+Searching "AI" should return:
 
-Create reusable operational checklist templates.
+- Marketing Studio
+- AI Usage
+- Gemini Integration
 
-OPENING CHECKLIST
+Searching "Backup" should return:
 
-- Open restaurant.
-- Check dining tables.
-- Prepare kitchen stations.
-- Verify available inventory.
-- Check cash drawer.
-- Verify equipment readiness.
-- Review reservations.
-- Check cleaning completion.
+- Backup & Restore
 
-CLOSING CHECKLIST
+Searching "Staff" should return:
 
-- Complete outstanding orders.
-- Review unsettled bills.
-- Reconcile cash drawer.
-- Complete cleaning tasks.
-- Record inventory wastage.
-- Review remaining stock.
-- Complete authorized equipment checks.
-- Generate closing reports.
-
-Allow owners to customize checklist items.
-
-Assign responsible employees.
-
-Record completion time, employee and notes.
-
-Display pending and overdue checklist items.
-
-Integrate with existing POS closing workflows without
-creating duplicate closing records.
-
-==================================================
-23. INTERNAL STAFF CHAT
-==================================================
-
-Implement a real-time internal communication system.
+- Team & Roles
+- Workforce Overview
+- Attendance & Shifts
 
 Support:
 
-- One-to-one messaging
-- Department group chats
-- Restaurant-wide announcements
-- Shift-based groups
-- Manager communication
-- Authorized file sharing
-- Image attachments
-- Message replies
-- Read receipts
-- Unread message counts
-- Typing indicators
-- Message search
-- Pinned messages
-- Message editing
-- Authorized deletion
+- Instant filtering
+- Keyboard navigation
+- Arrow keys
+- Enter to navigate
+- Escape to clear or close
+- Search result highlighting
+- Clear search button
+- Empty results message
+- Permission-aware results
 
-Example channels:
+Show the parent group or page name with each result to help users understand its location.
 
-- All Staff
-- Management
-- Kitchen Team
-- Waiters
-- Delivery Team
-- Accounts
-- Inventory Team
-
-Use existing application authentication.
-
-Ensure conversations and attachments remain isolated
-within the correct restaurant and authorized membership.
-
-Do not give ordinary managers unrestricted access to
-private employee conversations.
-
-Provide configurable retention and moderation policies.
-
-Use the existing real-time infrastructure where suitable.
-
-Avoid unnecessary polling.
+Search must never expose unauthorized pages or restricted information.
 
 ==================================================
-24. STAFF ANNOUNCEMENTS
+17 — REAL-TIME NAVIGATION BADGES
 ==================================================
 
-Create a dedicated Announcements module.
+Integrate dynamic navigation badges with the existing real-time synchronization system.
 
-Allow authorized users to publish:
+Examples:
 
-- General announcements
-- Important instructions
-- Schedule changes
-- Restaurant meetings
-- Holiday notices
-- Policy updates
-- Training notifications
-- Emergency operational notices
+Orders:
+Pending or awaiting approval orders.
 
-Support:
+Kitchen Display:
+Active preparation tickets.
 
-- Announcement title
-- Rich text description
-- Attachments
-- Target departments
-- Selected employees
-- Priority
-- Publish date
-- Expiry date
-- Acknowledgement required
+Delivery:
+Active deliveries.
 
-Display employee read and acknowledgement status.
+Bookings & Waitlist:
+Upcoming or pending reservations requiring attention.
 
-Allow pinning important announcements.
+Inventory & Suppliers:
+Low-stock and out-of-stock alerts.
 
-Automatically hide expired announcements from active
-views while preserving authorized history.
+Leave Management:
+Pending leave requests.
 
-==================================================
-25. EMPLOYEE PERFORMANCE MANAGEMENT
-==================================================
+Tasks & Announcements:
+Pending tasks or unread announcements.
 
-Create role-specific performance dashboards using
-existing operational data.
+Payments:
+Outstanding payments requiring action.
 
-WAITER PERFORMANCE
+Requirements:
 
-- Assigned tables
-- Orders handled
-- Served orders
-- Waiter call response time
-- Customer feedback where attributable
-- Completed tasks
+- Use real database information.
+- Update badges automatically when relevant data changes.
+- Hide zero-value badges.
+- Use compact badges.
+- Display 99+ for large counts.
+- Avoid duplicate counting.
+- Respect restaurant timezone.
+- Respect user roles and permissions.
+- Prevent confidential counts from being exposed.
+- Avoid layout shifts when counts change.
 
-KITCHEN PERFORMANCE
+When a group is collapsed, show a compact summary indicator where relevant.
 
-- Tickets completed
-- Average preparation time
-- Delayed tickets
-- Completed dishes
-- Station workload
-- Recorded wastage where attributable
+When expanded, show the detailed badges on child links.
 
-CASHIER PERFORMANCE
+Reuse existing real-time infrastructure.
 
-- Transactions processed
-- Payment handling time
-- Cash reconciliation
-- Authorized refunds
-- Shift completion
+Avoid creating an individual polling interval for every sidebar link.
 
-DELIVERY RIDER PERFORMANCE
-
-- Assigned deliveries
-- Completed deliveries
-- Average delivery time
-- Delayed deliveries
-- Customer feedback
-
-INVENTORY STAFF PERFORMANCE
-
-- Purchase receipts processed
-- Stock counts completed
-- Recorded stock discrepancies
-- Assigned tasks completed
-
-GENERAL PERFORMANCE
-
-- Attendance
-- Punctuality
-- Task completion
-- Approved overtime
-- Manager feedback
-- Training completion
-
-Provide period comparisons.
-
-Normalize relevant metrics for actual hours worked,
-assigned workload and role responsibilities.
-
-Do not create misleading rankings across unrelated roles.
-
-Do not automatically impose salary deductions, disciplinary
-actions or employment decisions based on performance scores.
+Do not introduce excessive database queries or API calls.
 
 ==================================================
-26. EMPLOYEE DOCUMENT MANAGEMENT
+18 — CORRECT ACTIVE LINK DETECTION
 ==================================================
 
-Upgrade the existing employee CV upload functionality.
+Fix all existing navigation active-state problems across the entire application.
 
-Support document categories:
+I previously experienced an issue where Marketing Studio remained highlighted even when I opened My Designs, Templates or Marketing Settings.
 
-- CV / Resume
-- Employment agreement
-- Identity document where required
-- Educational certificate
-- Experience letter
-- Training certificate
-- Food handling certificate
-- Medical certificate where appropriate
-- Other employment documents
+The selected page text also became white on a white background.
 
-Supported formats:
+Correct this throughout the application.
 
-- PDF
-- PNG
-- JPG
-- JPEG
-- WEBP
-- DOCX where supported securely
+Requirements:
 
-Include:
+- Only the correct primary navigation destination should be active.
+- Use accurate pathname and route matching.
+- Resolve nested routes using the most specific matching destination.
+- Do not rely only on startsWith matching.
+- Handle query parameters and tab-specific routes correctly.
+- Preserve active state after refresh.
+- Preserve active state after browser back and forward.
+- Support dynamic routes.
+- Keep active text readable in light and dark mode.
+- Distinguish between hover, focus and active states.
+- Use the existing dark active background.
+- Use the existing golden/orange icon.
+- Preserve the left-side active indicator.
 
-- Drag and drop upload
-- Upload progress
-- Document preview
-- Download
-- Replace
-- Authorized deletion
-- Document issue date
-- Expiry date
-- Expiry reminders
-- Document verification status
-- Document history
+The parent accordion may have a subtle active indication when one of its children is selected.
 
-Integrate with existing private storage infrastructure.
-
-Protect sensitive files through server-side authorization
-and restricted, expiring access where applicable.
-
-Validate file content, type, size and permissions.
-
-Never expose private employee documents through public
-Cloudinary URLs.
+Avoid showing multiple selected navigation backgrounds for the same destination.
 
 ==================================================
-27. EMPLOYEE SELF-SERVICE PORTAL
+19 — DYNAMIC BREADCRUMBS
 ==================================================
 
-Create an employee self-service experience within the
-existing role-based application layout.
+Update the existing breadcrumb system according to the new navigation hierarchy.
 
-Provide authorized employees access to:
+Examples:
 
-- My Dashboard
-- My Profile
-- My Attendance
-- My Schedule
-- My Leaves
-- My Salary
-- My Payslips
-- My Advances
-- My Tasks
-- My Performance
-- My Documents
-- Staff Chat
-- Announcements
-- Account Security
+Service & Operations / Live Floor Map
 
-Employees should be able to:
+Inventory & Suppliers / Stock Management / Stocktaking
 
-- Clock in and out.
-- Start and finish breaks.
-- View upcoming shifts.
-- Request leave.
-- Request salary advances.
-- Request attendance corrections.
-- Request shift swaps.
-- Download their own payslips.
-- Complete assigned tasks.
-- Update permitted profile information.
-- Change password and PIN.
-- Read announcements.
-- Communicate with authorized colleagues.
+Inventory & Suppliers / Suppliers & Purchases / Purchase Orders
 
-Preserve the current staff login portal:
+Team & Workforce / Attendance & Shifts / Duty Schedule
 
-/staff/[restaurantSlug]
+Marketing / Marketing Studio / My Designs
 
-Maintain existing employee ID, PIN and password login.
+Settings / Marketing & AI / Gemini Integration
 
-Do not create another independent authentication system.
+Reports & Analytics / Profit & Loss
+
+Requirements:
+
+- Always display the correct current page.
+- Update when switching page tabs.
+- Support clickable parent destinations where available.
+- Preserve browser navigation.
+- Support dynamic routes.
+- Avoid hardcoded incorrect titles.
+- Use consistent page titles across the header, sidebar and browser title.
+
+Use a shared navigation configuration as the source of truth for route names, breadcrumbs, permissions, icons and search destinations.
 
 ==================================================
-28. HR LETTERS AND DOCUMENT GENERATION
+20 — REUSABLE PAGE-LEVEL TABS
 ==================================================
 
-Provide professional editable document templates.
+Create or improve a reusable page-level tab component.
 
-Include:
+Use it for consolidated pages throughout the application.
 
-- Employment offer letter
-- Appointment letter
-- Salary certificate
-- Experience certificate
-- Employment verification letter
-- Leave approval letter
-- Salary increment letter
-- Employee acknowledgement form
-- Resignation acceptance letter
-- Employee clearance form
+Requirements:
 
-Automatically populate authorized restaurant and
-employee information.
-
-Support:
-
-- Restaurant branding
-- Editable content
-- PDF preview
-- Download
-- Print
-- Authorized email delivery
-
-Allow owners to customize templates.
-
-Do not claim generated employment documents comply
-with all legal requirements without appropriate review.
-
-==================================================
-29. EMPLOYEE ONBOARDING AND OFFBOARDING
-==================================================
-
-Create employee onboarding workflows.
-
-- Employee account creation
-- Profile completion
-- Document submission
-- Role assignment
-- Salary configuration
-- Shift assignment
-- Login setup
-- Training checklist
-- Manager confirmation
-
-Create offboarding workflows.
-
-- Resignation or termination record
-- Last working date
-- Outstanding salary review
-- Pending advance review
-- Outstanding tasks
-- Company property return
-- Assigned table reassignment
-- Shift reassignment
-- Session revocation
-- Login access removal
-- Final settlement review
-- Employee archive
-
-Never silently delete historical employee information.
-
-Preserve authorized business records and historical
-transaction attribution.
-
-==================================================
-30. FINANCE AND ACCOUNTING INTEGRATION
-==================================================
-
-Integrate with Phase 03 Financial Management.
-
-Reuse the existing accounting engine.
-
-Correctly handle:
-
-- Salary expenses
-- Salaries payable
-- Salary payments
-- Employee advances
-- Advance repayments
-- Employee loans
-- Bonuses
-- Overtime
-- Allowances
-- Authorized deductions
-- Tips distribution
-- Outstanding employee balances
-
-Prevent duplicate financial postings.
+- Match existing TableOS tabs.
+- Preserve current active tab styling.
+- Smooth tab transitions.
+- Relevant icons where appropriate.
+- Responsive layout.
+- Horizontal scrolling on small screens.
+- Keyboard accessibility.
+- URL-based active tab state.
+- Browser back and forward support.
+- Direct URL sharing.
+- Preserve selected tab after refresh.
+- Permission-aware visibility.
+- Avoid unnecessary full page reloads.
+- Preserve filters and pagination wherever practical.
+- Protect unsaved form changes.
+- Avoid unnecessarily loading all tab content simultaneously.
 
 Example:
 
-When payroll is approved and accrued:
+Stock Management
 
-Record the appropriate salary expense and payroll
-liabilities.
+[Stock Movements] [Stock Adjustments] [Stocktaking]
 
-When an accrued salary is paid:
+Each tab must open its actual existing functionality.
 
-Reduce the relevant liability and cash or bank balance.
-
-Do not create a second salary expense.
-
-Employee advance repayments must reduce the applicable
-employee receivable.
-
-Integrate with:
-
-- Finance Dashboard
-- Profit & Loss
-- Balance Sheet
-- Cash Flow
-- Labour Cost Reports
-- General Ledger
-- Cash Drawer where applicable
-
-Respect existing accounting recognition policies.
+Old bookmarks and existing routes must continue working through route compatibility or appropriate redirects.
 
 ==================================================
-31. POS AND INVENTORY INTEGRATION
+21 — COLLAPSED SIDEBAR EXPERIENCE
 ==================================================
 
-Integrate workforce information with existing operations.
+Preserve the existing sidebar collapse button at the top.
 
-POS:
+When the sidebar is collapsed:
 
-- Cashier identity
-- Cashier shift
-- Transaction attribution
-- Cash drawer responsibility
-- Refund approvals
-- Manager authorization
+- Display compact navigation icons.
+- Preserve the restaurant branding.
+- Display accessible tooltips.
+- Show active module indicators.
+- Show compact notification indicators.
+- Allow users to open module flyout menus.
+- Display child navigation links inside the flyout.
+- Support mouse, keyboard and touch.
+- Close flyouts on outside click or Escape.
+- Prevent flyouts from being clipped by scroll containers.
+- Prevent flyouts from overlapping incorrectly with the header.
+- Automatically reposition flyouts when near viewport edges.
 
-KITCHEN:
+Remember the user's preferred sidebar collapsed state.
 
-- Assigned stations
-- Active chefs
-- Ticket assignments
-- Preparation performance
-
-INVENTORY:
-
-- Responsible employees
-- Stocktaking assignments
-- Purchase receiving
-- Wastage recording
-- Inventory adjustment approvals
-
-SERVICE:
-
-- Table assignments
-- Waiter calls
-- Table cleaning
-- Guest service history
-
-Preserve all existing business workflows.
+Avoid layout flickering during initial page loading.
 
 ==================================================
-32. ROLE-BASED SECURITY AND PRIVACY
+22 — PROFESSIONAL ANIMATIONS
 ==================================================
 
-Integrate with existing Team & Roles permissions.
+Use the existing animation system wherever possible.
 
-Support:
+Maintain my previous animation requirements.
 
-- Owner
-- HR Manager
-- Restaurant Manager
-- Accountant
-- Cashier
-- Waiter
-- Chef
-- Kitchen Staff
-- Inventory Manager
-- Receptionist
-- Delivery Rider
-- Cleaning Staff
-- Marketing Manager
-- Custom Roles
+Implement:
 
-Provide granular permissions for:
+- Smooth sidebar expand and collapse.
+- Smooth accordion opening and closing.
+- Chevron rotation.
+- Subtle group hover transitions.
+- Child links entering from the left one by one.
+- Smooth active indicator transitions.
+- Favourite pin and unpin animation.
+- Subtle badge update animations.
+- Smooth flyout transitions.
+- Search result animations.
+- Page-level tab transitions.
 
-- View employees
-- Edit employees
-- Manage departments
-- View sensitive employee information
-- Access employee documents
-- Manage attendance
-- Edit attendance
-- Approve attendance corrections
-- Manage duty schedules
-- Approve leave
-- View salary
-- Process payroll
-- Approve payroll
-- Record salary payments
-- Approve advances
-- Assign tasks
-- Review performance
-- Publish announcements
-- Export workforce reports
+Recommended animation timing:
 
-Employees must only access their own restricted
-information unless explicitly authorized otherwise.
+- Hover transitions: 150–200ms
+- Accordion transitions: 220–300ms
+- Sidebar transitions: 250–350ms
+- Child link stagger: 30–45ms
 
-Enforce permissions on:
+Preserve existing:
 
-- Frontend navigation
-- Server actions
-- API endpoints
-- Database queries
-- File downloads
-- Real-time subscriptions
-- Notifications
+- Animated KPI counters
+- Card entrance animations
+- Button interactions
+- Page loading skeletons
+- Page-specific icon loaders
+- Live workspace pulsing indicator
+
+Do not unnecessarily replay sidebar entrance animations on every real-time data update.
+
+Respect prefers-reduced-motion.
+
+Animations should feel smooth, professional and responsive.
+
+==================================================
+23 — ROLE-BASED NAVIGATION
+==================================================
+
+Integrate the complete navigation system with the existing role and permission architecture.
+
+Examples of expected navigation visibility:
+
+OWNER
+- Complete authorized restaurant functionality.
+
+MANAGER
+- Assigned management modules.
+
+WAITER
+- Live Floor Map
+- Orders
+- Relevant bookings
+- Assigned tasks
+- Personal attendance and shifts
+
+KITCHEN
+- Kitchen Display
+- Assigned kitchen stations
+- Authorized stock information
+- Personal tasks and shifts
+
+CASHIER
+- Point of Sale
+- Orders
+- Payments
+- Authorized cash drawer functionality
+
+ACCOUNTANT
+- Finance & Accounting
+- Authorized reports
+- Expenses
+- Relevant financial information
+
+HR MANAGER
+- Authorized Team & Workforce functionality
+
+MARKETING STAFF
+- Marketing Studio
+- Campaigns
+- Brand Kit
+- Authorized marketing settings
+
+Use existing role definitions and permission records.
+
+Do not invent new roles automatically or grant additional permissions.
+
+Hide empty navigation groups automatically.
+
+Hide unauthorized:
+
+- Links
+- Tabs
+- Search results
+- Favourites
+- Badges
+- Settings categories
 - Reports
-- Search
-- AI Assistant
 
-Maintain strict restaurant isolation.
+Continue enforcing authorization on the server, API routes, server actions and database queries.
 
-Prevent unauthorized salary disclosure.
+A user must never gain access simply by manually entering a restricted URL.
 
 ==================================================
-33. WORKFORCE NOTIFICATIONS
+24 — RESPONSIVE MOBILE AND TABLET DESIGN
 ==================================================
 
-Integrate with existing notification infrastructure.
+Optimize the new navigation system for:
 
-Support:
+- Desktop
+- Laptop
+- Tablet
+- Mobile
+- Touchscreen POS devices
+- Small-height displays
 
-- In-app notifications
-- Email notifications
-- WhatsApp notifications where configured and authorized
+On mobile:
 
-Notification scenarios:
+- Use the existing mobile drawer architecture.
+- Display expandable navigation groups.
+- Provide touch-friendly navigation links.
+- Automatically close the drawer after successful navigation.
+- Keep search easily accessible.
+- Support favourites.
+- Prevent background scrolling while the drawer is open.
+- Ensure the bottom actions remain accessible.
+- Prevent horizontal overflow.
+- Ensure tabs work correctly on small screens.
+- Preserve the selected page and group.
 
-- New employee account
-- Secure setup invitation
-- Shift assignment
-- Shift reminder
-- Schedule change
-- Late arrival
-- Missing clock-out
-- Leave request
-- Leave approval or rejection
-- Attendance correction
-- Overtime approval
-- Salary processed
-- Payslip available
-- Advance approval
-- New task
-- Overdue task
-- New staff message
-- Important announcement
-- Document expiry
-- Upcoming birthday
-- Work anniversary
+Test at minimum:
 
-Prevent duplicate notifications.
-
-Respect recipient preferences and permissions.
-
-Do not expose salaries, passwords or PINs in notification
-previews.
-
-Use secure authenticated links for sensitive documents.
+- 320px
+- 375px
+- 390px
+- 768px
+- 1024px
+- 1366px
+- 1440px
+- 1920px
 
 ==================================================
-34. REAL-TIME SYNCHRONIZATION
+25 — TECHNICAL REQUIREMENTS
 ==================================================
 
-Integrate with the existing real-time system.
+Follow the existing project architecture.
 
-Automatically synchronize:
-
-- Attendance
-- Clock-in and clock-out
-- Break status
-- Live employees
-- Header shift timer
-- Employee assignments
-- Schedule changes
-- Leave approvals
-- Payroll status
-- Tasks
-- Messages
-- Announcements
-- Notifications
-
-Target sub-second synchronization under normal
-conditions.
-
-Test using independent authenticated browser sessions.
-
-Measure actual synchronization latency.
-
-Ensure updates do not unnecessarily reset forms, scroll
-positions or unsaved work.
-
-Provide manual Refresh buttons where appropriate.
-
-==================================================
-35. WORKFORCE REPORTS
-==================================================
-
-Create a comprehensive reporting center.
-
-Include:
-
-- Employee directory
-- Daily attendance
-- Monthly attendance
-- Late arrival report
-- Absence report
-- Overtime report
-- Leave balance report
-- Shift coverage report
-- Employee working hours
-- Department staffing report
-- Monthly payroll report
-- Salary payment report
-- Outstanding salary report
-- Salary advance report
-- Labour cost report
-- Employee performance report
-- Task completion report
-- Document expiry report
-
-Support:
-
-- Date ranges
-- Employee filters
-- Department filters
-- Role filters
-- Search
-- Sorting
-- Pagination
-- PDF export
-- CSV export
-- Excel export
-- Printing
-
-Apply existing restaurant branding.
-
-Restrict sensitive exports according to permissions.
-
-==================================================
-36. WORKFORCE SETTINGS
-==================================================
-
-Create configurable workforce settings.
-
-ATTENDANCE
-
-- Working days
-- Standard working hours
-- Grace period
-- Break policies
-- Late arrival rules
-- Half-day rules
-- Missing clock-out handling
-
-SHIFTS
-
-- Default shift templates
-- Minimum staffing requirements
-- Schedule publishing preferences
-- Shift swap policies
-
-LEAVES
-
-- Leave types
-- Leave entitlement
-- Carry forward
-- Approval requirements
-
-PAYROLL
-
-- Payroll frequency
-- Salary payment date
-- Currency
-- Salary proration
-- Overtime rules
-- Allowances
-- Authorized deductions
-- Approval thresholds
-- Payslip preferences
-
-COMMUNICATION
-
-- Notification preferences
-- Chat permissions
-- Announcement permissions
-- Message retention
-
-DOCUMENTS
-
-- Allowed file types
-- Maximum file size
-- Expiry reminders
-- Access permissions
-
-Use configurable business policies.
-
-Do not hardcode country-specific legal rules, tax rates
-or mandatory employment deductions.
-
-==================================================
-37. COMPLETE DEMO WORKSPACE INTEGRATION
-==================================================
-
-Extend the existing Phase 02.5 Demo Workspace system.
-
-All new Phase 05 features must include realistic,
-interconnected demo data.
-
-For the medium restaurant demo preset, generate:
-
-- Approximately 30 employees
-- Multiple departments
-- Different employment types
-- Multiple employee roles
-- Employee profile pictures
-- Fictional CV documents
-- Employee assignments
-- 90 days of attendance history
-- Morning, evening and night shifts
-- Upcoming published schedules
-- Late arrivals
-- Absences
-- Paid leaves
-- Unpaid leaves
-- Pending leave requests
-- Salary structures
-- Three months of payroll history
-- Paid and unpaid salaries
-- Salary advances
-- Overtime records
-- Bonuses
-- Cashier assignments
-- Staff tasks
-- Department conversations
-- Internal announcements
-- Performance history
-- Expiring documents
-- Employee onboarding records
-
-Generate corresponding financial transactions using
-the existing accounting engine.
-
-Do not generate disconnected financial records.
-
-Add one-click testing scenarios:
-
-- Employee Clock In
-- Employee Clock Out
-- Employee Break
-- Late Employee
-- Missing Clock Out
-- Overnight Shift
-- Understaffed Kitchen
-- Shift Swap Request
-- Multiple Employees Absent
-- Sick Leave Request
-- Approved Paid Leave
-- Salary Advance Request
-- Overtime Approval
-- Monthly Payroll Processing
-- Partial Salary Payment
-- Salary Calculation Conflict
-- Employee Resignation
-- Employee Document Expiry
-- Urgent Staff Task
-- Staff Announcement
-- Restaurant Rush Hour
-
-Extend the existing live simulator.
-
-Simulate employee arrivals, breaks, shift changes,
-tasks and operational activity.
-
-Demo mode must never send real emails, WhatsApp
-messages or initiate financial transactions.
-
-Use fictional employee information.
-
-Ensure demo reset and regeneration cover all new
-workforce records.
-
-==================================================
-38. BACKUP, RESTORE AND OWNER MIGRATION
-==================================================
-
-Integrate every new Phase 05 model with the existing
-backup and restore system.
-
-Include:
-
-- Employee business profiles
-- Departments
-- Assignments
-- Attendance
-- Shift history
-- Duty schedules
-- Leave records
-- Salary history
-- Payroll records
-- Salary advances
-- Employee loans
-- Tasks
-- Authorized workforce documents
-- Performance records
-- Announcements
-- Applicable communication history
-- Workforce settings
-- Audit history
-
-Support applicable existing backup modes:
-
-- Complete encrypted backup
-- ZIP backup including authorized documents
-- JSON backup
-- Selective restore
-- Merge restore
-- Complete restore
-- Authorized owner migration
-
-Preserve database relationships and historical financial
-record references.
-
-Prevent duplicate payroll payments and accounting entries
-during restoration.
-
-During cross-owner migration:
-
-- Preserve legitimate restaurant business records.
-- Preserve destination account ownership.
-- Do not transfer previous owner credentials.
-- Do not restore active authentication sessions.
-- Do not automatically reactivate previous employees.
-- Require review before enabling restored employee access.
-- Require appropriate authorization before transferring
-  sensitive employee documents and private communications.
-- Require verification of payroll payment destinations.
-
-Never include raw passwords, PINs, authentication tokens
-or environment secrets in downloadable backups.
-
-==================================================
-39. ANIMATIONS AND RESPONSIVE DESIGN
-==================================================
-
-Preserve and extend the existing TableOS animation system.
-
-Include:
-
-- Sidebar entrance animations
-- Correct page loader icons
-- Animated KPI counting
-- Smooth employee card entrances
-- Button hover and press feedback
-- Shift calendar transitions
-- Modal transitions
-- Attendance success animation
-- Task completion animation
-- Chat message transitions
-- Loading skeletons
-- Progress indicators
-
-Avoid replaying entrance animations during live updates.
-
-Respect reduced-motion preferences.
-
-Test desktop, tablet and mobile layouts.
-
-Ensure:
-
-- Tables remain readable.
-- Calendars are usable on mobile.
-- Employee forms do not overflow.
-- Payroll amounts remain visible.
-- Chat layouts fit smaller screens.
-- Footer links remain accessible.
-- Floating AI Assistant never covers important controls.
-
-==================================================
-40. DATABASE SAFETY — CRITICAL
-==================================================
-
-My project uses:
+Current technology stack includes:
 
 - Next.js App Router
 - React
 - TypeScript
 - Prisma
-- Neon PostgreSQL
-- Existing authentication system
-- Cloudinary
+- PostgreSQL / Neon
+- NextAuth
+- Tailwind CSS
+- Lucide React
+- pnpm
 - Vercel
 
-Previous development phases experienced missing
-database tables after new features were implemented.
+Inspect the actual installed versions and existing conventions.
 
-Prevent this problem from happening again.
+Implement a centralized, strongly typed navigation configuration.
 
-Before making database changes:
+It should support:
 
-1. Inspect the existing Prisma schema.
-2. Inspect existing database relationships.
-3. Verify the current schema management strategy.
-4. Compare required models against the database.
-5. Prepare non-destructive database changes.
-6. Provide an SQL preview.
-7. Prepare rollback instructions.
-8. Verify all new tables in an isolated test database.
-9. Regenerate Prisma Client.
-10. Verify Backup and Restore API compatibility.
+- Unique navigation IDs
+- Labels
+- Icons
+- Routes
+- Parent groups
+- Child destinations
+- Permission requirements
+- Search keywords
+- Breadcrumbs
+- Badge definitions
+- Tab destinations
+- Favourite eligibility
+- Active route matching
 
-Never:
+Avoid scattering duplicate navigation definitions throughout the project.
 
-- Reset the production database.
-- Delete existing employees.
-- Remove existing business records.
-- Drop unrelated tables.
-- Execute destructive schema synchronization.
-- Use prisma db push --accept-data-loss.
-- Import Prisma into browser components.
-- Expose database credentials.
-- Display raw Prisma errors to users.
+Keep components modular and reusable.
 
-Do not apply production database modifications without
-explicit permission.
+Avoid unnecessary dependencies.
 
-==================================================
-41. AUTOMATED TESTING
-==================================================
+Avoid unnecessary client-side JavaScript.
 
-Write meaningful automated tests covering:
+Keep Prisma and database-related imports server-only.
 
-- Employee creation
-- Duplicate employee IDs
-- Role assignments
-- Employee login
-- Credential confirmation
-- Clock-in and clock-out
-- Duplicate clock-in prevention
-- Overnight shifts
-- Break calculations
-- Late arrivals
-- Attendance corrections
-- Schedule conflicts
-- Leave entitlement
-- Leave approvals
-- Paid leave
-- Unpaid leave
-- Overtime
-- Salary calculation
-- Salary proration
-- Salary changes
-- Payroll approval
-- Partial salary payments
-- Salary advances
-- Loan repayments
-- Duplicate payroll prevention
-- Financial postings
-- Payslip privacy
-- Task assignments
-- Chat membership permissions
-- Employee document protection
-- Restaurant isolation
-- Demo generation
-- Backup and restore
+Do not introduce:
 
-Use deterministic test fixtures with known expected
-results.
+- Prisma browser bundling errors
+- Hydration errors
+- Next.js prerendering errors
+- Circular imports
+- Broken server/client boundaries
+- Excessive API requests
+- Duplicate real-time subscriptions
+- Memory leaks
+- Stale navigation states
+- Unnecessary database queries
 
-Verify financial calculations exactly.
+Maintain compatibility with the existing Vercel deployment.
 
 ==================================================
-42. PRACTICAL END-TO-END BROWSER TESTING
+26 — DATABASE SAFETY
 ==================================================
 
-Use an isolated demo workspace.
+The existing application uses a Neon PostgreSQL database with valuable restaurant records.
 
-Practically test the following workflow:
+Navigation restructuring should require minimal database changes.
 
-1. Sign in as restaurant owner.
-2. Create a new employee.
-3. Upload a sample fictional CV.
-4. Assign a waiter role.
-5. Configure salary.
-6. Assign a dining zone.
-7. Assign a working shift.
-8. Publish the schedule.
-9. Sign in through the employee portal.
-10. Clock in.
-11. Start and finish a break.
-12. Receive an assigned task.
-13. Complete the task.
-14. Submit a leave request.
-15. Approve the request from another session.
-16. Record approved overtime.
-17. Submit a salary advance request.
-18. Approve and record the advance.
-19. Complete the attendance period.
-20. Generate monthly payroll.
-21. Verify all salary calculations.
-22. Approve payroll.
-23. Record the simulated salary payment.
-24. Generate a PDF payslip.
-25. Verify financial accounting records.
-26. Verify employee self-service access.
-27. Verify permissions for another employee.
-28. Test backup and restore.
-29. Verify historical records after restoration.
+If favourites or navigation preferences require database persistence, inspect existing preference models first.
 
-Test with multiple independent authenticated sessions.
+If schema changes are necessary:
 
-Run applicable project commands:
+- Use additive, backward-compatible changes.
+- Preserve existing data.
+- Preserve existing foreign keys.
+- Preserve existing relationships.
+- Preserve tenant isolation.
+- Provide the exact schema changes.
+- Provide SQL or Prisma migration instructions.
+- Provide rollback instructions.
+- Test using an isolated database or safe development database.
 
-pnpm exec prisma validate
-pnpm exec prisma generate
-pnpm exec tsc --noEmit
-pnpm lint
-pnpm build
+Do not execute destructive database operations.
 
-Run unit, integration and browser tests.
+Do not reset the database.
 
-Fix discovered errors and rerun affected tests.
+Do not drop existing tables or columns.
 
-Verify browser console errors, runtime exceptions,
-hydration issues and failed network requests.
+Do not use Prisma force-reset.
+
+Do not use accept-data-loss.
+
+Do not overwrite production data.
+
+Do not apply changes to the live Neon database without explicit authorization.
+
+Prevent missing-table runtime errors when introducing new Prisma models.
+
+Clearly report any required database synchronization before deployment.
 
 ==================================================
-43. IMPLEMENTATION TRACKING
+27 — DEMO WORKSPACE AND BACKUP COMPATIBILITY
 ==================================================
 
-Create or update:
+Ensure the new navigation works correctly in both:
 
-- DEVELOPMENT_ROADMAP.md
-- PHASE_05_PROGRESS.md
-- WORKFORCE_ARCHITECTURE.md
-- PAYROLL_CALCULATIONS.md
-- WORKFORCE_PERMISSIONS.md
-- WORKFORCE_TESTING_GUIDE.md
+- Real restaurant workspaces
+- Demo restaurant workspaces
 
-Implement in the following internal stages:
+Verify all navigation destinations against existing demo data.
 
-05.1
-Existing system audit and database architecture.
+Ensure demo navigation does not expose real restaurant information.
 
-05.2
-Employee management and advanced employee profiles.
+If new database-backed preferences are introduced, review their compatibility with backup and restore.
 
-05.3
-Attendance and live employee monitoring.
+Personal favourites must remain associated with the correct user and workspace.
 
-05.4
-Duty schedules and shift planning.
+During restaurant ownership migration, do not automatically transfer the previous owner's personal navigation preferences to the new owner.
 
-05.5
-Leave management and employee availability.
-
-05.6
-Payroll, salaries, advances and financial integration.
-
-05.7
-Tasks and operational checklists.
-
-05.8
-Internal chat and announcements.
-
-05.9
-Performance, documents and HR letters.
-
-05.10
-Employee self-service portal.
-
-05.11
-Permissions and workforce reports.
-
-05.12
-Demo data, simulation and backup integration.
-
-05.13
-Complete testing and optimization.
-
-Track every requirement using:
-
-- Pending
-- In Progress
-- Implemented
-- Tested
-- Verified
-- Blocked
-
-Continue through all internal stages without requesting
-routine confirmation between them.
-
-Update progress documentation after completing each stage.
-
-If one external dependency is unavailable, document the
-blocker and continue independent implementation work.
+Preserve the existing backup, migration and demo isolation systems.
 
 ==================================================
-44. FINAL IMPLEMENTATION REPORT
+28 — PERFORMANCE AND USER EXPERIENCE
 ==================================================
 
-Provide a comprehensive final report containing:
+The main goal is to reduce navigation complexity and excessive scrolling.
 
-1. Features implemented.
-2. Existing functionality upgraded.
-3. Files created and modified.
-4. Database schema changes.
-5. Required database synchronization steps.
-6. Attendance calculation rules.
-7. Payroll calculation formulas.
-8. Finance integration.
-9. POS integration.
-10. Inventory integration.
-11. Role-based permissions.
-12. Employee portal instructions.
-13. Demo Workspace integration.
-14. Backup and restore integration.
-15. Real-time synchronization measurements.
-16. Automated test results.
+The final default desktop sidebar should approximately contain:
+
+QUICK ACCESS
+
+- Overview
+- Point of Sale
+- Orders
+
+MAIN MODULES
+
+- Service & Operations
+- Menu & Restaurant
+- Customers & CRM
+- Inventory & Suppliers
+- Finance & Accounting
+- Team & Workforce
+- Marketing
+- Reports & Analytics
+
+BOTTOM UTILITIES
+
+- Settings
+- Help & Support
+- Open online store
+
+Favourites should appear only when configured.
+
+The sidebar should remain compact when all accordions are closed.
+
+Avoid excessive empty spacing.
+
+Ensure important daily operations are accessible within one or two clicks wherever possible.
+
+Keep module headings easy to scan.
+
+Avoid unnecessary scrollbars.
+
+Use the available screen height intelligently.
+
+==================================================
+29 — COMPLETE TESTING
+==================================================
+
+After implementation, perform actual functional testing.
+
+Do not stop after writing code.
+
+Test:
+
+1. Every existing navigation link.
+2. Every new navigation group.
+3. Accordion opening and closing.
+4. Automatic active group expansion.
+5. Active link highlighting.
+6. Nested route matching.
+7. Breadcrumb updates.
+8. Search functionality.
+9. Keyboard navigation.
+10. Favourites persistence.
+11. Favourite removal and reordering.
+12. Favourite permission restrictions.
+13. Page-level tabs.
+14. Direct URL navigation.
+15. Existing bookmarks.
+16. Browser back and forward.
+17. Browser refresh.
+18. Collapsed sidebar.
+19. Sidebar flyout menus.
+20. Mobile drawer.
+21. Light mode.
+22. Dark mode.
+23. Notification badges.
+24. Real-time badge updates.
+25. Owner account.
+26. Manager account.
+27. Waiter account.
+28. Kitchen account.
+29. Cashier account.
+30. Other supported roles.
+31. Demo workspace.
+32. Restaurant workspace isolation.
+33. Settings navigation.
+34. Reports navigation.
+35. Financial functionality.
+36. Inventory functionality.
+37. Workforce functionality.
+38. Marketing functionality.
+39. Existing animations.
+40. Page loading behaviour.
+
+Perform practical browser testing using the available browser tools.
+
+Verify that every original page is still reachable.
+
+Test multiple viewport sizes.
+
+Run the project's available:
+
+- TypeScript checks
+- ESLint checks
+- Prisma validation
+- Unit tests
+- Integration tests
+- Navigation tests
+- Production build
+
+Use pnpm and the existing project scripts.
+
+Fix errors introduced by this implementation.
+
+Clearly distinguish pre-existing issues from newly introduced issues.
+
+Never claim that a test passed if it was not actually executed.
+
+==================================================
+30 — FINAL IMPLEMENTATION REPORT
+==================================================
+
+After completing the implementation, provide a detailed report containing:
+
+1. Original navigation structure.
+2. Final navigation structure.
+3. Original navigation link count.
+4. Final default visible navigation entry count.
+5. Complete old-to-new route mapping.
+6. Links moved into page-level tabs.
+7. Links moved into centralized Settings.
+8. Reports moved into Reports & Analytics.
+9. Duplicate navigation removed.
+10. New reusable components.
+11. Files created and modified.
+12. Database changes, if any.
+13. Permission verification results.
+14. Real-time synchronization results.
+15. Mobile responsiveness results.
+16. Light and dark mode results.
 17. Browser testing results.
-18. Remaining limitations.
-19. Incomplete functionality.
-20. Required environment configuration.
-21. Step-by-step owner usage guide.
-22. Step-by-step employee usage guide.
+18. TypeScript and build results.
+19. Remaining issues.
+20. Missing functionality requiring future implementation.
 
-Include a complete requirement coverage checklist.
+Provide screenshots of the updated sidebar where browser tools are available.
 
-Clearly identify all untested and blocked functionality.
+Include screenshots showing:
 
-Document the architecture thoroughly because another
-independent developer will audit this implementation
-afterwards.
+- Default sidebar
+- Expanded Inventory group
+- Expanded Workforce group
+- Collapsed sidebar
+- Sidebar flyout
+- Favourites
+- Search results
+- Centralized Settings
+- Page-level tabs
+- Mobile navigation
+- Dark mode
+
+Create a navigation audit document in the project containing the complete route mapping and testing results for a subsequent independent code review.
 
 ==================================================
-FINAL INSTRUCTIONS
+FINAL IMPORTANT INSTRUCTIONS
 ==================================================
 
-Implement the complete Phase 05 Workforce Management
-System.
+Implement this feature completely in my existing project.
 
-Preserve my existing application design, original
-branding, existing employee accounts and previous
-development phases.
+Preserve my original TableOS design.
 
-Do not rebuild working features unnecessarily.
+Preserve all existing business functionality.
 
-Do not create duplicate authentication, payroll,
-attendance or accounting systems.
+Preserve existing database records.
 
-Do not create placeholder-only pages.
+Preserve all existing roles and permissions.
 
-Do not hardcode dashboard statistics.
+Preserve real-time synchronization.
 
-Every feature must use actual persisted business data
-or clearly isolated demo data.
+Preserve existing animations.
 
-Do not stop after producing a plan.
+Preserve existing URLs and bookmarks.
 
-Implement the frontend, backend, database integration,
-business logic and testing.
+Preserve existing financial and inventory calculations.
 
-Do not disable existing functionality to make tests pass.
+Preserve existing backup and demo functionality.
 
-Do not claim legal compliance or payroll accuracy without
-appropriate verification.
+Do not rebuild the entire software.
 
-Do not commit, push, switch branches or deploy without
-my explicit permission.
+Do not create a separate application.
 
-Complete Phase 05 only.
+Do not generate placeholder pages.
 
-Do not automatically begin Phase 06.
+Do not introduce fake functionality.
 
-Wait for my review after implementation.
+Do not remove working features simply to reduce the navigation count.
+
+Do not modify unrelated modules unnecessarily.
+
+Do not start implementing another project phase.
+
+Do not commit, push or deploy changes unless I explicitly request it.
+
+First inspect the actual codebase, then implement the restructuring, test everything thoroughly and provide the final implementation report.
+
+The final result should feel like a mature, professional, scalable restaurant management SaaS application while maintaining the original identity of TableOS.

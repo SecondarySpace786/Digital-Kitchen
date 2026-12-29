@@ -75,7 +75,7 @@ BEGIN
     'Stocktake', 'InventorySettings',
     'FinanceAccount', 'JournalEntry', 'Expense', 'ExpensePayment', 'RecurringExpense',
     'CashSession', 'Budget', 'FinanceSettings', 'PosHeldOrder', 'PosSettings',
-    'MarketingDesign', 'MarketingUsage', 'MarketingSettings'
+    'MarketingDesign', 'MarketingUsage', 'MarketingSettings', 'NavigationPreference'
   ] LOOP
     -- A table added by a later update may not exist here yet.
     CONTINUE WHEN to_regclass(format('%I', table_name)) IS NULL;

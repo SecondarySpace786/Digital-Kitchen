@@ -1,27 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createElement, useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { navIcon } from "@/components/layout/nav-icons";
+import { useNavigation } from "@/components/navigation/NavigationProvider";
+import { findActiveNavHref, trailOf } from "@/lib/nav-match";
+import type { NavEntry } from "@/lib/navigation/items";
 import { beginLoad, type LoaderRun } from "@/lib/motion/loader";
 import { motionOn } from "./motionStore";
 import { LOADER_DONE_EVENT } from "./tween";
 
 const SETTLE_MS = 3000;
 
-export interface LoaderPage {
-  label: string;
-  href: string;
-  icon: React.ComponentType<{ className?: string }>;
-  loader?: string;
-}
+const rootOf = (items: NavEntry[], path: string) => trailOf(findActiveNavHref(path, items), items)[0]?.href;
 
-function findPage(pages: LoaderPage[], path: string) {
-  const matches = pages.filter((page) => {
-    const href = page.href.split("#")[0];
-    return path === href || path.startsWith(`${href}/`);
-  });
-  return matches.sort((a, b) => b.href.length - a.href.length)[0];
-}
+/** Moving between the tabs of one page keeps the page in place. */
+const sameScreen = (items: NavEntry[], from: string, to: string) => {
+  const root = rootOf(items, from);
+  return !!root && root === rootOf(items, to);
+};
 
 /** The destination of a plain left click on a dashboard link, if any. */
 function clickedPage(event: MouseEvent) {
@@ -29,7 +26,7 @@ function clickedPage(event: MouseEvent) {
   const link = (event.target as Element).closest?.("a[href]");
   if (!(link instanceof HTMLAnchorElement) || link.target || link.origin !== location.origin) return null;
   return /^\/(dashboard|admin)(\/|$)/.test(link.pathname) && link.pathname !== location.pathname
-    ? link.pathname
+    ? link.pathname + link.search
     : null;
 }
 
@@ -37,14 +34,15 @@ function clickedPage(event: MouseEvent) {
  * Covers the content area with the destination's icon while its route loads.
  * It plays on first load and on page changes only, never for data updates.
  */
-export function PageLoader({ pages }: { pages: LoaderPage[] }) {
+export function PageLoader() {
+  const { items } = useNavigation();
   const pathname = usePathname();
   const [run, setRun] = useState<LoaderRun>({ id: 0, path: pathname, active: true });
   const [seen, setSeen] = useState(pathname);
   const overlay = useRef<HTMLDivElement>(null);
   if (seen !== pathname) {
     setSeen(pathname);
-    setRun((current) => (current.path === pathname ? current : beginLoad(current, pathname)));
+    setRun((current) => (current.path.split("?")[0] === pathname || sameScreen(items, seen, pathname) ? current : beginLoad(current, pathname)));
   }
 
   const finish = useCallback(() => setRun((current) => ({ ...current, active: false })), []);
@@ -52,7 +50,7 @@ export function PageLoader({ pages }: { pages: LoaderPage[] }) {
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
       const path = clickedPage(event);
-      if (path) setRun((current) => beginLoad(current, path));
+      if (path && !sameScreen(items, location.pathname + location.search, path)) setRun((current) => beginLoad(current, path));
     };
     const onKey = (event: KeyboardEvent) => event.key === "Escape" && finish();
     document.addEventListener("click", onClick, true);
@@ -61,7 +59,7 @@ export function PageLoader({ pages }: { pages: LoaderPage[] }) {
       document.removeEventListener("click", onClick, true);
       window.removeEventListener("keydown", onKey);
     };
-  }, [finish]);
+  }, [finish, items]);
 
   useEffect(() => {
     if (!run.active) {
@@ -85,9 +83,8 @@ export function PageLoader({ pages }: { pages: LoaderPage[] }) {
     };
   }, [run, finish]);
 
-  const page = findPage(pages, run.path);
+  const page = findActiveNavHref(run.path, items);
   if (!run.active || !page) return null;
-  const Icon = page.icon;
 
   return (
     <div
@@ -104,7 +101,7 @@ export function PageLoader({ pages }: { pages: LoaderPage[] }) {
           <span className="motion-loader-wave" />
           <span className="motion-loader-wave" />
           <span className="motion-loader-icon text-amber-600" data-loader={page.loader ?? "breathe"}>
-            <Icon className="h-16 w-16" />
+            {createElement(navIcon(page.icon), { className: "h-16 w-16" })}
           </span>
         </div>
         <p className="mt-2 text-base font-semibold text-zinc-900">{page.label}</p>

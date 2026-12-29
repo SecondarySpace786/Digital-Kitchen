@@ -1,8 +1,9 @@
 import React, { Suspense } from "react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
 import { InventoryScreen } from "@/features/inventory/InventoryScreen";
-import { can, PAGE_RULES } from "@/lib/access";
+import { can, canVisit, PAGE_RULES } from "@/lib/access";
+import { settingsHref, SETTINGS_HREF } from "@/lib/navigation/items";
 import { PERMISSION_DEFINITIONS } from "@/lib/rbac";
 import { requirePageAccess } from "@/lib/tenant";
 import { getRestaurantSettings } from "@/services/restaurant.service";
@@ -19,6 +20,7 @@ async function InventoryContent({ params, searchParams }: Props) {
   if (!PAGE_RULES[href]) notFound();
 
   const session = await requirePageAccess(href);
+  if (name === "settings" && canVisit(session, SETTINGS_HREF)) redirect(settingsHref("inventory"));
   if (!session.restaurantId) return <p className="text-sm text-zinc-500">Inventory needs a restaurant workspace.</p>;
   const { currency } = await getRestaurantSettings(session.restaurantId);
 

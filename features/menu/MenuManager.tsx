@@ -19,6 +19,7 @@ import {
 import { useLiveRouterRefresh, useSyncedState } from "@/components/realtime/hooks";
 import { TOPICS } from "@/lib/realtime/topics";
 import { Badge } from "@/components/ui/Badge";
+import { useUrlParam } from "@/components/navigation/useUrlParam";
 import { Button } from "@/components/ui/Button";
 import { ImageUploadField } from "@/components/ui/ImageUploadField";
 import { Input } from "@/components/ui/Input";
@@ -246,9 +247,7 @@ export function MenuManager({
   const router = useRouter();
   const { toast } = useToast();
 
-  const [activeTab, setActiveTab] = useState<"items" | "categories" | "combos">(
-    "items"
-  );
+  const [activeTab, setActiveTab] = useUrlParam("tab", "items", ["items", "categories", "combos"]);
   const [categories, setCategories] = useSyncedState(initialCategories);
   const [items, setItems] = useSyncedState(initialItems);
   const [combos, setCombos] = useSyncedState(initialCombos);

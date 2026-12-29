@@ -69,8 +69,18 @@ export const PAGE_RULES: Record<string, PageRule> = {
   "/dashboard/inventory/settings": { any: ["settings.manage"] },
 };
 
+/** A page's own rule, or its closest parent's. "/dashboard" is a page, not the parent of all. */
+function ruleFor(href: string): PageRule | undefined {
+  let path = href.split(/[?#]/)[0];
+  while (path.startsWith("/dashboard/")) {
+    if (PAGE_RULES[path]) return PAGE_RULES[path];
+    path = path.slice(0, path.lastIndexOf("/"));
+  }
+  return path === href.split(/[?#]/)[0] ? PAGE_RULES[path] : undefined;
+}
+
 export function canVisit(subject: AccessSubject, href: string): boolean {
-  const rule = PAGE_RULES[href];
+  const rule = ruleFor(href);
   if (!rule) return true;
   return "roles" in rule ? rule.roles.includes(subject.role) : can(subject, ...rule.any);
 }

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { useUrlParam } from "@/components/navigation/useUrlParam";
 import { SlidingTabs } from "@/components/motion/SlidingTabs";
 
 export interface TeamTab {
@@ -11,7 +11,7 @@ export interface TeamTab {
 }
 
 export function TeamTabs({ tabs }: { tabs: TeamTab[] }) {
-  const [activeId, setActiveId] = useState(tabs[0]?.id);
+  const [activeId, setActiveId] = useUrlParam("tab", tabs[0]?.id ?? "", tabs.map((tab) => tab.id));
 
   return (
     <div className="space-y-4">

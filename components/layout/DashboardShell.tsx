@@ -4,7 +4,9 @@ import { RealtimeProvider } from "@/components/realtime/RealtimeProvider";
 import React, { useCallback, useEffect, useState } from "react";
 import { PageLoader } from "@/components/motion/PageLoader";
 import { setMotionOwner } from "@/components/motion/motionStore";
-import { getVisibleNavItems } from "@/components/layout/Navigation";
+import { NavigationProvider } from "@/components/navigation/NavigationProvider";
+import { PageTabs } from "@/components/navigation/PageTabs";
+import { useUnsavedGuard } from "@/components/navigation/unsaved";
 import { can, type AccessSubject } from "@/lib/access";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { useSidebarCollapsed } from "@/components/layout/useSidebarCollapsed";
@@ -26,6 +28,9 @@ interface DashboardShellProps {
   restaurantSlug: string | null;
   variant?: "restaurant" | "admin";
   title?: string;
+  initialCollapsed?: boolean;
+  /** Null when favourites cannot be stored on the server. */
+  storedFavourites?: string[] | null;
 }
 
 export function DashboardShell({
@@ -39,14 +44,18 @@ export function DashboardShell({
   restaurantSlug,
   variant = "restaurant",
   title,
+  initialCollapsed,
+  storedFavourites = null,
 }: DashboardShellProps) {
-  const [collapsed, toggleCollapsed] = useSidebarCollapsed();
+  const [collapsed, toggleCollapsed] = useSidebarCollapsed(initialCollapsed);
   const [mobileOpen, setMobileOpen] = useState(false);
   const closeMobile = useCallback(() => setMobileOpen(false), []);
   useEffect(() => setMotionOwner(userId), [userId]);
+  useUnsavedGuard();
 
   return (
     <RealtimeProvider>
+    <NavigationProvider viewer={viewer} variant={variant} userId={userId} workspace={restaurantSlug} storedFavourites={storedFavourites}>
     <div className="flex min-h-screen bg-[#f8f7f4] text-zinc-900">
       <Sidebar
         restaurantName={restaurantName}
@@ -72,7 +81,8 @@ export function DashboardShell({
           onOpenMobileSidebar={() => setMobileOpen(true)}
         />
         <div className="relative flex flex-1 flex-col">
-          <PageLoader pages={getVisibleNavItems(viewer, variant)} />
+          <PageLoader />
+          <PageTabs />
           <main data-page-content className="flex-1 px-4 pt-6 pb-16 sm:px-6 lg:px-8">{children}</main>
         </div>
         {variant === "restaurant" && (
@@ -86,6 +96,7 @@ export function DashboardShell({
         <DashboardAiAssistant restaurantName={restaurantName} />
       )}
     </div>
+    </NavigationProvider>
     </RealtimeProvider>
   );
 }

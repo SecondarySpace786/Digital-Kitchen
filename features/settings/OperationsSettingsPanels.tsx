@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/ToastProvider";
+import { SettingsBlock } from "./SettingsBlock";
 import { cn } from "@/lib/utils";
 
 export interface OperationsSettingsData {
@@ -248,7 +249,7 @@ export function OperationsSettingsPanels({
   return (
     <form onSubmit={handleSaveAll} className="space-y-6">
       {/* 1. Receipt & 80mm Thermal Printer */}
-      <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
+      <SettingsBlock in="payments" className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-3">
           <div className="flex items-center gap-2">
             <Printer className="h-4 w-4 text-amber-700" />
@@ -300,10 +301,10 @@ export function OperationsSettingsPanels({
           checked={showWifiOnBill}
           onChange={setShowWifiOnBill}
         />
-      </section>
+      </SettingsBlock>
 
       {/* 2. Booking & Waitlist Rules */}
-      <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
+      <SettingsBlock in="orders" className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
         <div className="flex items-center gap-2 border-b border-zinc-100 pb-3">
           <CalendarClock className="h-4 w-4 text-amber-700" />
           <div>
@@ -362,10 +363,10 @@ export function OperationsSettingsPanels({
             onChange={setWaitlistEnabled}
           />
         </div>
-      </section>
+      </SettingsBlock>
 
       {/* 3. WhatsApp & Sound Alert Preferences */}
-      <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
+      <SettingsBlock in="notifications" className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
         <div className="flex items-center gap-2 border-b border-zinc-100 pb-3">
           <Bell className="h-4 w-4 text-amber-700" />
           <div>
@@ -411,10 +412,15 @@ export function OperationsSettingsPanels({
             onChange={setSoundAlertsEnabled}
           />
         </div>
-      </section>
+        <div className="flex justify-end pt-2">
+          <Button type="submit" variant="secondary" isLoading={saving} leftIcon={<Save className="h-4 w-4" />}>
+            Save Operations Settings
+          </Button>
+        </div>
+      </SettingsBlock>
 
       {/* 4. Payment Methods & Local Wallets */}
-      <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
+      <SettingsBlock in="payments" className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
         <div className="flex items-center gap-2 border-b border-zinc-100 pb-3">
           <CreditCard className="h-4 w-4 text-amber-700" />
           <div>
@@ -491,10 +497,10 @@ export function OperationsSettingsPanels({
             Save Operations Settings
           </Button>
         </div>
-      </section>
+      </SettingsBlock>
 
       {/* 5. Customer Reviews & Pagination */}
-      <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
+      <SettingsBlock in="orders" className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
         <div className="flex items-center gap-2 border-b border-zinc-100 pb-3">
           <MessageSquareHeart className="h-4 w-4 text-amber-700" />
           <div>
@@ -547,7 +553,7 @@ export function OperationsSettingsPanels({
             Save Operations Settings
           </Button>
         </div>
-      </section>
+      </SettingsBlock>
     </form>
   );
 }

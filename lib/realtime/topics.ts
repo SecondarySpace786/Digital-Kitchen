@@ -50,6 +50,11 @@ export const TOPICS = {
   publicBooking: ["TableBooking", "Table", "Restaurant"],
   tracking: DELIVERY,
   rider: [...DELIVERY, "DeliveryMessage"],
+  navBadges: [
+    "Order", "OrderItem", "Payment", "Delivery", "TableBooking", "Expense",
+    "Ingredient", "IngredientBatch", "KitchenStation",
+  ],
+  favourites: ["NavigationPreference"],
   loyalty: ["LoyaltyTransaction", "Customer"],
   pos: [...ORDERS, ...MENU, "PosHeldOrder", "PosSettings", "CashSession"],
   finance: [

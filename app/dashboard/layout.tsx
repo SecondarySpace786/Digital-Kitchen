@@ -1,8 +1,11 @@
 import { contactEmail } from "@/lib/employee";
 import React, { Suspense } from "react";
+import { cookies } from "next/headers";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { requireTenantPageSession } from "@/lib/tenant";
+import { SIDEBAR_COOKIE } from "@/lib/navigation/sidebar-cookie";
 import { prisma } from "@/lib/prisma";
+import { readFavourites } from "@/services/navigation.service";
 import { IdleLock } from "@/features/security/IdleLock";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
@@ -41,7 +44,11 @@ async function AuthenticatedDashboardLayout({
   children: React.ReactNode;
 }) {
   const session = await requireTenantPageSession();
-  const idleLockMinutes = await readIdleLockMinutes(session.restaurantId);
+  const [idleLockMinutes, storedFavourites, jar] = await Promise.all([
+    readIdleLockMinutes(session.restaurantId),
+    readFavourites(session),
+    cookies(),
+  ]);
 
   return (
     <DashboardShell
@@ -53,6 +60,8 @@ async function AuthenticatedDashboardLayout({
       restaurantName={session.restaurantName}
       restaurantSlug={session.restaurantSlug}
       title="Restaurant Operations"
+      initialCollapsed={jar.get(SIDEBAR_COOKIE)?.value === "1"}
+      storedFavourites={storedFavourites}
     >
       {children}
       {session.authMode === "traditional" && <IdleLock minutes={idleLockMinutes} />}

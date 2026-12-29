@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useUrlParam } from "@/components/navigation/useUrlParam";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { downloadCsv, downloadXlsx } from "@/features/inventory/export";
@@ -183,7 +184,7 @@ interface Report { list: { value: string; label: string }[]; title: string; name
 
 export function ReportsScreen({ params }: ScreenProps) {
   const { query, picker } = usePeriod();
-  const [report, setReport] = useState(params.report ?? "profit_loss");
+  const [report, setReport] = useUrlParam("report", params.report ?? "profit_loss");
   const { data, error, refresh } = useFinance<Report>("reports", `${query}&report=${report}`);
   const heading = data ? [`${data.name} · ${data.title}`, `${data.period.from} to ${data.period.to} · ${data.currency}`] : [];
   const file = data ? `${data.title}-${data.period.from}-${data.period.to}` : "report";

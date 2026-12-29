@@ -1,17 +1,18 @@
 /**
- * Pure, segment-aware navigation route matching & breadcrumb utilities.
- * Ensures at most ONE sidebar destination is active at any pathname.
+ * Pure route matching and breadcrumb helpers shared by the sidebar, header,
+ * search, page tabs and loader, so they always agree on where the user is.
  */
 
 export interface MatchableNavItem {
+  /** Path, optionally with the query that selects a tab: "/dashboard/staff?tab=live". */
   href: string;
   label: string;
   section?: string;
+  /** href of the destination this one is a tab of. */
+  parent?: string;
 }
 
-/**
- * Strips query parameters, hash fragments, and trailing slashes (except root "/").
- */
+/** Strips query, hash and trailing slashes (except the root "/"). */
 export function normalizeRoutePath(raw: string | null | undefined): string {
   if (!raw) return "/";
   const noQuery = raw.split("?")[0].split("#")[0].trim();
@@ -19,10 +20,9 @@ export function normalizeRoutePath(raw: string | null | undefined): string {
   return noQuery.replace(/\/+$/, "") || "/";
 }
 
-/**
- * Segment-aware prefix match: "/dashboard/menu" matches "/dashboard/menu" and
- * "/dashboard/menu/123", but NEVER "/dashboard/menu-extra".
- */
+const queryOf = (raw: string) => [...new URLSearchParams(raw.split("#")[0].split("?")[1] ?? "")];
+
+/** "/dashboard/menu" covers "/dashboard/menu/123" but never "/dashboard/menu-extra". */
 export function isSegmentPrefix(pathname: string, candidateHref: string): boolean {
   const path = normalizeRoutePath(pathname);
   const candidate = normalizeRoutePath(candidateHref);
@@ -30,10 +30,7 @@ export function isSegmentPrefix(pathname: string, candidateHref: string): boolea
   return path === candidate || path.startsWith(`${candidate}/`);
 }
 
-/**
- * Exact-only hub routes that should never steal active state from sibling/child pages
- * when another route isn't registered for that exact child.
- */
+/** Hubs that never claim an unregistered child page. */
 const EXACT_ONLY_ROOTS = new Set([
   "/dashboard",
   "/admin",
@@ -44,54 +41,61 @@ const EXACT_ONLY_ROOTS = new Set([
 ]);
 
 /**
- * Finds the single best-matching nav item for the given pathname.
- * Priority:
- *  1. Exact normalized match
- *  2. Longest segment-aware prefix match (excluding exact-only roots)
+ * The single best destination for a location (path with optional query).
+ * Same path first, preferring the item whose query says most; then the longest prefix.
  */
 export function findActiveNavHref<T extends MatchableNavItem>(
-  pathname: string,
+  location: string,
   items: readonly T[]
 ): T | null {
-  const path = normalizeRoutePath(pathname);
-
-  // 1. Exact match always wins
-  const exact = items.find((item) => normalizeRoutePath(item.href) === path);
-  if (exact) return exact;
-
-  // 2. Longest segment-aware prefix match (skipping exact-only roots)
+  const path = normalizeRoutePath(location);
+  const current = new URLSearchParams(queryOf(location));
   let best: T | null = null;
-  let bestLen = -1;
+  let bestScore = -1;
 
   for (const item of items) {
     const candidate = normalizeRoutePath(item.href);
-    if (EXACT_ONLY_ROOTS.has(candidate)) continue;
-    if (!isSegmentPrefix(path, candidate)) continue;
-    if (candidate.length > bestLen) {
+    const query = queryOf(item.href);
+    let score = -1;
+    if (candidate === path) {
+      if (query.every(([key, value]) => current.get(key) === value)) score = 10_000 + query.length;
+    } else if (query.length === 0 && !EXACT_ONLY_ROOTS.has(candidate) && isSegmentPrefix(path, candidate)) {
+      score = candidate.length;
+    }
+    if (score > bestScore) {
       best = item;
-      bestLen = candidate.length;
+      bestScore = score;
     }
   }
-
   return best;
 }
 
-/**
- * True ONLY when `itemHref` is the single winning active destination for `pathname`.
- */
+/** True only when `itemHref` is the winning destination for `location`. */
 export function isSingleActiveNavItem<T extends MatchableNavItem>(
-  pathname: string,
+  location: string,
   itemHref: string,
   allItems: readonly T[]
 ): boolean {
-  const winner = findActiveNavHref(pathname, allItems);
-  if (!winner) return false;
-  return normalizeRoutePath(winner.href) === normalizeRoutePath(itemHref);
+  return findActiveNavHref(location, allItems)?.href === itemHref;
 }
 
-/**
- * Formats a human-friendly nested sub-segment label while ignoring raw IDs/UUIDs/CUIDs.
- */
+/** An item and its ancestors, outermost first. Parents missing from `items` are skipped. */
+export function trailOf<T extends MatchableNavItem>(item: T | null, items: readonly T[]): T[] {
+  const trail: T[] = [];
+  for (let next: T | undefined = item ?? undefined; next && !trail.includes(next); ) {
+    trail.unshift(next);
+    const { parent }: T = next;
+    next = parent ? items.find((candidate) => candidate.href === parent) : undefined;
+  }
+  return trail;
+}
+
+/** Destinations that stand on their own: no parent, or one this viewer cannot open. */
+export function topLevelItems<T extends MatchableNavItem>(items: readonly T[]): T[] {
+  return items.filter((item) => trailOf(item, items).length === 1);
+}
+
+/** A readable label for path segments below the matched page, ignoring raw IDs. */
 export function formatBreadcrumbSubSegment(
   pathname: string,
   matchedHref: string
@@ -102,7 +106,6 @@ export function formatBreadcrumbSubSegment(
 
   const rest = path.slice(base.length + 1).split("/").filter(Boolean);
   const readable = rest.filter((seg) => {
-    // Ignore CUIDs, UUIDs, pure numbers, or long opaque tokens
     if (/^[0-9]+$/.test(seg)) return false;
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(seg)) return false;
     if (/^c[a-z0-9]{20,}$/i.test(seg)) return false;
@@ -112,10 +115,6 @@ export function formatBreadcrumbSubSegment(
 
   if (readable.length === 0) return null;
   return readable
-    .map((seg) =>
-      seg
-        .replace(/[-_]+/g, " ")
-        .replace(/\b\w/g, (ch) => ch.toUpperCase())
-    )
+    .map((seg) => seg.replace(/[-_]+/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase()))
     .join(" / ");
 }

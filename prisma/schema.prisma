@@ -278,6 +278,7 @@ model Restaurant {
   wastageRecords      Wastage[]
   stocktakes          Stocktake[]
   inventorySettings   InventorySettings?
+  navPreferences      NavigationPreference[]
 
   @@index([slug])
   @@index([isActive])
@@ -344,6 +345,7 @@ model User {
   activityLogs    StaffActivityLog[]
   shifts          StaffShift[]
   logins          LoginSession[]
+  navPreferences  NavigationPreference[]
 
   @@unique([restaurantId, employeeCode])
   @@index([restaurantId])
@@ -1649,4 +1651,20 @@ model MarketingSettings {
   updatedAt            DateTime @updatedAt
 
   restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+}
+
+/// One person's sidebar choices in one restaurant. Personal, so never part of a backup.
+model NavigationPreference {
+  id           String   @id @default(cuid())
+  userId       String
+  restaurantId String
+  /// Pinned page addresses, in order.
+  favourites   String[] @default([])
+  updatedAt    DateTime @updatedAt
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, restaurantId])
+  @@index([restaurantId])
 }

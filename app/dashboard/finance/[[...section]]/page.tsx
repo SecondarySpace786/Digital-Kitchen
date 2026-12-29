@@ -1,9 +1,10 @@
 import React, { Suspense } from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
 import { FinanceScreen } from "@/features/finance/FinanceScreen";
 import { can, canVisit, PAGE_RULES } from "@/lib/access";
+import { settingsHref, SETTINGS_HREF } from "@/lib/navigation/items";
 import { PERMISSION_DEFINITIONS } from "@/lib/rbac";
 import { requirePageAccess } from "@/lib/tenant";
 import { settingsOf } from "@/services/finance/ledger.service";
@@ -21,6 +22,7 @@ async function FinanceContent({ params, searchParams }: Props) {
   if (!PAGE_RULES[hrefOf(name)]) notFound();
 
   const session = await requirePageAccess(hrefOf(name));
+  if (name === "settings" && canVisit(session, SETTINGS_HREF)) redirect(settingsHref("finance"));
   if (!session.restaurantId) return <p className="text-sm text-zinc-500">Finance needs a restaurant workspace.</p>;
   const [{ currency }, settings] = await Promise.all([getRestaurantSettings(session.restaurantId), settingsOf(session.restaurantId)]);
 
@@ -39,7 +41,6 @@ async function FinanceContent({ params, searchParams }: Props) {
       section={name}
       currency={currency}
       permissions={PERMISSION_DEFINITIONS.map((p) => p.key).filter((key) => can(session, key))}
-      allowed={Object.keys(PAGE_RULES).filter((href) => href.startsWith("/dashboard/finance/") && canVisit(session, href)).map((href) => href.split("/").pop()!)}
       params={Object.fromEntries(Object.entries(query).flatMap(([key, value]) => (typeof value === "string" ? [[key, value]] : [])))}
     />
   );

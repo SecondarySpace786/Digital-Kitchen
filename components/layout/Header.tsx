@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   ChefHat,
   ClipboardList,
@@ -23,14 +23,9 @@ import { Dropdown, type DropdownItem } from "@/components/ui/Dropdown";
 import { GlobalHeaderSearch } from "@/components/layout/GlobalHeaderSearch";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import { ShiftStatusBadge } from "@/components/layout/ShiftStatusBadge";
-import {
-  getVisibleNavItems,
-  NAV_SECTION_LABELS,
-} from "@/components/layout/Navigation";
-import {
-  findActiveNavHref,
-  formatBreadcrumbSubSegment,
-} from "@/lib/nav-match";
+import { Breadcrumbs } from "@/components/navigation/Breadcrumbs";
+import { useNavigation } from "@/components/navigation/NavigationProvider";
+import { mayLeave } from "@/components/navigation/unsaved";
 import { MotionSettingsPanel } from "@/components/motion/MotionSettingsPanel";
 import { Modal } from "@/components/ui/Modal";
 import { useStaffShift } from "@/components/layout/useStaffShift";
@@ -68,17 +63,12 @@ export function Header({
   onOpenMobileSidebar,
 }: HeaderProps) {
   const router = useRouter();
-  const pathname = usePathname();
   const { resolvedTheme, toggleTheme } = useTheme();
   const isGuestMode = userEmail === "guest@tableos.local";
   const shift = useStaffShift(!isGuestMode);
   const [motionOpen, setMotionOpen] = useState(false);
 
-  const pages = getVisibleNavItems(viewer, variant);
-  const currentPage = findActiveNavHref(pathname, pages);
-  const subBreadcrumb = currentPage
-    ? formatBreadcrumbSubSegment(pathname, currentPage.href)
-    : null;
+  const { items: pages } = useNavigation();
   const ThemeIcon = resolvedTheme === "dark" ? Sun : Moon;
   const themeLabel = resolvedTheme === "dark" ? "Light Mode" : "Dark Mode";
 
@@ -89,7 +79,7 @@ export function Header({
     label,
     separatorBefore,
     icon: <Icon className="h-4 w-4 text-amber-600" />,
-    onClick: () => router.push(href),
+    onClick: () => mayLeave(href) && router.push(href),
   }));
 
   const accountItems: DropdownItem[] = [
@@ -156,42 +146,10 @@ export function Header({
           <Menu className="h-4.5 w-4.5" />
         </button>
 
-        <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
-          <ol className="flex min-w-0 items-center gap-1.5 text-[13px]">
-            {currentPage && (
-              <>
-                <li className="hidden shrink-0 text-zinc-500 sm:block">
-                  {NAV_SECTION_LABELS[currentPage.section]}
-                </li>
-                <li className="hidden text-zinc-400 sm:block" aria-hidden="true">
-                  /
-                </li>
-              </>
-            )}
-            <li
-              className={cn(
-                "truncate",
-                subBreadcrumb ? "text-zinc-500" : "font-semibold text-zinc-900"
-              )}
-              aria-current={subBreadcrumb ? undefined : "page"}
-            >
-              {currentPage?.label ?? title}
-            </li>
-            {subBreadcrumb && (
-              <>
-                <li className="text-zinc-400" aria-hidden="true">
-                  /
-                </li>
-                <li className="truncate font-semibold text-zinc-900" aria-current="page">
-                  {subBreadcrumb}
-                </li>
-              </>
-            )}
-          </ol>
-        </nav>
+        <Breadcrumbs fallback={title} />
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <GlobalHeaderSearch viewer={viewer} variant={variant} />
+          <GlobalHeaderSearch />
 
           <ShiftStatusBadge clockInAt={shift.clockInAt} />
 
