@@ -1,68 +1,83 @@
-PHASE 04.5 — AI MARKETING STUDIO & AUTOMATIC
-SOCIAL MEDIA POST GENERATOR
+PHASE 05 — ADVANCED STAFF, HR, PAYROLL &
+WORKFORCE MANAGEMENT SYSTEM
 
 Project: Digital Restaurant / TableOS
 
-Act as a senior full-stack developer, AI integration
-engineer, graphic design specialist, database architect
-and professional UI/UX designer.
+Act as a senior full-stack developer, HR management
+software architect, payroll system specialist,
+database engineer and professional UI/UX designer.
 
-Implement a complete AI-powered Marketing Studio inside
-my existing Digital Restaurant / TableOS application.
+Implement a comprehensive Staff, Human Resources,
+Payroll and Workforce Management System inside my
+existing Digital Restaurant / TableOS application.
 
-The objective is to allow restaurant owners to generate
-professional food advertisements, promotional posters,
-social media posts and marketing captions directly from
-their existing menu items and combo deals using OpenAI
-and Google Gemini image generation APIs.
+The objective is to allow restaurant owners to manage
+their entire workforce from a single application.
 
-The owner should be able to select a dish, click
-"Generate AI Post" and receive professional advertisement
-designs with minimal manual effort.
+Employees should also have access to their own
+authorized self-service workspace.
 
-Implement the actual frontend, backend, database,
-AI integrations, image processing, editing functionality,
-storage and testing.
+Implement actual frontend, backend, database models,
+business logic, integrations and testing.
 
-Do not create a frontend-only mockup.
+Do not create a frontend-only demonstration.
+
+This implementation will be independently audited
+afterwards by another developer, so maintain clear
+architecture, documentation and implementation tracking.
 
 ==================================================
-01. EXISTING APPLICATION REVIEW
+01. EXISTING APPLICATION AND PREVIOUS PHASES
 ==================================================
 
-Before starting implementation, inspect the existing
-project architecture and previous development phases.
+The following development phases have already been
+worked on:
 
-Review:
+Phase 01 — System Audit and Stability
+Phase 02 — Smart Inventory and Suppliers
+Phase 02.5 — Demo Workspace and Live Simulation
+Phase 03 — Finance and Accounting
+Phase 04 — Advanced POS System
+Phase 04.5 — AI Marketing Studio
 
-- Restaurant profiles
-- Restaurant branding
-- Existing logos
-- Menu categories
-- Menu items
-- Product images
-- Variants and add-ons
-- Combo deals
-- Prices and discounts
-- Restaurant contact information
-- Public ordering URLs
-- QR code generation
-- Inventory management
-- Financial management
-- Menu profitability
-- Customer analytics
-- AI Assistant
-- Cloudinary storage
+Before implementing Phase 05, carefully inspect the
+existing codebase and previous phase documentation.
+
+Review the actual implementation of:
+
+- Team & Roles
+- Employee accounts
+- Staff login portal
+- Employee IDs
+- Staff QR login
+- PIN and password authentication
 - Role-based permissions
+- Custom roles
+- Employee profile pictures
+- Employee CV uploads
+- Staff assignments
+- Kitchen station assignments
+- Attendance
+- Clock-in and clock-out
+- Shift management
+- Header shift timer
+- Staff activity history
+- Finance and salary records
+- POS cashier shifts
+- Notifications
+- Email delivery
+- WhatsApp integration
+- Real-time synchronization
 - Demo Workspace
 - Backup and restore
-- Existing animations
-- Existing design system
 
-Reuse existing components, database models, APIs and
-business services wherever appropriate.
+Upgrade the existing functionality.
 
-Do not duplicate existing functionality unnecessarily.
+Do not create duplicate employee, authentication,
+attendance, shift, salary or accounting systems.
+
+Preserve existing employee accounts, IDs, passwords,
+PINs, permissions and historical records.
 
 ==================================================
 02. EXISTING DESIGN SYSTEM — MANDATORY
@@ -70,1631 +85,2135 @@ Do not duplicate existing functionality unnecessarily.
 
 My application already has an established design system.
 
-Strictly follow my existing TableOS design and layouts.
+Before creating new interfaces, inspect the existing
+dashboard, Team & Roles, Finance, Inventory and POS pages.
+
+Strictly follow the existing TableOS visual identity.
 
 Preserve:
 
-- Original logo and branding
-- Existing fonts
+- Original restaurant branding
+- Original TableOS logo
+- Existing typography
 - Warm background colors
 - Orange accent colors
-- Existing buttons
-- Cards
-- Border radius
-- Shadows
+- Header
+- Sidebar
+- Footer
+- Existing cards
+- Button styles
 - Input fields
 - Dropdowns
-- Modals
-- Sidebar
-- Header
-- Footer
+- Tables
+- Modal designs
+- Border radius
+- Shadows
+- Spacing
 - Light mode
 - Dark mode
-- Existing animations
+- Existing animation system
 
-The Marketing Studio should look like a natural extension
-of my existing restaurant software.
+Do not introduce an unrelated HR dashboard design.
 
-The generated advertisements may have completely different
-creative styles based on the owner's preferences.
+Every employee role must use the same underlying design
+system and application layout.
 
-Do not redesign unrelated application pages.
+Only authorized content, navigation and available actions
+should change according to the employee's role.
 
-==================================================
-03. MARKETING STUDIO NAVIGATION
-==================================================
-
-Add a new grouped sidebar section named "Marketing".
-
-Include:
-
-- Marketing Studio
-- My Designs
-- Templates
-- Campaigns
-- Content Calendar
-- Brand Kit
-- AI Usage
-- Marketing Settings
-
-Suggested routes:
-
-/dashboard/marketing
-/dashboard/marketing/designs
-/dashboard/marketing/templates
-/dashboard/marketing/campaigns
-/dashboard/marketing/calendar
-/dashboard/marketing/brand-kit
-/dashboard/marketing/usage
-/dashboard/marketing/settings
-
-Use appropriate Lucide icons.
-
-Integrate with:
-
-- Existing sidebar navigation
-- Breadcrumbs
-- Global search
-- Quick actions
-- Role permissions
-- Existing page transitions
+Reuse existing components wherever possible.
 
 ==================================================
-04. GENERATE AI POST BUTTON
+03. WORKFORCE SIDEBAR NAVIGATION
 ==================================================
 
-Add a professional "Generate AI Post" button to:
-
-- Menu item cards
-- Menu item action menus
-- Menu item details
-- Combo deal cards
-- Combo deal action menus
-- Combo deal details
-- Eligible promotional offers
-
-Use an appropriate Sparkles or Wand icon.
-
-When the owner clicks Generate AI Post, open the
-Marketing Studio with the selected product information
-automatically populated.
-
-The owner should not need to manually re-enter existing
-product information.
-
-Support:
-
-- Single dish advertisement
-- Multiple dish advertisement
-- Combo deal advertisement
-- Entire menu promotion
-- Category advertisement
-- Restaurant advertisement
-- Special discount advertisement
-- Custom advertisement
-
-==================================================
-05. AUTOMATIC PRODUCT DATA COLLECTION
-==================================================
-
-Automatically retrieve the following information from
-the existing restaurant database where available:
-
-PRODUCT INFORMATION
-
-- Product name
-- Product image
-- Product description
-- Category
-- Ingredients
-- Original price
-- Discounted price
-- Discount percentage
-- Available sizes
-- Available variants
-- Combo contents
-- Preparation time
-- Availability
-
-RESTAURANT INFORMATION
-
-- Restaurant name
-- Restaurant logo
-- Brand colors
-- Restaurant address
-- Business contact number
-- WhatsApp business number
-- Opening hours
-- Public ordering URL
-- Public booking URL
-- Public reviews URL
-- Ordering QR code
-- Restaurant tagline
-
-Allow the owner to select which information should
-appear on the advertisement.
-
-Never include internal information such as:
-
-- Ingredient purchase costs
-- Profit margins
-- Supplier details
-- Staff credentials
-- Private customer information
-- Database credentials
-- Internal restaurant URLs
-- Authentication tokens
-
-==================================================
-06. AI PROVIDER INTEGRATION
-==================================================
-
-Implement server-side provider integrations for:
-
-1. OpenAI Image Generation
-2. Google Gemini Image Generation
-
-Use officially supported image generation and editing
-models available at implementation time.
-
-Verify the latest official API documentation before
-implementing each integration.
-
-Provide provider selection:
-
-- OpenAI
-- Google Gemini
-- Auto Select
-
-Allow separate configuration of:
-
-- Image generation provider
-- Caption generation provider
-- Image generation model
-- Text generation model
-- Image quality
-- Generation count
-- Supported image dimensions
-
-Suggested environment variable names:
-
-OPENAI_API_KEY=
-OPENAI_IMAGE_MODEL=
-OPENAI_TEXT_MODEL=
-
-GEMINI_API_KEY=
-GEMINI_IMAGE_MODEL=
-GEMINI_TEXT_MODEL=
-
-Inspect existing environment configuration first.
-Reuse existing compatible variables where appropriate.
-
-Never hardcode API keys.
-
-Never expose provider secrets to the browser.
-
-Do not use NEXT_PUBLIC variables for secret API keys.
-
-Implement a provider abstraction layer so additional
-providers can be integrated in the future.
-
-Handle:
-
-- Missing API keys
-- Invalid API keys
-- Insufficient provider balance
-- Rate limits
-- Unsupported model capabilities
-- Generation timeouts
-- Provider errors
-- Content restrictions
-- Network failures
-
-Provide clean, understandable error messages.
-
-Never automatically switch to another paid provider
-without the owner's configured permission.
-
-Do not silently generate fake AI results.
-
-==================================================
-07. PROFESSIONAL MARKETING STUDIO LAYOUT
-==================================================
-
-Create a professional three-section editing workspace.
-
-LEFT PANEL — CREATION CONTROLS
-
-- Product selection
-- Restaurant information
-- AI provider selection
-- Design style
-- Advertisement type
-- Background preferences
-- Color preferences
-- Language selection
-- Social media platform
-- Image dimensions
-- Custom prompt
-- Generation settings
-
-CENTER PANEL — LIVE CANVAS
-
-- Large advertisement preview
-- Zoom in
-- Zoom out
-- Fit to screen
-- Canvas resizing
-- Draggable elements
-- Editable text
-- Product image
-- Price badge
-- Restaurant logo
-- QR code
-- Alignment guides
-- Safe area indicators
-
-RIGHT PANEL — PROPERTIES AND LAYERS
-
-- Selected element properties
-- Typography
-- Text color
-- Background color
-- Position
-- Size
-- Opacity
-- Rotation
-- Shadow
-- Border
-- Layer ordering
-- Element visibility
-- Lock and unlock controls
-
-TOP TOOLBAR
-
-- Design name
-- Undo
-- Redo
-- Save Draft
-- Duplicate
-- Preview
-- Generate AI
-- Download
-- Share
-
-Allow collapsing editing panels for additional workspace.
-
-Provide responsive layouts for smaller screens.
-
-==================================================
-08. AI DESIGN STYLES
-==================================================
-
-Create a visually appealing design style selector with
-preview thumbnails.
-
-Include:
-
-- Premium Food Advertisement
-- Restaurant Luxury
-- Dark Cinematic
-- Modern Minimal
-- Elegant White
-- Orange and Black
-- Street Food
-- Fast Food Promotion
-- Pakistani Traditional
-- Vintage Restaurant
-- Modern Typography
-- Bright and Colorful
-- Fresh and Healthy
-- Rustic Wooden Background
-- Neon Night
-- Professional Studio Photography
-- Family Restaurant
-- Premium BBQ
-- Pizza Promotion
-- Burger Promotion
-- Dessert and Ice Cream
-- Coffee Shop
-- Special Discount
-- Flash Sale
-- New Arrival
-- Weekend Special
-- Festival Special
-- Ramadan Special
-- Eid Special
-- Birthday Deal
-- Custom Creative Prompt
-
-Each style should produce meaningfully different
-composition, lighting, backgrounds and visual treatments.
-
-Do not simply change background colors while using
-the same repetitive layout.
-
-==================================================
-09. ORIGINAL FOOD IMAGE PRESERVATION
-==================================================
-
-This is extremely important.
-
-Restaurant owners already upload photographs of their
-actual dishes.
-
-Provide image generation modes:
-
-MODE 1 — PRESERVE ORIGINAL DISH
-
-Use the actual uploaded dish photograph.
-
-Remove or replace the background where supported.
-
-Preserve the real food appearance, portion size,
-ingredients and presentation.
-
-MODE 2 — ENHANCE ORIGINAL IMAGE
-
-Improve:
-
-- Lighting
-- Contrast
-- Sharpness
-- Background
-- Composition
-- Color balance
-- Professional presentation
-
-Avoid materially misrepresenting the original dish.
-
-MODE 3 — AI CREATIVE FOOD IMAGE
-
-Generate a creative advertisement using the product
-description and supported reference images.
-
-Clearly identify AI-generated product imagery to the
-owner during editing and approval.
-
-MODE 4 — BACKGROUND ONLY
-
-Generate an attractive advertising background and
-place the original dish image on top.
-
-MODE 5 — EXISTING IMAGE WITH TEMPLATE
-
-Allow creating complete advertisements using existing
-product photographs and built-in templates without
-requiring an AI API call.
-
-Never overwrite original menu photographs.
-
-==================================================
-10. ACCURATE TEXT, PRICES, LOGOS AND QR CODES
-==================================================
-
-Implement a hybrid advertisement generation system.
-
-Use AI primarily for:
-
-- Creative visual composition
-- Backgrounds
-- Food imagery
-- Lighting
-- Decorative elements
-- Artistic effects
-- Headline suggestions
-- Marketing captions
-
-Use deterministic application rendering for:
-
-- Restaurant name
-- Original restaurant logo
-- Exact product name
-- Product price
-- Discounted price
-- Discount percentage
-- Phone number
-- Address
-- Website
-- Promotional dates
-- Call-to-action buttons
-- QR code
-
-Do not depend on AI-generated image text for important
-business information.
-
-All important text must remain editable.
-
-Never allow AI to invent product prices, discounts,
-ingredients, contact information or promotional claims.
-
-Generate QR codes using the existing QR code service
-or an appropriate deterministic QR library.
-
-Verify QR codes can be decoded after final image export.
-
-Use the restaurant's actual public ordering URL.
-
-Never generate production advertisement QR codes
-containing localhost addresses.
-
-==================================================
-11. SOCIAL MEDIA PLATFORM FORMATS
-==================================================
-
-Provide ready-made format presets:
-
-Instagram Square
-1080 × 1080
-
-Instagram Portrait
-1080 × 1350
-
-Instagram Story
-1080 × 1920
-
-Instagram Reel Cover
-1080 × 1920
-
-Facebook Post
-1200 × 630
-
-Facebook Story
-1080 × 1920
-
-WhatsApp Status
-1080 × 1920
-
-TikTok Vertical
-1080 × 1920
-
-YouTube Thumbnail
-1280 × 720
-
-Digital Restaurant Display
-1920 × 1080
-
-Website Banner
-1920 × 600
-
-A4 Promotional Flyer
-Print-ready dimensions
-
-Custom Size
-User-defined width and height
-
-Allow generating multiple selected formats from one
-design.
-
-Implement responsive design reflow instead of simply
-stretching or cropping the same image.
-
-Maintain correct aspect ratios and safe margins.
-
-Keep prices, product names, logos and QR codes visible
-across all supported formats.
-
-==================================================
-12. MULTIPLE AI DESIGN VARIATIONS
-==================================================
-
-Allow the user to choose:
-
-- 1 Design
-- 2 Designs
-- 3 Designs
-- 4 Designs
-
-Generate visually distinct alternatives.
-
-Example:
-
-Design 1 — Premium Dark Background
-Design 2 — Minimal White Background
-Design 3 — Orange Promotional Layout
-Design 4 — Cinematic Food Photography
-
-Display variations in a professional comparison gallery.
-
-Each variation should support:
-
-- Preview
-- Select
-- Edit
-- Save
-- Download
-- Regenerate
-- Generate Similar
-- Delete
-
-Display the estimated API cost before generation where
-pricing information is available.
-
-Require confirmation before starting paid generation.
-
-==================================================
-13. BUILT-IN CANVA-STYLE POST EDITOR
-==================================================
-
-Implement an interactive graphical editing canvas.
-
-Use an appropriate maintained canvas editing solution
-compatible with the existing Next.js architecture.
-
-Support:
-
-- Drag and drop
-- Resize
-- Rotate
-- Duplicate
-- Delete
-- Copy and paste
-- Multi-selection
-- Group elements
-- Ungroup elements
-- Lock elements
-- Hide elements
-- Bring forward
-- Send backward
-- Alignment guides
-- Snap to center
-- Snap to edges
-- Undo
-- Redo
-- Zoom
-- Pan
-- Reset position
-
-TEXT EDITING
-
-- Add headline
-- Add subtitle
-- Add paragraph
-- Change font
-- Change font size
-- Bold
-- Italic
-- Text alignment
-- Text color
-- Text outline
-- Letter spacing
-- Line height
-- Text shadow
-- Background highlight
-
-IMAGE EDITING
-
-- Upload additional image
-- Replace image
-- Crop
-- Resize
-- Rotate
-- Flip
-- Adjust brightness
-- Adjust contrast
-- Adjust saturation
-- Adjust opacity
-- Remove background where supported
-- Replace background
-- Apply shadow
-
-ELEMENTS
-
-- Shapes
-- Lines
-- Circles
-- Rectangles
-- Decorative elements
-- Price badges
-- Discount stickers
-- Restaurant logo
-- QR code
-- Social media icons
-- Call-to-action buttons
-
-Store editable canvas information as structured data.
-
-When a saved design is reopened, all editable elements
-must remain functional.
-
-Do not save only a flattened image.
-
-==================================================
-14. SMART PRICE AND DISCOUNT BADGES
-==================================================
-
-Provide customizable price badge templates.
-
-Examples:
-
-- ONLY PKR 499
-- JUST PKR 650
-- SPECIAL OFFER
-- 20% OFF
-- BUY 1 GET 1
-- LIMITED TIME OFFER
-- WEEKEND SPECIAL
-- NEW ARRIVAL
-- BEST SELLER
-- ORDER NOW
-
-Support:
-
-- Original price with strikethrough
-- Discounted price
-- Percentage discount
-- Fixed discount
-- Promotional validity dates
-- Configurable badge colors
-- Different badge shapes
-- Badge positioning
-
-Automatically calculate applicable discount values using
-existing business data.
-
-Prevent misleading discount claims.
-
-A marketing draft must never silently change the actual
-menu selling price or create a live discount.
-
-==================================================
-15. AI CAPTION AND CONTENT GENERATOR
-==================================================
-
-Generate professional marketing content alongside
-advertisement images.
-
-Support:
-
-- Marketing headline
-- Short promotional description
-- Long social media caption
-- Instagram caption
-- Facebook caption
-- WhatsApp promotional message
-- Call to action
-- Relevant hashtags
-- Emoji suggestions
-- Promotional slogans
-- Alternative headlines
-
-Provide language selection:
-
-- English
-- Urdu
-- Roman Urdu
-- English + Urdu
-- English + Roman Urdu
-- Custom supported language
-
-Provide tone selection:
-
-- Professional
-- Friendly
-- Luxury
-- Funny
-- Emotional
-- Energetic
-- Youthful
-- Traditional
-- Premium
-- Family-friendly
-
-Include:
-
-- Copy caption
-- Edit caption
-- Regenerate caption
-- Shorten
-- Expand
-- Rewrite
-- Translate
-- Generate alternatives
-
-Example Roman Urdu caption:
-
-Har bite mein zabardast taste aur perfect crunch!
-
-Enjoy our delicious Zinger Burger for just PKR 650.
-
-Order now from Digital Restaurant.
-
-Ensure generated content uses the correct restaurant
-and product information.
-
-==================================================
-16. URDU AND ROMAN URDU SUPPORT
-==================================================
-
-Provide proper Urdu typography support.
+Create a dedicated sidebar navigation group named:
+
+Workforce
+
+Include permission-based navigation for:
+
+- Workforce Overview
+- Team & Roles
+- Attendance
+- Duty Schedule
+- Shifts
+- Leave Management
+- Payroll
+- Salary Advances
+- Tasks
+- Performance
+- Staff Chat
+- Announcements
+- Documents
+- Workforce Reports
+- Workforce Settings
+
+Organize related functionality into tabs where necessary
+to avoid an overcrowded sidebar.
+
+Preserve the existing Team & Roles functionality and
+route compatibility.
+
+Do not create duplicate navigation links.
 
 Ensure:
 
-- Correct RTL text rendering
-- Urdu letter connection
-- Suitable Urdu fonts
-- Correct punctuation
-- Correct text alignment
-- Proper mixed English and Urdu rendering
-- Correct currency and numerical positioning
-- Exported images preserve Urdu typography
+- Correct active route highlighting.
+- Correct header breadcrumbs.
+- Correct page loader icons.
+- Collapsible navigation groups.
+- Correct hover and focus styling.
+- Readable text in light and dark modes.
+- Proper mobile navigation.
+- Role-based visibility.
 
-Avoid broken Urdu characters or disconnected letters.
-
-Continue supporting English and Roman Urdu as LTR text.
-
-Use fonts with appropriate commercial usage rights.
+Use the centralized navigation architecture where
+available.
 
 ==================================================
-17. RESTAURANT BRAND KIT
+04. WORKFORCE OVERVIEW DASHBOARD
 ==================================================
 
-Create a dedicated Brand Kit page.
+Create a professional Workforce Overview dashboard.
 
-Allow restaurant owners to configure:
+Use a clean, bannerless heading following the existing
+Overview page design.
 
-- Primary logo
-- Secondary logo
-- Transparent logo
-- Brand colors
-- Primary font
-- Secondary font
-- Urdu font
-- Restaurant tagline
-- Preferred advertisement style
-- Business phone number
-- WhatsApp number
-- Restaurant address
-- Website
-- Social media links
-- Default ordering QR code
-- Default call to action
-- Watermark
-- Footer information
+Include:
 
-Automatically apply selected branding to new designs.
+- Dynamic greeting
+- Restaurant name
+- Current date
+- Current working shift
+- Live workforce status
+- Refresh button
+- Add Employee button
+- Create Schedule button
+- Process Payroll button
 
-Allow owners to save multiple brand presets.
+PRIMARY KPI CARDS
 
-Use the existing restaurant branding as the default.
+- Total Employees
+- Currently On Shift
+- Present Today
+- Absent Today
 
-Marketing-specific changes must not unintentionally
-overwrite the main restaurant profile.
+ADDITIONAL WORKFORCE METRICS
 
-==================================================
-18. PROFESSIONAL TEMPLATE LIBRARY
-==================================================
+- Late Arrivals
+- Employees on Leave
+- Available Employees
+- Employees on Break
+- Upcoming Shifts
+- Pending Leave Requests
+- Pending Tasks
+- Overtime Hours
+- Monthly Labour Cost
+- Outstanding Salaries
+- Salary Advances
+- New Employees
 
-Create at least 24 genuinely different editable starter
-templates covering restaurant marketing needs.
+DASHBOARD SECTIONS
 
-Organize templates into categories:
+- Live Team
+- Today's Attendance
+- Upcoming Shifts
+- Department Distribution
+- Attendance Trends
+- Employee Performance
+- Upcoming Birthdays
+- Work Anniversaries
+- Pending Approvals
+- Expiring Documents
+- Recent Staff Activities
+- Payroll Summary
+- Important Announcements
 
-- Burgers
-- Pizza
-- BBQ
-- Pakistani food
-- Fast food
-- Chinese food
-- Desserts
-- Beverages
-- Combo deals
-- Discount offers
-- Breakfast
-- Lunch
-- Dinner
-- Family deals
-- Weekend offers
-- New arrivals
-- Seasonal campaigns
-- Ramadan
-- Eid
-- Restaurant branding
+Provide clickable metrics that open relevant filtered
+records.
 
-Each template should have:
-
-- Preview thumbnail
-- Editable text layers
-- Editable product image
-- Editable price badge
-- Editable logo
-- Color customization
-- Supported aspect ratios
-
-Allow users to:
-
-- Use template
-- Preview template
-- Save to favourites
-- Duplicate template
-- Create custom template
-- Save current design as template
-
-The template system must remain usable even when no
-AI provider is configured.
+Show conditional alerts only when actual records exist.
 
 ==================================================
-19. COMBO DEAL POST GENERATOR
+05. ADVANCED EMPLOYEE MANAGEMENT
 ==================================================
 
-Provide dedicated layouts for combo advertisements.
-
-Automatically retrieve:
-
-- Combo name
-- Included products
-- Product quantities
-- Individual product images
-- Original total value where calculable
-- Combo selling price
-- Actual savings
-- Promotional validity
-- Restaurant information
-
-Example:
-
-FAMILY FEAST
-
-2 Zinger Burgers
-1 Large Pizza
-2 Regular Fries
-1.5L Drink
-
-Original Price: PKR 3,000
-Deal Price: PKR 2,499
-Save: PKR 501
-
-Provide visually balanced layouts for multiple food
-products.
-
-Preserve accurate product quantities.
-
-Allow the owner to rearrange individual product images.
-
-==================================================
-20. SMART MARKETING RECOMMENDATIONS
-==================================================
-
-Integrate with existing sales, inventory and financial
-modules.
-
-Analyze authorized business information to recommend
-promotional opportunities.
-
-Examples:
-
-- High-profit products
-- Low-selling products
-- Newly added dishes
-- Popular combo deals
-- Weekend promotions
-- Slow business hours
-- Seasonal offers
-- Customer favourites
-- Excess eligible inventory
-- Upcoming special occasions
-
-For each recommendation display:
-
-- Suggested product
-- Reason for recommendation
-- Relevant sales information
-- Current selling price
-- Estimated direct cost
-- Suggested promotional price
-- Estimated gross profit
-- Estimated profit margin
-- Generate Post button
-
-Never recommend expired, unsafe or unavailable products.
-
-Do not automatically change product prices.
-
-Financial recommendations must only be visible to
-authorized employees.
-
-Calculate profitability internally.
-
-Do not send confidential financial or customer data
-to external AI providers unnecessarily.
-
-==================================================
-21. PROMOTION PROFIT CALCULATOR
-==================================================
-
-Before generating a discounted advertisement, provide
-a profitability preview.
-
-Example:
-
-Original Selling Price: PKR 650
-Direct Cost: PKR 300
-Discount: 20%
-Promotional Price: PKR 520
-Estimated Gross Profit: PKR 220
-Estimated Gross Margin: 42.31%
-
-Display:
-
-- Original gross profit
-- New estimated gross profit
-- Profit difference
-- Discount percentage
-- Break-even selling price
-- Margin warning
-
-Show a warning if the proposed promotion would sell
-below recorded direct cost.
-
-Clearly distinguish estimated cost from actual cost.
-
-Do not calculate missing ingredient costs as zero.
-
-Require appropriate permission before creating an actual
-live promotion.
-
-==================================================
-22. AUTOMATIC POST GENERATION
-==================================================
-
-Create configurable automation settings.
-
-Optional triggers:
-
-- New dish created
-- New combo deal created
-- Product discount activated
-- New menu category created
-- Weekend campaign
-- Daily special
-- Weekly marketing suggestions
-- Scheduled festival promotion
-
-Allow configuration of:
-
-- Enabled or disabled
-- AI provider
-- Design style
-- Language
-- Platform format
-- Number of variations
-- Approval requirement
-- Monthly generation limit
-- Maximum spending limit
-
-Automatic generation must be disabled by default.
-
-Require explicit owner opt-in for paid automation.
-
-Automatically generated advertisements must be saved
-as drafts.
-
-Never automatically publish advertisements without the
-appropriate explicit approval.
-
-Prevent duplicate generation jobs and repeated charges
-for the same event.
-
-==================================================
-23. MY DESIGNS AND MARKETING GALLERY
-==================================================
-
-Create a professional design management gallery.
-
-Display:
-
-- Design thumbnail
-- Design title
-- Associated dish or combo
-- AI provider
-- Platform
-- Dimensions
-- Creation date
-- Last edited date
-- Created by
-- Design status
-- Favourite indicator
-
-Support:
-
-- Grid view
-- List view
-- Search
-- Filters
-- Sorting
-- Pagination
-- Folders
-- Favourites
-- Bulk selection
-
-Actions:
-
-- Preview
-- Open editor
-- Duplicate
-- Rename
-- Download
-- Copy caption
-- Generate similar
-- Resize
-- Share
-- Archive
-- Delete with confirmation
-
-Design statuses:
-
-- Draft
-- Generating
-- Generated
-- Pending Approval
-- Approved
-- Scheduled
-- Published
-- Failed
-- Archived
-
-Show published status only when publication has actually
-been confirmed or appropriately recorded.
-
-==================================================
-24. MARKETING CAMPAIGNS AND CONTENT CALENDAR
-==================================================
-
-Create a marketing campaign management feature.
-
-Allow owners to create campaigns such as:
-
-- Ramadan Special
-- Eid Deals
-- Weekend Promotion
-- New Menu Launch
-- Family Combo Campaign
-- Student Discount
-- Happy Hour
-- Birthday Promotion
-
-Campaign information:
-
-- Campaign name
-- Description
-- Start date
-- End date
-- Selected products
-- Discount details
-- Associated designs
-- Captions
-- Target platforms
-- Budget
-- Responsible employee
-- Approval status
-
-Create a content calendar with:
-
-- Monthly view
-- Weekly view
-- Upcoming posts
-- Scheduled reminders
-- Drafted content
-- Approved content
-- Published content
-
-Support campaign reminders independent of direct
-social media publishing.
-
-Prepare compatible integration points for the future
-Phase 07 marketing automation system.
-
-==================================================
-25. DOWNLOAD AND SHARING
-==================================================
-
-Support downloading designs as:
-
-- PNG
-- JPEG
-- WEBP
-- PDF
+Upgrade the existing Team & Roles page.
 
 Provide:
 
-- High-resolution export
-- Transparent background where applicable
-- Custom export dimensions
-- Quality selection
-- Multiple design download
-- ZIP download
-- Print-ready export
+- Employee table view
+- Employee card view
+- Employee search
+- Department filters
+- Role filters
+- Employment status filters
+- Shift filters
+- Joining date filters
+- Sorting
+- Pagination
+- Bulk authorized actions
+- Export employee records
 
-Allow:
+Each employee should have a dedicated profile.
 
-- Copy generated caption
-- Native device sharing where supported
-- WhatsApp sharing
-- Download for Instagram
-- Download for Facebook
-- Download for TikTok
-- Copy authorized share link
+PERSONAL INFORMATION
 
-Where direct publishing APIs are implemented, require
-appropriate account authorization and explicit user
-confirmation.
+- Profile picture
+- Full name
+- Employee ID
+- Father or guardian name where appropriate
+- Date of birth
+- Gender where voluntarily provided
+- Phone number
+- WhatsApp number
+- Work email
+- Residential address
+- City
+- Country
 
-Do not claim successful publishing without actual
-platform confirmation.
+EMPLOYMENT INFORMATION
 
-If publishing credentials or platform approvals are
-unavailable, provide functional download and manual
-sharing workflows.
+- Department
+- Designation
+- Assigned role
+- Employment type
+- Joining date
+- Probation period
+- Employment status
+- Reporting manager
+- Assigned kitchen station
+- Assigned tables
+- Assigned dining zone
+- Default shift
+- Weekly working days
 
-==================================================
-26. CLOUDINARY STORAGE
-==================================================
+EMERGENCY CONTACT
 
-Integrate with the existing Cloudinary configuration.
+- Contact person
+- Relationship
+- Phone number
+- Alternative contact
 
-Inspect existing storage services before implementing
-new functionality.
+FINANCIAL INFORMATION
 
-Store:
+- Salary type
+- Basic salary
+- Allowances
+- Payment method
+- Payment account details
+- Salary payment date
 
-- Original marketing source assets
-- AI-generated images
-- Generated backgrounds
-- Design thumbnails
-- Brand Kit assets
-- Editable design references
-- Exported advertisements
+Make sensitive personal and financial fields optional
+where appropriate and restrict access.
 
-Use restaurant-specific storage isolation.
-
-Maintain private or authenticated access for unpublished
-designs and associated source files.
-
-Use controlled sharing for published promotional assets.
-
-Never expose Cloudinary API secrets.
-
-Implement:
-
-- Upload validation
-- File size limits
-- File type validation
-- Upload progress
-- Retry handling
-- Storage error handling
-- Safe deletion
-- Orphaned asset cleanup
-
-Deleting a marketing design must never delete the
-original menu product image.
+Do not collect unnecessary sensitive information.
 
 ==================================================
-27. AI USAGE AND COST MANAGEMENT
+06. IMPROVE ADD TEAM MEMBER WIZARD
 ==================================================
 
-Create an AI Usage dashboard.
+Upgrade my existing Add Team Member multi-step modal.
+
+Preserve the current design and existing functionality.
+
+Organize the wizard into logical steps:
+
+STEP 1 — Personal Information
+
+- Profile picture
+- Full name
+- Generated employee ID
+- Email
+- Phone and WhatsApp
+- Address
+- Date of birth
+- Emergency contact
+
+STEP 2 — Employment Information
+
+- Department
+- Designation
+- Employment type
+- Joining date
+- Probation
+- Reporting manager
+
+STEP 3 — Role & Permissions
+
+- Existing role selection
+- Custom roles
+- Permission preview
+- Additional authorized permissions
+
+STEP 4 — Work Assignments
+
+- Kitchen station
+- Table assignments
+- Dining zone
+- Default shift
+- Working days
+
+STEP 5 — Salary Information
+
+- Salary type
+- Basic salary
+- Allowances
+- Overtime eligibility
+- Payment method
+- Payment schedule
+
+STEP 6 — Documents
+
+- CV
+- Employment agreement
+- Identification documents where required
+- Certificates
+- Other relevant documents
+
+STEP 7 — Login Credentials
+
+- Account status
+- Employee ID
+- PIN login
+- Password login
+- Generate PIN
+- Generate password
+- Confirm PIN
+- Confirm password
+- Require password change
+- Secure email setup link
+
+STEP 8 — Review & Confirm
+
+Display an organized summary of entered information
+with Edit buttons for individual sections.
+
+Requirements:
+
+- Preserve progress between steps.
+- Validate every required field.
+- Show inline validation errors.
+- Prevent duplicate employee IDs.
+- Prevent duplicate accounts according to existing rules.
+- Prevent browser autofill from inserting owner credentials.
+- Mask passwords and PINs by default.
+- Validate password confirmation in real time.
+- Allow skipping optional sections.
+- Allow saving an incomplete employee profile as a draft
+  without enabling login.
+- Ensure mobile responsiveness.
+- Keep navigation buttons accessible.
+
+Never display existing stored passwords or PINs.
+
+==================================================
+07. EMPLOYEE PROFILE PAGE
+==================================================
+
+Create a professional individual employee profile.
+
+Include a profile header with:
+
+- Employee picture
+- Full name
+- Employee ID
+- Designation
+- Department
+- Role
+- Employment status
+- Current shift status
+- Joining date
+
+Provide tabs:
+
+- Overview
+- Personal Information
+- Employment
+- Attendance
+- Duty Schedule
+- Salary & Payroll
+- Leaves
+- Tasks
+- Performance
+- Documents
+- Activity History
+- Security
+
+Authorized employee actions:
+
+- Edit profile
+- Change role
+- Update permissions
+- Assign shift
+- Assign task
+- Record attendance correction
+- Update salary
+- Upload document
+- Generate setup link
+- Reset login credentials
+- Suspend access
+- Reactivate employee
+- Record resignation
+- Archive employee
+
+Preserve historical employee records.
+
+Do not permanently delete employees who are referenced
+by historical orders, payments, payroll or audit records.
+
+==================================================
+08. DEPARTMENT MANAGEMENT
+==================================================
+
+Create configurable employee departments.
+
+Default departments:
+
+- Management
+- Front Desk
+- Waiter & Service
+- Kitchen
+- BBQ & Grill
+- Bar & Beverages
+- Bakery & Desserts
+- Cashier & Accounts
+- Delivery
+- Inventory
+- Cleaning
+- Marketing
+- Administration
+
+Allow authorized owners to:
+
+- Create departments
+- Edit departments
+- Assign department managers
+- Assign employees
+- Configure working shifts
+- Define staffing requirements
+- Archive departments
+
+Display employee counts, attendance and authorized
+department performance summaries.
+
+==================================================
+09. ADVANCED ATTENDANCE SYSTEM
+==================================================
+
+Upgrade existing attendance functionality.
+
+Support:
+
+- Clock In
+- Clock Out
+- Start Break
+- End Break
+- Resume Shift
+- Authorized manual attendance
+- Attendance correction requests
+- Attendance approval
+- Attendance history
+
+Attendance statuses:
+
+- Present
+- Absent
+- Late
+- Early Departure
+- Half Day
+- Paid Leave
+- Unpaid Leave
+- Sick Leave
+- Weekly Off
+- Holiday
+- On Break
+- Missing Clock Out
+
+Automatically calculate:
+
+- Scheduled start time
+- Actual clock-in time
+- Scheduled end time
+- Actual clock-out time
+- Total shift duration
+- Paid break duration
+- Unpaid break duration
+- Net working hours
+- Late arrival minutes
+- Early departure minutes
+- Eligible overtime
+
+Prevent:
+
+- Duplicate clock-ins
+- Overlapping shifts
+- Invalid clock-out times
+- Duplicate attendance records
+- Negative working durations
+- Unauthorized attendance modifications
+
+Support overnight shifts correctly.
+
+Example:
+
+Clock In: 8:00 PM
+Clock Out: 2:00 AM next day
+Break: 30 minutes
+
+Expected net working time:
+5 hours and 30 minutes.
+
+Use the restaurant's configured timezone.
+
+Preserve original attendance events and audit all
+authorized corrections.
+
+==================================================
+10. LIVE EMPLOYEE STATUS
+==================================================
+
+Create a live workforce monitoring section.
 
 Display:
 
-- Total generated images
-- Total generated captions
-- Successful generations
-- Failed generations
-- Provider usage
-- Estimated generation costs
-- Monthly usage
-- Remaining application quota
-- Current spending limit
-- Generation history
+- Employee photo
+- Employee name
+- Role
+- Department
+- Current status
+- Assigned station
+- Current task
+- Clock-in time
+- Current break
+- Working duration
+- Last authorized activity
 
-Track:
+Live statuses:
 
-- Provider
-- Model
-- Requested image quality
-- Image dimensions
-- Number of variations
-- Generation timestamp
-- Responsible user
-- Relevant provider usage information
+- On Shift
+- Available
+- Busy
+- On Break
+- Off Duty
+- On Leave
+- Offline
 
-Use verified provider pricing or configurable pricing
-information for estimates.
+Distinguish login connection status from attendance
+and actual work status.
 
-Do not hardcode outdated pricing assumptions.
+Integrate with the existing header shift timer.
 
-Clearly label estimated and actual costs separately.
+When an employee clocks in or out, all relevant authorized
+screens should update automatically.
 
-Allow restaurant owners to configure:
+Provide direct actions for authorized managers:
 
-- Daily generation limit
-- Monthly generation limit
-- Maximum spending limit
-- Allowed providers
-- Allowed image quality
-- Allowed employee roles
-
-Prevent unauthorized or accidental excessive API usage.
-
-Handle simultaneous generation requests safely.
+- Assign task
+- Send message
+- View attendance
+- View shift
+- Request shift correction
 
 ==================================================
-28. AI GENERATION LOADING EXPERIENCE
+11. DUTY SCHEDULE AND SHIFT PLANNER
 ==================================================
 
-Create an attractive generation progress interface.
+Implement an interactive employee scheduling calendar.
 
-Display relevant processing stages:
+Views:
 
-- Preparing product details
-- Creating visual concept
-- Generating background
-- Processing food image
-- Applying restaurant branding
-- Adding product information
-- Preparing design preview
+- Daily
+- Weekly
+- Monthly
+- Department
+- Employee
+- Kitchen Station
 
-Use:
+Support:
 
-- Existing loading animations
-- Skeleton previews
-- Subtle shimmer effects
-- Animated progress indicators
-- Clear status messages
-- Cancel controls where supported
+- Drag and drop shift assignment
+- Copy previous week's schedule
+- Duplicate shift
+- Recurring shifts
+- Assign multiple employees
+- Shift templates
+- Draft schedule
+- Publish schedule
+- Print schedule
+- Export PDF
+- Employee availability
+- Weekly days off
 
-Use actual job states.
+Default shift examples:
 
-Do not display fabricated progress percentages.
+Morning Shift
+8:00 AM – 4:00 PM
 
-Allow users to navigate elsewhere while supported
-generation jobs continue.
+Evening Shift
+4:00 PM – 12:00 AM
 
-Provide notifications when a design is ready.
+Night Shift
+12:00 AM – 8:00 AM
 
-Persist generation jobs and their statuses.
+Split Shift
+11:00 AM – 3:00 PM
+6:00 PM – 10:00 PM
 
-Handle generation retries without unnecessary duplicate
-provider charges.
+These must be fully configurable.
 
-Ensure compatibility with Vercel's serverless architecture.
+Detect scheduling conflicts:
+
+- Overlapping shifts
+- Approved leave
+- Employee unavailability
+- Insufficient rest according to configured policy
+- Excessive scheduled hours
+- Missing required staff
+- Understaffed kitchen stations
+- Duplicate assignments
+
+Notify employees when a schedule is published or changed.
+
+Do not notify employees about unpublished drafts.
 
 ==================================================
-29. ROLE-BASED MARKETING PERMISSIONS
+12. SMART STAFF SCHEDULING
 ==================================================
 
-Integrate with existing Team & Roles management.
+Use existing restaurant operational information to
+provide staffing recommendations.
 
-Add an optional Marketing Manager role using the existing
-role and permissions architecture.
+Analyze:
 
-OWNER
+- Historical order volume
+- Peak hours
+- Dining occupancy
+- Weekend rush
+- Delivery demand
+- Kitchen workload
+- Employee availability
+- Approved leaves
+- Required roles
 
-- Complete marketing access.
-- Configure providers.
-- Configure budgets.
-- Generate advertisements.
-- Manage templates.
-- Approve designs.
-- Manage campaigns.
-- Review usage.
+Provide suggestions such as:
 
-MARKETING MANAGER
+- Two additional waiters recommended for Friday dinner.
+- Additional cashier recommended during evening rush.
+- Main Kitchen is understaffed tomorrow.
+- One employee has overlapping shifts.
 
-- Generate authorized designs.
-- Edit advertisements.
-- Create campaigns.
-- Manage approved templates.
-- Submit designs for approval.
+Show the data behind each recommendation.
 
-RESTAURANT MANAGER
+Provide a Generate Suggested Schedule feature.
 
-- View authorized designs.
-- Create permitted promotions.
-- Approve campaigns where authorized.
+Generated schedules must remain drafts until approved
+by an authorized manager.
 
-OTHER STAFF
+Do not assign shifts automatically without approval.
 
-- No unrestricted marketing or AI spending access.
+Provide deterministic recommendations without requiring
+an external AI service.
+
+==================================================
+13. SHIFT SWAP AND AVAILABILITY
+==================================================
+
+Allow employees to:
+
+- Submit weekly availability.
+- Request a shift swap.
+- Request shift coverage.
+- Accept eligible shift requests.
+- Request a schedule change.
+
+Support approval workflows:
+
+- Pending
+- Accepted by colleague
+- Pending manager approval
+- Approved
+- Rejected
+- Cancelled
+
+Validate that replacement employees have appropriate
+roles, qualifications and availability.
+
+Update the published schedule only after completing
+the required approvals.
+
+==================================================
+14. LEAVE MANAGEMENT
+==================================================
+
+Create a complete leave management system.
+
+Configurable leave types:
+
+- Annual Leave
+- Casual Leave
+- Sick Leave
+- Emergency Leave
+- Paid Leave
+- Unpaid Leave
+- Half-Day Leave
+- Other Custom Leave
+
+Allow owners to configure:
+
+- Annual entitlement
+- Accrual rules
+- Carry-forward rules
+- Approval requirements
+- Required notice
+- Supporting documents
+- Leave eligibility
+
+Employee leave request form:
+
+- Leave type
+- Start date
+- End date
+- Half-day option
+- Reason
+- Supporting document
+- Suggested replacement employee
+
+Display:
+
+- Total entitlement
+- Used leave
+- Pending leave
+- Remaining balance
+- Upcoming leave
+- Leave history
+
+Provide manager approval and rejection options.
+
+Prevent overlapping leave requests and duplicate
+deductions.
+
+Approved leave must synchronize with:
+
+- Attendance
+- Shift schedules
+- Payroll
+- Employee availability
+- Workforce dashboard
+
+Do not deduct salary for paid leave.
+
+Do not hardcode jurisdiction-specific leave laws.
+
+==================================================
+15. ADVANCED PAYROLL MANAGEMENT
+==================================================
+
+Integrate with the existing Phase 03 Finance system.
+
+Create a complete payroll processing workflow.
+
+Support compensation types:
+
+- Monthly salary
+- Weekly wages
+- Daily wages
+- Hourly wages
+- Per-shift payments
+- Commission-based earnings
+- Hybrid salary arrangements
+
+SALARY COMPONENTS
+
+- Basic salary
+- Housing allowance
+- Transport allowance
+- Food allowance
+- Mobile allowance
+- Other allowances
+- Overtime
+- Performance bonus
+- Commission
+- Authorized tip distribution
+- Additional earnings
+
+DEDUCTIONS
+
+- Approved unpaid leave
+- Salary advance repayment
+- Loan repayment
+- Authorized adjustments
+- Configured applicable taxes
+- Other documented deductions
+
+Make compensation policies configurable.
+
+Do not introduce automatic financial penalties or
+arbitrary salary deductions.
+
+Calculate:
+
+Gross Earnings =
+Basic Pay + Eligible Allowances + Overtime
++ Bonuses + Commission + Other Eligible Earnings
+
+Net Pay =
+Gross Earnings - Authorized Deductions
+
+Display payroll components individually.
+
+Keep salary calculation rules transparent and auditable.
+
+==================================================
+16. AUTOMATIC SALARY CALCULATION
+==================================================
+
+Calculate payroll from:
+
+- Employee salary configuration
+- Effective-dated salary history
+- Approved attendance
+- Actual eligible working hours
+- Approved overtime
+- Paid leave
+- Unpaid leave
+- Approved bonuses
+- Authorized deductions
+- Salary advances
+- Applicable configured payroll policies
+
+Example deterministic payroll test:
+
+Basic Salary: PKR 40,000
+Food Allowance: PKR 3,000
+Transport Allowance: PKR 2,000
+Overtime: PKR 2,500
+Bonus: PKR 1,500
+
+Gross Earnings: PKR 49,000
+
+Salary Advance Repayment: PKR 5,000
+Approved Unpaid Leave Adjustment: PKR 2,000
+
+Expected Net Salary: PKR 42,000
+
+Use exact monetary calculations.
+
+Support:
+
+- Employees joining during a payroll period
+- Employees leaving during a payroll period
+- Changes in salary during the month
+- Overnight shifts
+- Partial attendance
+- Multiple payment schedules
+- Configurable proration methods
+
+Do not assume every month has 30 working days.
+
+Preserve historical finalized payroll calculations.
+
+A future salary change must never silently modify
+previously finalized payslips.
+
+==================================================
+17. PAYROLL PROCESSING WORKFLOW
+==================================================
+
+Create a professional payroll processing wizard.
+
+STEP 1 — Select Payroll Period
+
+- Month
+- Year
+- Department
+- Employees
+- Payroll frequency
+
+STEP 2 — Attendance Review
+
+- Present days
+- Approved leaves
+- Missing attendance
+- Overtime
+- Attendance conflicts
+
+STEP 3 — Earnings Review
+
+- Basic pay
+- Allowances
+- Overtime
+- Bonuses
+- Commission
+
+STEP 4 — Deductions Review
+
+- Advances
+- Loan installments
+- Approved deductions
+- Unpaid leave
+
+STEP 5 — Payroll Preview
+
+Display every employee's gross earnings, deductions
+and calculated net salary.
+
+STEP 6 — Approval
+
+Require appropriate payroll authorization.
+
+STEP 7 — Payment Recording
+
+Support:
+
+- Cash
+- Bank transfer
+- JazzCash
+- Easypaisa
+- Other configured payment methods
+
+STEP 8 — Generate Payslips
+
+Generate individual salary slips.
+
+Payroll statuses:
+
+- Draft
+- Calculated
+- Pending Approval
+- Approved
+- Partially Paid
+- Paid
+- Reversed
+
+Prevent duplicate payroll processing for the same
+employee and overlapping payroll period.
+
+Support authorized corrections through documented
+adjustments and reversals.
+
+Never automatically transfer real money.
+
+==================================================
+18. PROFESSIONAL SALARY SLIPS
+==================================================
+
+Generate professional downloadable PDF payslips.
+
+Include:
+
+- Restaurant logo
+- Restaurant name
+- Restaurant address
+- Payslip number
+- Employee name
+- Employee ID
+- Department
+- Designation
+- Salary period
+- Joining date
+- Attendance summary
+- Working days
+- Working hours
+- Overtime
+- Paid leaves
+- Unpaid leaves
+- Basic salary
+- Allowances
+- Bonuses
+- Commission
+- Deductions
+- Gross earnings
+- Net salary
+- Amount paid
+- Outstanding balance
+- Payment date
+- Payment reference
+- Authorized signature area
+- Employee acknowledgement area
+
+Provide:
+
+- Preview
+- Download PDF
+- Print
+- Individual authorized email delivery
+- Bulk payslip generation
+- Secure employee portal access
+
+Use professional document styling with proper alignment
+and readable typography.
+
+Never expose an employee's payslip to another employee.
+
+Do not include unmasked banking or identity details.
+
+==================================================
+19. SALARY ADVANCES AND EMPLOYEE LOANS
+==================================================
+
+Create a dedicated Salary Advances and Loans module.
+
+Allow employees to request:
+
+- Salary advance
+- Emergency advance
+- Employee loan where enabled
+
+Request information:
+
+- Requested amount
+- Reason
+- Requested date
+- Proposed repayment schedule
+
+Management options:
+
+- Approve
+- Reject
+- Modify approved amount
+- Record disbursement
+- Configure installment amount
+- Record manual repayment
+- Review remaining balance
+
+Display:
+
+- Original amount
+- Amount disbursed
+- Amount repaid
+- Outstanding balance
+- Next installment
+- Remaining installments
+- Complete repayment history
+
+Integrate approved repayments into payroll.
+
+Prevent duplicate deductions and repayments exceeding
+the outstanding balance.
+
+Maintain accurate financial records.
+
+Do not count ordinary salary advance disbursement as
+an additional salary expense.
+
+==================================================
+20. OVERTIME MANAGEMENT
+==================================================
+
+Create configurable overtime policies.
+
+Support:
+
+- Hourly overtime rate
+- Fixed overtime amount
+- Configurable rate multiplier
+- Weekend overtime
+- Holiday overtime
+- Approved additional shifts
+
+Display:
+
+- Scheduled working hours
+- Actual working hours
+- Potential overtime
+- Approved overtime
+- Overtime amount
+
+Require approval where configured.
+
+Provide monthly overtime summaries.
+
+Do not assume that additional attendance automatically
+qualifies for paid overtime.
+
+Keep payroll rules configurable according to the
+restaurant's applicable requirements.
+
+==================================================
+21. STAFF TASK MANAGEMENT
+==================================================
+
+Create a complete task assignment system.
+
+Allow authorized managers to assign tasks to:
+
+- Individual employees
+- Multiple employees
+- Departments
+- Kitchen stations
+- Assigned shift teams
+
+Task creation fields:
+
+- Task title
+- Description
+- Priority
+- Assigned employee
+- Department
+- Start date
+- Due date
+- Due time
+- Attachments
+- Checklist
+- Recurrence
+- Completion evidence
+
+Task priorities:
+
+- Low
+- Normal
+- High
+- Urgent
+
+Task statuses:
+
+- Assigned
+- Accepted
+- In Progress
+- Awaiting Review
+- Completed
+- Overdue
+- Cancelled
+
+Examples:
+
+- Clean dining area.
+- Prepare kitchen station.
+- Check refrigerator temperature records.
+- Verify incoming stock.
+- Clean Table T-10.
+- Complete closing checklist.
+- Prepare delivery packaging.
+
+Provide:
+
+- List view
+- Kanban board
+- Calendar view
+- My Tasks
+- Department tasks
+- Recurring tasks
+- Completion history
+
+Support optional photo evidence and manager review.
+
+==================================================
+22. RESTAURANT OPENING AND CLOSING CHECKLISTS
+==================================================
+
+Create reusable operational checklist templates.
+
+OPENING CHECKLIST
+
+- Open restaurant.
+- Check dining tables.
+- Prepare kitchen stations.
+- Verify available inventory.
+- Check cash drawer.
+- Verify equipment readiness.
+- Review reservations.
+- Check cleaning completion.
+
+CLOSING CHECKLIST
+
+- Complete outstanding orders.
+- Review unsettled bills.
+- Reconcile cash drawer.
+- Complete cleaning tasks.
+- Record inventory wastage.
+- Review remaining stock.
+- Complete authorized equipment checks.
+- Generate closing reports.
+
+Allow owners to customize checklist items.
+
+Assign responsible employees.
+
+Record completion time, employee and notes.
+
+Display pending and overdue checklist items.
+
+Integrate with existing POS closing workflows without
+creating duplicate closing records.
+
+==================================================
+23. INTERNAL STAFF CHAT
+==================================================
+
+Implement a real-time internal communication system.
+
+Support:
+
+- One-to-one messaging
+- Department group chats
+- Restaurant-wide announcements
+- Shift-based groups
+- Manager communication
+- Authorized file sharing
+- Image attachments
+- Message replies
+- Read receipts
+- Unread message counts
+- Typing indicators
+- Message search
+- Pinned messages
+- Message editing
+- Authorized deletion
+
+Example channels:
+
+- All Staff
+- Management
+- Kitchen Team
+- Waiters
+- Delivery Team
+- Accounts
+- Inventory Team
+
+Use existing application authentication.
+
+Ensure conversations and attachments remain isolated
+within the correct restaurant and authorized membership.
+
+Do not give ordinary managers unrestricted access to
+private employee conversations.
+
+Provide configurable retention and moderation policies.
+
+Use the existing real-time infrastructure where suitable.
+
+Avoid unnecessary polling.
+
+==================================================
+24. STAFF ANNOUNCEMENTS
+==================================================
+
+Create a dedicated Announcements module.
+
+Allow authorized users to publish:
+
+- General announcements
+- Important instructions
+- Schedule changes
+- Restaurant meetings
+- Holiday notices
+- Policy updates
+- Training notifications
+- Emergency operational notices
+
+Support:
+
+- Announcement title
+- Rich text description
+- Attachments
+- Target departments
+- Selected employees
+- Priority
+- Publish date
+- Expiry date
+- Acknowledgement required
+
+Display employee read and acknowledgement status.
+
+Allow pinning important announcements.
+
+Automatically hide expired announcements from active
+views while preserving authorized history.
+
+==================================================
+25. EMPLOYEE PERFORMANCE MANAGEMENT
+==================================================
+
+Create role-specific performance dashboards using
+existing operational data.
+
+WAITER PERFORMANCE
+
+- Assigned tables
+- Orders handled
+- Served orders
+- Waiter call response time
+- Customer feedback where attributable
+- Completed tasks
+
+KITCHEN PERFORMANCE
+
+- Tickets completed
+- Average preparation time
+- Delayed tickets
+- Completed dishes
+- Station workload
+- Recorded wastage where attributable
+
+CASHIER PERFORMANCE
+
+- Transactions processed
+- Payment handling time
+- Cash reconciliation
+- Authorized refunds
+- Shift completion
+
+DELIVERY RIDER PERFORMANCE
+
+- Assigned deliveries
+- Completed deliveries
+- Average delivery time
+- Delayed deliveries
+- Customer feedback
+
+INVENTORY STAFF PERFORMANCE
+
+- Purchase receipts processed
+- Stock counts completed
+- Recorded stock discrepancies
+- Assigned tasks completed
+
+GENERAL PERFORMANCE
+
+- Attendance
+- Punctuality
+- Task completion
+- Approved overtime
+- Manager feedback
+- Training completion
+
+Provide period comparisons.
+
+Normalize relevant metrics for actual hours worked,
+assigned workload and role responsibilities.
+
+Do not create misleading rankings across unrelated roles.
+
+Do not automatically impose salary deductions, disciplinary
+actions or employment decisions based on performance scores.
+
+==================================================
+26. EMPLOYEE DOCUMENT MANAGEMENT
+==================================================
+
+Upgrade the existing employee CV upload functionality.
+
+Support document categories:
+
+- CV / Resume
+- Employment agreement
+- Identity document where required
+- Educational certificate
+- Experience letter
+- Training certificate
+- Food handling certificate
+- Medical certificate where appropriate
+- Other employment documents
+
+Supported formats:
+
+- PDF
+- PNG
+- JPG
+- JPEG
+- WEBP
+- DOCX where supported securely
+
+Include:
+
+- Drag and drop upload
+- Upload progress
+- Document preview
+- Download
+- Replace
+- Authorized deletion
+- Document issue date
+- Expiry date
+- Expiry reminders
+- Document verification status
+- Document history
+
+Integrate with existing private storage infrastructure.
+
+Protect sensitive files through server-side authorization
+and restricted, expiring access where applicable.
+
+Validate file content, type, size and permissions.
+
+Never expose private employee documents through public
+Cloudinary URLs.
+
+==================================================
+27. EMPLOYEE SELF-SERVICE PORTAL
+==================================================
+
+Create an employee self-service experience within the
+existing role-based application layout.
+
+Provide authorized employees access to:
+
+- My Dashboard
+- My Profile
+- My Attendance
+- My Schedule
+- My Leaves
+- My Salary
+- My Payslips
+- My Advances
+- My Tasks
+- My Performance
+- My Documents
+- Staff Chat
+- Announcements
+- Account Security
+
+Employees should be able to:
+
+- Clock in and out.
+- Start and finish breaks.
+- View upcoming shifts.
+- Request leave.
+- Request salary advances.
+- Request attendance corrections.
+- Request shift swaps.
+- Download their own payslips.
+- Complete assigned tasks.
+- Update permitted profile information.
+- Change password and PIN.
+- Read announcements.
+- Communicate with authorized colleagues.
+
+Preserve the current staff login portal:
+
+/staff/[restaurantSlug]
+
+Maintain existing employee ID, PIN and password login.
+
+Do not create another independent authentication system.
+
+==================================================
+28. HR LETTERS AND DOCUMENT GENERATION
+==================================================
+
+Provide professional editable document templates.
+
+Include:
+
+- Employment offer letter
+- Appointment letter
+- Salary certificate
+- Experience certificate
+- Employment verification letter
+- Leave approval letter
+- Salary increment letter
+- Employee acknowledgement form
+- Resignation acceptance letter
+- Employee clearance form
+
+Automatically populate authorized restaurant and
+employee information.
+
+Support:
+
+- Restaurant branding
+- Editable content
+- PDF preview
+- Download
+- Print
+- Authorized email delivery
+
+Allow owners to customize templates.
+
+Do not claim generated employment documents comply
+with all legal requirements without appropriate review.
+
+==================================================
+29. EMPLOYEE ONBOARDING AND OFFBOARDING
+==================================================
+
+Create employee onboarding workflows.
+
+- Employee account creation
+- Profile completion
+- Document submission
+- Role assignment
+- Salary configuration
+- Shift assignment
+- Login setup
+- Training checklist
+- Manager confirmation
+
+Create offboarding workflows.
+
+- Resignation or termination record
+- Last working date
+- Outstanding salary review
+- Pending advance review
+- Outstanding tasks
+- Company property return
+- Assigned table reassignment
+- Shift reassignment
+- Session revocation
+- Login access removal
+- Final settlement review
+- Employee archive
+
+Never silently delete historical employee information.
+
+Preserve authorized business records and historical
+transaction attribution.
+
+==================================================
+30. FINANCE AND ACCOUNTING INTEGRATION
+==================================================
+
+Integrate with Phase 03 Financial Management.
+
+Reuse the existing accounting engine.
+
+Correctly handle:
+
+- Salary expenses
+- Salaries payable
+- Salary payments
+- Employee advances
+- Advance repayments
+- Employee loans
+- Bonuses
+- Overtime
+- Allowances
+- Authorized deductions
+- Tips distribution
+- Outstanding employee balances
+
+Prevent duplicate financial postings.
+
+Example:
+
+When payroll is approved and accrued:
+
+Record the appropriate salary expense and payroll
+liabilities.
+
+When an accrued salary is paid:
+
+Reduce the relevant liability and cash or bank balance.
+
+Do not create a second salary expense.
+
+Employee advance repayments must reduce the applicable
+employee receivable.
+
+Integrate with:
+
+- Finance Dashboard
+- Profit & Loss
+- Balance Sheet
+- Cash Flow
+- Labour Cost Reports
+- General Ledger
+- Cash Drawer where applicable
+
+Respect existing accounting recognition policies.
+
+==================================================
+31. POS AND INVENTORY INTEGRATION
+==================================================
+
+Integrate workforce information with existing operations.
+
+POS:
+
+- Cashier identity
+- Cashier shift
+- Transaction attribution
+- Cash drawer responsibility
+- Refund approvals
+- Manager authorization
+
+KITCHEN:
+
+- Assigned stations
+- Active chefs
+- Ticket assignments
+- Preparation performance
+
+INVENTORY:
+
+- Responsible employees
+- Stocktaking assignments
+- Purchase receiving
+- Wastage recording
+- Inventory adjustment approvals
+
+SERVICE:
+
+- Table assignments
+- Waiter calls
+- Table cleaning
+- Guest service history
+
+Preserve all existing business workflows.
+
+==================================================
+32. ROLE-BASED SECURITY AND PRIVACY
+==================================================
+
+Integrate with existing Team & Roles permissions.
+
+Support:
+
+- Owner
+- HR Manager
+- Restaurant Manager
+- Accountant
+- Cashier
+- Waiter
+- Chef
+- Kitchen Staff
+- Inventory Manager
+- Receptionist
+- Delivery Rider
+- Cleaning Staff
+- Marketing Manager
+- Custom Roles
 
 Provide granular permissions for:
 
-- View marketing studio
-- Generate AI images
-- Generate captions
-- Edit designs
-- Delete designs
-- Export designs
-- Approve advertisements
-- Publish advertisements
-- Manage templates
-- View AI costs
-- Manage provider configuration
-- View profitability recommendations
+- View employees
+- Edit employees
+- Manage departments
+- View sensitive employee information
+- Access employee documents
+- Manage attendance
+- Edit attendance
+- Approve attendance corrections
+- Manage duty schedules
+- Approve leave
+- View salary
+- Process payroll
+- Approve payroll
+- Record salary payments
+- Approve advances
+- Assign tasks
+- Review performance
+- Publish announcements
+- Export workforce reports
 
-Enforce permissions on all server-side endpoints.
+Employees must only access their own restricted
+information unless explicitly authorized otherwise.
+
+Enforce permissions on:
+
+- Frontend navigation
+- Server actions
+- API endpoints
+- Database queries
+- File downloads
+- Real-time subscriptions
+- Notifications
+- Reports
+- Search
+- AI Assistant
+
+Maintain strict restaurant isolation.
+
+Prevent unauthorized salary disclosure.
 
 ==================================================
-30. COMPLETE DEMO SYSTEM INTEGRATION
+33. WORKFORCE NOTIFICATIONS
 ==================================================
 
-Extend the existing Phase 02.5 Demo Workspace.
+Integrate with existing notification infrastructure.
 
-Generate realistic demo marketing records.
+Support:
+
+- In-app notifications
+- Email notifications
+- WhatsApp notifications where configured and authorized
+
+Notification scenarios:
+
+- New employee account
+- Secure setup invitation
+- Shift assignment
+- Shift reminder
+- Schedule change
+- Late arrival
+- Missing clock-out
+- Leave request
+- Leave approval or rejection
+- Attendance correction
+- Overtime approval
+- Salary processed
+- Payslip available
+- Advance approval
+- New task
+- Overdue task
+- New staff message
+- Important announcement
+- Document expiry
+- Upcoming birthday
+- Work anniversary
+
+Prevent duplicate notifications.
+
+Respect recipient preferences and permissions.
+
+Do not expose salaries, passwords or PINs in notification
+previews.
+
+Use secure authenticated links for sensitive documents.
+
+==================================================
+34. REAL-TIME SYNCHRONIZATION
+==================================================
+
+Integrate with the existing real-time system.
+
+Automatically synchronize:
+
+- Attendance
+- Clock-in and clock-out
+- Break status
+- Live employees
+- Header shift timer
+- Employee assignments
+- Schedule changes
+- Leave approvals
+- Payroll status
+- Tasks
+- Messages
+- Announcements
+- Notifications
+
+Target sub-second synchronization under normal
+conditions.
+
+Test using independent authenticated browser sessions.
+
+Measure actual synchronization latency.
+
+Ensure updates do not unnecessarily reset forms, scroll
+positions or unsaved work.
+
+Provide manual Refresh buttons where appropriate.
+
+==================================================
+35. WORKFORCE REPORTS
+==================================================
+
+Create a comprehensive reporting center.
 
 Include:
 
-- At least 30 sample advertisement designs
-- Editable design templates
-- Dish advertisements
-- Combo deal advertisements
-- Discount advertisements
-- Festival advertisements
-- Sample captions
-- English captions
-- Urdu captions
-- Roman Urdu captions
-- Brand Kit configuration
-- Campaigns
-- Scheduled content
-- Generation history
-- Approval history
-- Simulated AI usage
+- Employee directory
+- Daily attendance
+- Monthly attendance
+- Late arrival report
+- Absence report
+- Overtime report
+- Leave balance report
+- Shift coverage report
+- Employee working hours
+- Department staffing report
+- Monthly payroll report
+- Salary payment report
+- Outstanding salary report
+- Salary advance report
+- Labour cost report
+- Employee performance report
+- Task completion report
+- Document expiry report
 
-Use local or appropriately licensed sample assets and
-deterministic template rendering for default demo content.
+Support:
 
-Default demo generation must not consume paid AI credits.
+- Date ranges
+- Employee filters
+- Department filters
+- Role filters
+- Search
+- Sorting
+- Pagination
+- PDF export
+- CSV export
+- Excel export
+- Printing
 
-Provide clearly identified simulated provider responses
-for demo testing.
+Apply existing restaurant branding.
 
-Allow separately authorized live AI testing with explicit
-cost confirmation.
+Restrict sensitive exports according to permissions.
+
+==================================================
+36. WORKFORCE SETTINGS
+==================================================
+
+Create configurable workforce settings.
+
+ATTENDANCE
+
+- Working days
+- Standard working hours
+- Grace period
+- Break policies
+- Late arrival rules
+- Half-day rules
+- Missing clock-out handling
+
+SHIFTS
+
+- Default shift templates
+- Minimum staffing requirements
+- Schedule publishing preferences
+- Shift swap policies
+
+LEAVES
+
+- Leave types
+- Leave entitlement
+- Carry forward
+- Approval requirements
+
+PAYROLL
+
+- Payroll frequency
+- Salary payment date
+- Currency
+- Salary proration
+- Overtime rules
+- Allowances
+- Authorized deductions
+- Approval thresholds
+- Payslip preferences
+
+COMMUNICATION
+
+- Notification preferences
+- Chat permissions
+- Announcement permissions
+- Message retention
+
+DOCUMENTS
+
+- Allowed file types
+- Maximum file size
+- Expiry reminders
+- Access permissions
+
+Use configurable business policies.
+
+Do not hardcode country-specific legal rules, tax rates
+or mandatory employment deductions.
+
+==================================================
+37. COMPLETE DEMO WORKSPACE INTEGRATION
+==================================================
+
+Extend the existing Phase 02.5 Demo Workspace system.
+
+All new Phase 05 features must include realistic,
+interconnected demo data.
+
+For the medium restaurant demo preset, generate:
+
+- Approximately 30 employees
+- Multiple departments
+- Different employment types
+- Multiple employee roles
+- Employee profile pictures
+- Fictional CV documents
+- Employee assignments
+- 90 days of attendance history
+- Morning, evening and night shifts
+- Upcoming published schedules
+- Late arrivals
+- Absences
+- Paid leaves
+- Unpaid leaves
+- Pending leave requests
+- Salary structures
+- Three months of payroll history
+- Paid and unpaid salaries
+- Salary advances
+- Overtime records
+- Bonuses
+- Cashier assignments
+- Staff tasks
+- Department conversations
+- Internal announcements
+- Performance history
+- Expiring documents
+- Employee onboarding records
+
+Generate corresponding financial transactions using
+the existing accounting engine.
+
+Do not generate disconnected financial records.
 
 Add one-click testing scenarios:
 
-- Generate Burger Advertisement
-- Generate Pizza Advertisement
-- Generate Combo Deal Advertisement
-- Generate Weekend Offer
-- Generate Ramadan Advertisement
-- Generate Urdu Advertisement
-- Create Discount Campaign
-- Low Profit Promotion Warning
-- Generate Multiple Variations
-- Resize Instagram Post to Story
-- AI Provider Failure
-- Monthly Usage Limit Reached
-- Pending Design Approval
+- Employee Clock In
+- Employee Clock Out
+- Employee Break
+- Late Employee
+- Missing Clock Out
+- Overnight Shift
+- Understaffed Kitchen
+- Shift Swap Request
+- Multiple Employees Absent
+- Sick Leave Request
+- Approved Paid Leave
+- Salary Advance Request
+- Overtime Approval
+- Monthly Payroll Processing
+- Partial Salary Payment
+- Salary Calculation Conflict
+- Employee Resignation
+- Employee Document Expiry
+- Urgent Staff Task
+- Staff Announcement
+- Restaurant Rush Hour
 
-Extend existing demo reset and regeneration functionality.
+Extend the existing live simulator.
 
-Never modify real restaurant marketing data during demo
-operations.
+Simulate employee arrivals, breaks, shift changes,
+tasks and operational activity.
+
+Demo mode must never send real emails, WhatsApp
+messages or initiate financial transactions.
+
+Use fictional employee information.
+
+Ensure demo reset and regeneration cover all new
+workforce records.
 
 ==================================================
-31. BACKUP AND RESTORE INTEGRATION
+38. BACKUP, RESTORE AND OWNER MIGRATION
 ==================================================
 
-Extend the existing backup and restore system.
+Integrate every new Phase 05 model with the existing
+backup and restore system.
 
 Include:
 
-- Marketing designs
-- Editable canvas data
-- Generated image files
-- Backgrounds
-- Templates
-- Brand Kit
-- Campaigns
-- Captions
-- Design folders
-- Calendar entries
-- Scheduling preferences
-- Approval history
-- Generation history
-- Marketing settings
-- Usage records
+- Employee business profiles
+- Departments
+- Assignments
+- Attendance
+- Shift history
+- Duty schedules
+- Leave records
+- Salary history
+- Payroll records
+- Salary advances
+- Employee loans
+- Tasks
+- Authorized workforce documents
+- Performance records
+- Announcements
+- Applicable communication history
+- Workforce settings
+- Audit history
 
 Support applicable existing backup modes:
 
 - Complete encrypted backup
+- ZIP backup including authorized documents
 - JSON backup
-- ZIP backup including applicable files
 - Selective restore
 - Merge restore
 - Complete restore
 - Authorized owner migration
 
-Do not include:
+Preserve database relationships and historical financial
+record references.
 
-- Provider API keys
-- Cloudinary secrets
-- Social media access tokens
-- Authentication credentials
+Prevent duplicate payroll payments and accounting entries
+during restoration.
 
-During authorized owner migration, preserve marketing
-designs and their editable layers.
+During cross-owner migration:
 
-Require reauthorization of external provider and social
-media integrations.
+- Preserve legitimate restaurant business records.
+- Preserve destination account ownership.
+- Do not transfer previous owner credentials.
+- Do not restore active authentication sessions.
+- Do not automatically reactivate previous employees.
+- Require review before enabling restored employee access.
+- Require appropriate authorization before transferring
+  sensitive employee documents and private communications.
+- Require verification of payroll payment destinations.
 
-Existing automatic generation and publishing schedules
-must remain inactive until appropriately verified by
-the destination owner.
+Never include raw passwords, PINs, authentication tokens
+or environment secrets in downloadable backups.
 
 ==================================================
-32. RESPONSIVE DESIGN AND ANIMATIONS
+39. ANIMATIONS AND RESPONSIVE DESIGN
 ==================================================
 
-DESKTOP
+Preserve and extend the existing TableOS animation system.
 
-- Professional multi-panel workspace.
-- Large editable canvas.
-- Accessible editing tools.
-- Design comparison gallery.
+Include:
 
-TABLET
+- Sidebar entrance animations
+- Correct page loader icons
+- Animated KPI counting
+- Smooth employee card entrances
+- Button hover and press feedback
+- Shift calendar transitions
+- Modal transitions
+- Attendance success animation
+- Task completion animation
+- Chat message transitions
+- Loading skeletons
+- Progress indicators
 
-- Collapsible side panels.
-- Touch-friendly element controls.
-- Responsive canvas.
-- Gesture support where appropriate.
-
-MOBILE
-
-- Full-width canvas preview.
-- Bottom editing toolbar.
-- Expandable properties panel.
-- Touch-friendly controls.
-- Accessible generation and download buttons.
-
-Implement professional animations:
-
-- Design card entrance
-- Template hover previews
-- Generation progress
-- Image reveal
-- Smooth panel transitions
-- Canvas zoom
-- Button feedback
-- Design saving confirmation
-- Export completion animation
+Avoid replaying entrance animations during live updates.
 
 Respect reduced-motion preferences.
 
-Ensure the floating AI Assistant does not cover editing
-tools or primary actions.
+Test desktop, tablet and mobile layouts.
+
+Ensure:
+
+- Tables remain readable.
+- Calendars are usable on mobile.
+- Employee forms do not overflow.
+- Payroll amounts remain visible.
+- Chat layouts fit smaller screens.
+- Footer links remain accessible.
+- Floating AI Assistant never covers important controls.
 
 ==================================================
-33. DATABASE AND APPLICATION SAFETY
+40. DATABASE SAFETY — CRITICAL
 ==================================================
 
-Use my existing technology stack:
+My project uses:
 
 - Next.js App Router
 - React
 - TypeScript
 - Prisma
 - Neon PostgreSQL
-- Existing authentication
-- Existing Cloudinary infrastructure
-- Existing design system
-- Existing real-time infrastructure
+- Existing authentication system
+- Cloudinary
+- Vercel
 
-Create the minimum necessary tenant-scoped database
-models and relationships.
+Previous development phases experienced missing
+database tables after new features were implemented.
 
-Potential models may include:
+Prevent this problem from happening again.
 
-- MarketingDesign
-- MarketingAsset
-- MarketingTemplate
-- MarketingBrandKit
-- MarketingCampaign
-- MarketingCalendarEntry
-- MarketingGenerationJob
-- MarketingUsage
-- MarketingSettings
+Before making database changes:
 
-Adapt these to the existing architecture.
-
-IMPORTANT DATABASE HISTORY
-
-Previous development phases experienced missing database
-tables after new features were implemented.
-
-Prevent this issue from happening again.
-
-Inspect the existing database schema management approach.
-
-Prepare all required schema changes and a reviewed SQL
-preview.
-
-Provide clear database synchronization instructions,
-including any Prisma generation steps.
-
-Verify the new tables exist in the isolated test database
-before claiming successful implementation.
+1. Inspect the existing Prisma schema.
+2. Inspect existing database relationships.
+3. Verify the current schema management strategy.
+4. Compare required models against the database.
+5. Prepare non-destructive database changes.
+6. Provide an SQL preview.
+7. Prepare rollback instructions.
+8. Verify all new tables in an isolated test database.
+9. Regenerate Prisma Client.
+10. Verify Backup and Restore API compatibility.
 
 Never:
 
 - Reset the production database.
-- Delete existing restaurant information.
+- Delete existing employees.
+- Remove existing business records.
 - Drop unrelated tables.
+- Execute destructive schema synchronization.
 - Use prisma db push --accept-data-loss.
-- Expose Prisma Client to browser components.
-- Expose API secrets.
-- Modify production data without permission.
+- Import Prisma into browser components.
+- Expose database credentials.
+- Display raw Prisma errors to users.
 
-Do not apply production database changes without explicit
-authorization.
+Do not apply production database modifications without
+explicit permission.
 
 ==================================================
-34. COMPLETE TESTING
+41. AUTOMATED TESTING
 ==================================================
 
-Write automated tests for:
+Write meaningful automated tests covering:
 
-- Product information retrieval
-- Combo information retrieval
-- Provider configuration
-- Image generation requests
-- Caption generation
-- Price calculations
-- Discount calculations
-- Profitability calculations
-- Design saving
-- Design restoration
-- Editable canvas restoration
-- QR code generation
-- Export dimensions
-- Urdu text rendering
-- Tenant isolation
-- AI usage limits
-- Duplicate generation requests
-- Provider error handling
-- Permission enforcement
+- Employee creation
+- Duplicate employee IDs
+- Role assignments
+- Employee login
+- Credential confirmation
+- Clock-in and clock-out
+- Duplicate clock-in prevention
+- Overnight shifts
+- Break calculations
+- Late arrivals
+- Attendance corrections
+- Schedule conflicts
+- Leave entitlement
+- Leave approvals
+- Paid leave
+- Unpaid leave
+- Overtime
+- Salary calculation
+- Salary proration
+- Salary changes
+- Payroll approval
+- Partial salary payments
+- Salary advances
+- Loan repayments
+- Duplicate payroll prevention
+- Financial postings
+- Payslip privacy
+- Task assignments
+- Chat membership permissions
+- Employee document protection
+- Restaurant isolation
 - Demo generation
 - Backup and restore
 
-Perform practical browser testing.
+Use deterministic test fixtures with known expected
+results.
 
-Test this complete workflow:
+Verify financial calculations exactly.
+
+==================================================
+42. PRACTICAL END-TO-END BROWSER TESTING
+==================================================
+
+Use an isolated demo workspace.
+
+Practically test the following workflow:
 
 1. Sign in as restaurant owner.
-2. Open Menu & Combos.
-3. Select an existing dish.
-4. Click Generate AI Post.
-5. Verify automatic product information.
-6. Select Instagram Square.
-7. Select a professional visual style.
-8. Select an available provider.
-9. Preview generation requirements and costs.
-10. Generate design variations using sandbox responses
-    or an explicitly authorized live provider test.
-11. Select a generated design.
-12. Change the headline.
-13. Modify the background.
-14. Reposition the restaurant logo.
-15. Add a price badge.
-16. Add an ordering QR code.
-17. Generate a Roman Urdu caption.
-18. Save the design.
-19. Close and reopen the editor.
-20. Verify editable elements are preserved.
-21. Export PNG and PDF.
-22. Verify exact export dimensions.
-23. Decode the exported QR code.
-24. Resize for WhatsApp Status.
-25. Add the design to a campaign.
-26. Verify backup and restore.
+2. Create a new employee.
+3. Upload a sample fictional CV.
+4. Assign a waiter role.
+5. Configure salary.
+6. Assign a dining zone.
+7. Assign a working shift.
+8. Publish the schedule.
+9. Sign in through the employee portal.
+10. Clock in.
+11. Start and finish a break.
+12. Receive an assigned task.
+13. Complete the task.
+14. Submit a leave request.
+15. Approve the request from another session.
+16. Record approved overtime.
+17. Submit a salary advance request.
+18. Approve and record the advance.
+19. Complete the attendance period.
+20. Generate monthly payroll.
+21. Verify all salary calculations.
+22. Approve payroll.
+23. Record the simulated salary payment.
+24. Generate a PDF payslip.
+25. Verify financial accounting records.
+26. Verify employee self-service access.
+27. Verify permissions for another employee.
+28. Test backup and restore.
+29. Verify historical records after restoration.
 
-Test multiple product names, long restaurant names,
-large prices, Urdu text and different aspect ratios.
+Test with multiple independent authenticated sessions.
 
-Run applicable project checks:
+Run applicable project commands:
 
 pnpm exec prisma validate
 pnpm exec prisma generate
@@ -1702,53 +2221,68 @@ pnpm exec tsc --noEmit
 pnpm lint
 pnpm build
 
+Run unit, integration and browser tests.
+
 Fix discovered errors and rerun affected tests.
 
-Do not claim live AI integration is verified unless an
-actual authorized provider request was successfully tested.
+Verify browser console errors, runtime exceptions,
+hydration issues and failed network requests.
 
 ==================================================
-35. IMPLEMENTATION TRACKING
+43. IMPLEMENTATION TRACKING
 ==================================================
 
 Create or update:
 
 - DEVELOPMENT_ROADMAP.md
-- PHASE_04_5_PROGRESS.md
-- MARKETING_STUDIO_ARCHITECTURE.md
-- AI_PROVIDER_SETUP.md
-- MARKETING_TESTING_GUIDE.md
+- PHASE_05_PROGRESS.md
+- WORKFORCE_ARCHITECTURE.md
+- PAYROLL_CALCULATIONS.md
+- WORKFORCE_PERMISSIONS.md
+- WORKFORCE_TESTING_GUIDE.md
 
 Implement in the following internal stages:
 
-04.5-A
-Existing application audit and database architecture.
+05.1
+Existing system audit and database architecture.
 
-04.5-B
-Marketing Studio UI and product integration.
+05.2
+Employee management and advanced employee profiles.
 
-04.5-C
-AI provider and caption generation integration.
+05.3
+Attendance and live employee monitoring.
 
-04.5-D
-Interactive design editor and template library.
+05.4
+Duty schedules and shift planning.
 
-04.5-E
-Brand Kit, image processing and export system.
+05.5
+Leave management and employee availability.
 
-04.5-F
-Campaigns, recommendations and automation.
+05.6
+Payroll, salaries, advances and financial integration.
 
-04.5-G
-Permissions, AI usage and cost management.
+05.7
+Tasks and operational checklists.
 
-04.5-H
-Demo Workspace and backup integration.
+05.8
+Internal chat and announcements.
 
-04.5-I
-Complete practical testing and optimization.
+05.9
+Performance, documents and HR letters.
 
-Track each requirement using:
+05.10
+Employee self-service portal.
+
+05.11
+Permissions and workforce reports.
+
+05.12
+Demo data, simulation and backup integration.
+
+05.13
+Complete testing and optimization.
+
+Track every requirement using:
 
 - Pending
 - In Progress
@@ -1760,69 +2294,86 @@ Track each requirement using:
 Continue through all internal stages without requesting
 routine confirmation between them.
 
-If AI credentials are unavailable, continue implementing
-and testing all independent functionality using isolated
-provider adapters.
+Update progress documentation after completing each stage.
+
+If one external dependency is unavailable, document the
+blocker and continue independent implementation work.
 
 ==================================================
-36. FINAL IMPLEMENTATION REPORT
+44. FINAL IMPLEMENTATION REPORT
 ==================================================
 
-Provide a comprehensive final report including:
+Provide a comprehensive final report containing:
 
 1. Features implemented.
-2. Files created and modified.
-3. Database schema changes.
-4. Required environment variables.
-5. OpenAI configuration instructions.
-6. Google Gemini configuration instructions.
-7. AI provider selection instructions.
-8. Cloudinary integration.
-9. Design editor functionality.
-10. Template library coverage.
-11. Image generation workflow.
-12. AI usage and estimated cost tracking.
+2. Existing functionality upgraded.
+3. Files created and modified.
+4. Database schema changes.
+5. Required database synchronization steps.
+6. Attendance calculation rules.
+7. Payroll calculation formulas.
+8. Finance integration.
+9. POS integration.
+10. Inventory integration.
+11. Role-based permissions.
+12. Employee portal instructions.
 13. Demo Workspace integration.
 14. Backup and restore integration.
-15. Automated test results.
-16. Browser testing results.
-17. Actual live provider testing status.
-18. Required database synchronization steps.
-19. Remaining limitations.
-20. Step-by-step owner usage guide.
+15. Real-time synchronization measurements.
+16. Automated test results.
+17. Browser testing results.
+18. Remaining limitations.
+19. Incomplete functionality.
+20. Required environment configuration.
+21. Step-by-step owner usage guide.
+22. Step-by-step employee usage guide.
 
-Document all missing credentials, external dependencies
-and unverified functionality honestly.
+Include a complete requirement coverage checklist.
+
+Clearly identify all untested and blocked functionality.
+
+Document the architecture thoroughly because another
+independent developer will audit this implementation
+afterwards.
 
 ==================================================
 FINAL INSTRUCTIONS
 ==================================================
 
-Implement the complete Phase 04.5 AI Marketing Studio.
+Implement the complete Phase 05 Workforce Management
+System.
 
-This must be a genuinely functional feature integrated
-with my existing Digital Restaurant software.
+Preserve my existing application design, original
+branding, existing employee accounts and previous
+development phases.
 
-Prioritize professional visual quality, editable designs,
-accurate business information and ease of use.
+Do not rebuild working features unnecessarily.
 
-Preserve all existing application features, original
-design layouts and restaurant data.
+Do not create duplicate authentication, payroll,
+attendance or accounting systems.
 
-Do not stop after creating an implementation plan.
+Do not create placeholder-only pages.
 
-Do not create non-functional buttons or fake AI responses
-outside clearly identified demo mode.
+Do not hardcode dashboard statistics.
 
-Do not initiate paid AI generation without authorization.
+Every feature must use actual persisted business data
+or clearly isolated demo data.
 
-Do not publish advertisements automatically.
+Do not stop after producing a plan.
+
+Implement the frontend, backend, database integration,
+business logic and testing.
+
+Do not disable existing functionality to make tests pass.
+
+Do not claim legal compliance or payroll accuracy without
+appropriate verification.
 
 Do not commit, push, switch branches or deploy without
 my explicit permission.
 
-Complete Phase 04.5 only.
+Complete Phase 05 only.
 
-Do not automatically begin Phase 05.
+Do not automatically begin Phase 06.
 
 Wait for my review after implementation.

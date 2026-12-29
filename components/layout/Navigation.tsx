@@ -48,14 +48,19 @@ import {
   Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  findActiveNavHref,
+  normalizeRoutePath,
+} from "@/lib/nav-match";
 import { useActiveIndicator } from "@/components/motion/useActiveIndicator";
 import { canVisit, type AccessSubject } from "@/lib/access";
 
-export type NavSection = "service" | "guests" | "marketing" | "finance" | "inventory" | "restaurant" | "help" | "platform";
+export type NavSection = "service" | "guests" | "workforce" | "marketing" | "finance" | "inventory" | "restaurant" | "help" | "platform";
 
 export const NAV_SECTION_LABELS: Record<NavSection, string> = {
   service: "Service",
   guests: "Guests",
+  workforce: "Workforce",
   marketing: "Marketing",
   finance: "Finance",
   inventory: "Inventory",
@@ -390,6 +395,70 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     icon: Users,
   },
   {
+    label: "Workforce Overview",
+    href: "/dashboard/workforce",
+    loader: "sequence",
+    section: "workforce",
+    keywords: "hr employees workforce dashboard",
+    icon: Users,
+  },
+  {
+    label: "Attendance",
+    href: "/dashboard/workforce/attendance",
+    loader: "pulse",
+    section: "workforce",
+    keywords: "clock in clock out shifts",
+    icon: AlarmClock,
+  },
+  {
+    label: "Duty Schedule",
+    href: "/dashboard/workforce/schedule",
+    loader: "unfold",
+    section: "workforce",
+    keywords: "roster shift calendar",
+    icon: CalendarCheck,
+  },
+  {
+    label: "Payroll",
+    href: "/dashboard/workforce/payroll",
+    loader: "draw",
+    section: "workforce",
+    keywords: "salary payslip overtime",
+    icon: Wallet,
+  },
+  {
+    label: "Leave",
+    href: "/dashboard/workforce/leave",
+    loader: "breathe",
+    section: "workforce",
+    keywords: "time off absence",
+    icon: UserCheck,
+  },
+  {
+    label: "Tasks",
+    href: "/dashboard/workforce/tasks",
+    loader: "sequence",
+    section: "workforce",
+    keywords: "checklist assign",
+    icon: ListChecks,
+  },
+  {
+    label: "Announcements",
+    href: "/dashboard/workforce/announcements",
+    loader: "pulse",
+    section: "workforce",
+    keywords: "notice chat team news",
+    icon: MessageSquareHeart,
+  },
+  {
+    label: "HR Documents",
+    href: "/dashboard/workforce/documents",
+    loader: "unfold",
+    section: "workforce",
+    keywords: "cv resume contracts certificates",
+    icon: ClipboardCheck,
+  },
+  {
     label: "Marketing Studio",
     href: "/dashboard/marketing",
     loader: "pulse",
@@ -434,7 +503,7 @@ export const RESTAURANT_NAV_ITEMS: NavItem[] = [
     href: "/dashboard/marketing/usage",
     loader: "draw",
     section: "marketing",
-    keywords: "openai gemini tokens cost",
+    keywords: "gemini tokens cost",
     icon: ChartColumn,
   },
   {
@@ -505,11 +574,14 @@ export function getVisibleNavItems(
   );
 }
 
-export function isNavItemActive(pathname: string, href: string) {
-  const cleanHref = href.split("#")[0];
-  return ["/dashboard", "/dashboard/inventory", "/dashboard/finance", "/admin"].includes(cleanHref)
-    ? pathname === cleanHref
-    : pathname.startsWith(cleanHref);
+export function isNavItemActive(
+  pathname: string,
+  href: string,
+  items: readonly NavItem[] = RESTAURANT_NAV_ITEMS
+) {
+  const winner = findActiveNavHref(pathname, items);
+  if (!winner) return false;
+  return normalizeRoutePath(winner.href) === normalizeRoutePath(href);
 }
 
 interface NavigationProps {
@@ -570,7 +642,7 @@ function NavLink({
         "nav-enter motion-collapse group relative flex h-10 cursor-pointer items-center rounded-xl text-sm font-medium transition-[color,background-color,padding] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-500",
         isActive
           ? cn("text-white", !slides && "bg-zinc-900 shadow-xs")
-          : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:text-zinc-100",
+          : "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-zinc-100",
         collapsed ? "px-[22px]" : "px-3"
       )}
     >
@@ -579,7 +651,9 @@ function NavLink({
         <Icon
           className={cn(
             "h-4.5 w-4.5 transition-colors",
-            isActive ? "text-amber-400" : "text-zinc-500 group-hover:text-zinc-900 dark:group-hover:text-zinc-100"
+            isActive
+              ? "text-amber-400"
+              : "text-zinc-500 group-hover:text-amber-600 dark:text-zinc-400 dark:group-hover:text-amber-400"
           )}
         />
       </span>
@@ -619,14 +693,19 @@ export function Navigation({
 }: NavigationProps) {
   const pathname = usePathname();
   const [inventoryOpen, setInventoryOpen] = useState(false);
+  const allVisible = getVisibleNavItems(viewer, variant);
+  const activeItem = findActiveNavHref(pathname, allVisible);
+  const activeHref = activeItem ? normalizeRoutePath(activeItem.href) : null;
   const inventoryShown = inventoryOpen || collapsed || pathname.startsWith("/dashboard/inventory");
-  const groups = groupBySection(getVisibleNavItems(viewer, variant)).map((group) =>
+  const groups = groupBySection(allVisible).map((group) =>
     group.section === "inventory" && !inventoryShown ? { ...group, items: [] } : group
   );
   const [navRef, box] = useActiveIndicator<HTMLElement>('[aria-current="page"]');
   // Entrance order of every heading and link, top to bottom.
   const order = groups.flatMap(({ section, items }) => [section, ...items.map((item) => item.href)]);
-  const activeOrder = order.findIndex((key) => key.startsWith("/") && isNavItemActive(pathname, key));
+  const activeOrder = order.findIndex(
+    (key) => key.startsWith("/") && activeHref !== null && normalizeRoutePath(key) === activeHref
+  );
 
   return (
     <nav
@@ -671,7 +750,7 @@ export function Navigation({
             <NavLink
               key={item.href}
               item={item}
-              isActive={isNavItemActive(pathname, item.href)}
+              isActive={activeHref !== null && normalizeRoutePath(item.href) === activeHref}
               collapsed={collapsed}
               onNavigate={onNavigate}
               order={order.indexOf(item.href)}

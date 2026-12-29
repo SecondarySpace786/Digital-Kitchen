@@ -171,6 +171,9 @@ model DemoMessage {
 }
 
 model Restaurant {
+  marketingDesigns       MarketingDesign[]
+  marketingUsage         MarketingUsage[]
+  marketingSettings      MarketingSettings?
   posHeldOrders          PosHeldOrder[]
   posSettings            PosSettings?
   financeAccounts        FinanceAccount[]
@@ -1589,6 +1592,61 @@ model PosSettings {
   showImages         Boolean   @default(true)
   barcodes           Json      @default("{}")
   updatedAt          DateTime  @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+}
+
+/// A saved poster: editable fields and the generated image.
+model MarketingDesign {
+  id            String   @id @default(cuid())
+  restaurantId  String
+  name          String
+  data          Json
+  imageUrl      String?
+  createdByName String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, updatedAt])
+}
+
+/// One Gemini request, successful or not.
+model MarketingUsage {
+  id               String   @id @default(cuid())
+  restaurantId     String
+  requestId        String
+  kind             String
+  status           String
+  provider         String   @default("gemini")
+  model            String
+  errorCode        String?
+  inputTokens      Int      @default(0)
+  outputTokens     Int      @default(0)
+  images           Int      @default(0)
+  estimatedCostUsd Decimal? @db.Decimal(10, 6)
+  simulated        Boolean  @default(false)
+  createdByName    String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, requestId])
+  @@index([restaurantId, createdAt])
+}
+
+model MarketingSettings {
+  id                   String   @id @default(cuid())
+  restaurantId         String   @unique
+  dailyImageLimit      Int      @default(20)
+  dailyTextLimit       Int      @default(200)
+  monthlySpendLimitUsd Decimal  @default(5) @db.Decimal(8, 2)
+  checks               Json     @default("{}")
+  /// Demo workspaces only: the failure the simulated provider acts out.
+  simulation           String?
+  updatedAt            DateTime @updatedAt
 
   restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 }

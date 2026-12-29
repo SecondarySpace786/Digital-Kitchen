@@ -1,14 +1,10 @@
-import { connection, NextResponse } from "next/server";
-import QRCode from "qrcode";
-import { handleApiError, NotFoundError } from "@/lib/errors";
-import { getMarketingAiProviderStatus } from "@/lib/marketing/providers";
+import { NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
-import { requireTenantApiSession } from "@/lib/tenant";
+import { marketingRoute } from "@/services/marketing/route";
+import { getStatus } from "@/services/marketing/status.service";
 
 export async function GET() {
-  await connection();
-  try {
-    const session = await requireTenantApiSession(["OWNER", "MANAGER"]);
+  return marketingRoute(async (session) => {
     const [restaurant, menuItems, combos] = await Promise.all([
       prisma.restaurant.findUnique({
         where: { id: session.restaurantId },
@@ -62,16 +58,12 @@ export async function GET() {
         ? `https://${process.env.VERCEL_URL}`
         : "https://digital-kitchen-mu.vercel.app");
     const orderUrl = `${baseUrl}/delivery/${restaurant.slug}`;
-    const qrDataUrl = await QRCode.toDataURL(orderUrl, {
-      width: 240,
-      margin: 1,
-    });
+    const status = await getStatus(session.restaurantId);
 
-    return NextResponse.json({
+    return {
       restaurant,
       orderUrl,
-      qrDataUrl,
-      providers: getMarketingAiProviderStatus(),
+      status,
       menuItems: menuItems.map((m) => ({
         id: m.id,
         name: m.name,
@@ -90,8 +82,6 @@ export async function GET() {
         comboPrice: Number(c.comboPrice),
         originalPrice: Number(c.originalPrice),
       })),
-    });
-  } catch (error) {
-    return handleApiError(error);
-  }
+    };
+  });
 }

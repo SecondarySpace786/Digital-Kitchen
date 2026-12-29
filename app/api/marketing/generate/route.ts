@@ -1,60 +1,53 @@
-import { connection, NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { AppError, handleApiError } from "@/lib/errors";
-import {
-  generateMarketingCaption,
-  generateMarketingImage,
-} from "@/lib/marketing/providers";
-import { requireTenantApiSession } from "@/lib/tenant";
+import { PARTS, TRANSFORMS, type Transform } from "@/lib/marketing/prompts";
+import { ASPECT_RATIOS, factsSchema, imageModeSchema, languageSchema, type Language } from "@/lib/marketing/studio";
+import { generateAutoPost, generateCaption, generateImage, transformText } from "@/services/marketing/ai.service";
+import { marketingRoute } from "@/services/marketing/route";
+
+export const maxDuration = 300;
+
+const common = {
+  requestId: z.string().uuid(),
+  facts: factsSchema,
+};
 
 const schema = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("caption"), ...common, language: languageSchema, avoid: z.string().max(600).optional() }),
+  z.object({ mode: z.literal("auto_post"), ...common, language: languageSchema, styleId: z.string().max(40) }),
   z.object({
-    mode: z.literal("caption"),
-    provider: z.enum(["auto", "openai", "gemini"]).default("auto"),
-    language: z.enum(["english", "roman_urdu", "urdu"]).default("english"),
-    restaurantName: z.string().min(1).max(120),
-    productName: z.string().min(1).max(120),
-    priceText: z.string().min(1).max(40),
-    description: z.string().max(400).optional(),
-    discountBadge: z.string().max(40).optional(),
-    contactPhone: z.string().max(40).optional(),
-    orderUrl: z.string().max(250).optional(),
+    mode: z.literal("transform"),
+    ...common,
+    language: languageSchema,
+    text: z.string().max(2000),
+    action: z.enum(TRANSFORMS),
+    part: z.enum(PARTS).optional(),
   }),
   z.object({
     mode: z.literal("image"),
-    provider: z.enum(["auto", "openai", "gemini"]).default("auto"),
-    prompt: z.string().min(5).max(800),
-    size: z.enum(["1024x1024", "1024x1536", "1536x1024"]).optional(),
+    ...common,
+    imageMode: imageModeSchema,
+    styleId: z.string().max(40),
+    aspectRatio: z.enum(ASPECT_RATIOS),
+    custom: z.string().max(600).optional(),
+    variation: z.number().int().min(0).max(3).optional(),
+    source: z.string().max(80).optional(),
+    referenceUrl: z.string().max(8_000_000).nullable().optional(),
   }),
 ]);
 
 export async function POST(request: NextRequest) {
-  await connection();
-  try {
-    await requireTenantApiSession(["OWNER", "MANAGER"]);
-    const body = await request.json();
-    const parsed = schema.parse(body);
-
-    if (parsed.mode === "caption") {
-      const result = await generateMarketingCaption(parsed);
-      return NextResponse.json(result);
+  return marketingRoute(async (actor) => {
+    const input = schema.parse(await request.json());
+    switch (input.mode) {
+      case "caption":
+        return generateCaption(actor, { ...input, language: input.language as Language });
+      case "auto_post":
+        return generateAutoPost(actor, { ...input, language: input.language as Language });
+      case "transform":
+        return transformText(actor, { ...input, language: input.language as Language, action: input.action as Transform });
+      case "image":
+        return generateImage(actor, { ...input, mode: input.imageMode });
     }
-
-    try {
-      const image = await generateMarketingImage({
-        provider: parsed.provider,
-        prompt: parsed.prompt,
-        size: parsed.size,
-      });
-      return NextResponse.json(image);
-    } catch (error) {
-      throw new AppError(
-        error instanceof Error ? error.message : "AI image generation failed.",
-        400,
-        "AI_PROVIDER_ERROR"
-      );
-    }
-  } catch (error) {
-    return handleApiError(error);
-  }
+  });
 }

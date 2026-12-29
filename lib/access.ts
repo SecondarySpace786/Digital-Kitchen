@@ -38,6 +38,7 @@ export const PAGE_RULES: Record<string, PageRule> = {
   "/dashboard/menu": { any: ["menu.manage"] },
   "/dashboard/tables": { any: ["tables.manage", "orders.serve"] },
   "/dashboard/staff": { any: ["staff.view"] },
+  "/dashboard/workforce": { roles: ["OWNER", "MANAGER", "ACCOUNTANT"] },
   "/dashboard/settings": { any: ["settings.manage"] },
   "/dashboard/marketing": { roles: ["OWNER", "MANAGER"] },
   "/dashboard/finance": { any: ["finance.view"] },

@@ -10,6 +10,7 @@ import {
   approveOrder, callWaiter, demoEnv, guestArrives, leaveReview, makeReservation, newDelivery, takePayment, type DemoEnv,
 } from "./events";
 import { FINANCE_SCENARIOS } from "./finance-scenarios";
+import { MARKETING_SCENARIOS } from "./marketing-scenarios";
 import { POS_SCENARIOS } from "./pos-scenarios";
 import { withLease } from "./lease";
 import { appendLog } from "./simulation.service";
@@ -197,6 +198,7 @@ export const SCENARIOS: Scenario[] = [
   { id: "loss-day", label: "Business loss day", expect: "Heavy wastage of costly stock.", href: "/dashboard/inventory", run: (env) => drain(env, 8, 1, "WASTAGE") },
   ...FINANCE_SCENARIOS,
   ...POS_SCENARIOS,
+  ...MARKETING_SCENARIOS,
 ];
 
 export async function runScenario(restaurantId: string, id: string) {

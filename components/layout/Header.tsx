@@ -25,9 +25,12 @@ import { NotificationBell } from "@/components/layout/NotificationBell";
 import { ShiftStatusBadge } from "@/components/layout/ShiftStatusBadge";
 import {
   getVisibleNavItems,
-  isNavItemActive,
   NAV_SECTION_LABELS,
 } from "@/components/layout/Navigation";
+import {
+  findActiveNavHref,
+  formatBreadcrumbSubSegment,
+} from "@/lib/nav-match";
 import { MotionSettingsPanel } from "@/components/motion/MotionSettingsPanel";
 import { Modal } from "@/components/ui/Modal";
 import { useStaffShift } from "@/components/layout/useStaffShift";
@@ -72,7 +75,10 @@ export function Header({
   const [motionOpen, setMotionOpen] = useState(false);
 
   const pages = getVisibleNavItems(viewer, variant);
-  const currentPage = pages.find((item) => isNavItemActive(pathname, item.href));
+  const currentPage = findActiveNavHref(pathname, pages);
+  const subBreadcrumb = currentPage
+    ? formatBreadcrumbSubSegment(pathname, currentPage.href)
+    : null;
   const ThemeIcon = resolvedTheme === "dark" ? Sun : Moon;
   const themeLabel = resolvedTheme === "dark" ? "Light Mode" : "Dark Mode";
 
@@ -162,9 +168,25 @@ export function Header({
                 </li>
               </>
             )}
-            <li className="truncate font-semibold text-zinc-900" aria-current="page">
+            <li
+              className={cn(
+                "truncate",
+                subBreadcrumb ? "text-zinc-500" : "font-semibold text-zinc-900"
+              )}
+              aria-current={subBreadcrumb ? undefined : "page"}
+            >
               {currentPage?.label ?? title}
             </li>
+            {subBreadcrumb && (
+              <>
+                <li className="text-zinc-400" aria-hidden="true">
+                  /
+                </li>
+                <li className="truncate font-semibold text-zinc-900" aria-current="page">
+                  {subBreadcrumb}
+                </li>
+              </>
+            )}
           </ol>
         </nav>
 

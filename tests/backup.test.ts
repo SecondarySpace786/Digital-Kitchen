@@ -32,6 +32,8 @@ test("every database model and column is backed up or deliberately excluded", ()
     "DiningSession.mergedIntoId",
     "DiningSession.openedById",
       "Ingredient.reserved",
+    "MarketingSettings.checks",
+    "MarketingSettings.simulation",
     "Order.guestKey",
     "Restaurant.isActive",
     "Restaurant.slug",

@@ -74,7 +74,8 @@ BEGIN
     'StockAdjustment', 'Recipe', 'Supplier', 'PurchaseOrder', 'SupplierPayment', 'Wastage',
     'Stocktake', 'InventorySettings',
     'FinanceAccount', 'JournalEntry', 'Expense', 'ExpensePayment', 'RecurringExpense',
-    'CashSession', 'Budget', 'FinanceSettings', 'PosHeldOrder', 'PosSettings'
+    'CashSession', 'Budget', 'FinanceSettings', 'PosHeldOrder', 'PosSettings',
+    'MarketingDesign', 'MarketingUsage', 'MarketingSettings'
   ] LOOP
     -- A table added by a later update may not exist here yet.
     CONTINUE WHEN to_regclass(format('%I', table_name)) IS NULL;
