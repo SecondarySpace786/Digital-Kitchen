@@ -87,6 +87,7 @@ const SERVICE: NavEntry[] = [
 
   { label: "Customers", href: "/dashboard/customers", section: "customers", icon: "customer", loader: "sequence", keywords: "crm guests visits customer analytics" },
   { label: "Guest Reviews", href: "/dashboard/reviews", section: "customers", icon: "review", loader: "twinkle", keywords: "ratings feedback" },
+  { label: "Complaints", href: "/dashboard/customers/complaints", section: "customers", icon: "clipboard", loader: "pulse", keywords: "complaints recovery follow-up returning guest" },
   { label: "Loyalty & Rewards", href: "/dashboard/customers?view=loyalty", section: "customers", icon: "gift", loader: "sequence", keywords: "points reward ready" },
 ];
 

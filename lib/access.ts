@@ -34,6 +34,7 @@ export const PAGE_RULES: Record<string, PageRule> = {
   "/dashboard/payments": { any: ["payments.process"] },
   "/dashboard/bookings": { any: ["reservations.view"] },
   "/dashboard/customers": { any: ["customers.view"] },
+  "/dashboard/customers/complaints": { any: ["customers.view"] },
   "/dashboard/reviews": { any: ["reports.view"] },
   "/dashboard/menu": { any: ["menu.manage"] },
   "/dashboard/tables": { any: ["tables.manage", "orders.serve"] },
