@@ -3,6 +3,7 @@ import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
 import { requirePageAccess } from "@/lib/tenant";
 import { getDeliveryWorkspaceData } from "@/services/delivery.service";
 import { DeliveryManager } from "@/features/delivery/DeliveryManager";
+import { DeliveryOpsPanel } from "@/features/delivery/DeliveryOpsPanel";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
 async function DeliveryContent() {
@@ -69,7 +70,12 @@ async function DeliveryContent() {
     );
   }
 
-  return <DeliveryManager initialData={data} canManage={canManage} />;
+  return (
+    <>
+      <DeliveryManager initialData={data} canManage={canManage} />
+      <DeliveryOpsPanel />
+    </>
+  );
 }
 
 export default function DeliveryPage() {

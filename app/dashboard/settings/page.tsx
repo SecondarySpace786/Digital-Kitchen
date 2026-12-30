@@ -16,6 +16,7 @@ import { MotionSettingsCard } from "@/components/motion/MotionSettingsCard";
 import { SystemExtensionsPanel } from "@/features/settings/SystemExtensionsPanel";
 import { DemoTestingPanel } from "@/features/settings/DemoTestingPanel";
 import { TableSessionSettings } from "@/features/settings/TableSessionSettings";
+import { DeliveryOpsSettingsPanel } from "@/features/settings/DeliveryOpsSettingsPanel";
 import { CustomerExperienceSettingsPanel } from "@/features/settings/CustomerExperienceSettingsPanel";
 import { ComplaintRecoverySettingsPanel } from "@/features/settings/ComplaintRecoverySettingsPanel";
 import { AccountSecurity } from "@/features/security/AccountSecurity";
@@ -142,7 +143,7 @@ async function SettingsContent() {
       ),
     },
     { id: "appearance", sections: ["general"], content: <div className="space-y-6"><AppearanceSettingsPanel /><MotionSettingsCard /></div> },
-    { id: "tables", sections: ["orders"], content: <div className="space-y-6"><TableSessionSettings /></div> },
+    { id: "tables", sections: ["orders"], content: <div className="space-y-6"><TableSessionSettings /><DeliveryOpsSettingsPanel /></div> },
     { id: "experience", sections: ["experience"], content: <div className="space-y-6"><CustomerExperienceSettingsPanel /><ComplaintRecoverySettingsPanel /></div> },
     ...(canVisit(session, "/dashboard/loyalty") && can(session, "loyalty.manage") ? [{ id: "loyalty", sections: ["loyalty"], content: (await loyaltyReady()) ? <LoyaltySettingsPanel mayEdit /> : <WorkspaceNoticeBanner title="One database step left" description="Loyalty needs new tables. Apply prisma/phase07.sql and reload this page." /> }] : []),
     { id: "pos", sections: ["pos"], content: <PosSettingsPanel /> },

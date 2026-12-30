@@ -1,88 +1,33 @@
-PHASE 07 — ADVANCED LOYALTY & MARKETING AUTOMATION
+PHASE 08 — ADVANCED DELIVERY MANAGEMENT,
+RIDER MANAGEMENT & LIVE DELIVERY TRACKING
 
 PROJECT — TABLEOS SMART RESTAURANT MANAGEMENT SOFTWARE
 
-Act as a senior full-stack software engineer, SaaS architect,
-restaurant technology specialist, database architect and
-professional UI/UX designer.
+Act as a senior full-stack software engineer, restaurant
+technology specialist, delivery logistics architect,
+database engineer and professional SaaS UI/UX designer.
 
-I want you to implement Phase 07 of my existing TableOS
+I want you to implement Phase 08 of my existing TableOS
 restaurant management software.
 
-The objective is to build a complete customer loyalty,
-membership, rewards, customer retention and marketing
-automation ecosystem.
+The objective is to transform the existing Delivery module
+into a complete, professional, reliable and scalable delivery
+management ecosystem.
 
-This system should help restaurant owners increase repeat
-visits, reward loyal customers, create personalized promotions,
-manage marketing campaigns and measure campaign performance.
+This phase must cover restaurant delivery operations, rider
+management, rider assignment, customer tracking, delivery
+zones, distance-based pricing, rider earnings, cash collection,
+settlements and delivery analytics.
 
-Implement complete working functionality with frontend,
-backend, database integration, real-time synchronization,
-permissions, demo data, backup support and practical testing.
+Implement complete working frontend, backend, database
+integration, permissions, notifications, real-time updates,
+demo data, backup support and practical testing.
 
-Do not stop after creating a plan or frontend mockups.
-
-==================================================
-00 — IMPORTANT PARALLEL DEVELOPMENT NOTICE
-==================================================
-
-Claude is currently auditing and improving Phase 06 and
-Phase 06.5 in this project.
-
-You are responsible for Phase 07.
-
-Preserve Claude's existing and ongoing changes.
-
-Begin with an implementation audit and independent Phase 07
-components, services, calculation logic and tests.
-
-Take particular care with shared files:
-
-- prisma/schema.prisma
-- Customer CRM
-- Customer authentication
-- Customer recognition
-- Orders
-- Payments
-- Finance
-- Inventory
-- Existing loyalty functionality
-- Marketing Studio
-- Sidebar
-- Settings
-- Notifications
-- Backup registry
-- Demo workspace
-- package.json
-- pnpm-lock.yaml
-
-Inspect the latest contents before editing.
-
-Avoid replacing entire shared files.
-
-Use targeted changes.
-
-If Claude is actively modifying the same file, defer the
-overlapping integration work and document it clearly.
-
-Do not overwrite another agent's changes.
-
-Do not run simultaneous database synchronization or conflicting
-build processes in the shared workspace.
-
-Do not execute Git reset, restore, clean or stash.
-
-Do not commit, push or deploy.
-
-Do not modify the live Neon database.
-
-Maintain a list of pending cross-phase integrations.
-
-Complete all independent work that can be safely performed.
+Do not stop after providing an implementation plan or UI
+mockups.
 
 ==================================================
-01 — PROJECT CONTEXT
+01 — PROJECT CONTEXT AND DEVELOPMENT ROADMAP
 ==================================================
 
 Existing development roadmap:
@@ -96,14 +41,14 @@ Phase 04.5 — AI Marketing Studio
 Phase 05 — Staff, HR & Payroll Management
 Phase 06 — Advanced Customer Experience
 Phase 06.5 — Customer Recognition & Complaints
+Phase 07 — Loyalty & Marketing Automation
 
 Current phase:
 
-Phase 07 — Loyalty & Marketing Automation
+Phase 08 — Advanced Delivery Management
 
 Future phases:
 
-Phase 08 — Advanced Delivery Management
 Phase 09 — Business Intelligence & Analytics
 Phase 10 — Advanced AI Assistant
 Phase 11 — PWA & Offline Management
@@ -111,209 +56,207 @@ Phase 12 — Multi-Branch Management
 Phase 13 — Menu & QR Customization
 Phase 14 — SaaS & Super Admin
 
-Implement Phase 07 only.
+Implement Phase 08 only.
 
-Do not independently change this development roadmap.
+Preserve compatibility with previous and future phases.
+
+Do not independently change this roadmap.
 
 ==================================================
-02 — COMPLETE EXISTING SYSTEM AUDIT
+02 — COMPLETE EXISTING DELIVERY SYSTEM AUDIT
 ==================================================
 
-First inspect the complete existing application.
+Before implementing anything, inspect the complete project.
 
 Review:
 
-- Existing customer loyalty points
-- Existing reward redemption
-- Existing review rewards
-- Customer Rewards tab
-- Customer profiles
-- Customer authentication
-- Customer verification
-- Customer recognition
-- Existing CRM
+- Existing delivery management pages
+- Existing online ordering website
+- Public restaurant delivery routes
+- Customer delivery checkout
+- Existing delivery database models
+- Order management
+- Order statuses
+- Kitchen Display
 - POS
-- Orders
 - Payments
-- Split bills
-- Finance
+- Customer CRM
+- Customer identity verification
+- Customer complaint recognition
+- Loyalty and marketing automation
+- Delivery discounts
+- Finance and accounting
 - Inventory
-- Existing marketing campaigns
-- AI Marketing Studio
-- Gemini caption generation
-- Marketing Brand Kit
-- Email SMTP integration
+- Staff and workforce management
+- Authentication
+- Role-based permissions
+- Existing notifications
 - WhatsApp integration
-- Notifications
-- Existing discounts
-- Complaint service recovery
-- Demo workspace
+- Gmail SMTP integration
+- Real-time synchronization
 - Backup and restore
-- Prisma schema
-- Existing APIs
-- Existing permissions
+- Demo workspace
+- Existing map integrations
 
-Identify existing features and upgrade them.
+Identify existing delivery features.
 
-Do not create a second independent loyalty system.
+Reuse and improve existing architecture.
 
-Preserve existing customer balances, earned points,
-redemption history and active promotions.
+Do not create duplicate delivery order systems, payment
+services, customer profiles, staff accounts or financial
+records.
 
-Create an internal checklist of existing, incomplete and
-missing functionality.
+Preserve all existing delivery orders and historical records.
 
 ==================================================
-03 — STRICT DESIGN PRESERVATION
+03 — STRICT ORIGINAL DESIGN PRESERVATION
 ==================================================
 
-My working branch contains my original TableOS design.
+This is extremely important.
 
-All new components must follow my existing software
+My existing TableOS software has an established original
 design system.
+
+Every new feature must follow the same visual identity.
 
 Preserve:
 
-- TableOS logo
-- Original restaurant branding
-- Restaurant workspace card
-- Existing color palette
+- Original TableOS branding
+- Restaurant logo
+- Existing workspace card
+- Original typography
 - Existing font family
-- Existing typography
+- Existing color palette
 - Orange and golden accents
-- Dark charcoal buttons
-- Rounded cards
-- Existing forms
+- Existing dark charcoal buttons
+- Existing card styling
+- Existing rounded corners
+- Existing input fields
 - Existing tables
 - Existing modals
 - Existing icons
-- Header and footer
-- Light and dark themes
-- Existing animations
+- Existing header and footer
 - Existing sidebar architecture
-- Existing customer-facing design
+- Existing light and dark modes
+- Existing animation system
+- Existing AI Assistant
 
-Use existing reusable components.
+Use professional Lucide icons.
 
-Use Lucide icons.
+Reuse existing components and design tokens.
 
-Do not introduce an unrelated design system.
+Improve spacing, alignment, hierarchy and responsiveness
+where appropriate.
 
-Improve visual hierarchy, alignment, responsiveness,
-readability and usability where appropriate.
+The delivery dashboard, rider workspace and customer
+tracking experience must feel like native TableOS modules.
 
-The loyalty dashboard and customer rewards experience
-should feel professional, modern and premium.
+Do not introduce a completely different design system.
 
 ==================================================
 04 — SIDEBAR AND NAVIGATION STRUCTURE
 ==================================================
 
-I recently reorganized the sidebar to reduce navigation
-clutter.
+My sidebar has recently been reorganized to reduce
+unnecessary navigation clutter.
 
-Do not add separate sidebar links for every new feature.
+Preserve the existing structure.
 
-Use existing navigation groups.
+Service & Operations
 
-CUSTOMERS & CRM
+- Live Floor Map
+- Kitchen Display
+- Delivery
+- Payments
+- Bookings & Waitlist
 
-- Customers
-- Guest Reviews
-- Complaints
-- Loyalty & Rewards
+Keep Delivery as the primary sidebar destination.
 
-MARKETING
+Do not create separate sidebar links for every delivery
+feature.
 
-- Marketing Studio
-- Campaigns
-- Brand Kit
+Inside the existing Delivery page, implement organized
+page-level navigation.
 
-Organize Loyalty & Rewards using page-level tabs.
-
-Suggested tabs:
-
-1. Overview
-2. Members
-3. Membership Levels
-4. Points History
-5. Reward Store
-6. Coupons
-7. Stamp Cards
-8. Referrals
-
-Organize the existing Campaigns page using tabs.
+Recommended tabs:
 
 1. Overview
-2. All Campaigns
-3. Automations
-4. Customer Segments
-5. Message Templates
-6. Scheduled Messages
-7. Analytics
+2. Delivery Orders
+3. Live Map
+4. Riders
+5. Delivery Zones
+6. Settlements
+7. Delivery History
+8. Analytics
 
-Use responsive tab navigation.
+Organize secondary features inside their relevant tabs.
 
-On smaller screens, use appropriate horizontal scrolling
-or an accessible overflow menu.
-
-Place configuration inside existing centralized Settings.
+Place delivery configuration inside centralized Settings.
 
 Preserve:
 
-- Single-open accordion behaviour
-- Original link alignment
-- Original active indicator
-- Existing sidebar search
-- Existing favourites
-- Breadcrumbs
-- Role-based visibility
-- Existing mobile navigation
+- Single-open sidebar accordion
+- Original navigation link alignment
+- Existing active navigation background
+- Orange left-side indicator
+- Existing sidebar animations
+- Search
+- Favourites
+- Role-based permissions
+- Mobile navigation
+- Dynamic breadcrumbs
+- URL-based selected tabs
+- Browser refresh and back navigation
+
+Example breadcrumb:
+
+Service & Operations / Delivery / Live Map
 
 ==================================================
-05 — LOYALTY OVERVIEW DASHBOARD
+05 — PROFESSIONAL DELIVERY DASHBOARD
 ==================================================
 
-Create a professional Loyalty & Rewards dashboard.
+Create a complete delivery overview dashboard.
 
 Include dynamically calculated KPI cards:
 
-- Total Loyalty Members
-- Active Members
-- New Members
-- Returning Customers
-- Total Points Issued
-- Total Points Redeemed
-- Available Customer Points
-- Expired Points
-- Pending Points
-- Rewards Redeemed
-- Active Coupons
-- Referral Conversions
-- Estimated Outstanding Reward Value
-- Repeat Customer Rate
+- Total Delivery Orders
+- New Delivery Orders
+- Awaiting Approval
+- Preparing Orders
+- Ready for Pickup
+- Awaiting Rider
+- Assigned Deliveries
+- Out for Delivery
+- Delivered Today
+- Failed Deliveries
+- Cancelled Deliveries
+- Scheduled Deliveries
+- Online Riders
+- Available Riders
+- Busy Riders
+- Average Delivery Time
+- On-Time Delivery Rate
+- Delivery Revenue
+- Total Delivery Charges
+- Outstanding Rider Cash
+- Pending Rider Settlements
 
-Include visualizations:
-
-- Points earned versus redeemed
-- Membership distribution
-- Monthly member growth
-- Reward redemption trends
-- Returning customer trends
-- Most redeemed rewards
-- Top performing promotions
-- Membership upgrades
+Organize these metrics into meaningful primary and secondary
+sections without overcrowding the page.
 
 Include:
 
-- Recently joined members
-- Recent reward transactions
-- Upcoming customer birthdays
-- Upcoming point expirations
-- Pending reward approvals
-- Inactive customer summary
+- Live delivery map preview
+- Active riders
+- Orders waiting for assignment
+- Delayed deliveries
+- Recent delivery activity
+- Outstanding cash alerts
+- Upcoming scheduled deliveries
+- Delivery performance charts
 
-Provide filters:
+Date filters:
 
 - Today
 - Yesterday
@@ -321,1797 +264,1705 @@ Provide filters:
 - Last 30 Days
 - This Month
 - Last Month
-- This Year
 - Custom Range
 
-Use actual restaurant records.
+Use actual database information.
 
-Never display fabricated statistics.
-
-==================================================
-06 — ADVANCED LOYALTY POINTS ENGINE
-==================================================
-
-Implement a centralized server-side loyalty engine.
-
-Allow each restaurant owner to configure their earning
-and redemption rules.
-
-Example earning rule:
-
-Every PKR 100 of eligible spending earns 1 point.
-
-Example:
-
-Eligible order amount: PKR 2,500
-Points earned: 25
-
-These values must be configurable.
-
-Support earning methods:
-
-- Eligible completed purchases
-- First eligible order
-- Verified membership registration
-- Approved referral
-- Eligible customer review
-- Birthday bonus
-- Special campaigns
-- Promotional multiplier
-- Authorized manual adjustment
-
-Preserve existing legitimate review rewards.
-
-Review rewards must follow the same rules regardless of
-whether the review is positive or negative.
-
-Support configuration for:
-
-- Minimum order amount
-- Points per eligible spending amount
-- Maximum points per order
-- Maximum points per day
-- Maximum points per customer
-- Included order channels
-- Eligible menu categories
-- Excluded dishes
-- Discounted item eligibility
-- Tax inclusion or exclusion
-- Service charge inclusion or exclusion
-- Delivery fee inclusion or exclusion
-- Points expiration
-- Redemption limits
-- Minimum redemption amount
-
-Exclude tips by default.
-
-Define and document the order lifecycle event that makes
-points eligible.
-
-Award points only after the applicable payment and order
-completion conditions are satisfied.
-
-Do not award points repeatedly during status updates.
-
-Use decimal-safe calculations.
-
-Prevent duplicate earning from:
-
-- Double submissions
-- Payment retries
-- Multiple devices
-- Browser refresh
-- Duplicate webhooks
-- Repeated order status changes
-- Replayed synchronization events
+Provide manual Refresh and automatic live synchronization.
 
 ==================================================
-07 — LOYALTY TRANSACTION LEDGER
+06 — PROFESSIONAL DELIVERY ORDER MANAGEMENT
 ==================================================
 
-Implement a reliable points transaction history.
-
-Use existing suitable database structures where available.
-
-Support transaction types:
-
-- Earned
-- Redeemed
-- Reserved
-- Released
-- Expired
-- Refunded
-- Reversed
-- Referral Bonus
-- Birthday Bonus
-- Campaign Bonus
-- Manual Adjustment
-- Opening Balance
-
-Every applicable transaction should include:
-
-- Restaurant ID
-- Customer ID
-- Transaction reference
-- Transaction type
-- Points amount
-- Previous balance
-- Resulting balance
-- Related order
-- Related payment
-- Related reward
-- Related campaign
-- Related refund
-- Reason
-- Created timestamp
-- Responsible staff member where appropriate
-- Expiration information
-- Idempotency reference
-
-Preserve historical transactions.
-
-Use corrective ledger entries instead of silently editing
-historical balances.
-
-Use atomic transactions and concurrency safeguards.
-
-Prevent accidental negative balances.
-
-Define a clear policy for refunds when previously earned
-points have already been spent.
-
-Existing customer balances must be migrated accurately
-without granting the same points again.
-
-Provide reconciliation tools to compare stored balances
-against the ledger.
-
-==================================================
-08 — MEMBERSHIP LEVELS
-==================================================
-
-Implement configurable customer membership tiers.
-
-Provide example default tiers:
-
-- Bronze
-- Silver
-- Gold
-- Platinum
-- VIP
-
-Allow the restaurant owner to customize:
-
-- Membership name
-- Icon
-- Accent color
-- Minimum eligible spending
-- Minimum completed orders
-- Minimum earned points
-- Qualification period
-- Membership validity
-- Points multiplier
-- Discount percentage
-- Birthday benefit
-- Exclusive rewards
-- Free delivery benefit
-- Upgrade conditions
-- Downgrade conditions
-- Grace period
-
-Example membership configuration:
-
-Bronze
-Starting membership
-Standard points
-
-Silver
-PKR 10,000 eligible spending
-1.25x points
-
-Gold
-PKR 25,000 eligible spending
-1.5x points
-
-Platinum
-PKR 50,000 eligible spending
-2x points
-
-VIP
-PKR 100,000 eligible spending
-Exclusive restaurant benefits
-
-These are example configurations.
-
-Do not automatically activate discounts or costly benefits
-for existing restaurants without owner configuration.
-
-Automatically calculate eligible membership upgrades.
-
-Maintain membership history.
-
-Display progress toward the next membership level.
-
-Example:
-
-Gold Membership
-
-PKR 18,500 of PKR 25,000
-
-PKR 6,500 remaining to unlock the next configured tier.
-
-Ensure qualification progress uses consistent thresholds.
-
-Handle refunds and cancelled orders according to a
-documented membership policy.
-
-==================================================
-09 — DIGITAL MEMBERSHIP CARD
-==================================================
-
-Create a premium digital membership card inside the
-customer Rewards experience.
-
-Display:
-
-- Restaurant logo
-- Restaurant name
-- Customer display name
-- Unique membership ID
-- Membership tier
-- Available points
-- Available rewards
-- Membership start date
-- Membership expiry where applicable
-- Progress toward the next membership
-- Personal membership QR code
-
-Example:
-
-Digital Restaurant
-Gold Member
-MEM-000125
-Available Points: 850
-
-Design a visually polished membership card that follows
-the existing restaurant branding.
+Improve the existing delivery order management page.
 
 Provide:
 
-- Show Membership Card
-- Expand Card
-- Display QR
-- View Benefits
-- View Points History
-- Download Membership Card where appropriate
-
-Ensure membership QR scanning works through authorized
-staff interfaces and POS.
-
-The QR must use an opaque secure reference.
-
-Do not embed:
-
-- Customer password
-- OTP
-- Email address
-- Phone number
-- Internal complaint information
-- Private customer information
-- Authentication secrets
-
-A persistent membership QR should identify a customer
-record for authorized staff lookup.
-
-It must not independently authorize access to private
-history or high-value reward redemption.
-
-Require appropriate verification for sensitive actions.
-
-==================================================
-10 — CUSTOMER MEMBERS MANAGEMENT
-==================================================
-
-Create a Members management page inside Loyalty & Rewards.
-
-Display:
-
-- Customer name
-- Membership ID
-- Membership level
-- Available points
-- Lifetime earned points
-- Lifetime redeemed points
-- Total eligible spending
-- Completed orders
-- Last visit
-- Membership status
-- Joining date
-
-Provide:
-
+- Card view
+- Table view
+- Status-based board view where appropriate
 - Search
-- Tier filter
-- Status filter
-- Available points filter
-- Date filter
+- Filters
 - Sorting
 - Pagination
-- Export CSV
 - Refresh
+- Date range
+- Export
 
-Authorized actions:
+Order cards should display:
 
-- View member profile
-- View membership card
-- View transaction history
-- Adjust points
-- Assign membership level
-- Issue reward
-- Issue coupon
-- Suspend membership benefits where authorized
-- Reactivate membership
+- Order number
+- Customer name
+- Customer phone
+- Delivery address
+- Delivery zone
+- Order items
+- Order value
+- Delivery fee
+- Payment method
+- Payment status
+- Assigned rider
+- Order creation time
+- Estimated preparation time
+- Estimated delivery time
+- Distance
+- Current order status
+- Applicable service attention indicator
 
-Require appropriate approval and audit records for
-sensitive manual changes.
+Available authorized actions:
 
-Do not expose customer information to unauthorized staff.
+- View Details
+- Approve Order
+- Reject Order
+- Assign Rider
+- Change Rider
+- Mark Ready for Pickup
+- Contact Customer
+- Contact Rider
+- View Map
+- Print Delivery Slip
+- Update Delivery Status
+- Report Issue
+- Cancel Order
+- Initiate Authorized Refund
 
-==================================================
-11 — REWARD STORE
-==================================================
-
-Create a configurable Reward Store.
-
-Customers should be able to redeem eligible points for
-available restaurant rewards.
-
-Support reward types:
-
-- Free dish
-- Free drink
-- Free dessert
-- Percentage discount
-- Fixed amount discount
-- Free delivery
-- Free upgrade
-- Complimentary add-on
-- Exclusive combo
-- Custom reward
-
-Example reward catalog:
-
-100 points — Free soft drink
-250 points — Free fries
-500 points — Free burger
-750 points — Free dessert combo
-1000 points — PKR 500 discount
-
-Restaurant owners must control all reward values.
-
-Reward configuration:
-
-- Reward name
-- Description
-- Image
-- Required points
-- Reward type
-- Related dish
-- Related variation
-- Related category
-- Eligible memberships
-- Minimum order
-- Start date
-- End date
-- Quantity limit
-- Per-customer usage limit
-- Available order channels
-- Active status
-
-Integrate with actual menu and inventory availability.
-
-Do not allow customers to redeem unavailable dishes.
-
-Show customers:
-
-- Available rewards
-- Locked rewards
-- Points remaining
-- Expiring rewards
-- Redeemed rewards
-- Redemption history
-
-Use safe points reservation during checkout.
-
-Release reservations when checkout is cancelled or expires.
-
-Prevent duplicate or concurrent redemption.
+Preserve existing order identifiers and relationships.
 
 ==================================================
-12 — DIGITAL STAMP CARDS
+07 — DELIVERY STATUS LIFECYCLE
 ==================================================
 
-Implement restaurant-configurable digital stamp cards.
+Create a consistent delivery workflow.
 
-Example:
+Map the following lifecycle to existing application statuses:
 
-Buy 5 Burgers, Get 1 Free.
+- Order Received
+- Awaiting Approval
+- Confirmed
+- Preparing
+- Ready for Pickup
+- Awaiting Rider
+- Rider Assigned
+- Rider Accepted
+- Rider Arrived at Restaurant
+- Picked Up
+- Out for Delivery
+- Arriving Soon
+- Delivered
+- Delivery Failed
+- Returning to Restaurant
+- Returned
+- Cancelled
 
-The customer should see a visual progress card showing
-completed and remaining stamps.
+Keep preparation, dispatch, rider assignment and payment
+states separate where necessary.
 
-Support:
+For example, a rider can be assigned while food is still
+being prepared.
 
-- Specific dish purchases
-- Category purchases
-- Eligible order count
-- Eligible restaurant visits
-- Minimum order value
+Every important transition should record:
 
-Configuration:
+- Previous status
+- Updated status
+- Timestamp
+- Responsible employee or rider
+- Relevant reason
+- Expected arrival information
+- Related order
 
-- Stamp card title
-- Description
-- Target stamps
-- Eligible products
-- Required quantity
-- Start date
-- End date
-- Reward
-- Usage limit
-- Repeatable card
-- Eligible customer tiers
+Prevent invalid status transitions.
 
-Automatically issue stamps after qualifying transactions.
+Do not allow an unauthorized rider to mark another rider's
+order as delivered.
 
-Handle refunds and cancelled orders.
+Support manager intervention with an audit history.
 
-Prevent issuing duplicate stamps.
-
-Ensure completed stamp cards produce the correct reward
-exactly once.
-
-Provide attractive progress animations and a reward
-completion experience.
-
-==================================================
-13 — DIGITAL COUPONS AND PROMOTIONAL VOUCHERS
-==================================================
-
-Create a complete promotional coupon management system.
-
-Support:
-
-- Percentage discount
-- Fixed amount discount
-- Buy One Get One
-- Buy X Get Y
-- Free delivery
-- Free dish
-- Free add-on
-- First-order discount
-- Membership-exclusive discount
-- Birthday coupon
-- Referral coupon
-- Customer-specific voucher
-
-Coupon configuration:
-
-- Coupon name
-- Coupon code
-- Automatic generated code
-- Description
-- Discount type
-- Discount amount
-- Minimum eligible order
-- Maximum discount cap
-- Eligible dishes
-- Eligible categories
-- Excluded products
-- Eligible membership levels
-- Eligible order channels
-- Start date
-- Expiry date
-- Available days
-- Available time
-- Total usage limit
-- Per-customer usage limit
-- Customer-specific eligibility
-- Combinable discount rules
-- Active status
-
-Example:
-
-WELCOME20
-20% discount
-Minimum order PKR 1,000
-Maximum discount PKR 500
-First eligible order only
-
-Validate all coupons on the server.
-
-Display meaningful errors:
-
-- Invalid coupon
-- Coupon expired
-- Minimum spending not reached
-- Usage limit reached
-- Customer not eligible
-- Product not eligible
-- Coupon already used
-- Coupon cannot be combined
-- Coupon not available at this time
-
-Integrate coupon application with:
-
-- Customer checkout
-- POS
-- Delivery orders
-- Takeaway orders
-- Digital receipts
-- Finance
-- Existing service recovery
-
-Distinguish promotional coupons from purchased gift cards
-or stored-value financial products.
-
-Do not introduce a separate stored-value payment system.
+Do not automatically treat delivery completion as payment
+confirmation when payment remains unverified.
 
 ==================================================
-14 — DISCOUNT AND REWARD CALCULATION ENGINE
+08 — COMPLETE RIDER MANAGEMENT
 ==================================================
 
-Implement one consistent calculation service for eligible
-loyalty discounts, promotional coupons and rewards.
+Create a professional rider management system integrated
+with existing Team & Workforce functionality.
 
-Inspect existing financial calculations first.
+Add RIDER role support if it does not already exist.
 
-Support configuration for:
+Reuse existing employee accounts and authentication.
 
-- Loyalty redemption
-- Membership discounts
-- Promotional coupons
-- Existing restaurant discounts
-- Happy hours
-- Existing service recovery compensation
+Provide Add Rider and Edit Rider functionality.
 
-Define clear precedence and compatibility rules.
+RIDER PERSONAL INFORMATION
 
-Prevent unintended discount stacking.
+- Profile picture
+- Full name
+- Automatic employee ID
+- Rider ID
+- Phone number
+- WhatsApp number
+- Optional email
+- Joining date
+- Emergency contact
+- Address where necessary
 
-Provide an owner-configurable maximum combined discount
-where permitted by existing business rules.
+VEHICLE INFORMATION
 
-Example:
+- Vehicle type
+- Motorcycle
+- Bicycle
+- Car
+- Other
+- Vehicle registration number
+- Vehicle model
+- Vehicle color
+- Driving licence information where required
+- Document expiry dates where applicable
 
-Order subtotal: PKR 2,000
-Coupon discount: PKR 200
-Loyalty redemption: PKR 100
-Remaining eligible subtotal: PKR 1,700
+DOCUMENT MANAGEMENT
 
-Apply existing tax and service charge rules correctly.
+- Identification documents where required
+- Driving licence
+- Vehicle registration
+- Other authorized documents
 
-Never change existing configured tax policy silently.
+Reuse the existing staff document infrastructure.
 
-Ensure POS, customer checkout, receipts and Finance show
-consistent totals.
+Protect sensitive documents through private authorized access.
 
-Test rounding, partial refunds, split payments and
-simultaneous redemption.
+Do not store private documents using unrestricted public URLs.
 
-==================================================
-15 — BIRTHDAY AND ANNIVERSARY AUTOMATION
-==================================================
+EMPLOYMENT INFORMATION
 
-Implement optional customer birthday and anniversary
-preferences.
+- Full-time
+- Part-time
+- Contract
+- Per-delivery arrangement
 
-Allow customers to voluntarily provide relevant dates.
+PAYMENT CONFIGURATION
 
-Collect only necessary information.
+- Monthly salary
+- Per-delivery earning
+- Distance-based earning
+- Percentage-based earning
+- Hybrid earning model
+- Bonus configuration
+- Cash collection limits
 
-Support owner-defined automated rewards.
+Preserve existing Workforce, attendance and payroll logic.
 
-Examples:
-
-- Free birthday dessert
-- Birthday bonus points
-- Birthday percentage discount
-- Anniversary meal offer
-- Membership anniversary reward
-
-Allow configuration:
-
-- Reward type
-- Reward value
-- Eligible tiers
-- Days before occasion
-- Validity period
-- Delivery method
-- Message template
-- Campaign status
-
-Prevent duplicate birthday rewards during the same
-qualifying period.
-
-Handle date and timezone boundaries correctly.
-
-Handle leap-day birthdays according to documented
-restaurant configuration.
-
-Respect customer marketing preferences.
-
-Do not send messages to customers who have not authorized
-the relevant marketing channel.
+Avoid duplicate employee and rider records.
 
 ==================================================
-16 — CUSTOMER REFERRAL SYSTEM
+09 — RIDER STATUS AND AVAILABILITY
 ==================================================
 
-Create a customer referral program.
+Support rider availability states:
 
-Each eligible member receives a unique referral code.
-
-Example:
-
-BASHIR-7K92
-
-Provide:
-
-- Referral code
-- Referral link
-- Copy action
-- Share action
-- Referral history
-- Successful referrals
-- Pending referrals
-- Earned referral rewards
-
-Reward configuration:
-
-- Referrer reward
-- New customer reward
-- Minimum qualifying purchase
-- Maximum rewards per period
-- Eligibility conditions
-- Reward expiry
-- Program activation
-
-Example:
-
-New customer receives 10% discount.
-
-Referrer receives 100 points after the referred
-customer completes an eligible first purchase.
-
-Prevent:
-
-- Self-referrals
-- Duplicate referral rewards
-- Repeated reward issuance
-- Cancelled-order referral rewards
-- Invalid referral references
-
-Handle refunds and eligibility reversals consistently.
-
-Do not automatically reward account creation alone unless
-explicitly configured by the owner.
-
-Provide referral performance reporting.
-
-==================================================
-17 — SMART CUSTOMER SEGMENTATION
-==================================================
-
-Implement automatic customer segmentation using existing
-restaurant-specific customer records.
-
-Provide segments such as:
-
-- New Customers
-- First-Time Customers
-- Returning Customers
-- Regular Customers
-- High-Spending Customers
-- VIP Customers
-- Inactive Customers
-- Customers with Expiring Points
-- Customers Near Membership Upgrade
-- Birthday Customers
-- Customers with Available Rewards
-- Delivery Customers
-- Dine-In Customers
-- Takeaway Customers
-
-Allow owner-defined segments using filters.
-
-Supported filter examples:
-
-- Number of completed orders
-- Last visit
-- Total eligible spending
-- Average order value
-- Membership tier
-- Available points
-- Favourite dishes
-- Preferred ordering channel
-- Customer language
-- Marketing consent
-
-Example segment:
-
-Customers who completed at least five orders,
-spent more than PKR 10,000 and have not returned
-during the last 30 days.
+- Offline
+- Online
+- Available
+- Busy
+- Picking Up
+- Out for Delivery
+- Returning
+- On Break
+- Unavailable
 
 Display:
 
-- Matching customer count
-- Eligible marketing recipients
-- Customers excluded due to preferences
-- Segment conditions
-- Last evaluation time
+- Current shift
+- Assigned deliveries
+- Completed deliveries
+- Last location update
+- Current operational status
+- Availability
+- Outstanding COD balance
+- Today's earnings
+- Performance summary
 
-Allow saving and editing segments.
+Integrate availability with existing workforce shifts where
+configured.
 
-Exclude sensitive complaint information, confidential
-internal notes and allergy data from promotional targeting.
+Prevent automatic assignment to:
 
-==================================================
-18 — WIN-BACK MARKETING AUTOMATION
-==================================================
+- Offline riders
+- Disabled riders
+- Unavailable riders
+- Riders exceeding configured capacity
+- Riders outside permitted operational conditions
 
-Implement configurable customer retention workflows.
-
-Detect eligible customers who have not completed an order
-for a configured period.
-
-Example:
-
-After 15 days:
-Friendly reminder.
-
-After 30 days:
-Personalized promotional offer.
-
-After 60 days:
-Owner-configured return incentive.
-
-Allow restaurants to configure:
-
-- Inactivity threshold
-- Eligible customer segment
-- Reward
-- Message template
-- Communication channel
-- Sending time
-- Campaign duration
-- Frequency limits
-
-Stop the current inactivity sequence when a customer
-completes a qualifying new order.
-
-Prevent repeated unnecessary messages.
-
-Respect customer opt-outs even when a campaign has already
-been scheduled.
-
-Use appropriate customer marketing consent.
-
-Do not contact customers through unsupported channels.
+A rider's location being stale or unavailable must be clearly
+distinguished from current live location.
 
 ==================================================
-19 — HAPPY HOURS AND TIME-BASED OFFERS
+10 — DEDICATED RIDER LOGIN AND MOBILE WORKSPACE
 ==================================================
 
-Implement configurable time-based promotional campaigns.
+Integrate the RIDER role into the existing staff login portal.
 
-Examples:
+Reuse existing:
 
-Lunch Deal
-Monday to Friday
-12 PM to 3 PM
-15% discount on selected dishes.
+- Restaurant-specific staff URL
+- Staff QR login
+- Employee ID
+- Work email
+- Staff PIN
+- Password authentication
+- Existing first-login requirements
 
-Weekend Family Deal
-Saturday and Sunday
-6 PM to 10 PM
-Free dessert with eligible family combos.
+After authentication, automatically determine the rider's role
+and open the authorized Rider Workspace.
 
-Configuration:
+Do not require a separate unrelated login system.
 
-- Campaign name
-- Eligible dishes
-- Eligible categories
-- Discount or reward type
-- Start date
-- End date
-- Selected weekdays
-- Start time
-- End time
-- Eligible order channels
-- Maximum redemptions
-- Membership restrictions
+Create a professional mobile-first rider interface.
 
-Support overnight promotions.
+Recommended rider navigation:
 
-Respect restaurant timezone.
+- Home
+- Deliveries
+- Map
+- Earnings
+- Profile
 
-Automatically show applicable offers on eligible:
+Additional accessible sections:
 
-- Customer menu
-- Customer cart
-- POS
-- Checkout
-- Marketing campaigns
+- Delivery History
+- Cash Collection
+- Notifications
+- Shift Information
+- Help and Support
 
-Revalidate eligibility on the server before order submission.
+RIDER HOME SCREEN
 
-Handle overlapping campaign rules consistently.
+Display:
 
-==================================================
-20 — PERSONALIZED CUSTOMER OFFERS
-==================================================
+- Rider name
+- Online/offline control
+- Current shift
+- Today's assigned orders
+- Completed deliveries
+- Active deliveries
+- Pending COD
+- Today's earnings
+- Next delivery
+- Location sharing status
 
-Generate rule-based personalized offer recommendations
-using appropriate customer purchase history.
+Provide large, touch-friendly actions.
 
-Examples:
+Riders should only access their authorized operational data.
 
-- Frequently ordered dishes
-- Favourite categories
-- Existing available rewards
-- Recently expired promotional interests
-- Customer membership benefits
-- Previous purchase patterns
-
-Example:
-
-A customer frequently orders pizza.
-
-The system may suggest an eligible pizza and drink combo.
-
-Do not require a paid AI API.
-
-Avoid using confidential staff notes, complaints or
-sensitive customer information for promotional profiling.
-
-Allow customers to disable personalization.
-
-Allow owners to enable or disable personalized offers.
+Do not expose unrelated restaurant revenue, customer histories,
+marketing data or other employees' confidential information.
 
 ==================================================
-21 — PROFESSIONAL MARKETING CAMPAIGN BUILDER
+11 — RIDER ORDER ACCEPTANCE
 ==================================================
 
-Inspect the existing Marketing Studio and Campaigns pages.
+When a delivery is assigned, show a real-time rider notification.
 
-Upgrade and reuse the existing implementation.
+Display appropriate information:
 
-Create a professional multi-step campaign builder.
+- Order number
+- Pickup location
+- Delivery area
+- Estimated distance
+- Estimated travel time
+- Payment type
+- Cash collection requirement
+- Estimated rider earning where appropriate
 
-STEP 1 — Campaign Information
+Actions:
 
-- Campaign name
-- Campaign type
-- Internal description
-- Campaign objective
+- Accept Delivery
+- Decline Delivery
+- View Assignment
 
-STEP 2 — Audience
+Provide owner-configurable acceptance timeout.
 
-- All eligible opted-in customers
-- Selected customer segment
-- Selected membership level
-- Selected authorized customers
+If a rider declines or the assignment expires:
 
-Display estimated eligible recipient count.
+- Record the reason where applicable.
+- Release the assignment.
+- Notify the dispatcher.
+- Offer reassignment according to configured rules.
 
-STEP 3 — Content
+Prevent multiple riders from accepting the same exclusive
+assignment.
 
-- Email
-- WhatsApp
-- Existing in-app notifications
-- Subject
-- Message
-- Call-to-action
-- Coupon
-- Existing Marketing Studio design
-- Existing promotional image
+Use transaction-safe conditional updates.
 
-STEP 4 — Scheduling
-
-- Save as draft
-- Schedule campaign
-- Selected date and time
-- Restaurant timezone
-- Recurring schedule where supported
-
-STEP 5 — Review and Approval
-
-- Campaign summary
-- Audience count
-- Excluded recipients
-- Selected reward
-- Message preview
-- Mobile preview
-- Schedule
-- Approval action
-
-Campaign statuses:
-
-- Draft
-- Pending Approval
-- Scheduled
-- Processing
-- Paused
-- Completed
-- Cancelled
-- Failed
-
-Only authorized users may approve or activate campaigns.
-
-Do not send real promotional campaigns during development
-or testing.
+Avoid repeatedly notifying the same rider about an assignment
+they already rejected unless management explicitly reassigns it.
 
 ==================================================
-22 — MARKETING AUTOMATION RULE BUILDER
+12 — AUTOMATIC RIDER ASSIGNMENT ENGINE
 ==================================================
 
-Create an understandable automation builder.
-
-Use the following structure:
-
-WHEN → IF → THEN
-
-SUPPORTED TRIGGERS
-
-- Customer joins loyalty program
-- First qualifying order completed
-- Eligible order completed
-- Customer reaches spending threshold
-- Membership upgraded
-- Birthday approaching
-- Anniversary approaching
-- Points approaching expiry
-- Customer inactive for selected days
-- Stamp card completed
-- Referral successfully completed
-
-SUPPORTED CONDITIONS
-
-- Membership tier
-- Customer segment
-- Minimum spending
-- Completed order count
-- Customer language
-- Selected order type
-- Marketing permission
-- Previous campaign frequency
-
-SUPPORTED ACTIONS
-
-- Award bonus points
-- Issue eligible coupon
-- Unlock reward
-- Send authorized email
-- Queue authorized WhatsApp message
-- Create in-app notification
-- Notify restaurant management
-
-Example automation:
-
-WHEN a customer completes their fifth eligible order
-
-IF the customer has not received this reward before
-
-THEN issue a free dessert coupon.
-
-Provide:
-
-- Enable or disable automation
-- Test using demo data
-- Preview eligible customers
-- Execution history
-- Last successful run
-- Failed execution information
-- Pause and resume
-
-Prevent duplicate executions and recursive automation loops.
-
-==================================================
-23 — WHATSAPP MARKETING INTEGRATION
-==================================================
-
-Inspect the existing WhatsApp integration.
-
-Reuse the existing provider and server-side configuration.
+Implement an intelligent rider assignment service.
 
 Support:
 
-- Approved marketing templates where applicable
-- Personalized template variables
-- Birthday messages
-- Reward reminders
-- Coupon notifications
-- Authorized win-back campaigns
-- Campaign delivery history
-- Available provider delivery statuses
+- Manual assignment
+- Automatic assignment
+- Suggested assignment
 
-Respect existing provider capabilities and template
-requirements.
+Allow restaurant owners to configure assignment mode.
 
-Use approved recipient marketing permissions.
+Consider:
 
-Do not treat an order confirmation or transactional message
-permission as automatic promotional consent.
+- Rider availability
+- Current workload
+- Current assignment count
+- Last reliable rider location
+- Distance from restaurant
+- Delivery zone compatibility
+- Vehicle type where relevant
+- Order preparation status
+- Existing delivery routes
+- Maximum simultaneous deliveries
+- Fair workload distribution
 
-Support unsubscribe or opt-out processing.
+Example:
 
-Prevent duplicate promotional messages.
+Rider A:
+Available, 1.2 km away
+
+Rider B:
+Available, 500 meters away
+
+Rider C:
+Busy with two deliveries
+
+Recommend Rider B when appropriate.
+
+Explain the assignment recommendation to authorized staff.
+
+Do not use unreliable location data as an exact distance.
+
+Provide fallback selection using workload and availability
+when location is unavailable.
+
+Allow authorized managers to override recommendations.
+
+Record assignment decisions and reassignment history.
+
+Avoid penalizing riders automatically for connectivity or
+location failures.
+
+==================================================
+13 — INTERACTIVE DELIVERY MAP
+==================================================
+
+Implement a professional interactive delivery map.
+
+First inspect existing mapping libraries and services.
+
+Prefer a practical mapping architecture that avoids mandatory
+paid services where possible.
+
+Consider:
+
+- Leaflet
+- OpenStreetMap-based mapping
+- MapLibre
+- Configurable routing services
+- Existing map providers
+
+Verify current provider terms, attribution requirements,
+commercial usage, quotas and production suitability before
+selecting the implementation.
+
+Do not assume public map tile or routing services provide
+unlimited production capacity.
+
+Use configurable map and routing providers.
+
+MAP FEATURES
+
+- Restaurant location
+- Active delivery orders
+- Available riders
+- Busy riders
+- Delivery destinations
+- Delivery zones
+- Selected delivery route
+- Pickup markers
+- Destination markers
+- Rider status indicators
+- Zoom controls
+- Fit all active deliveries
+- Fullscreen mode
+- Map legend
+- Order filters
+- Rider filters
+- Recenter controls
+
+When selecting an order marker, display a relevant delivery
+summary.
+
+When selecting a rider marker, display authorized rider status
+and active assignment information.
+
+Use the existing TableOS visual identity for map controls,
+cards and panels.
+
+==================================================
+14 — LIVE RIDER GPS TRACKING
+==================================================
+
+Implement real-time rider location tracking using supported
+device location APIs.
+
+Requirements:
+
+- Explicit rider location permission
+- Visible tracking status
+- Start tracking when appropriate
+- Stop tracking after the applicable shift or delivery ends
+- Configurable location update frequency
+- Accuracy information
+- Last update timestamp
+- Connection status
+- Stale location detection
+- Reconnection handling
+- Battery-conscious updates
+
+Use real device location information.
+
+Do not simulate live location in production.
 
 Handle:
 
-- Missing configuration
-- Invalid recipient
-- Failed delivery
-- Provider errors
-- Unsupported templates
-- Rate limits
+- Permission denied
+- GPS unavailable
+- Inaccurate location
+- Slow network
+- Disconnected rider
+- Browser suspension
+- Background tab limitations
+- Location service disabled
 
-Never expose access tokens through client components.
+Browser-based background GPS tracking may have device and
+operating-system limitations.
 
-Do not send real WhatsApp messages during implementation
-or automated testing.
+Do not falsely claim reliable continuous background tracking
+when unsupported.
+
+Implement the best supported browser experience and document
+any limitations requiring future PWA or native application work.
+
+Provide route-based navigation options using installed map
+applications where supported.
+
+LOCATION PRIVACY
+
+- Track only during authorized operational periods.
+- Clearly inform riders when tracking is active.
+- Limit access to authorized restaurant management.
+- Expose only necessary delivery-specific tracking information
+  to the correct customer.
+- Stop customer access to tracking after delivery completion,
+  cancellation or expiry.
+- Apply appropriate location history retention rules.
+- Never reveal a rider's unrelated travel history.
 
 ==================================================
-24 — EMAIL MARKETING INTEGRATION
+15 — DELIVERY ZONE MANAGEMENT
 ==================================================
 
-Inspect the existing Gmail SMTP email service.
+Create a dedicated Delivery Zones tab.
 
-Preserve the existing payment receipt workflow.
-
-Implement professional responsive marketing email templates.
+Allow owners to create and manage delivery service areas.
 
 Support:
 
-- Welcome email
-- Membership confirmation
-- Birthday offer
-- Membership upgrade
-- Reward unlocked
-- Points expiry reminder
-- Promotional coupon
-- Customer return offer
-- Special restaurant campaign
+- Radius-based zones
+- Polygon-based zones
+- Area or locality-based zones
+- Configured delivery boundaries
 
-Each applicable marketing email should include:
+Provide an interactive zone editor.
 
-- Restaurant branding
+ZONE CONFIGURATION
+
+- Zone name
+- Description
+- Active status
+- Restaurant pickup location
+- Delivery boundary
+- Minimum order value
+- Base delivery charge
+- Included distance
+- Additional charge per kilometer
+- Maximum delivery distance
+- Estimated delivery time
+- Available delivery days
+- Opening and closing times
+- Free delivery threshold
+- Eligible payment methods
+- Cash on delivery availability
+
+Example:
+
+Zone A
+0–3 km
+PKR 100 delivery charge
+
+Zone B
+3–6 km
+PKR 180 delivery charge
+
+Zone C
+6–10 km
+PKR 250 delivery charge
+
+Allow restaurant-specific zone configuration.
+
+Handle overlapping zones with explicit priority rules.
+
+Validate invalid boundaries.
+
+When an address is outside the supported delivery area,
+show a clear customer-facing message.
+
+Do not allow checkout using invalid delivery eligibility.
+
+==================================================
+16 — DISTANCE-BASED DELIVERY CHARGES
+==================================================
+
+Create a centralized delivery fee calculation service.
+
+Support:
+
+- Fixed delivery charge
+- Zone-based delivery charge
+- Distance-based delivery charge
+- Free delivery above minimum order
+- Membership-based free delivery
+- Promotional free delivery
+- Owner-approved custom charge
+
+Example calculation:
+
+Base charge: PKR 100
+Included distance: 2 km
+Additional charge: PKR 30 per km
+Customer distance: 5 km
+
+Expected delivery charge:
+
+PKR 100 + (3 × PKR 30)
+= PKR 190
+
+Support configurable rounding rules, minimum charges and
+maximum charges.
+
+Distinguish road-route distance from straight-line distance.
+
+Use reliable road-route distance when configured.
+
+If routing is unavailable, use the restaurant's configured
+fallback method and label estimated distances honestly.
+
+Calculate delivery charges on the server.
+
+Never trust customer-submitted delivery charges.
+
+Display the calculated fee before final order confirmation.
+
+Store the confirmed pricing breakdown with the order.
+
+Do not silently change confirmed delivery fees after an
+order has been placed.
+
+==================================================
+17 — CUSTOMER ADDRESS MANAGEMENT
+==================================================
+
+Improve customer delivery address entry.
+
+Provide:
+
+- Customer name
+- Phone number with country code
+- Optional email
+- House or building number
+- Street
+- Area
+- City
+- Nearby landmark
+- Apartment or floor
+- Delivery instructions
+- Location pin
+
+Support:
+
+- Use current location
+- Search address where supported
+- Manually select map location
+- Drag location marker
+- Confirm location
+- Save address
+- Edit address
+- Remove address
+- Set default address
+
+Address labels:
+
+- Home
+- Office
+- Other
+
+Use restaurant-specific service area validation.
+
+Allow manual address entry when location access is denied.
+
+Support verified customer saved addresses.
+
+Keep guest ordering available.
+
+Protect customer addresses from unauthorized access.
+
+Validate delivery zone, minimum order value, available
+payment methods and delivery fees before checkout.
+
+==================================================
+18 — CUSTOMER LIVE DELIVERY TRACKING
+==================================================
+
+Create a professional customer-facing order tracking
+experience.
+
+Display a clear delivery timeline.
+
+- Order Received
+- Confirmed
+- Preparing Food
+- Rider Assigned
+- Picked Up
+- On the Way
+- Arriving Soon
+- Delivered
+
+Show when applicable:
+
 - Restaurant logo
-- Customer display name
-- Offer details
-- Clear conditions
-- Promotion expiry
-- Call-to-action
-- Restaurant contact information
-- Unsubscribe action
-- Marketing preferences link
+- Order number
+- Order summary
+- Delivery address
+- Estimated delivery time
+- Approximate remaining distance
+- Payment status
+- Delivery fee
+- Rider display name
+- Authorized rider contact option
+- Live map
+- Last tracking update
+- Contact restaurant
+- Report an issue
 
-Use responsive HTML email layouts.
+After pickup, show the rider's relevant delivery progress
+when reliable tracking is available.
 
-Include plain-text fallback.
+Provide a secure customer tracking destination.
 
-Support dark mode readability.
+Tracking links must use appropriately scoped authorization
+or secure temporary references.
 
-Respect SMTP sending limits and configured provider
-capabilities.
+Do not expose:
 
-Use controlled batches, retry handling and duplicate
-prevention.
+- Other customers' orders
+- Other delivery destinations
+- Full rider history
+- Private employee information
+- Internal complaints
+- Internal management notes
+- Other restaurant data
 
-Preserve transactional receipt sending independently
-from promotional campaigns.
+When a rider carries multiple orders, do not display other
+customers' private delivery stops.
 
-Do not claim delivery success merely because a message
-was queued.
+If live GPS becomes unavailable, retain the order status
+timeline and clearly show that location updates are delayed.
 
-Do not send real emails during development testing.
-
-==================================================
-25 — MARKETING STUDIO AND GEMINI INTEGRATION
-==================================================
-
-Integrate existing Marketing Studio functionality.
-
-Allow authorized users to:
-
-- Select a saved promotional design
-- Attach an existing poster to a campaign
-- Use an existing campaign template
-- Generate optional captions with Gemini
-- Edit generated captions
-- Select English, Urdu or Roman Urdu
-- Insert eligible coupon details
-- Preview campaign content
-
-Preserve the existing Gemini-only configuration.
-
-Do not reintroduce OpenAI.
-
-Do not require paid image generation.
-
-Gemini caption generation must remain independent of
-image generation.
-
-All campaign creation and loyalty functionality must remain
-usable without AI availability.
-
-Provide editable local message templates.
-
-Avoid sending private customer information to external
-AI providers.
+Do not display fake moving markers or fabricated ETAs.
 
 ==================================================
-26 — PROFESSIONAL MESSAGE TEMPLATE EDITOR
+19 — SMART DELIVERY TIME ESTIMATION
 ==================================================
 
-Create a reusable message template manager.
+Calculate estimated delivery time using available data.
 
-Support dynamic placeholders:
+Consider:
 
-{{customer_name}}
-{{restaurant_name}}
-{{membership_level}}
-{{available_points}}
-{{reward_name}}
-{{coupon_code}}
-{{discount_value}}
-{{expiry_date}}
-{{order_count}}
-{{ordering_link}}
+- Current order preparation time
+- Kitchen workload
+- Rider assignment delay
+- Rider arrival at restaurant
+- Pickup completion
+- Remaining route distance
+- Estimated travel time
+- Existing delivery workload
+- Configured delivery zone estimate
 
-Provide:
+Display realistic ranges.
 
-- Create template
-- Edit template
-- Duplicate template
-- Language selection
-- Channel selection
-- Live preview
-- Sample customer preview
-- Placeholder insertion
-- Validation
-- Save draft
-- Archive template
+Example:
 
-Support English, Urdu and Roman Urdu.
+Estimated arrival: 25–35 minutes.
 
-Provide proper RTL presentation for Urdu where applicable.
+Update estimates when reliable new information becomes
+available.
 
-Prevent broken placeholders from reaching customers.
+If an order becomes delayed, provide a clear customer-facing
+message and notify authorized staff.
 
-Use appropriate HTML sanitization and escaping.
+Do not guarantee exact arrival times.
+
+Do not artificially decrease countdowns after delays.
 
 ==================================================
-27 — CUSTOMER COMMUNICATION PREFERENCES
+20 — SCHEDULED DELIVERY
 ==================================================
 
-Implement customer-controlled communication preferences.
+Allow customers to choose:
 
-Allow customers to manage:
+- Deliver as soon as possible
+- Schedule for later
 
-- Promotional emails
-- Promotional WhatsApp messages
-- In-app promotional notifications
-- Birthday offers
-- Personalized recommendations
-- Reward notifications
-- Preferred language
+For scheduled deliveries, support:
 
-Keep transactional communications separate from marketing.
+- Delivery date
+- Available time slots
+- Restaurant operating hours
+- Zone availability
+- Preparation lead time
+- Maximum orders per slot
+- Scheduling cut-off time
+- Advance booking limit
 
-Record relevant:
+Show scheduled orders on the restaurant dashboard.
 
-- Customer choice
-- Channel
-- Timestamp
-- Consent source
-- Applicable preference version
-- Withdrawal time
+Provide reminders before preparation should begin.
 
-Do not automatically enable promotional communications
-for existing customers.
+Prevent scheduled orders from entering the immediate kitchen
+queue too early.
 
-Implement unsubscribe functionality.
+Use the restaurant's configured timezone.
 
-An unsubscribe action must prevent future applicable
-promotional sends, including previously queued messages
-that have not yet been sent.
+Handle schedule changes and cancellation according to
+restaurant rules.
 
-Allow customers to update preferences without losing
-their legitimate existing loyalty balances.
-
-Do not require customers to accept marketing messages
-to place ordinary orders.
+Use reliable persistent scheduling compatible with the
+existing deployment environment.
 
 ==================================================
-28 — CAMPAIGN SCHEDULING AND DELIVERY ENGINE
+21 — DELIVERY OTP VERIFICATION
 ==================================================
 
-Implement reliable server-side execution compatible with
-the project's Vercel deployment architecture.
+Implement optional secure delivery confirmation using OTP.
+
+Allow the owner to configure:
+
+- Require OTP for all deliveries
+- Require OTP for selected order values
+- Require OTP for prepaid orders
+- Allow alternative approved confirmation methods
+
+Generate a secure single-use delivery verification code.
+
+Make the code available only through the authorized
+customer-facing experience or supported configured
+communication channel.
+
+The rider enters the customer's code at delivery.
+
+Requirements:
+
+- Server-side verification
+- Expiry
+- Attempt limits
+- Resend limits
+- Single-use protection
+- Correct order association
+- Audit history
+
+Do not expose the customer's OTP to the rider before the
+customer provides it.
+
+Do not include raw OTP values in ordinary logs.
+
+Provide a manager-authorized exception process for legitimate
+delivery confirmation problems.
+
+Delivery OTP confirms receipt of the order.
+
+It must not independently mark an unpaid COD order as paid.
+
+==================================================
+22 — PROOF OF DELIVERY
+==================================================
+
+Provide configurable confirmation methods:
+
+- Delivery OTP
+- Recipient confirmation
+- Authorized staff confirmation
+- Optional delivery photograph
+- Optional recipient signature where appropriate
+
+Record:
+
+- Delivery reference
+- Delivery time
+- Assigned rider
+- Confirmation method
+- Relevant confirmation status
+- Optional authorized evidence
+- Manager override reason where applicable
+
+If delivery photographs are enabled:
+
+- Request appropriate permission.
+- Avoid unnecessary photographs of customers.
+- Avoid collecting unrelated private information.
+- Store evidence using protected access.
+- Restrict viewing to authorized personnel.
+- Apply configurable retention rules.
+
+Integrate with existing file storage architecture.
+
+==================================================
+23 — CASH ON DELIVERY MANAGEMENT
+==================================================
+
+Implement complete COD tracking.
+
+When an order is assigned, display:
+
+- Order value
+- Previously paid amount
+- Remaining amount
+- Delivery charges
+- Applicable discounts
+- Total cash to collect
+
+At delivery, allow the rider to record:
+
+- Amount collected
+- Payment method
+- Cash received
+- Change returned
+- Collection timestamp
+- Relevant payment reference
+
+Example:
+
+Total payable: PKR 2,750
+Customer provides: PKR 3,000
+Change returned: PKR 250
+Net collection: PKR 2,750
 
 Support:
 
-- Scheduled campaigns
-- Birthday automation
-- Expiring points reminders
-- Membership updates
-- Referral processing
-- Inactivity campaigns
-- Recurring promotions
-- Automation executions
+- Full cash payment
+- Previously partially paid order
+- Supported digital payment verification
+- Outstanding amount
+- Approved exceptional payment handling
 
-Use persistent scheduling and job records.
+Do not allow a rider to mark a digital payment as verified
+without the required provider or authorized staff confirmation.
 
-Do not rely exclusively on browser timers or persistent
-in-memory Node.js timers.
+Prevent:
 
-Implement:
+- Duplicate collection
+- Incorrect payment amount
+- Unauthorized balance modification
+- Duplicate finance entries
+- Repeated delivery confirmation
 
-- Execution locks
-- Idempotency
-- Controlled batching
-- Retry limits
-- Failure tracking
-- Pause and resume
-- Cancellation
-- Delivery status
-- Execution history
-- Recovery after application restart
-
-Check current hosting constraints before selecting the
-scheduling architecture.
-
-Document any required scheduling configuration or
-external provider setup.
-
-Do not enable recurring paid services automatically.
-
-Recheck customer eligibility and consent immediately
-before sending any promotional communication.
+Integrate with existing Payments, Finance and Daily Z-Report.
 
 ==================================================
-29 — CAMPAIGN PERFORMANCE AND ANALYTICS
+24 — RIDER WALLET AND EARNINGS
 ==================================================
 
-Upgrade existing marketing analytics.
+Create an internal rider earnings and cash reconciliation
+ledger.
+
+This is an operational accounting feature.
+
+It must not introduce an external stored-value payment
+service.
+
+Display:
+
+- Today's deliveries
+- Completed deliveries
+- Delivery earnings
+- Distance-based earnings
+- Bonuses
+- Tips
+- Outstanding COD cash
+- Cash submitted
+- Approved deductions
+- Previous settlements
+- Pending earnings
+- Net settlement position
+
+Support restaurant-configured earning methods:
+
+- Fixed per delivery
+- Distance-based
+- Percentage-based
+- Monthly salary
+- Hybrid compensation
+
+Example:
+
+Rider completed 10 deliveries.
+Earning per delivery: PKR 100.
+Total delivery earnings: PKR 1,000.
+
+Collected COD: PKR 15,000.
+
+Keep restaurant cash collection and rider earnings as
+separate accounting values.
+
+Do not automatically deduct earnings from collected cash
+unless the restaurant explicitly uses an authorized net
+settlement policy.
+
+Prevent counting the same earnings in both payroll and
+delivery settlement.
+
+==================================================
+25 — RIDER SETTLEMENT MANAGEMENT
+==================================================
+
+Create a professional Settlements tab.
+
+Allow owners and authorized managers to manage:
+
+- Daily settlements
+- Weekly settlements
+- Custom settlement periods
+- Cash returns
+- Pending balances
+- Rider earnings
+- Approved bonuses
+- Authorized adjustments
+
+Settlement summary:
+
+- Rider
+- Settlement reference
+- Opening balance
+- Total delivered orders
+- Total COD collected
+- Cash already submitted
+- Remaining restaurant cash
+- Delivery earnings
+- Tips
+- Bonuses
+- Authorized deductions
+- Amount payable to rider
+- Amount receivable from rider
+- Settlement status
+
+Statuses:
+
+- Pending
+- Submitted
+- Under Review
+- Partially Settled
+- Settled
+- Disputed
 
 Provide:
 
-- Total campaigns
-- Scheduled campaigns
-- Completed campaigns
-- Eligible recipients
-- Messages queued
-- Messages accepted
-- Messages delivered where confirmed
-- Failed messages
-- Coupon redemptions
-- Reward redemptions
-- Customer conversions
-- Orders associated with campaigns
-- Attributed sales
-- Promotional discounts
-- Campaign costs
-- Estimated campaign contribution
-- Customer retention trends
+- Review settlement
+- Confirm cash received
+- Record partial settlement
+- Download settlement PDF
+- Print settlement
+- View settlement history
+- Record discrepancy
+- Manager approval
 
-Provide campaign comparison.
+Record all important financial actions with timestamps
+and authorized user identities.
 
-Allow date and channel filtering.
+Prevent duplicate settlement execution.
 
-Clearly define attribution rules and attribution windows.
+Use decimal-safe calculations and transactional updates.
 
-Do not claim that every order after a campaign was caused
-by that campaign.
-
-Do not display fabricated open rates, delivery statistics
-or read receipts.
-
-If provider analytics are unavailable, display an honest
-unavailable state.
-
-Integrate relevant reports into Reports & Analytics.
-
-Support CSV and PDF export using existing application
-patterns.
+Integrate with Finance, Cash & Banking, Money Owed and
+Payroll where appropriate.
 
 ==================================================
-30 — CUSTOMER-FACING REWARDS EXPERIENCE
+26 — MULTIPLE DELIVERY AND ROUTE MANAGEMENT
 ==================================================
 
-Improve the existing Rewards tab on the customer side.
+Allow authorized dispatchers to assign multiple compatible
+deliveries to one rider.
 
-Create a premium mobile-first experience.
+Support:
+
+- Configurable maximum active deliveries
+- Grouping compatible destinations
+- Suggested delivery sequence
+- Route preview
+- Estimated total distance
+- Estimated completion time
+- Manual route sequence adjustment
+- Pickup readiness validation
+
+Use existing routing infrastructure or a suitable
+configurable provider.
+
+If a complete optimization service is unavailable,
+implement a documented practical routing heuristic.
+
+Do not describe an approximate route as mathematically
+optimal.
+
+Avoid combining deliveries that would create unacceptable
+delays according to configured operational rules.
+
+Keep customer-specific tracking private.
+
+==================================================
+27 — FAILED DELIVERY AND RETURN MANAGEMENT
+==================================================
+
+Provide structured delivery failure reasons:
+
+- Customer unavailable
+- Incorrect address
+- Customer unreachable
+- Customer refused order
+- Payment issue
+- Vehicle problem
+- Weather disruption
+- Food damaged
+- Restaurant cancellation
+- Other
+
+Rider should be able to:
+
+- Report issue
+- Select failure reason
+- Add notes
+- Request manager assistance
+- Request redelivery
+- Begin return to restaurant
+
+Manager actions:
+
+- Approve redelivery
+- Assign another rider
+- Contact customer
+- Approve return
+- Approve eligible cancellation
+- Initiate refund through existing workflow
+- Record food wastage
+- Close failed delivery
+
+Preserve complete failure and return history.
+
+Do not automatically return prepared food ingredients
+to inventory.
+
+Handle actual wastage and returned stock according to
+existing inventory rules.
+
+Prevent incorrect automatic refunds, duplicate loyalty
+reversals and duplicate operating expenses.
+
+==================================================
+28 — DELIVERY COMPLAINT RECOGNITION
+==================================================
+
+Integrate directly with Phase 06.5.
+
+When a previously verified customer places another
+delivery order, evaluate relevant previous complaints and
+pending service recovery actions.
+
+Examples:
+
+Previous complaint:
+Damaged packaging.
+
+Internal instruction:
+Verify packaging before dispatch.
+
+Previous complaint:
+Missing sauces.
+
+Internal instruction:
+Confirm sauces and selected add-ons.
+
+Previous complaint:
+Cold food.
+
+Internal instruction:
+Check food quality and dispatch readiness.
+
+Provide a relevant packing checklist.
+
+Track who completed the checklist and when.
+
+Notify authorized managers when follow-up is required.
+
+Do not expose confidential complaint details to customers.
+
+Riders and kitchen employees should receive only relevant
+operational instructions.
+
+Preserve accurate identity recognition.
+
+Never associate complaints using only similar names or
+unverified phone numbers.
+
+==================================================
+29 — LOYALTY AND MARKETING INTEGRATION
+==================================================
+
+Integrate with Phase 07.
+
+Verify:
+
+- Delivery order loyalty earning
+- Membership benefits
+- Free delivery rewards
+- Promotional delivery discounts
+- Delivery-specific coupons
+- Birthday offers
+- Referral rewards
+- Delivery-based campaigns
+- Loyalty redemption
+- Points reversal after eligible refunds
+
+Example:
+
+Gold member receives free delivery.
+
+Standard delivery charge: PKR 150.
+Membership discount: PKR 150.
+Customer delivery charge: PKR 0.
+
+Preserve the original calculated charge and applied
+promotion for accurate reporting.
+
+Do not automatically remove rider earnings because the
+customer received free delivery.
+
+Prevent duplicate discounts and reward usage.
+
+==================================================
+30 — RIDER AND CUSTOMER NOTIFICATIONS
+==================================================
+
+Integrate with the existing centralized notification system.
+
+CUSTOMER NOTIFICATIONS
+
+- Order confirmed
+- Food preparation started
+- Rider assigned
+- Order picked up
+- Rider on the way
+- Arriving soon
+- Delivery delayed
+- Delivery completed
+- Delivery issue
+- Payment confirmed
+
+RIDER NOTIFICATIONS
+
+- New assignment
+- Assignment cancelled
+- Order ready for pickup
+- Updated delivery instructions
+- Manager assistance
+- Settlement confirmation
+- Shift reminder
+
+MANAGEMENT NOTIFICATIONS
+
+- Delivery waiting for assignment
+- Rider unavailable
+- Assignment rejected
+- Delayed delivery
+- Rider tracking unavailable
+- Delivery failed
+- Outstanding COD cash
+- Settlement discrepancy
+- Returning customer follow-up
+
+Support existing authorized channels:
+
+- In-app notifications
+- Email
+- WhatsApp
+- Supported browser notifications
+
+Preserve customer communication preferences.
+
+Use existing configured providers.
+
+Prevent duplicate notifications.
+
+Do not send actual external messages while testing.
+
+==================================================
+31 — CUSTOMER DELIVERY RECEIPT
+==================================================
+
+Improve existing customer delivery receipts.
 
 Include:
 
-- Digital membership card
-- Available points
-- Membership level
-- Next level progress
-- Available rewards
-- Active coupons
-- Stamp cards
-- Referral code
-- Expiring points
-- Points history
-- Redeemed rewards
-- Marketing preferences
-- How to earn points
-- How to redeem rewards
+- Restaurant branding
+- Order number
+- Receipt number
+- Order date
+- Delivery date and time
+- Ordered items
+- Quantities
+- Add-ons
+- Subtotal
+- Tax
+- Service charges
+- Delivery fee
+- Delivery discounts
+- Loyalty redemption
+- Other discounts
+- Tip
+- Total paid
+- Payment method
+- Remaining balance where applicable
 
-Example:
+Provide:
 
-Hello, Bashir!
+- Download PDF
+- Print receipt
+- Email receipt
+- Resend receipt
+- Rate delivery
+- Report delivery issue
 
-Gold Member
+Use existing professional receipt design and Gmail SMTP
+integration.
 
-Available Points
-850
-
-150 more points to unlock your next configured reward.
-
-Available Actions:
-
-- View Membership Card
-- Redeem Rewards
-- View Coupons
-- Invite Friends
-- Points History
-
-Provide visually polished progress indicators.
-
-Use existing animations and restaurant branding.
-
-Allow guests to browse regular menus without mandatory
-membership registration.
-
-Use secure verification before displaying private loyalty
-balances and transaction history.
-
-Support English, Urdu and Roman Urdu.
+Do not expose confidential rider or customer information
+unnecessarily.
 
 ==================================================
-31 — POS AND CUSTOMER CHECKOUT INTEGRATION
+32 — RIDER PERFORMANCE AND DELIVERY ANALYTICS
 ==================================================
 
-Integrate loyalty functionality into:
+Create professional delivery analytics.
 
+Include:
+
+- Total delivery orders
+- Delivery revenue
+- Delivery charge revenue
+- Completed deliveries
+- Failed deliveries
+- Cancelled deliveries
+- Redeliveries
+- Average preparation time
+- Average assignment time
+- Average pickup time
+- Average travel time
+- Average total delivery time
+- On-time delivery rate
+- Average order value
+- Total rider earnings
+- Delivery operating costs
+- Outstanding COD
+- Delivery profitability
+- Delivery complaints
+- Customer satisfaction
+
+RIDER PERFORMANCE
+
+- Assigned deliveries
+- Accepted deliveries
+- Completed deliveries
+- Declined assignments
+- Average delivery time
+- On-time performance
+- Customer rating
+- Cash submitted
+- Outstanding cash
+- Total earnings
+- Active shift duration
+
+ZONE ANALYTICS
+
+- Orders by delivery zone
+- Revenue by zone
+- Average distance
+- Average delivery charges
+- Failed delivery rate
+- Average delivery time
+- Popular delivery periods
+
+Provide:
+
+- Date filters
+- Rider filters
+- Delivery zone filters
+- Payment filters
+- Status filters
+- Export CSV
+- Export PDF
+- Printable reports
+
+Use actual verified operational data.
+
+Do not automatically penalize riders for delays caused by
+kitchen preparation, customer unavailability or connectivity.
+
+Distinguish estimated profitability from fully recorded
+accounting profit.
+
+==================================================
+33 — CENTRALIZED DELIVERY SETTINGS
+==================================================
+
+Add Delivery Settings inside existing centralized Settings.
+
+Organize settings into categories.
+
+GENERAL DELIVERY SETTINGS
+
+- Enable delivery
+- Restaurant pickup location
+- Delivery operating hours
+- Minimum order value
+- Maximum delivery distance
+- Delivery preparation buffer
+
+RIDER SETTINGS
+
+- Automatic assignment
+- Manual assignment
+- Maximum simultaneous deliveries
+- Acceptance timeout
+- Rider availability rules
+- Rider earnings configuration
+
+MAP AND TRACKING
+
+- Map provider
+- Routing provider
+- GPS update frequency
+- Stale location threshold
+- Customer tracking visibility
+- Location data retention
+
+PAYMENTS
+
+- Cash on delivery
+- Available payment methods
+- COD limits
+- Cash settlement rules
+- Authorized payment verification
+
+DELIVERY CONFIRMATION
+
+- OTP requirement
+- OTP expiration
+- Proof of delivery
+- Manager override
+- Failed delivery handling
+
+CUSTOMER EXPERIENCE
+
+- Scheduled delivery
+- Available time slots
+- Tracking notifications
+- Delivery feedback
+- Contact options
+
+Ensure settings are restaurant-specific.
+
+Provide meaningful descriptions and validation.
+
+Every visible setting must control actual functionality.
+
+==================================================
+34 — REAL-TIME SYNCHRONIZATION
+==================================================
+
+Integrate with my existing real-time infrastructure.
+
+Synchronize relevant changes across:
+
+- Owner dashboard
+- Manager dashboard
+- Delivery dashboard
+- Delivery orders
+- Rider workspace
+- Customer tracking
+- Kitchen Display
 - POS
-- QR table ordering
-- Online orders
-- Takeaway
-- Delivery
-- Customer checkout
-- Digital receipts
+- Payments
+- Finance
+- Inventory
+- Customer CRM
+- Notifications
+- Loyalty system
+- Complaint management
 
-When an authorized customer is identified, display:
+Examples:
 
-- Membership level
-- Available points
-- Eligible rewards
-- Available coupons
-- Applicable discounts
-- Expected points after purchase
+When a customer places a delivery order, management should
+receive it immediately under normal connected conditions.
 
-Allow authorized redemption.
+When the rider accepts an assignment, the dispatcher should
+see the updated status.
 
-For cashiers, support membership identification through:
+When a rider picks up an order, customer tracking should
+update.
 
-- Verified customer lookup
-- Membership ID
-- Membership QR scanning
-- Existing customer selection
+When delivery is completed, applicable Finance, loyalty and
+CRM records should synchronize.
 
-Prevent unauthorized access to customer rewards.
+Use efficient location update handling.
 
-Support shared table payments.
+Avoid excessive database writes and unnecessary global
+dashboard refreshes for individual GPS movements.
 
-Ensure each participant earns eligible points only for
-the spending attributed to them according to the restaurant's
-configured rules.
+Scope real-time data to authorized users.
 
-Prevent awarding the same bill's full points to multiple
-participants.
+Provide reconnection and stale-data recovery.
 
-Do not duplicate rewards when a bill is split.
+Retain manual Refresh buttons.
 
-==================================================
-32 — PHASE 06 AND 06.5 INTEGRATION
-==================================================
+Measure actual synchronization latency in independent
+sessions.
 
-Integrate the new loyalty system with the existing and
-ongoing customer experience architecture.
-
-Reuse:
-
-- Stable Customer ID
-- Verified customer identity
-- Remembered customer login
-- Existing customer profiles
-- Order history
-- Favourites
-- Shared table ordering
-- Split payments
-- Existing rewards
-- Customer preferences
-
-Integrate with complaint service recovery where appropriate.
-
-Example:
-
-A manager approves a complimentary dessert after a
-customer complaint.
-
-The approved reward should become available through the
-appropriate reward workflow.
-
-Maintain a clear distinction between:
-
-- Standard loyalty rewards
-- Promotional rewards
-- Complaint compensation
-- Refunds
-
-Do not expose confidential complaint history, internal
-service attention flags or staff notes to customers.
-
-Do not automatically send promotions mentioning previous
-customer complaints.
-
-Do not create separate customer identity records.
+Do not claim guaranteed millisecond synchronization without
+measured evidence.
 
 ==================================================
-33 — FINANCE AND INVENTORY INTEGRATION
+35 — ROLE-BASED ACCESS CONTROL
 ==================================================
 
-Integrate Phase 07 with existing Finance and Inventory.
-
-For approved free dishes:
-
-- Validate availability.
-- Deduct ingredients using existing stock logic.
-- Record applicable promotional cost.
-- Prevent duplicate stock consumption.
-
-For loyalty discounts:
-
-- Record redeemed value.
-- Update the applicable invoice.
-- Preserve payment accuracy.
-- Preserve existing tax and service rules.
-- Record appropriate financial effects.
-
-For cancelled orders:
-
-- Restore eligible reserved points.
-- Release eligible coupons.
-- Reverse applicable earning transactions.
-
-For refunds:
-
-- Recalculate remaining eligible spending.
-- Adjust earned points according to configured rules.
-- Prevent duplicate reversals.
-
-Track promotional costs separately where supported.
-
-Avoid double counting promotional discounts, complimentary
-items and campaign expenses.
-
-Preserve existing financial ledger integrity.
-
-==================================================
-34 — ROLE-BASED PERMISSIONS
-==================================================
-
-Integrate with existing role and permission architecture.
+Integrate with existing Team & Roles permissions.
 
 OWNER
 
-- Complete loyalty management
-- Membership configuration
-- Points configuration
-- Campaign approval
-- Reward approval
+- Complete delivery management
+- Rider accounts
+- Tracking
+- Zones
+- Financial settlements
 - Analytics
 - Settings
 
 MANAGER
 
-- Authorized member management
-- Reward management
-- Coupon management
-- Authorized points adjustments
-- Campaign management within assigned permissions
+- Authorized delivery operations
+- Rider assignment
+- Issue resolution
+- Relevant settlement approvals
+
+DISPATCHER
+
+- Order assignment
+- Active delivery tracking
+- Rider coordination
+- Operational delivery updates
+
+RIDER
+
+- Own assigned deliveries
+- Own delivery instructions
+- Own cash collection
+- Own earnings
+- Own settlement history
+- Own shift information
 
 CASHIER
 
-- Authorized customer lookup
-- View eligible rewards
-- Apply approved coupons
-- Redeem authorized points
-
-MARKETING STAFF
-
-- Campaign creation
-- Authorized customer segments
-- Message templates
-- Campaign analytics
-- Marketing Studio
+- Authorized payment collection
+- COD reconciliation
+- Relevant payment information
 
 ACCOUNTANT
 
-- Authorized financial reports
-- Promotional costs
-- Reward redemption reports
+- Delivery financial reports
+- Rider settlements
+- Expenses
+- Authorized cash records
 
-WAITER
+KITCHEN
 
-- Relevant eligible customer benefits
-- Authorized reward requests
+- Relevant food preparation
+- Pickup readiness
+- Packaging instructions
 
 CUSTOMER
 
-- Their own points
-- Their own membership
-- Their own eligible rewards
-- Their own coupons
-- Their own preferences
+- Own order tracking
+- Own delivery information
+- Own payment status
+- Own receipts
 
-Respect existing custom roles.
+Use existing roles where possible.
 
-Do not automatically grant new permissions.
+Implement missing role support only where required.
 
-Enforce restaurant and user authorization on the server.
-
-Restrict sensitive customer contact information and exports.
+Enforce permissions through server-side authorization,
+API routes and restaurant-scoped database access.
 
 ==================================================
-35 — REWARD ABUSE PREVENTION AND AUDIT HISTORY
-==================================================
-
-Implement defensive business controls for:
-
-- Duplicate reward issuance
-- Duplicate coupon redemption
-- Repeated referral rewards
-- Unauthorized manual point changes
-- Concurrent redemption
-- Repeated compensation redemption
-- Expired coupons
-- Invalid reward combinations
-- Cancelled order rewards
-- Cross-restaurant reward use
-
-Record sensitive administrative actions.
-
-Include:
-
-- Responsible employee
-- Previous value
-- Updated value
-- Reason
-- Related customer
-- Related transaction
-- Timestamp
-
-Provide authorized managers with a clear activity history.
-
-Flag unusual activity for review without automatically
-penalizing legitimate customers.
-
-==================================================
-36 — CENTRALIZED LOYALTY AND MARKETING SETTINGS
-==================================================
-
-Add or extend the following settings categories:
-
-Settings → Loyalty & Rewards
-
-- Enable loyalty program
-- Points earning rules
-- Points redemption rules
-- Points expiration
-- Maximum redemption
-- Minimum spending
-- Membership thresholds
-- Membership benefits
-- Birthday rewards
-- Referral rewards
-- Stamp cards
-- Coupon rules
-- Discount compatibility
-- Manual adjustment permissions
-
-Settings → Marketing & AI
-
-- Campaign configuration
-- Communication channels
-- Promotional preferences
-- Campaign approval rules
-- Sending windows
-- Frequency limits
-- Message templates
-- Existing Gemini configuration
-- Existing AI usage
-
-All settings must be restaurant-specific.
-
-Use safe defaults.
-
-Provide explanations of important settings.
-
-Ensure changing a setting affects the actual backend
-business logic.
-
-Avoid creating configuration toggles that only change
-frontend appearance.
-
-==================================================
-37 — REAL-TIME SYNCHRONIZATION
-==================================================
-
-Integrate with the existing real-time synchronization system.
-
-Synchronize relevant changes across:
-
-- Customer Rewards tab
-- Customer profile
-- Loyalty dashboard
-- POS
-- Orders
-- Finance
-- Inventory
-- Campaigns
-- Marketing analytics
-- Authorized staff notifications
-
-Examples:
-
-When a customer earns points, the Rewards tab should update.
-
-When a customer redeems points, available balance should
-update across authorized devices.
-
-When a coupon is used, the remaining usage count should
-update.
-
-When membership is upgraded, the customer's membership
-card should refresh.
-
-When a campaign is paused, scheduled processing should
-respect the updated status.
-
-Prevent duplicate events and stale balance information.
-
-Do not introduce excessive database queries or individual
-polling intervals for every component.
-
-Keep manual Refresh actions where appropriate.
-
-Measure actual synchronization latency using independent
-sessions during practical testing.
-
-==================================================
-38 — COMPLETE DEMO DATA AND LIVE SIMULATION
+36 — COMPLETE DEMO DATA AND LIVE SIMULATION
 ==================================================
 
 This is a mandatory requirement.
 
-Integrate every new Phase 07 feature with the existing
-Demo & Testing workspace.
+Extend the existing Demo & Testing workspace.
 
-Use realistic, connected synthetic restaurant data.
+Create realistic connected synthetic data.
 
 Suggested demo dataset:
 
-- 150 loyalty members
-- Five membership levels
-- 500 points transactions
-- 20 available rewards
-- 15 active and expired coupons
-- 10 stamp card programs
-- 30 referral records
-- 15 marketing campaigns
-- 10 automation rules
-- 10 customer segments
-- Upcoming customer birthdays
-- Inactive customers
-- Customers nearing membership upgrades
-- Customers with expiring points
-- Historical reward redemptions
-- Promotional financial records
+- 10 riders
+- Different rider availability states
+- 5 delivery zones
+- 150 historical delivery orders
+- 15 active delivery orders
+- Orders waiting for assignment
+- Deliveries preparing
+- Orders ready for pickup
+- Active rider deliveries
+- Failed deliveries
+- Scheduled deliveries
+- Returned orders
+- COD collections
+- Pending settlements
+- Completed settlements
+- Rider earnings
+- Delivery discounts
+- Free delivery promotions
+- Delivery customer complaints
+- Returning customer scenarios
 
-Reuse compatible existing demo records.
+Use realistic Pakistani restaurant examples with PKR
+currency and configurable restaurant locations.
 
-Ensure data remains internally consistent.
+Do not use real people's private home addresses.
 
-Do not generate arbitrary ledger balances that disagree
-with transaction history.
+LIVE DELIVERY SIMULATION
 
-DEMO SIMULATION CONTROLS
+Implement controlled demo controls:
 
-Add practical simulation actions:
+- Create delivery order
+- Approve delivery
+- Start kitchen preparation
+- Mark ready for pickup
+- Automatically assign rider
+- Simulate rider acceptance
+- Simulate rider rejection
+- Simulate pickup
+- Simulate rider movement
+- Simulate delivery delay
+- Simulate GPS disconnection
+- Simulate arrival
+- Simulate OTP verification
+- Simulate COD payment
+- Complete delivery
+- Simulate failed delivery
+- Simulate return
+- Create settlement
+- Simulate cash submission
 
-- Register loyalty member
-- Complete eligible order
-- Earn points
-- Redeem points
-- Upgrade membership
-- Issue birthday reward
-- Simulate customer birthday
-- Complete referral
-- Issue coupon
-- Redeem coupon
-- Complete stamp card
-- Expire points
-- Simulate inactive customer
-- Trigger win-back automation
-- Simulate marketing campaign
-- Simulate campaign delivery
-- Simulate service recovery reward
-- Simulate refund
-- Reverse eligible points
+Demo riders should move realistically along predefined
+synthetic routes.
 
-Provide a demo communication inbox or use the existing
-demo message system.
+Provide simulation controls:
 
-Allow viewing simulated emails and WhatsApp campaigns.
+- Start
+- Pause
+- Resume
+- Stop
+- Reset
+- Simulation speed
+
+Keep simulated location data clearly identified as demo data.
+
+Ensure the owner can open the demo delivery dashboard and
+customer tracking interface simultaneously to observe
+synchronized movement.
 
 Demo mode must never:
 
-- Send real promotional emails
-- Send real WhatsApp messages
-- Charge customers
-- Execute real refunds
-- Modify production loyalty balances
-- Deduct real inventory
-- Consume paid AI services
-- Access another restaurant's records
-
-Ensure demo reset and reseeding work correctly.
+- Track real riders
+- Use real customer location data
+- Send actual WhatsApp messages
+- Send actual emails
+- Process real payments
+- Execute actual refunds
+- Modify real inventory
+- Modify production finance
+- Access production restaurant records
+- Consume paid map or routing services
 
 ==================================================
-39 — BACKUP AND RESTORE INTEGRATION
+37 — BACKUP AND RESTORE
 ==================================================
 
-Extend existing backup and restore support.
+Integrate all appropriate Phase 08 persistent business
+records into the existing backup and restore system.
 
-Include appropriate Phase 07 business records:
+Include:
 
-- Loyalty configuration
-- Membership levels
-- Customer memberships
-- Points ledger
-- Reward catalog
-- Reward redemptions
-- Stamp cards
-- Coupons
-- Coupon usage
-- Referrals
-- Customer communication preferences
-- Customer segments
-- Campaigns
-- Message templates
-- Automation rules
-- Execution history
-- Campaign financial references
+- Rider profiles
+- Appropriate rider documents
+- Vehicle information
+- Delivery settings
+- Delivery zones
+- Delivery pricing configuration
+- Historical deliveries
+- Assignment history
+- Delivery status history
+- Rider earnings
+- COD collections
+- Settlement history
+- Delivery failure records
+- Authorized proof of delivery
+- Delivery complaints
+- Relevant financial references
 
-Support existing backup workflows:
+Preserve historical relationships and accounting integrity.
+
+Respect sensitive document and location retention rules.
+
+Do not restore:
+
+- Active login sessions
+- Active OTP credentials
+- Live tracking tokens
+- Expired customer tracking access
+- Previous owner secrets
+
+Do not automatically restart historical deliveries or
+re-execute previously completed settlements after restore.
+
+Support:
 
 - Complete backup
 - Selective backup
@@ -2119,55 +1970,142 @@ Support existing backup workflows:
 - Complete restore
 - Move to this account
 
-Preserve relationships and historical balances.
-
-Prevent duplicate rewards and duplicate financial records
-during restore.
-
-Do not automatically resend historical marketing messages.
-
-Do not re-execute completed automations.
-
-Do not automatically reactivate scheduled campaigns after
-ownership migration.
-
-Respect customer consent scope and require appropriate
-review before promotional sending resumes after migration.
-
-Never restore previous owners' authentication credentials
-or external provider secrets.
-
-Maintain compatibility with older backup files.
+Ensure compatibility with older backups.
 
 ==================================================
-40 — ANIMATIONS AND RESPONSIVE DESIGN
+38 — DATABASE SAFETY
 ==================================================
 
-Preserve the existing TableOS animation system.
+My application uses Next.js, Prisma and Neon PostgreSQL.
+
+Inspect the actual Prisma schema and database management
+strategy.
+
+My application has previously experienced missing database
+table errors after implementing new features.
+
+Prevent these issues.
+
+Use additive, backward-compatible database changes.
+
+Preserve:
+
+- Existing restaurant records
+- Existing delivery orders
+- Existing customer profiles
+- Existing employee accounts
+- Existing payments
+- Existing finance records
+- Existing loyalty balances
+- Existing complaints
+- Existing relationships
+
+Provide:
+
+- Required Prisma schema changes
+- Database difference report
+- Required SQL
+- Safe synchronization commands
+- Existing data migration strategy
+- Prisma Client generation instructions
+- Rollback instructions
+
+Test changes against an isolated development database.
+
+Never reset my database.
+
+Never drop existing business tables.
+
+Never delete existing restaurant records.
+
+Never use force-reset.
+
+Never use accept-data-loss.
+
+Do not modify my live Neon database without explicit
+authorization.
+
+Do not leave the project with undocumented pending
+database synchronization requirements.
+
+==================================================
+39 — TECHNICAL QUALITY AND PERFORMANCE
+==================================================
+
+Follow the actual existing project stack.
+
+- Next.js App Router
+- React
+- TypeScript
+- Prisma
+- PostgreSQL
+- NextAuth
+- Tailwind CSS
+- Lucide React
+- Cloudinary
+- pnpm
+- Vercel
+
+Keep Prisma and private provider credentials server-only.
+
+Prevent:
+
+- Prisma browser bundling errors
+- Hydration mismatches
+- Dynamic prerendering errors
+- Missing database tables
+- Circular imports
+- Excessive API requests
+- Unnecessary GPS writes
+- Duplicate listeners
+- Memory leaks
+- Inconsistent financial calculations
+- Stale delivery assignments
+- Race conditions
+
+Optimize map rendering.
+
+Lazy-load heavy map components where appropriate.
+
+Avoid rendering map libraries in unsupported server contexts.
+
+Ensure graceful behaviour when external mapping providers
+are unavailable.
+
+Document required external services, environment variable
+names, limits and optional costs.
+
+Do not commit secret values.
+
+Do not introduce mandatory paid services without approval.
+
+==================================================
+40 — PROFESSIONAL ANIMATIONS AND RESPONSIVENESS
+==================================================
+
+Preserve my existing TableOS animations.
 
 Implement appropriate:
 
-- Membership upgrade animation
-- Points counter animation
-- Points earned feedback
-- Reward redemption confirmation
-- Stamp collection animation
-- Reward unlocked animation
-- Coupon application feedback
-- Membership progress animation
-- Dashboard card entrance
-- Chart transitions
+- Delivery dashboard card animations
+- Animated counters
+- Rider marker transitions
+- Order status timeline animations
+- Assignment notifications
+- Delivery progress indicators
 - Loading skeletons
-- Modal transitions
 - Button interactions
+- Modal transitions
+- Map panel transitions
+- Payment confirmation feedback
 
-Keep animations lightweight.
+Smoothly interpolate actual location updates where useful.
 
-Avoid unnecessary delays.
+Never present simulated coordinates as verified live tracking.
 
 Respect reduced-motion preferences.
 
-Test responsive layouts:
+Test responsive layouts at:
 
 - 320px
 - 375px
@@ -2178,368 +2116,305 @@ Test responsive layouts:
 - 1366px
 - 1920px
 
-Verify:
+Prioritize mobile usability for riders and customers.
 
-- Customer membership card
-- Rewards tabs
-- Coupon entry
-- Campaign forms
-- Customer segments
-- Dashboard statistics
-- Marketing previews
-- Mobile keyboard behaviour
-- Urdu RTL layout
-- Light and dark themes
+Verify both light and dark modes.
 
 ==================================================
-41 — DATABASE AND TECHNICAL SAFETY
+41 — COMPLETE PRACTICAL TESTING
 ==================================================
 
-Follow existing project architecture.
+Perform actual functional and integration testing.
 
-Current stack includes:
+SCENARIO 01
 
-- Next.js App Router
-- React
-- TypeScript
-- Prisma
-- Neon PostgreSQL
-- NextAuth
-- Tailwind CSS
-- Cloudinary
-- Gmail SMTP
-- WhatsApp integration
-- Gemini
-- pnpm
-- Vercel
+Customer enters a valid delivery address.
 
-Inspect actual installed versions.
+System identifies the delivery zone and calculates the
+correct delivery fee.
 
-Keep Prisma and server-side providers out of browser
-bundles.
+SCENARIO 02
 
-Avoid:
+Customer enters an address outside the delivery area.
 
-- Missing database table errors
-- Prisma browser bundling
-- Hydration mismatches
-- Next.js prerendering errors
-- Circular imports
-- Duplicate API requests
-- Excessive database queries
-- Race conditions
-- Memory leaks
-- Duplicate real-time subscriptions
+System clearly explains the restriction and prevents
+invalid checkout.
 
-My existing database contains valuable restaurant data.
+SCENARIO 03
 
-Use additive and backward-compatible database changes.
+Customer places an order.
 
-Preserve:
+Restaurant approves it.
 
-- Existing loyalty balances
-- Existing customer data
-- Existing rewards
-- Existing transactions
-- Existing tables
-- Existing relationships
-- Existing financial records
+Kitchen prepares the food.
 
-Review the current Prisma migration strategy.
+Rider is automatically assigned.
 
-Provide:
+Rider accepts and picks up the order.
 
-- Required schema changes
-- Exact database diff
-- Safe synchronization commands
-- Rollback instructions
-- Data migration explanation
-- Existing balance reconciliation plan
+Customer tracks delivery.
 
-If Claude is modifying prisma/schema.prisma, maintain a
-separate proposed Phase 07 schema change document until
-the shared schema can be safely integrated.
+Rider completes delivery verification.
 
-Never reset my database.
+Payment and finance records update correctly.
 
-Never drop existing tables.
+SCENARIO 04
 
-Never use force-reset.
+Two riders attempt to accept the same exclusive assignment.
 
-Never use accept-data-loss.
+Verify only one valid assignment succeeds.
 
-Do not apply changes to the live Neon database without
-my explicit authorization.
+SCENARIO 05
 
-==================================================
-42 — COMPLETE PRACTICAL TESTING
-==================================================
+Rider declines an order.
 
-Perform practical functional and integration testing using
-isolated development data.
+Verify reassignment and management notification.
 
-SCENARIO 01 — POINTS EARNING
+SCENARIO 06
 
-Configure 1 point per PKR 100.
+Rider loses GPS connectivity.
 
-Complete an eligible PKR 2,500 order.
+Verify stale location handling without displaying fabricated
+live movement.
 
-Verify exactly 25 points are awarded.
+SCENARIO 07
 
-Repeat the completion event.
+Customer selects COD.
 
-Verify no duplicate points.
+Rider collects cash.
 
-SCENARIO 02 — POINTS REDEMPTION
+Manager confirms cash submission.
 
-Customer has 500 available points.
+Verify cash reconciliation and Finance integration.
 
-Redeem 200 points.
+SCENARIO 08
 
-Verify remaining eligible balance is 300.
+Customer has an existing free delivery loyalty reward.
 
-SCENARIO 03 — CONCURRENT REDEMPTION
+Verify the discount is applied correctly without removing
+eligible rider earnings.
 
-Customer has 500 points.
+SCENARIO 09
 
-Two independent sessions attempt to redeem 400 points
-simultaneously.
+A customer with a previous packaging complaint places a
+new delivery order.
 
-Verify only an eligible redemption succeeds.
+Verify internal service instructions and customer privacy.
 
-SCENARIO 04 — MEMBERSHIP UPGRADE
+SCENARIO 10
 
-Complete orders that cross a membership threshold.
+A delivery fails.
 
-Verify accurate automatic upgrade and history.
+Verify return handling, applicable refund, inventory,
+wastage and financial updates.
 
-SCENARIO 05 — STAMP CARD
+SCENARIO 11
 
-Complete five qualifying purchases.
+Customer schedules a future delivery.
 
-Verify one applicable reward is issued.
+Verify preparation scheduling and assignment timing.
 
-SCENARIO 06 — REFERRAL
+SCENARIO 12
 
-Customer A refers Customer B.
+Rider completes multiple deliveries.
 
-Customer B completes their first eligible purchase.
+Verify earnings and settlement calculations.
 
-Verify configured referral rewards are issued exactly once.
+SCENARIO 13
 
-SCENARIO 07 — BIRTHDAY
+Create two independent restaurant workspaces.
 
-Simulate a customer birthday.
+Verify complete delivery data isolation.
 
-Verify the correct reward is generated once.
+SCENARIO 14
 
-SCENARIO 08 — COUPON
+Test demo delivery simulation with independent owner,
+rider and customer browser sessions.
 
-Apply an eligible coupon.
+SCENARIO 15
 
-Verify minimum order, discount cap, expiry and usage limits.
+Export and restore an isolated delivery backup.
 
-SCENARIO 09 — REFUND
+Verify record counts, relationships and settlement integrity.
 
-Complete a qualifying order and issue a simulated refund.
+SCENARIO 16
 
-Verify appropriate points and financial adjustments.
+Verify historical delivery orders remain accessible after
+schema changes.
 
-SCENARIO 10 — SPLIT BILL
+SCENARIO 17
 
-Three customers split one order.
+Test OTP expiration, retry limits and successful single-use
+delivery confirmation.
 
-Verify eligible spending allocations and prevent duplicate
-full-bill rewards.
+SCENARIO 18
 
-SCENARIO 11 — MARKETING CAMPAIGN
+Test customer tracking access after completed, cancelled
+and expired deliveries.
 
-Create a campaign for 50 synthetic customers.
-
-Include customers with different communication preferences.
-
-Verify that only eligible recipients enter the simulated
-delivery queue.
-
-SCENARIO 12 — UNSUBSCRIBE
-
-A customer unsubscribes after a campaign is scheduled.
-
-Verify the customer is excluded before sending.
-
-SCENARIO 13 — CUSTOMER RETURN
-
-An inactive customer receives a simulated win-back offer.
-
-The customer completes a new order.
-
-Verify the applicable inactivity sequence stops.
-
-SCENARIO 14 — COMPLAINT RECOVERY
-
-Manager approves a complimentary dessert.
-
-Verify the reward is available without appearing as an
-ordinary promotional reward or generating duplicate costs.
-
-SCENARIO 15 — RESTAURANT ISOLATION
-
-Verify customers cannot access or redeem another
-restaurant's rewards.
-
-SCENARIO 16 — BACKUP
-
-Export and restore Phase 07 demo records into an isolated
-workspace.
-
-Verify balances, transactions and relationships.
-
-SCENARIO 17 — AUTOMATION RETRY
-
-Simulate repeated scheduler execution.
-
-Verify rewards and messages are not duplicated.
-
-SCENARIO 18 — EXISTING LOYALTY DATA
-
-Verify previously existing customer points remain accurate
-after implementation.
-
-Run appropriate project checks:
+Run available project checks:
 
 - Prisma validation
-- TypeScript checks
+- TypeScript checking
 - ESLint
 - Unit tests
-- Integration tests
-- Browser tests
+- Database integration tests
+- Browser integration tests
+- End-to-end tests
 - Production build
 
 Use pnpm.
 
-Coordinate shared build processes with ongoing development.
+Add automated regression tests for critical financial,
+assignment, tracking and authorization workflows.
 
-Add appropriate automated regression tests.
+Use real browser testing tools where available.
 
-Do not claim that tests passed unless they were executed.
+Distinguish simulated GPS testing from real device testing.
+
+Never report tests as passed unless actually executed.
 
 ==================================================
-43 — FINAL IMPLEMENTATION REPORT
+42 — FINAL IMPLEMENTATION REPORT
 ==================================================
 
-Provide a detailed final report.
+After implementation, provide a complete report containing:
 
-Include:
-
-1. Existing loyalty functionality discovered.
+1. Existing delivery functionality discovered.
 2. Existing features improved.
-3. New functionality implemented.
-4. Membership calculation logic.
-5. Points earning and redemption logic.
-6. Coupon and discount rules.
-7. Stamp card implementation.
-8. Referral implementation.
-9. Marketing automation architecture.
-10. Email and WhatsApp integration.
-11. Customer communication preferences.
-12. Finance integration.
-13. Inventory integration.
-14. POS integration.
-15. Phase 06 integration.
-16. Phase 06.5 integration.
-17. Real-time synchronization results.
-18. Demo data and simulation.
-19. Backup and restore compatibility.
-20. Database schema changes.
-21. Required database synchronization.
-22. Files created and modified.
-23. Dependencies added.
-24. Automated test results.
-25. Browser testing results.
-26. Performance improvements.
-27. Remaining issues.
-28. Pending shared-file integrations with Claude.
-29. Manual testing instructions.
-30. Production readiness assessment.
+3. Newly implemented features.
+4. Rider management architecture.
+5. Rider login and permissions.
+6. Automatic assignment logic.
+7. Mapping provider selection.
+8. Routing provider configuration.
+9. GPS tracking implementation.
+10. Background tracking limitations.
+11. Delivery zone configuration.
+12. Delivery charge calculations.
+13. Customer tracking implementation.
+14. OTP verification.
+15. COD handling.
+16. Rider earnings calculations.
+17. Settlement verification.
+18. Finance integration.
+19. Inventory integration.
+20. Workforce integration.
+21. Customer recognition integration.
+22. Loyalty and promotional integration.
+23. Real-time synchronization measurements.
+24. Demo data and simulation.
+25. Backup and restore.
+26. Prisma schema changes.
+27. Required database synchronization.
+28. Environment variables required.
+29. External services and associated costs.
+30. Files created and modified.
+31. Dependencies added.
+32. Automated test results.
+33. Browser testing results.
+34. Production build results.
+35. Remaining limitations.
+36. Manual testing instructions.
 
-Create a document inside the project:
+Create a permanent implementation document:
 
-docs/PHASE_07_IMPLEMENTATION.md
+docs/PHASE_08_IMPLEMENTATION.md
 
-Include the complete implementation details and testing
-checklist for an independent Claude review.
+Include a feature verification table containing:
 
-For each major feature, indicate:
+- Feature name
+- Implementation status
+- Integration status
+- Testing performed
+- Final result
+- Remaining requirements
 
-- Already implemented
+Use accurate statuses:
+
+- Already working
 - Improved
-- Completed and verified
+- Implemented and verified
 - Implemented but unverified
-- Partially completed
-- Pending integration
+- Partially implemented
 - Blocked
+- Not tested
 
-Provide screenshots of important interfaces where available.
+Provide screenshots where available of:
+
+- Delivery dashboard
+- Live delivery map
+- Rider management
+- Rider mobile workspace
+- Customer tracking
+- Delivery zones
+- Rider settlement
+- COD reconciliation
+- Delivery analytics
+- Demo simulation
 
 ==================================================
 FINAL IMPORTANT INSTRUCTIONS
 ==================================================
 
-Implement Phase 07 thoroughly inside my existing project.
+Implement Phase 08 completely within my existing TableOS
+software.
 
 Preserve my original design.
 
-Preserve all existing working functionality.
+Preserve existing delivery functionality.
 
-Preserve existing customer loyalty balances.
+Preserve historical customer and business records.
 
-Preserve Claude's ongoing work.
+Preserve existing database relationships.
 
-Preserve existing database records.
+Preserve financial and inventory integrity.
 
-Preserve restaurant data isolation.
+Preserve existing customer recognition.
 
-Preserve role-based permissions.
+Preserve existing loyalty and marketing functionality.
 
-Preserve existing real-time synchronization.
+Preserve existing sidebar organization.
+
+Preserve existing role-based permissions.
+
+Preserve demo isolation.
 
 Preserve backup and restore.
 
-Preserve existing navigation structure.
-
 Do not create unnecessary sidebar links.
 
-Do not replace my existing loyalty system with an
-incompatible implementation.
+Do not create fake production functionality.
 
-Do not create fake features.
+Do not use simulated rider locations in production.
 
-Do not hardcode production statistics.
+Do not introduce mandatory paid services without approval.
 
-Do not introduce unnecessary paid dependencies.
+Do not send real external messages.
 
-Do not send real promotional messages.
+Do not process real customer payments or refunds.
 
-Do not execute real financial transactions.
+Do not modify the live Neon database without authorization.
 
-Do not modify live Neon database records.
+Do not begin Phase 09.
 
-Do not begin Phase 08.
-
-Do not commit, push or deploy.
+Do not commit, push or deploy without my explicit instruction.
 
 Divide the implementation into manageable internal stages.
 
 Maintain a progress checklist.
 
-Continue completing all independent work while respecting
-parallel development boundaries.
+Complete all independent implementation work before reporting
+external dependencies.
 
-If a genuine shared-file conflict prevents an integration,
-document the exact pending change and continue other work.
+If external map configuration or real-device GPS testing
+remains unavailable, complete the software integration,
+provide a functional demo simulation and clearly explain
+the remaining verification requirements.
 
 Implement, integrate, test and document the complete system.
 
-The final TableOS loyalty and marketing experience should
-be professional, scalable, financially accurate, reliable
-and easy for restaurant owners and customers to use.
+The final result should provide a professional restaurant
+delivery experience for customers, riders, managers and
+restaurant owners while maintaining my original TableOS
+design and business architecture.
