@@ -1,12 +1,25 @@
 import "server-only";
+import { createHash, randomUUID } from "node:crypto";
 import { billTotals } from "@/lib/bill-totals";
-import { Prisma, type OrderStatus } from "@prisma/client";
+import { Prisma, type OrderStatus, type PaymentMethod, type ServiceRequestDetail } from "@prisma/client";
+import { canMoveRequest, kindOfType, REAL_REQUEST, REQUEST_KIND_META, STAGE_OF_STATUS, type RequestKind, type RequestStage } from "@/lib/cx/service-requests";
+import { parseCxSettings } from "@/lib/cx/settings";
+import { roundMoney, sumMoney } from "@/lib/finance/money";
+import { isOpenNow } from "@/lib/restaurant-hours";
+import { lineTotal } from "@/lib/pos/totals";
 import { prisma } from "@/lib/prisma";
 import { sendWhatsAppAlert } from "@/lib/whatsapp";
-import { AppError, NotFoundError } from "@/lib/errors";
+import { AppError, ConflictError, NotFoundError } from "@/lib/errors";
 import { createGuestPass, guestAccessState, guestCookieName, readGuestPass } from "@/lib/guest-access";
-import { balanceDue } from "@/lib/settlement";
-import { ensureSession } from "@/services/dining-session.service";
+import { balanceDue, CLOSED_ORDER_STATUSES } from "@/lib/settlement";
+import { linkCustomer } from "@/services/cx/customer-link.service";
+import { phoneCodesAvailable, provenIdentity, readGuestIdentity } from "@/services/cx/identity.service";
+import { menuInsight } from "@/services/cx/menu-insight.service";
+import { cxReady, requireCx } from "@/services/cx/ready";
+import { guestContextId, recognize } from "@/services/cx/recognition.service";
+import { queueScreening, reviewEdited } from "@/services/cx/review-complaint.service";
+import { priceItems } from "@/services/pricing.service";
+import { ensureSession, lockTable } from "@/services/dining-session.service";
 import type {
   GuestGameActionInput,
   GuestGameCreateInput,
@@ -18,6 +31,12 @@ import type {
 
 export const LOYALTY_REWARD_THRESHOLD = 50;
 export const LOYALTY_DISCOUNT_PERCENT = 15;
+
+export function assertAcceptedMethod(accepted: string[], method: PaymentMethod) {
+  if (accepted.length && !accepted.includes(method)) {
+    throw new AppError("This restaurant does not accept that payment method.", 400, "METHOD_NOT_ACCEPTED");
+  }
+}
 
 async function resolveActiveTableByToken(slug: string, qrToken: string) {
   const restaurantQuery = prisma.restaurant.findFirst({
@@ -50,6 +69,10 @@ async function resolveActiveTableByToken(slug: string, qrToken: string) {
       jazzcashNumber: true,
       tableAccessMode: true,
       sharedTableOrders: true,
+      logoUrl: true,
+      coverImageUrl: true,
+      timezone: true,
+      alertThresholds: true,
     },
   });
 
@@ -65,6 +88,7 @@ async function resolveActiveTableByToken(slug: string, qrToken: string) {
       name: true,
       capacity: true,
       status: true,
+      zone: true,
       activeSession: { select: { id: true, joinCode: true } },
     },
   });
@@ -80,12 +104,14 @@ async function resolveActiveTableByToken(slug: string, qrToken: string) {
 
   return {
     restaurant,
+    cx: parseCxSettings(restaurant.alertThresholds),
     table: {
       id: table.id,
       tableNumber: table.number,
       label: table.name,
       capacity: table.capacity,
       status: table.status,
+      zone: table.zone,
     },
     session: table.activeSession,
   };
@@ -95,7 +121,7 @@ async function resolveActiveTableByToken(slug: string, qrToken: string) {
 export type CookieReader = (name: string) => string | undefined;
 
 /** The scanning browser's relationship to whoever is seated at the table now. */
-async function resolveGuest(slug: string, qrToken: string, readCookie: CookieReader) {
+export async function resolveGuest(slug: string, qrToken: string, readCookie: CookieReader) {
   const found = await resolveActiveTableByToken(slug, qrToken);
   const { restaurant, table, session } = found;
   const pass = readGuestPass(readCookie(guestCookieName(table.id)), table.id);
@@ -109,12 +135,11 @@ async function resolveGuest(slug: string, qrToken: string, readCookie: CookieRea
     if (earlier?.mergedIntoId) passSessionIds.push(earlier.mergedIntoId);
   }
 
-  const removed =
-    pass && session
-      ? await prisma.diningSession.count({
-          where: { id: session.id, revokedGuestKeys: { has: pass.guestKey } },
-        })
-      : 0;
+  const removed = pass
+    ? await prisma.diningSession.count({
+        where: { id: { in: [...passSessionIds, ...(session ? [session.id] : [])] }, revokedGuestKeys: { has: pass.guestKey } },
+      })
+    : 0;
   const access = removed
     ? "ENDED"
     : guestAccessState({
@@ -122,7 +147,13 @@ async function resolveGuest(slug: string, qrToken: string, readCookie: CookieRea
         sessionId: session?.id ?? null,
         passSessionIds,
       });
-  return { ...found, access, guestKey: pass?.guestKey };
+  return {
+    ...found,
+    access,
+    guestKey: pass?.guestKey,
+    /** Visits this browser really took part in, for reading its own past orders. */
+    ownSessionIds: removed ? [] : passSessionIds,
+  };
 }
 
 const ACCESS_ERRORS = {
@@ -134,13 +165,13 @@ const ACCESS_ERRORS = {
   ],
 } as const;
 
-function assertGuestAccess(access: string) {
+export function assertGuestAccess(access: string) {
   const error = ACCESS_ERRORS[access as keyof typeof ACCESS_ERRORS];
   if (error) throw new AppError(error[0], 403, error[1]);
 }
 
 /** Joins the current visit, returning the pass to store in the guest's browser. */
-export async function joinGuestVisit(slug: string, qrToken: string, code: string | undefined) {
+export async function joinGuestVisit(slug: string, qrToken: string, code: string | undefined, readCookie: CookieReader) {
   const { restaurant, table, session } = await resolveActiveTableByToken(slug, qrToken);
   const mode = restaurant.tableAccessMode;
 
@@ -152,7 +183,20 @@ export async function joinGuestVisit(slug: string, qrToken: string, code: string
     if (!code) return { tableId: table.id, pass: null };
     throw new AppError("That table code is not correct.", 403, "WRONG_TABLE_CODE");
   }
-  return { tableId: table.id, pass: createGuestPass(session.id, table.id) };
+  // A phone that already belongs to this visit keeps its pass, so its group, cart and orders stay with it.
+  const current = readGuestPass(readCookie(guestCookieName(table.id)), table.id);
+  const member = current?.sessionId === session.id
+    && (await prisma.diningSession.count({ where: { id: session.id, NOT: { revokedGuestKeys: { has: current.guestKey } } } })) > 0;
+  const pass = createGuestPass(session.id, table.id, member ? current.guestKey : undefined);
+  const verified = await readGuestIdentity(restaurant.id, readCookie);
+  if (verified) {
+    await recognize(
+      restaurant.id,
+      { contextType: "GUEST", contextId: guestContextId(session.id, pass.guestKey), sessionId: session.id, channel: "QR_TABLE", label: verified.name },
+      provenIdentity(verified)
+    );
+  }
+  return { tableId: table.id, pass };
 }
 
 function serializeOrder(order: {
@@ -170,6 +214,7 @@ function serializeOrder(order: {
   totalAmount: Prisma.Decimal;
   notes: string | null;
   createdAt: Date;
+  completedAt?: Date | null;
   approvedAt?: Date | null;
   readyAt?: Date | null;
   servedAt?: Date | null;
@@ -191,6 +236,8 @@ function serializeOrder(order: {
     selectedModifiers: Prisma.JsonValue;
     notes: string | null;
     status: string;
+    startedAt?: Date | null;
+    readyAt?: Date | null;
     menuItem?: { prepTimeMinutes: number } | null;
   }>;
 }) {
@@ -202,18 +249,12 @@ function serializeOrder(order: {
   );
   const remainingAmount = Number(Math.max(0, totalAmount - paidAmount).toFixed(2));
 
-  const maxItemPrep = Math.max(
-    10,
-    ...order.items.map((item) => item.menuItem?.prepTimeMinutes ?? 15)
-  );
-  const totalQty = order.items.reduce((sum, item) => sum + item.quantity, 0);
-  const qtyBuffer = Math.min(10, Math.max(0, totalQty - 2) * 2);
-  const approvalBuffer = order.status === "PENDING_APPROVAL" ? 3 : 0;
-  const estimatedPrepMinutes = maxItemPrep + qtyBuffer + approvalBuffer;
-  const anchorTime = (order.approvedAt ?? order.createdAt).getTime();
-  const estimatedReadyAt = new Date(
-    anchorTime + estimatedPrepMinutes * 60_000
-  ).toISOString();
+  // Only the kitchen's own preparation times are used, counted from staff approval.
+  const estimatedPrepMinutes = Math.max(0, ...order.items.map((item) => item.menuItem?.prepTimeMinutes ?? 0));
+  const cooking = order.approvedAt && !order.readyAt && estimatedPrepMinutes > 0;
+  const estimatedReadyAt = cooking
+    ? new Date(order.approvedAt!.getTime() + estimatedPrepMinutes * 60_000).toISOString()
+    : null;
 
   return {
     id: order.id,
@@ -235,6 +276,7 @@ function serializeOrder(order: {
     approvedAt: order.approvedAt ? order.approvedAt.toISOString() : null,
     readyAt: order.readyAt ? order.readyAt.toISOString() : null,
     servedAt: order.servedAt ? order.servedAt.toISOString() : null,
+    completedAt: order.completedAt ? order.completedAt.toISOString() : null,
     payments: (order.payments ?? []).map((p) => ({
       id: p.id,
       amount: Number(p.amount),
@@ -255,6 +297,8 @@ function serializeOrder(order: {
       selectedModifiers: item.selectedModifiers,
       notes: item.notes,
       status: item.status,
+      startedAt: item.startedAt?.toISOString() ?? null,
+      readyAt: item.readyAt?.toISOString() ?? null,
     })),
   };
 }
@@ -279,20 +323,31 @@ export async function getGuestTableExperience(
   qrToken: string,
   readCookie: CookieReader
 ) {
-  const { restaurant, table, session, access, guestKey } = await resolveGuest(slug, qrToken, readCookie);
+  const { restaurant, table, session, access, guestKey, cx, ownSessionIds } = await resolveGuest(slug, qrToken, readCookie);
+  const cxTables = await cxReady();
+  const identity = await readGuestIdentity(restaurant.id, readCookie);
   // Only members of the current visit see its orders and requests.
   const visitId = access === "MEMBER" ? session!.id : null;
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
 
-  const availableItem = { restaurantId: restaurant.id, isAvailable: true };
+  const menuDish = { restaurantId: restaurant.id };
   const visitOrders = { restaurantId: restaurant.id, diningSessionId: visitId ?? "" };
   // Unless sharing is switched on, a guest sees their own orders and those staff entered.
-  const openOrder = {
+  const inGroup = visitId && cxTables
+    ? await prisma.guestParticipant.count({ where: { sessionId: visitId, guestKey: guestKey ?? "", status: "ACTIVE" } })
+    : 0;
+  const openOrder: Prisma.OrderWhereInput = {
     ...visitOrders,
-    ...(restaurant.sharedTableOrders ? {} : { OR: [{ guestKey: guestKey ?? "" }, { guestKey: null }] }),
+    ...(restaurant.sharedTableOrders
+      ? {}
+      : { OR: [{ guestKey: guestKey ?? "" }, { guestKey: null }, ...(inGroup ? [{ itemShares: { some: {} } }] : [])] }),
     status: { notIn: ["COMPLETED", "CANCELLED"] as OrderStatus[] },
   };
+
+  const visitStart = visitId
+    ? (await prisma.diningSession.findUniqueOrThrow({ where: { id: visitId }, select: { openedAt: true } })).openedAt
+    : new Date();
 
   const [
     categories,
@@ -319,27 +374,34 @@ export async function getGuestTableExperience(
         },
       }),
       prisma.menuItem.findMany({
-        where: availableItem,
+        where: menuDish,
         orderBy: [{ isFeatured: "desc" }, { sortOrder: "asc" }, { name: "asc" }],
         include: {
           category: { select: { id: true, name: true } },
         },
       }),
       prisma.menuItemVariant.findMany({
-        where: { menuItem: availableItem },
+        where: { menuItem: menuDish },
         orderBy: { sortOrder: "asc" },
       }),
       prisma.menuItemModifier.findMany({
-        where: { menuItem: availableItem },
+        where: { menuItem: menuDish },
         orderBy: { sortOrder: "asc" },
       }),
       prisma.comboDeal.findMany({
-        where: { restaurantId: restaurant.id, isActive: true },
+        where: {
+          restaurantId: restaurant.id,
+          isActive: true,
+          AND: [
+            { OR: [{ validFrom: null }, { validFrom: { lte: new Date() } }] },
+            { OR: [{ validUntil: null }, { validUntil: { gte: new Date() } }] },
+          ],
+        },
         orderBy: { createdAt: "desc" },
         include: {
           items: {
             include: {
-              menuItem: { select: { id: true, name: true } },
+              menuItem: { select: { id: true, name: true, isAvailable: true } },
             },
           },
         },
@@ -360,9 +422,13 @@ export async function getGuestTableExperience(
       prisma.serviceRequest.findMany({
         where: {
           restaurantId: restaurant.id,
-          tableId: visitId || access === "OPEN" ? table.id : "",
+          tableId: visitId ? table.id : "",
           status: { in: ["OPEN", "ACKNOWLEDGED"] },
+          ...REAL_REQUEST,
+          // Requests left by an earlier party are not this guest's business.
+          createdAt: { gte: visitStart },
         },
+        ...(cxTables ? { include: { detail: true } } : {}),
         orderBy: { createdAt: "desc" },
         take: 10,
       }),
@@ -384,8 +450,9 @@ export async function getGuestTableExperience(
         where: {
           restaurantId: restaurant.id,
           OR: [
-            { hostTableId: table.id },
-            { guestTableId: table.id },
+            // Games of earlier parties at this table are not shown.
+            { hostTableId: table.id, updatedAt: { gte: visitStart } },
+            { guestTableId: table.id, updatedAt: { gte: visitStart } },
             { mode: "CROSS_TABLE", status: "WAITING" },
           ],
         },
@@ -410,10 +477,25 @@ export async function getGuestTableExperience(
       }),
     ]);
 
+  const insight = await menuInsight(restaurant.id);
   const variantsByItem = groupBy(variants, (v) => v.menuItemId);
   const modifiersByItem = groupBy(modifiers, (m) => m.menuItemId);
   const itemsByOrder = groupBy(orderItems, (item) => item.orderId);
   const paymentsByOrder = groupBy(orderPayments, (payment) => payment.orderId);
+  const past = guestKey && ownSessionIds.length
+    ? await prisma.order.findMany({
+        where: { restaurantId: restaurant.id, diningSessionId: { in: ownSessionIds }, guestKey, status: { in: CLOSED_ORDER_STATUSES } },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+        include: { items: { orderBy: { createdAt: "asc" } }, payments: { where: { status: "SUCCEEDED" } }, receipts: { select: { id: true, receiptNumber: true, paymentId: true } } },
+      })
+    : [];
+  const ownReceipts = guestKey
+    ? await prisma.digitalReceipt.findMany({
+        where: { orderId: { in: openOrders.filter((o) => o.guestKey === guestKey).map((o) => o.id) } },
+        select: { id: true, receiptNumber: true, orderId: true },
+      })
+    : [];
   const activeOrders = openOrders.map((order) => {
     const payments = paymentsByOrder.get(order.id) ?? [];
     const pending = payments.filter((p) => p.status === "PENDING" && p.provider === "GUEST_SELF_PAY");
@@ -425,7 +507,8 @@ export async function getGuestTableExperience(
         payments: payments.filter((p) => p.status === "SUCCEEDED"),
       }),
       mine,
-      ...(mine ? {} : { guestEmail: null }),
+      receipts: ownReceipts.filter((receipt) => receipt.orderId === order.id).map(({ id, receiptNumber }) => ({ id, receiptNumber })),
+      ...(mine ? {} : { guestEmail: null, notes: null, payments: [] }),
       pendingAmount: pending.reduce((sum, p) => sum + Number(p.amount), 0),
     };
   });
@@ -466,7 +549,25 @@ export async function getGuestTableExperience(
       taxRate: Number(restaurant.taxRate),
       serviceChargeRate: Number(restaurant.serviceChargeRate),
       aiMenuEnabled: restaurant.aiMenuEnabled,
+      publicReviewsEnabled: restaurant.publicReviewsEnabled,
+      logoUrl: restaurant.logoUrl,
+      coverImageUrl: restaurant.coverImageUrl,
+      openingTime: restaurant.openingTime,
+      closingTime: restaurant.closingTime,
+      openingDays: restaurant.openingDays,
+      isOpenNow: isOpenNow(restaurant),
+      paymentMethods: restaurant.acceptedPaymentMethods,
+      paymentInfo: {
+        bankAccountTitle: restaurant.bankAccountTitle,
+        bankIban: restaurant.bankIban,
+        easypaisaNumber: restaurant.easypaisaNumber,
+        jazzcashNumber: restaurant.jazzcashNumber,
+      },
     },
+    cx: { ...cx, groupOrderingEnabled: cx.groupOrderingEnabled && cxTables, complaintsEnabled: cx.complaintsEnabled && cxTables },
+    identity: identity && { name: identity.name, channel: identity.channel, contact: identity.contact, remembered: identity.remembered, linked: !!identity.customerId, preference: identity.preference },
+    phoneCodes: phoneCodesAvailable(),
+    pastOrders: past.map((order) => ({ ...serializeOrder(order), receipts: order.receipts.map(({ id, receiptNumber }) => ({ id, receiptNumber })) })),
     access,
     tableTotal: Number(tableBill?._sum.totalAmount ?? 0),
     table,
@@ -479,13 +580,17 @@ export async function getGuestTableExperience(
       description: item.description,
       basePrice: Number(item.basePrice),
       imageUrl: item.imageUrl,
-      allergens: item.allergens,
+      allergens: cx.showIngredientsAndAllergens ? item.allergens : [],
       spiceLevel: item.spiceLevel,
-      prepTimeMinutes: item.prepTimeMinutes,
+      prepTimeMinutes: cx.showPrepTime ? item.prepTimeMinutes : 0,
       isVegetarian: item.isVegetarian,
       isVegan: item.isVegan,
       isGlutenFree: item.isGlutenFree,
       isFeatured: item.isFeatured,
+      isAvailable: item.isAvailable,
+      ingredients: cx.showIngredientsAndAllergens ? (insight.ingredients.get(item.id) ?? []) : [],
+      soldRecently: insight.sold.get(item.id) ?? 0,
+      orderedWith: insight.together.get(item.id) ?? [],
       todayOrdersCount: todayItemCountMap.get(item.id) ?? 0,
       variants: (variantsByItem.get(item.id) ?? []).map((v) => ({
         id: v.id,
@@ -509,6 +614,8 @@ export async function getGuestTableExperience(
       comboPrice: Number(combo.comboPrice),
       originalPrice: Number(combo.originalPrice),
       badgeText: combo.badgeText,
+      imageUrl: combo.imageUrl,
+      isAvailable: combo.items.every((ci) => ci.menuItem.isAvailable),
       items: combo.items.map((ci) => ({
         menuItemId: ci.menuItemId,
         name: ci.menuItem.name,
@@ -516,13 +623,19 @@ export async function getGuestTableExperience(
       })),
     })),
     activeOrders,
-    serviceRequests: serviceRequests.map((req) => ({
-      id: req.id,
-      type: req.type,
-      message: req.message,
-      status: req.status,
-      createdAt: req.createdAt.toISOString(),
-    })),
+    serviceRequests: serviceRequests.map((req) => {
+      const detail = "detail" in req ? (req.detail as ServiceRequestDetail | null) : null;
+      return {
+        id: req.id,
+        type: req.type,
+        kind: (detail?.kind as RequestKind | undefined) ?? kindOfType(req.type),
+        stage: (detail?.stage as RequestStage | undefined) ?? STAGE_OF_STATUS[req.status],
+        mine: !!detail?.guestKey && detail.guestKey === guestKey,
+        message: detail && detail.guestKey !== guestKey ? null : req.message,
+        status: req.status,
+        createdAt: req.createdAt.toISOString(),
+      };
+    }),
     reviewStats: {
       average: reviewAgg._avg.rating ? Number(reviewAgg._avg.rating.toFixed(1)) : 0,
       count: reviewAgg._count.rating,
@@ -532,7 +645,7 @@ export async function getGuestTableExperience(
       rating: r.rating,
       comment: r.comment,
       tableNumber: r.table?.number ?? null,
-      guestName: r.customer?.name ?? "Verified Guest",
+      guestName: r.customer?.name?.split(" ")[0] ?? "Guest",
       createdAt: r.createdAt.toISOString(),
     })),
     gameSessions: gameSessions.map((g) => ({
@@ -551,19 +664,61 @@ export async function getGuestTableExperience(
   };
 }
 
+export interface OrderShareInput {
+  participantId: string;
+  isShared: boolean;
+  sharedWith: string[];
+}
+
+/** Group carts add who each line is for, and remove the lines in the same transaction. */
+export interface GroupLines {
+  shares: OrderShareInput[];
+  claim: (tx: Prisma.TransactionClient) => Promise<void>;
+}
+
+const orderNumberFor = (tableId: string, requestId: string) =>
+  `ORD-${createHash("sha256").update(`${tableId}:${requestId}`).digest("hex").slice(0, 10).toUpperCase()}`;
+
 /**
- * Places a customer table order with server-computed pricing, tax/service charges,
- * optional loyalty points credit, and PENDING_APPROVAL status for staff confirmation.
+ * Places a table order priced by the server. Sending the same requestId again
+ * returns the first order instead of creating another.
  */
 export async function placeGuestOrder(
   slug: string,
   qrToken: string,
   input: GuestOrderInput,
-  readCookie: CookieReader
+  readCookie: CookieReader,
+  group?: GroupLines
 ) {
-  const { restaurant, table, session, access, guestKey } = await resolveGuest(slug, qrToken, readCookie);
-  assertGuestAccess(access);
+  const { restaurant, table, session, access, guestKey, cx } = await resolveGuest(slug, qrToken, readCookie);
+  const orderNumber = orderNumberFor(table.id, input.requestId ?? randomUUID());
+  const cxTables = await cxReady();
 
+  const placedBefore = async (db: Prisma.TransactionClient) => {
+    const order = input.requestId
+      ? await db.order.findFirst({
+          where: { restaurantId: restaurant.id, orderNumber },
+          include: { items: { include: { menuItem: { select: { prepTimeMinutes: true } } } } },
+        })
+      : null;
+    if (!order?.guestKey || !order.diningSessionId) return null;
+    return {
+      tableId: table.id,
+      pass: createGuestPass(order.diningSessionId, table.id, order.guestKey),
+      order: serializeOrder(order),
+      loyaltyPoints: null,
+      discountAmount: Number(order.discountAmount),
+      redeemedPoints: 0,
+      repeated: true,
+    };
+  };
+  const earlier = await placedBefore(prisma);
+  if (earlier) return earlier;
+
+  assertGuestAccess(access);
+  if (!cx.guestOrderingEnabled) {
+    throw new AppError("Ordering from your phone is switched off. Please order with our staff.", 403, "GUEST_ORDERING_DISABLED");
+  }
   if (table.status === "RESERVED" && !session) {
     throw new AppError(
       `Table ${table.tableNumber} is reserved. Please ask our staff to seat you.`,
@@ -572,200 +727,54 @@ export async function placeGuestOrder(
     );
   }
 
-  const menuItemIds = input.items
-    .map((i) => i.menuItemId)
-    .filter((id): id is string => Boolean(id));
-  const comboIds = input.items
-    .map((i) => i.comboDealId)
-    .filter((id): id is string => Boolean(id));
-
-  const [dbItems, dbCombos] = await Promise.all([
-    menuItemIds.length > 0
-      ? prisma.menuItem.findMany({
-          where: {
-            restaurantId: restaurant.id,
-            id: { in: menuItemIds },
-            isAvailable: true,
-          },
-          include: {
-            variants: true,
-            modifiers: true,
-          },
-        })
-      : Promise.resolve([]),
-    comboIds.length > 0
-      ? prisma.comboDeal.findMany({
-          where: {
-            restaurantId: restaurant.id,
-            id: { in: comboIds },
-            isActive: true,
-          },
-        })
-      : Promise.resolve([]),
-  ]);
-
-  const itemMap = new Map(dbItems.map((i) => [i.id, i]));
-  const comboMap = new Map(dbCombos.map((c) => [c.id, c]));
-
-  const orderItemsData: Prisma.OrderItemCreateWithoutOrderInput[] = [];
-  let subtotal = 0;
-
-  for (const requested of input.items) {
-    if (requested.menuItemId) {
-      const menuItem = itemMap.get(requested.menuItemId);
-      if (!menuItem) {
-        throw new AppError(
-          "One or more selected dishes are unavailable.",
-          400,
-          "ITEM_UNAVAILABLE"
-        );
-      }
-
-      let unitPrice = Number(menuItem.basePrice);
-      let selectedVariant: Prisma.InputJsonValue | undefined;
-
-      if (requested.variantId) {
-        const variant = menuItem.variants.find((v) => v.id === requested.variantId);
-        if (variant) {
-          unitPrice += Number(variant.priceDelta);
-          selectedVariant = {
-            id: variant.id,
-            name: variant.name,
-            priceDelta: Number(variant.priceDelta),
-          };
-        }
-      }
-
-      const selectedModifiersList: Array<{
-        id: string;
-        groupName: string;
-        name: string;
-        priceDelta: number;
-      }> = [];
-
-      for (const modId of requested.modifierIds) {
-        const mod = menuItem.modifiers.find((m) => m.id === modId);
-        if (mod) {
-          unitPrice += Number(mod.priceDelta);
-          selectedModifiersList.push({
-            id: mod.id,
-            groupName: mod.groupName,
-            name: mod.name,
-            priceDelta: Number(mod.priceDelta),
-          });
-        }
-      }
-
-      subtotal += unitPrice * requested.quantity;
-      orderItemsData.push({
-        menuItem: { connect: { id: menuItem.id } },
-        ...(menuItem.kitchenStationId
-          ? { kitchenStation: { connect: { id: menuItem.kitchenStationId } } }
-          : {}),
-        nameSnapshot: menuItem.name,
-        unitPrice: Number(unitPrice.toFixed(2)),
-        quantity: requested.quantity,
-        ...(selectedVariant ? { selectedVariant } : {}),
-        ...(selectedModifiersList.length > 0
-          ? { selectedModifiers: selectedModifiersList }
-          : {}),
-        notes: requested.notes || null,
-        status: "PENDING",
-      });
-    } else if (requested.comboDealId) {
-      const combo = comboMap.get(requested.comboDealId);
-      if (!combo) {
-        throw new AppError(
-          "One or more selected combo deals are unavailable.",
-          400,
-          "COMBO_UNAVAILABLE"
-        );
-      }
-      const unitPrice = Number(combo.comboPrice);
-      subtotal += unitPrice * requested.quantity;
-      orderItemsData.push({
-        comboDeal: { connect: { id: combo.id } },
-        nameSnapshot: combo.name,
-        unitPrice: Number(unitPrice.toFixed(2)),
-        quantity: requested.quantity,
-        notes: requested.notes || null,
-        status: "PENDING",
-      });
-    }
+  const verified = await readGuestIdentity(restaurant.id, readCookie);
+  if (input.redeemReward && !verified?.customerId) {
+    throw new AppError("Confirm who you are first to use your points.", 403, "EMAIL_NOT_VERIFIED");
   }
-
-  const taxRate = Number(restaurant.taxRate);
-  const serviceChargeRate = Number(restaurant.serviceChargeRate);
-  const orderNumber = `ORD-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+  const guestEmail = verified?.email ?? (input.guestEmail || null);
 
   const result = await prisma.$transaction(
     async (tx) => {
-      let customerId: string | null = null;
-      let loyaltyPoints: number | null = null;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${orderNumber}))`;
+      const repeated = await placedBefore(tx);
+      if (repeated) return repeated;
+      await group?.claim(tx);
+
+      const lines = (await priceItems(tx, restaurant.id, input.items)).map((line) => ({ id: randomUUID(), ...line }));
+      const subtotal = sumMoney(lines.map((line) => lineTotal(line.unitPrice, line.quantity)));
+
       let discountAmount = 0;
       let redeemedPoints = 0;
-
       if (input.redeemReward) {
-        if (!input.guestEmail) {
-          throw new AppError(
-            "Enter your loyalty email to redeem 50 points.",
-            400,
-            "EMAIL_REQUIRED_FOR_REWARD"
-          );
-        }
-        const existingCustomer = await tx.customer.findUnique({
-          where: {
-            restaurantId_email: {
-              restaurantId: restaurant.id,
-              email: input.guestEmail,
-            },
-          },
-        });
-        if (!existingCustomer || existingCustomer.loyaltyPoints < LOYALTY_REWARD_THRESHOLD) {
-          throw new AppError(
-            `You need at least ${LOYALTY_REWARD_THRESHOLD} loyalty points to redeem a reward.`,
-            400,
-            "INSUFFICIENT_LOYALTY_POINTS"
-          );
-        }
-        discountAmount = Number(((subtotal * LOYALTY_DISCOUNT_PERCENT) / 100).toFixed(2));
+        discountAmount = roundMoney((subtotal * LOYALTY_DISCOUNT_PERCENT) / 100);
         redeemedPoints = LOYALTY_REWARD_THRESHOLD;
         // Conditional decrement: two orders at once cannot spend the same points.
         const spent = await tx.customer.updateMany({
-          where: { id: existingCustomer.id, loyaltyPoints: { gte: redeemedPoints } },
+          where: { id: verified!.customerId!, restaurantId: restaurant.id, loyaltyPoints: { gte: redeemedPoints } },
           data: { loyaltyPoints: { decrement: redeemedPoints } },
         });
         if (spent.count === 0) {
-          throw new AppError("Those points were already used.", 409, "INSUFFICIENT_LOYALTY_POINTS");
+          throw new AppError(`You need at least ${redeemedPoints} loyalty points to redeem a reward.`, 409, "INSUFFICIENT_LOYALTY_POINTS");
         }
       }
+      const { taxAmount, serviceCharge, totalAmount } = billTotals(
+        subtotal, discountAmount, Number(restaurant.taxRate), Number(restaurant.serviceChargeRate)
+      );
 
-      const { taxAmount, serviceCharge, totalAmount } = billTotals(subtotal, discountAmount, taxRate, serviceChargeRate);
-
-      if (input.guestEmail) {
-        const customer = await tx.customer.upsert({
-          where: {
-            restaurantId_email: {
-              restaurantId: restaurant.id,
-              email: input.guestEmail,
-            },
-          },
-          update: {
-            ...(input.guestName ? { name: input.guestName } : {}),
-            loyaltyPoints: { increment: 10 },
-            totalVisits: { increment: 1 },
-          },
-          create: {
-            restaurantId: restaurant.id,
-            email: input.guestEmail,
-            name: input.guestName || null,
-            loyaltyPoints: 10,
-            totalVisits: 1,
-          },
-        });
-        customerId = customer.id;
-        loyaltyPoints = customer.loyaltyPoints;
-      }
+      // Typed contact details never change an existing customer's record.
+      const customer = verified?.customerId
+        ? await tx.customer.update({
+            where: { id: verified.customerId },
+            data: { loyaltyPoints: { increment: 10 }, totalVisits: { increment: 1 }, ...(input.guestName && !verified.name ? { name: input.guestName } : {}) },
+          })
+        : guestEmail
+        ? await tx.customer.upsert({
+            where: { restaurantId_email: { restaurantId: restaurant.id, email: guestEmail } },
+            update: { loyaltyPoints: { increment: 10 }, totalVisits: { increment: 1 } },
+            create: { restaurantId: restaurant.id, email: guestEmail, name: input.guestName || null, loyaltyPoints: 10, totalVisits: 1 },
+          })
+        : null;
+      const customerId = customer?.id ?? (await linkCustomer(tx, restaurant.id, { name: input.guestName, phone: input.guestPhone }));
 
       const visit = await ensureSession(tx, {
         restaurantId: restaurant.id,
@@ -785,48 +794,36 @@ export async function placeGuestOrder(
           customerId,
           orderNumber,
           guestName: input.guestName || null,
-          guestEmail: input.guestEmail || null,
+          guestEmail,
           status: "PENDING_APPROVAL",
-          priority: "NORMAL",
-          subtotal: Number(subtotal.toFixed(2)),
+          subtotal,
           discountAmount,
           taxAmount,
           serviceCharge,
           totalAmount,
           notes: input.notes || null,
-          items: {
-            create: orderItemsData,
-          },
+          items: { create: lines },
         },
-        include: {
-          items: {
-            include: {
-              menuItem: { select: { prepTimeMinutes: true } },
-            },
-          },
-        },
+        include: { items: { include: { menuItem: { select: { prepTimeMinutes: true } } } } },
       });
 
+      if (cxTables) {
+        const me = await tx.guestParticipant.findFirst({ where: { sessionId: visit.id, guestKey: pass.guestKey, status: "ACTIVE" }, select: { id: true } });
+        const shares = group?.shares ?? (me ? lines.map(() => ({ participantId: me.id, isShared: false, sharedWith: [] })) : []);
+        await tx.orderItemShare.createMany({
+          data: shares.map((share, i) => ({ restaurantId: restaurant.id, orderId: order.id, orderItemId: lines[i].id, ...share })),
+        });
+      }
+
       if (customerId) {
-        if (redeemedPoints > 0) {
-          await tx.loyaltyTransaction.create({
-            data: {
-              restaurantId: restaurant.id,
-              customerId,
-              orderId: order.id,
-              pointsDelta: -redeemedPoints,
-              reason: `Redeemed ${redeemedPoints} pts for ${LOYALTY_DISCOUNT_PERCENT}% off on ${order.orderNumber}`,
-            },
-          });
-        }
-        await tx.loyaltyTransaction.create({
-          data: {
-            restaurantId: restaurant.id,
-            customerId,
-            orderId: order.id,
-            pointsDelta: 10,
-            reason: `Earned 10 pts for order ${order.orderNumber}`,
-          },
+        const entry = { restaurantId: restaurant.id, customerId, orderId: order.id };
+        await tx.loyaltyTransaction.createMany({
+          data: [
+            ...(redeemedPoints
+              ? [{ ...entry, pointsDelta: -redeemedPoints, reason: `Redeemed ${redeemedPoints} pts for ${LOYALTY_DISCOUNT_PERCENT}% off on ${orderNumber}` }]
+              : []),
+            { ...entry, pointsDelta: 10, reason: `Earned 10 pts for order ${orderNumber}` },
+          ],
         });
       }
 
@@ -834,12 +831,25 @@ export async function placeGuestOrder(
         tableId: table.id,
         pass,
         order: serializeOrder(order),
-        loyaltyPoints,
+        // A balance is personal, so only a proven owner of the email sees it.
+        loyaltyPoints: verified?.customerId ? (customer?.loyaltyPoints ?? null) : null,
         discountAmount,
         redeemedPoints,
+        repeated: false,
       };
     },
     { timeout: 15000, maxWait: 10000 }
+  );
+  if (result.repeated) return result;
+
+  const visitId = readGuestPass(result.pass.value, table.id)!.sessionId;
+  await recognize(
+    restaurant.id,
+    {
+      contextType: "GUEST", contextId: guestContextId(visitId, result.pass.guestKey), sessionId: visitId,
+      channel: group ? "GROUP" : "QR_TABLE", label: input.guestName || null,
+    },
+    verified ? provenIdentity(verified) : { email: input.guestEmail, phone: input.guestPhone }
   );
 
   if (restaurant.alertNewOrder) {
@@ -863,24 +873,39 @@ export async function createGuestServiceRequest(
   input: GuestServiceRequestInput,
   readCookie: CookieReader
 ) {
-  const { restaurant, table, access } = await resolveGuest(slug, qrToken, readCookie);
+  const { restaurant, table, session, access, guestKey, cx } = await resolveGuest(slug, qrToken, readCookie);
   // Guests without a code or an active table can still call for help.
   if (access === "ENDED") assertGuestAccess(access);
+  const kind = input.kind ?? kindOfType(input.type ?? "OTHER");
+  if (!cx.waiterRequestsEnabled || !cx.requestKinds.includes(kind)) {
+    throw new AppError("This request is switched off. Please speak to a member of staff.", 403, "REQUEST_DISABLED");
+  }
+  const { label, type } = REQUEST_KIND_META[kind];
+  const message = input.message || (type === "OTHER" ? label : null);
+  const cxTables = await cxReady();
 
-  const request = await prisma.serviceRequest.create({
-    data: {
-      restaurantId: restaurant.id,
-      tableId: table.id,
-      type: input.type,
-      message: input.message || null,
-      status: "OPEN",
-    },
+  const request = await prisma.$transaction(async (tx) => {
+    // One table at a time, so a double tap cannot create two requests.
+    await lockTable(tx, table.id);
+    const same: Prisma.ServiceRequestWhereInput = {
+      restaurantId: restaurant.id, tableId: table.id, type, status: { not: "RESOLVED" },
+      ...(cxTables && type === "OTHER" ? { detail: { kind } } : {}),
+    };
+    const open = await tx.serviceRequest.findFirst({ where: { ...same, ...REAL_REQUEST } });
+    if (open && (type !== "OTHER" || (cxTables && kind !== "OTHER"))) return { ...open, repeated: true };
+    const created = await tx.serviceRequest.create({
+      data: {
+        restaurantId: restaurant.id, tableId: table.id, type, message, status: "OPEN",
+        ...(cxTables ? { detail: { create: { restaurantId: restaurant.id, tableId: table.id, sessionId: session?.id ?? null, guestKey: guestKey ?? null, kind } } } : {}),
+      },
+    });
+    return { ...created, repeated: false };
   });
 
-  if (restaurant.alertWaiterCall) {
+  if (restaurant.alertWaiterCall && !request.repeated) {
     void sendWhatsAppAlert(
       restaurant.id,
-      `🚨 ${input.type.replaceAll("_", " ")} at ${restaurant.name}\nTable: ${table.tableNumber}${
+      `🚨 ${label} at ${restaurant.name}\nTable: ${table.tableNumber}${
         input.message ? `\nNote: ${input.message}` : ""
       }`,
       restaurant.whatsappAlertPhone || undefined
@@ -890,8 +915,10 @@ export async function createGuestServiceRequest(
   return {
     id: request.id,
     type: request.type,
+    kind,
     message: request.message,
     status: request.status,
+    repeated: request.repeated,
     createdAt: request.createdAt.toISOString(),
   };
 }
@@ -903,18 +930,21 @@ export async function createGuestServiceRequest(
 export async function submitGuestReview(
   slug: string,
   qrToken: string,
-  input: GuestReviewInput
+  input: GuestReviewInput,
+  readCookie: CookieReader
 ) {
-  const { restaurant, table } = await resolveActiveTableByToken(slug, qrToken);
+  const { restaurant, table, cx, guestKey, ownSessionIds } = await resolveGuest(slug, qrToken, readCookie);
+  if (!cx.feedbackEnabled) throw new AppError("Feedback is switched off.", 403, "FEEDBACK_DISABLED");
+  if (!guestKey || !ownSessionIds.length) throw new AppError("Order at this table first, then tell us how it was.", 403, "NOT_A_GUEST");
+  const verified = await readGuestIdentity(restaurant.id, readCookie);
 
   if (input.orderId) {
     const ownOrder = await prisma.order.count({
-      where: { id: input.orderId, restaurantId: restaurant.id, tableId: table.id },
+      where: { id: input.orderId, restaurantId: restaurant.id, diningSessionId: { in: ownSessionIds }, guestKey },
     });
-    const reviewed = await prisma.review.count({ where: { orderId: input.orderId } });
     if (!ownOrder) throw new NotFoundError("Order not found for this table.");
-    if (reviewed) throw new AppError("This order already has a review.", 409, "ALREADY_REVIEWED");
   }
+  const cxTables = await cxReady();
 
   const summaryParts: string[] = [];
   if (input.foodRating) summaryParts.push(`Food: ${input.foodRating}/5`);
@@ -922,7 +952,7 @@ export async function submitGuestReview(
   if (input.ambienceRating) summaryParts.push(`Ambience: ${input.ambienceRating}/5`);
   if (input.valueRating) summaryParts.push(`Value: ${input.valueRating}/5`);
   if (input.tags.length > 0) summaryParts.push(`Tags: ${input.tags.join(", ")}`);
-  summaryParts.push(input.wouldRecommend ? "Would Recommend: Yes" : "Would Recommend: No");
+  if (input.wouldRecommend !== undefined) summaryParts.push(`Would Recommend: ${input.wouldRecommend ? "Yes" : "No"}`);
 
   const structuredComment = [
     input.comment?.trim(),
@@ -931,72 +961,46 @@ export async function submitGuestReview(
     .filter(Boolean)
     .join(" ");
 
-  const result = await prisma.$transaction(
-    async (tx) => {
-      let customerId: string | null = null;
-      let loyaltyPoints: number | null = null;
+  const comment = structuredComment || null;
+  const reviewId = input.requestId ? `rev-${createHash("sha256").update(`${guestKey}:${input.requestId}`).digest("hex").slice(0, 24)}` : randomUUID();
 
-    if (input.guestEmail) {
-      const customer = await tx.customer.upsert({
-        where: {
-          restaurantId_email: {
-            restaurantId: restaurant.id,
-            email: input.guestEmail,
-          },
-        },
-        update: {
-          ...(input.guestName ? { name: input.guestName } : {}),
-          loyaltyPoints: { increment: 5 },
-        },
-        create: {
-          restaurantId: restaurant.id,
-          email: input.guestEmail,
-          name: input.guestName || null,
-          loyaltyPoints: 5,
-          totalVisits: 1,
-        },
-      });
-      customerId = customer.id;
-      loyaltyPoints = customer.loyaltyPoints;
-    }
-
-    const review = await tx.review.create({
-      data: {
-        restaurantId: restaurant.id,
-        tableId: table.id,
-        orderId: input.orderId ?? null,
-        customerId,
-        rating: input.rating,
-        comment: structuredComment || null,
-      },
-    });
-
-    if (customerId) {
-      await tx.loyaltyTransaction.create({
-        data: {
-          restaurantId: restaurant.id,
-          customerId,
-          orderId: input.orderId ?? null,
-          pointsDelta: 5,
-          reason: "Earned 5 pts for submitting table feedback",
-        },
-      });
-    }
-
-    return {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`review:${input.orderId ?? reviewId}`}))`;
+    const shown = (review: { id: string; rating: number; comment: string | null; createdAt: Date }, updated: boolean, loyaltyPoints: number | null = null) => ({
       review: {
-        id: review.id,
-        rating: review.rating,
-        comment: review.comment,
-        tableNumber: table.tableNumber,
-        guestName: input.guestName || "Verified Guest",
-        createdAt: review.createdAt.toISOString(),
+        id: review.id, rating: review.rating, comment: review.comment, tableNumber: table.tableNumber,
+        guestName: input.guestName || "Guest", createdAt: review.createdAt.toISOString(),
       },
       loyaltyPoints,
-    };
-  });
+      updated,
+    });
 
-  return result;
+    const earlier = await tx.review.findFirst({
+      where: { restaurantId: restaurant.id, OR: [{ id: reviewId }, ...(input.orderId ? [{ orderId: input.orderId }] : [])] },
+    });
+    if (earlier) {
+      // Sending a review for the same order again edits it. Points are given once.
+      const changed = await tx.review.update({ where: { id: earlier.id }, data: { rating: input.rating, comment } });
+      if (cxTables) await reviewEdited(tx, changed);
+      return shown(changed, true);
+    }
+
+    const customerId = verified?.customerId ?? null;
+    const review = await tx.review.create({
+      data: { id: reviewId, restaurantId: restaurant.id, tableId: table.id, orderId: input.orderId ?? null, customerId, rating: input.rating, comment },
+    });
+    if (cxTables) await queueScreening(tx, review, { guestKey, sessionId: ownSessionIds[0], guestName: input.guestName || null });
+    if (!customerId) return shown(review, false);
+
+    const customer = await tx.customer.update({
+      where: { id: customerId },
+      data: { loyaltyPoints: { increment: 5 }, ...(input.guestName && !verified?.name ? { name: input.guestName } : {}) },
+    });
+    await tx.loyaltyTransaction.create({
+      data: { restaurantId: restaurant.id, customerId, orderId: input.orderId ?? null, pointsDelta: 5, reason: "Earned 5 pts for submitting table feedback" },
+    });
+    return shown(review, false, customer.loyaltyPoints);
+  }, { timeout: 15_000, maxWait: 10_000 });
 }
 
 const TTT_WIN_LINES = [
@@ -1022,15 +1026,24 @@ function checkTicTacToeWinner(board: Array<string | null>): "X" | "O" | "DRAW" |
   return null;
 }
 
+/** Games belong to the people seated at the table, not to everyone who has seen its QR code. */
+async function resolvePlayer(slug: string, qrToken: string, readCookie: CookieReader) {
+  const found = await resolveGuest(slug, qrToken, readCookie);
+  if (found.access !== "MEMBER") throw new AppError("Join this table to play.", 403, "JOIN_FIRST");
+  return found;
+}
+
 /**
  * Starts a new Same-Table or Cross-Table interactive game session.
  */
 export async function createGuestGameSession(
   slug: string,
   qrToken: string,
-  input: GuestGameCreateInput
+  input: GuestGameCreateInput,
+  readCookie: CookieReader
 ) {
-  const { restaurant, table } = await resolveActiveTableByToken(slug, qrToken);
+  const { restaurant, table, cx } = await resolvePlayer(slug, qrToken, readCookie);
+  if (!cx.gamesEnabled) throw new AppError("Games are switched off.", 403, "GAMES_DISABLED");
 
   const initialState: Prisma.InputJsonValue =
     input.gameType === "TIC_TAC_TOE"
@@ -1077,9 +1090,10 @@ export async function updateGuestGameSession(
   slug: string,
   qrToken: string,
   gameId: string,
-  input: GuestGameActionInput
+  input: GuestGameActionInput,
+  readCookie: CookieReader
 ) {
-  const { restaurant, table } = await resolveActiveTableByToken(slug, qrToken);
+  const { restaurant, table } = await resolvePlayer(slug, qrToken, readCookie);
 
   const existing = await prisma.gameSession.findFirst({
     where: { id: gameId, restaurantId: restaurant.id },
@@ -1158,18 +1172,20 @@ export async function updateGuestGameSession(
     nextWinnerLabel = input.winnerLabel ?? "Completed";
   }
 
-  const updated = await prisma.gameSession.update({
-    where: { id: existing.id },
+  // A move made on an outdated board is refused instead of overwriting the other player's.
+  const { count } = await prisma.gameSession.updateMany({
+    where: { id: existing.id, updatedAt: existing.updatedAt },
     data: {
       status: nextStatus,
       guestTableId: nextGuestTableId,
       state: nextState as Prisma.InputJsonValue,
       winnerLabel: nextWinnerLabel,
     },
-    include: {
-      hostTable: { select: { id: true, number: true } },
-      guestTable: { select: { id: true, number: true } },
-    },
+  });
+  if (!count) throw new ConflictError("The game just changed. Try again.");
+  const updated = await prisma.gameSession.findUniqueOrThrow({
+    where: { id: existing.id },
+    include: { hostTable: { select: { id: true, number: true } }, guestTable: { select: { id: true, number: true } } },
   });
 
   return {
@@ -1187,24 +1203,15 @@ export async function updateGuestGameSession(
   };
 }
 
-/**
- * Fetches a guest's loyalty points balance, milestone progress (50 pts reward),
- * and recent points transactions by email for the restaurant.
- */
-export async function getGuestLoyaltyStatus(
-  slug: string,
-  qrToken: string,
-  email: string
-) {
+/** Points and history, only for the browser that proved it owns the email. */
+export async function getGuestLoyaltyStatus(slug: string, qrToken: string, readCookie: CookieReader) {
   const { restaurant } = await resolveActiveTableByToken(slug, qrToken);
+  const verified = await readGuestIdentity(restaurant.id, readCookie);
+  if (!verified?.customerId) throw new AppError("Confirm who you are to see your points.", 403, "EMAIL_NOT_VERIFIED");
+  const email = verified.email ?? verified.contact;
 
   const customer = await prisma.customer.findUnique({
-    where: {
-      restaurantId_email: {
-        restaurantId: restaurant.id,
-        email,
-      },
-    },
+    where: { id: verified.customerId },
     include: {
       loyaltyTransactions: {
         orderBy: { createdAt: "desc" },
@@ -1275,6 +1282,7 @@ export async function submitGuestPayment(
     throw new AppError("This order is already settled or cancelled.", 400, "ORDER_SETTLED");
   }
 
+  assertAcceptedMethod(restaurant.acceptedPaymentMethods, input.method);
   const tipAmount = Number(input.tipAmount.toFixed(2));
   const payerEmail = (input.payerEmail ?? order.guestEmail) || null;
 
@@ -1324,4 +1332,21 @@ export async function submitGuestPayment(
     },
     { timeout: 15000, maxWait: 10000 }
   );
+}
+
+/** A guest changing their mind. Only the browser that asked can cancel. */
+export async function cancelGuestServiceRequest(slug: string, qrToken: string, requestId: string, readCookie: CookieReader) {
+  await requireCx();
+  const { restaurant, table, access, guestKey } = await resolveGuest(slug, qrToken, readCookie);
+  assertGuestAccess(access);
+  await prisma.$transaction(async (tx) => {
+    await lockTable(tx, table.id);
+    const detail = guestKey
+      ? await tx.serviceRequestDetail.findFirst({ where: { serviceRequestId: requestId, restaurantId: restaurant.id, guestKey } })
+      : null;
+    if (!detail) throw new NotFoundError("That request was not found.");
+    if (!canMoveRequest(detail.stage as RequestStage, "CANCELLED")) throw new ConflictError("That request is already finished.");
+    await tx.serviceRequestDetail.update({ where: { serviceRequestId: requestId }, data: { stage: "CANCELLED", cancelledAt: new Date() } });
+    await tx.serviceRequest.update({ where: { id: requestId }, data: { status: "RESOLVED", resolvedAt: new Date() } });
+  });
 }

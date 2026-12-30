@@ -20,6 +20,7 @@ import {
   Receipt,
   RefreshCw,
 } from "lucide-react";
+import { AttentionPanel } from "@/features/complaints/Attention";
 import { FloorSnapshotCard } from "@/features/dashboard/FloorSnapshotCard";
 import { GuestsTeamCard } from "@/features/dashboard/GuestsTeamCard";
 import { HourlyRhythmCard } from "@/features/dashboard/HourlyRhythmCard";
@@ -245,6 +246,7 @@ export function DashboardOverview({ data: initialData }: DashboardOverviewProps)
 
   return (
     <div className="space-y-6">
+      <AttentionPanel />
       <WelcomeHeader
         restaurantName={restaurant.name}
         timeZone={restaurant.timezone}

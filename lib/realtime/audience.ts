@@ -55,9 +55,10 @@ async function guestTableAudience(slug: string, token: string): Promise<Audience
 
   const venueWide: Topic[] = [...TOPICS.publicMenu, "GameSession"];
   return {
+    // Named topics only: a guest must not even learn that a complaint was filed.
     sees: (e) =>
       e.restaurantId === table.restaurantId &&
-      (includes(venueWide, e.topic) || e.keys.includes(table.id)),
+      (includes(venueWide, e.topic) || (includes(TOPICS.guestVisit, e.topic) && e.keys.includes(table.id))),
     affectsAccess: (e) =>
       e.restaurantId === table.restaurantId &&
       (e.topic === "Restaurant" || (e.topic === "Table" && e.keys.includes(table.id))),
@@ -84,6 +85,7 @@ async function trackingAudience(key: string): Promise<Audience> {
   return {
     sees: (e) => {
       if (e.restaurantId !== delivery.restaurantId) return false;
+      if (!includes(TOPICS.tracking, e.topic) && e.topic !== "DeliveryMessage") return false;
       if (e.topic === "DeliveryRider") return !!riderId && e.keys.includes(riderId);
       const mine = e.keys.some((k) => own.has(k));
       if (mine && e.topic === "Delivery") {
@@ -106,7 +108,7 @@ async function riderAudience(riderCode: string): Promise<Audience> {
   if (!rider) throw new NotFoundError("Rider not found.");
 
   return {
-    sees: (e) => e.restaurantId === rider.restaurantId && e.keys.includes(rider.id),
+    sees: (e) => e.restaurantId === rider.restaurantId && includes(TOPICS.rider, e.topic) && e.keys.includes(rider.id),
     affectsAccess: (e) => e.topic === "DeliveryRider" && e.keys.includes(rider.id),
     stillAllowed: async () => !!(await find()),
   };

@@ -1,128 +1,119 @@
-import test from "node:test";
 import assert from "node:assert/strict";
-import { detectAllergenConflicts, dishMatchesDietary } from "../lib/cx/allergens";
-import { buildDishRecommendations } from "../lib/cx/recommendations";
-import { calculateSplitBill, distributeEqualShares } from "../lib/cx/split-bill";
-import { CX_TRANSLATIONS, getCxDirection } from "../lib/cx/i18n";
+import { describe, it } from "node:test";
+import { detectAllergenConflicts, dishMatchesDietary, EMPTY_DIETARY_PREFERENCES } from "@/lib/cx/allergens";
+import { addEntry, describeEntry, makeEntry, setQuantity, type CartMenu } from "@/lib/cx/cart";
+import { allText, directionOf, translator } from "@/lib/cx/i18n";
+import { filterMenu, NO_FILTER, type FilterableDish } from "@/lib/cx/menu-filter";
+import { buildDishRecommendations } from "@/lib/cx/recommendations";
+import { canMoveRequest } from "@/lib/cx/service-requests";
+import { equalShares, participantTotals, quoteSplit, type BillOrder, type SplitRequest } from "@/lib/cx/split-bill";
 
-test("detectAllergenConflicts matches case-insensitively and catches substrings", () => {
-  assert.deepEqual(
-    detectAllergenConflicts(["Milk", "Tree Nuts", "Wheat"], ["dairy", "peanut", "milk"]),
-    ["Milk"]
-  );
-  assert.deepEqual(
-    detectAllergenConflicts(["Wheat", "Sesame"], ["sesame"]),
-    ["Sesame"]
-  );
-  assert.deepEqual(detectAllergenConflicts([], ["Milk"]), []);
+const dish = (id: string, fields: Partial<FilterableDish> = {}): FilterableDish => ({
+  id, name: id, categoryId: "main", categoryName: "Main", description: null, ingredients: [], basePrice: 500, spiceLevel: "NONE", prepTimeMinutes: 10, variants: [],
+  isAvailable: true, isFeatured: false, soldRecently: 0, orderedWith: [], allergens: [], isVegetarian: false, isVegan: false, isGlutenFree: false, ...fields,
 });
 
-test("dishMatchesDietary filters vegetarian, vegan and gluten-free accurately", () => {
-  assert.equal(
-    dishMatchesDietary({ isVegetarian: false, isVegan: true, isGlutenFree: true }, {
-      allergens: [],
-      vegetarianOnly: true,
-      veganOnly: false,
-      glutenFreeOnly: true,
-    }),
-    true
-  );
-  assert.equal(
-    dishMatchesDietary({ isVegetarian: true, isVegan: false, isGlutenFree: false }, {
-      allergens: [],
-      vegetarianOnly: false,
-      veganOnly: true,
-      glutenFreeOnly: false,
-    }),
-    false
-  );
+describe("split bill", () => {
+  const people = ["abdul", "bilal", "ahmed"];
+  const line = (id: string, price: number, participantId: string | null, isShared = false) => ({ id, price, participantId, isShared, sharedWith: [] });
+  const table = (total = 3000, payments: BillOrder["payments"] = []): BillOrder => ({
+    id: "o1", total, payments,
+    lines: [line("burger", 650, "abdul"), line("pizza", 1200, "bilal"), line("pasta", 850, "ahmed"), line("drinks", 300, "abdul", true)],
+  });
+  const owes = (order: BillOrder, request: SplitRequest) => quoteSplit([order], people, request).reduce((sum, s) => sum + s.cents, 0);
+
+  it("gives Abdul 750, Bilal 1300 and Ahmed 950 for their own dishes and shared drinks", () => {
+    assert.deepEqual(people.map((participantId) => owes(table(), { mode: "SPLIT_SHARED", participantId })), [75_000, 130_000, 95_000]);
+    assert.deepEqual([...participantTotals([table()], people).totals.values()], [75_000, 130_000, 95_000]);
+  });
+  it("spreads tax, service and discounts without losing a paisa", () => {
+    for (const total of [3225.13, 2999.99, 1000.01]) {
+      const parts = people.map((participantId) => owes(table(total), { mode: "SPLIT_SHARED", participantId }));
+      assert.equal(parts.reduce((a, b) => a + b, 0), Math.round(total * 100));
+    }
+  });
+  it("divides equally to the last paisa", () => {
+    assert.deepEqual(equalShares(10_000, 3), [3334, 3333, 3333]);
+  });
+  it("never asks for more than is unpaid", () => {
+    const paid = table(3000, [{ cents: 280_000, items: [], participantId: null, mode: "CUSTOM", ways: null }] as BillOrder["payments"]);
+    assert.equal(owes(paid, { mode: "CUSTOM", amount: 900 }), 20_000);
+    assert.equal(owes(paid, { mode: "FULL" }), 20_000);
+    assert.equal(owes(paid, { mode: "SPLIT_SHARED", participantId: "bilal" }), 20_000);
+  });
+  it("asks nothing from someone who already paid their part", () => {
+    const paid = table(3000, [{ cents: 75_000, participantId: "abdul", mode: "SPLIT_SHARED", ways: null, items: [{ orderItemId: "burger", cents: 65_000 }, { orderItemId: "drinks", cents: 10_000 }] }] as BillOrder["payments"]);
+    assert.equal(owes(paid, { mode: "SPLIT_SHARED", participantId: "abdul" }), 0);
+    assert.equal(owes(paid, { mode: "SPLIT_SHARED", participantId: "bilal" }), 130_000);
+  });
 });
 
-test("buildDishRecommendations excludes cart items and allergen conflicts", () => {
-  const dishes = [
-    { id: "1", name: "Beef Burger", categoryName: "Burgers", basePrice: 650, todayOrdersCount: 20 },
-    { id: "2", name: "Loaded Fries", categoryName: "Sides", basePrice: 350, todayOrdersCount: 15 },
-    { id: "3", name: "Mint Margarita", categoryName: "Cold Drinks", basePrice: 280, todayOrdersCount: 25 },
-    { id: "4", name: "Peanut Shake", categoryName: "Cold Drinks", basePrice: 400, allergens: ["Peanuts"], todayOrdersCount: 30 },
-    { id: "5", name: "Lava Cake", categoryName: "Desserts", basePrice: 550, isFeatured: true, todayOrdersCount: 10 },
+describe("cart", () => {
+  const menu: CartMenu = {
+    items: [{ id: "burger", name: "Burger", basePrice: 650, isAvailable: true, variants: [{ id: "l", name: "Large", priceDelta: 150, isDefault: false }], modifiers: [] }],
+    combos: [{ id: "deal", name: "Deal", comboPrice: 999, isAvailable: false }],
+  };
+  const burger = makeEntry({ menuItemId: "burger", quantity: 1, variantId: "l", modifierIds: [], notes: "" });
+
+  it("joins equal choices, keeps different notes apart and removes at zero", () => {
+    const cart = addEntry(addEntry([burger], burger), makeEntry({ ...burger, notes: "No onions" }));
+    assert.deepEqual(cart.map((e) => e.quantity), [2, 1]);
+    assert.equal(setQuantity(cart, burger.key, 0).length, 1);
+  });
+  it("prices from the current menu and flags what cannot be ordered", () => {
+    assert.equal(describeEntry(burger, menu)?.unitPrice, 800);
+    assert.equal(describeEntry(makeEntry({ comboDealId: "deal", quantity: 1, modifierIds: [], notes: "" }), menu)?.available, false);
+    assert.equal(describeEntry(makeEntry({ ...burger, menuItemId: "gone" }), menu), null);
+  });
+});
+
+describe("menu", () => {
+  const diet = { ...EMPTY_DIETARY_PREFERENCES, allergens: ["Peanuts"] };
+  const menu = [
+    dish("Beef Burger", { soldRecently: 20, orderedWith: ["Loaded Fries"] }), dish("Loaded Fries", { categoryName: "Sides", soldRecently: 15 }),
+    dish("Mint Margarita", { categoryName: "Cold Drinks", soldRecently: 25, basePrice: 280 }), dish("Peanut Shake", { categoryName: "Cold Drinks", allergens: ["Peanuts"], soldRecently: 30 }),
+    dish("Lava Cake", { categoryName: "Desserts", isFeatured: true }), dish("Sold Out Soup", { isAvailable: false, soldRecently: 99 }),
   ];
 
-  const groups = buildDishRecommendations(dishes, ["1"], {
-    prefs: { allergens: ["Peanuts"], vegetarianOnly: false, veganOnly: false, glutenFreeOnly: false },
+  it("recommends from sales, never sold-out, unsafe, chosen or repeated dishes", () => {
+    const groups = buildDishRecommendations(menu, ["Beef Burger"], { prefs: diet });
+    const ids = groups.flatMap((g) => g.items.map((i) => i.id));
+    assert.equal(groups[0].key, "together");
+    assert.deepEqual([...ids].sort(), ["Lava Cake", "Loaded Fries", "Mint Margarita"]);
   });
-
-  const allIds = groups.flatMap((g) => g.items.map((i) => i.id));
-  assert.equal(allIds.includes("1"), false, "Should not recommend item already in cart");
-  assert.equal(allIds.includes("4"), false, "Should exclude allergen-conflicting dish");
-  assert.equal(allIds.includes("2"), true);
-  assert.equal(allIds.includes("3"), true);
-  assert.equal(allIds.includes("5"), true);
+  it("searches every word, sorts by price and lists sold-out dishes last", () => {
+    assert.deepEqual(filterMenu(menu, { ...NO_FILTER, search: "mint cold" }, EMPTY_DIETARY_PREFERENCES, []).map((d) => d.id), ["Mint Margarita"]);
+    const sorted = filterMenu(menu, { ...NO_FILTER, sort: "low" }, EMPTY_DIETARY_PREFERENCES, []);
+    assert.equal(sorted[0].id, "Mint Margarita");
+    assert.equal(sorted.at(-1)!.id, "Sold Out Soup");
+  });
+  it("finds allergens whatever the capitals, and treats vegan as vegetarian", () => {
+    assert.deepEqual(detectAllergenConflicts(["Milk", "Wheat"], ["milk"]), ["Milk"]);
+    assert.ok(dishMatchesDietary({ isVegetarian: false, isVegan: true, isGlutenFree: false }, { ...EMPTY_DIETARY_PREFERENCES, vegetarianOnly: true }));
+  });
 });
 
-test("calculateSplitBill handles all modes and prevents overpayment", () => {
-  const items = [
-    { id: "a", label: "Burger", amount: 650, guestName: "Abdul", isMine: true },
-    { id: "b", label: "Pizza", amount: 1200, guestName: "Bilal", isMine: false },
-    { id: "c", label: "Pasta", amount: 850, guestName: "Ahmed", isMine: false },
-    { id: "d", label: "Drinks", amount: 300, guestName: "Abdul", isMine: true, isShared: true },
-  ];
-
-  const full = calculateSplitBill({
-    mode: "FULL",
-    items,
-    billSubtotal: 3000,
-    billTax: 300,
-    billServiceCharge: 150,
-    billDiscount: 0,
-    paidAmount: 450,
-    splitWays: 1,
-    tipPercent: 10,
+describe("languages", () => {
+  it("has every text in English, Urdu and Roman Urdu with the same placeholders", () => {
+    const holes = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort().join();
+    for (const [key, entry] of allText()) {
+      const texts = Object.values(entry) as string[];
+      assert.equal(texts.length, 3, key);
+      for (const text of texts) {
+        assert.ok(text.trim(), key);
+        assert.equal(holes(text), holes(texts[0]), key);
+      }
+    }
   });
-  assert.equal(full.remainingBill, 3000);
-  assert.equal(full.basePayable, 3000);
-  assert.equal(full.tipAmount, 300);
-  assert.equal(full.finalPayable, 3300);
-
-  const shared = calculateSplitBill({
-    mode: "SPLIT_SHARED",
-    items,
-    billSubtotal: 3000,
-    billTax: 0,
-    billServiceCharge: 0,
-    billDiscount: 0,
-    paidAmount: 0,
-    splitWays: 3,
+  it("writes only Urdu from right to left", () => {
+    assert.deepEqual([directionOf("en"), directionOf("ur"), directionOf("roman")], ["ltr", "rtl", "ltr"]);
+    assert.notEqual(translator("ur")(allText()[0][0] as never), "");
   });
-  // Abdul's own burger (650) + 1/3 of shared drinks (100) = 750
-  assert.equal(shared.basePayable, 750);
-
-  const capped = calculateSplitBill({
-    mode: "CUSTOM",
-    items,
-    billSubtotal: 1000,
-    billTax: 0,
-    billServiceCharge: 0,
-    billDiscount: 0,
-    paidAmount: 600,
-    splitWays: 1,
-    customAmount: 900,
-  });
-  assert.equal(capped.basePayable, 400);
-  assert.equal(capped.warnings.length > 0, true);
 });
 
-test("distributeEqualShares sums exactly to original total", () => {
-  const shares = distributeEqualShares(100, 3);
-  assert.deepEqual(shares, [33.34, 33.33, 33.33]);
-  const sum = Math.round(shares.reduce((s, x) => s + x, 0) * 100) / 100;
-  assert.equal(sum, 100);
-});
-
-test("i18n dictionaries contain matching keys and Urdu is RTL", () => {
-  const enKeys = Object.keys(CX_TRANSLATIONS.en).sort();
-  assert.deepEqual(Object.keys(CX_TRANSLATIONS.roman).sort(), enKeys);
-  assert.deepEqual(Object.keys(CX_TRANSLATIONS.ur).sort(), enKeys);
-  assert.equal(getCxDirection("en"), "ltr");
-  assert.equal(getCxDirection("roman"), "ltr");
-  assert.equal(getCxDirection("ur"), "rtl");
+describe("service requests", () => {
+  it("only move forward, and can be cancelled until finished", () => {
+    assert.ok(canMoveRequest("REQUESTED", "ON_THE_WAY") && canMoveRequest("ACKNOWLEDGED", "CANCELLED"));
+    assert.ok(!canMoveRequest("ON_THE_WAY", "ACKNOWLEDGED") && !canMoveRequest("COMPLETED", "CANCELLED"));
+  });
 });

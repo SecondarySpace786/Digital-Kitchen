@@ -1,7 +1,7 @@
 "use client";
 
 import { exitMotion } from "@/components/motion/exitMotion";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import { SmartEmailInput } from "@/components/ui/SmartEmailInput";
 import { resolveEmail } from "@/lib/email-address";
 import Link from "next/link";
@@ -40,6 +40,8 @@ import {
   formatRestaurantTimings,
   isRestaurantOpenNow,
 } from "@/lib/restaurant-hours";
+import { newRequestId } from "@/features/guest/parts";
+import { IdentityPanel } from "@/features/identity/IdentityPanel";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { getPublicDeliveryMenu } from "@/services/public-delivery.service";
 
@@ -184,6 +186,8 @@ export function PublicDeliveryPage({
   const [deliveryInstructions, setDeliveryInstructions] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "CARD">("CASH");
   const [submitting, setSubmitting] = useState(false);
+  /** Stays the same until an order is saved, so a repeated tap cannot place a second one. */
+  const requestId = useRef<string | null>(null);
   const [confirmation, setConfirmation] = useState<OrderConfirmation | null>(
     null
   );
@@ -394,6 +398,7 @@ export function PublicDeliveryPage({
           city: city.trim(),
           deliveryInstructions: deliveryInstructions.trim(),
           paymentMethod,
+          requestId: (requestId.current ??= newRequestId()),
           items: cart.map((c) => ({
             menuItemId: c.menuItemId,
             quantity: c.quantity,
@@ -413,6 +418,8 @@ export function PublicDeliveryPage({
         });
         return;
       }
+
+      requestId.current = null;
 
       if (paymentMethod === "CARD" && payload?.orderId) {
         try {
@@ -1195,6 +1202,8 @@ export function PublicDeliveryPage({
                       <span>{formatCurrency(grandTotal, currency)}</span>
                     </div>
                   </div>
+
+                  <IdentityPanel slug={restaurant.slug} />
 
                   {/* Checkout Form */}
                   <form

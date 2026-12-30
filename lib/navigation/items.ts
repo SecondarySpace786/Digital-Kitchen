@@ -170,6 +170,7 @@ const CONFIGURATION: NavEntry[] = [
   { label: "Settings", href: SETTINGS_HREF, section: "settings", icon: "cog", loader: "spin", keywords: "workspace preferences", ownTabs: true },
   inSettings("General & Restaurant Profile", "general", "building", "restaurant name logo address hours wifi theme appearance motion plan subscription"),
   inSettings("Orders & Service", "orders", "clipboard", "booking rules waitlist table sessions qr waiting alerts public reviews"),
+  inSettings("Customer Experience", "experience", "heart", "guest ordering group split language allergy games complaints service recovery returning customer escalation compensation"),
   inSettings("Payments & Receipts", "payments", "card", "currency timezone tax service charge bank iban easypaisa jazzcash receipt footer printer"),
   inSettings("POS Settings", "pos", "bag", "point of sale discount limit receipt paper barcode"),
   inSettings("Inventory Settings", "inventory", "package", "stock deduct expiry warning", { rule: `${INVENTORY}/settings` }),

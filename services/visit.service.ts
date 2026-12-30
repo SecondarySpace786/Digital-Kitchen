@@ -1,4 +1,5 @@
 import "server-only";
+import { REAL_REQUEST } from "@/lib/cx/service-requests";
 import { z } from "zod";
 import { isOwner } from "@/lib/access";
 import { recordStaffActivitySafe } from "@/lib/activity";
@@ -19,6 +20,8 @@ import {
   splitVisit,
   transferVisit,
 } from "@/services/dining-session.service";
+import { cxReady } from "@/services/cx/ready";
+import { mergeThresholds } from "@/services/cx/settings.service";
 import type { TenantSession } from "@/types";
 
 const tableId = z.string().min(1);
@@ -85,7 +88,7 @@ export async function listVisits(viewer: Viewer) {
             number: true,
             assignedWaiterId: true,
             serviceRequests: {
-              where: { status: { not: "RESOLVED" } },
+              where: { status: { not: "RESOLVED" }, ...REAL_REQUEST },
               select: { type: true, createdAt: true },
             },
           },
@@ -185,6 +188,7 @@ export async function runVisitAction(viewer: Viewer, input: VisitAction) {
   if (visible.length !== new Set(ids).size) throw new NotFoundError("Table not found.");
 
   const { mode } = await readVisitSettings(restaurantId);
+  await cxReady();
 
   await prisma.$transaction(async (tx) => {
     switch (input.action) {
@@ -248,9 +252,9 @@ export async function saveVisitSettings(viewer: Viewer, input: z.infer<typeof vi
       data: {
         tableAccessMode: input.mode,
         sharedTableOrders: input.sharedTableOrders,
-        alertThresholds: input.alertThresholds,
       },
     });
+    if (input.alertThresholds) await mergeThresholds(tx, restaurantId, () => input.alertThresholds!);
     if (input.mode === "CODE") {
       const open = await tx.diningSession.findMany({
         where: { restaurantId, status: "OPEN", joinCode: null },

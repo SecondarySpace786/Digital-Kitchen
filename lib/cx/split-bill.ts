@@ -1,183 +1,159 @@
-export type SplitBillMode =
-  | "FULL"
-  | "EQUAL"
-  | "MY_ITEMS"
-  | "SELECTED_ITEMS"
-  | "CUSTOM"
-  | "FOR_GUEST"
-  | "SPLIT_SHARED";
+export const SPLIT_MODES = ["FULL", "EQUAL", "MY_ITEMS", "SELECTED_ITEMS", "CUSTOM", "FOR_GUEST", "SPLIT_SHARED"] as const;
+export type SplitMode = (typeof SPLIT_MODES)[number];
 
-export interface SplitLineItem {
+export interface BillLine {
   id: string;
-  label: string;
-  amount: number;
-  guestName: string;
-  isMine: boolean;
-  isShared?: boolean;
+  /** Menu price times quantity, before tax, service and discount. */
+  price: number;
+  participantId: string | null;
+  isShared: boolean;
+  /** Who splits a shared line. Empty means every participant. */
+  sharedWith: string[];
 }
 
-export interface SplitBillInput {
-  mode: SplitBillMode;
-  items: readonly SplitLineItem[];
-  billSubtotal: number;
-  billTax: number;
-  billServiceCharge: number;
-  billDiscount: number;
-  paidAmount: number;
-  splitWays: number;
-  selectedItemIds?: readonly string[];
-  targetGuestName?: string;
-  customAmount?: number;
-  tipPercent?: number;
-  customTipAmount?: number;
+export interface BillPayment {
+  cents: number;
+  participantId: string | null;
+  mode: string;
+  ways: number | null;
+  items: { orderItemId: string; cents: number }[];
 }
 
-export interface SplitBillResult {
-  mode: SplitBillMode;
-  originalBill: number;
-  paidAmount: number;
-  remainingBill: number;
-  allocatedSubtotal: number;
-  allocatedTax: number;
-  allocatedServiceCharge: number;
-  allocatedDiscount: number;
-  basePayable: number;
-  tipAmount: number;
-  finalPayable: number;
-  warnings: string[];
+export interface BillOrder {
+  id: string;
+  total: number;
+  lines: BillLine[];
+  /** Confirmed payments and those waiting for staff; both hold their part of the bill. */
+  payments: BillPayment[];
 }
 
-function round2(value: number): number {
-  return Math.round((value + Number.EPSILON) * 100) / 100;
+export interface SplitRequest {
+  mode: SplitMode;
+  /** Whose share is being paid. */
+  participantId?: string | null;
+  ways?: number;
+  itemIds?: string[];
+  amount?: number;
 }
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
+export interface OrderShare {
+  orderId: string;
+  cents: number;
+  items: { orderItemId: string; cents: number }[];
 }
 
-/**
- * Decimal-safe, deterministic split-bill calculator supporting all 7 Phase 06 modes.
- * Allocates tax, service charge, and discount proportionally and never exceeds remaining balance.
- */
-export function calculateSplitBill(input: SplitBillInput): SplitBillResult {
-  const originalBill = round2(
-    Math.max(0, input.billSubtotal + input.billTax + input.billServiceCharge - input.billDiscount)
-  );
-  const paidAmount = round2(clamp(input.paidAmount, 0, originalBill));
-  const remainingBill = round2(Math.max(0, originalBill - paidAmount));
-  const warnings: string[] = [];
+export const toCents = (value: number) => Math.round(value * 100);
+export const fromCents = (cents: number) => cents / 100;
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 
-  const safeSubtotal = Math.max(0, input.billSubtotal);
-  let shareSubtotal = safeSubtotal;
-  let explicitBase: number | null = null;
+/** Divides cents by weight so the parts always add up to the total. */
+export function allocate(totalCents: number, weights: number[]): number[] {
+  const weight = sum(weights);
+  if (weight <= 0) return weights.map((_, i) => (i === 0 ? totalCents : 0));
+  const exact = weights.map((w) => (totalCents * w) / weight);
+  const parts = exact.map(Math.floor);
+  const byRemainder = exact
+    .map((value, i) => ({ i, rest: value - parts[i] }))
+    .sort((a, b) => b.rest - a.rest || a.i - b.i);
+  for (let left = totalCents - sum(parts), n = 0; left > 0; left--, n++) parts[byRemainder[n % parts.length].i]++;
+  return parts;
+}
 
-  switch (input.mode) {
-    case "FULL": {
-      explicitBase = remainingBill;
-      break;
+export const equalShares = (totalCents: number, ways: number) => allocate(totalCents, Array(Math.max(1, Math.floor(ways))).fill(1));
+
+interface SharedLine {
+  id: string;
+  isShared: boolean;
+  /** What this line costs once tax, service and discount are spread over the bill. */
+  cents: number;
+  portions: Map<string, number>;
+}
+
+/** Spreads an order's real total over its lines, then each line over the people who owe it. */
+export function shareLines(order: BillOrder, participants: string[]): SharedLine[] {
+  const totals = allocate(toCents(order.total), order.lines.map((line) => toCents(line.price)));
+  return order.lines.map((line, i) => {
+    const chosen = line.sharedWith.filter((id) => participants.includes(id));
+    const owners = line.isShared ? (chosen.length ? chosen : participants) : line.participantId ? [line.participantId] : [];
+    const parts = owners.length ? equalShares(totals[i], owners.length) : [];
+    return { id: line.id, isShared: line.isShared, cents: totals[i], portions: new Map(owners.map((id, n) => [id, parts[n]])) };
+  });
+}
+
+export const orderRemaining = (order: BillOrder) => Math.max(0, toCents(order.total) - sum(order.payments.map((p) => p.cents)));
+
+/** Never lets item amounts exceed what the order still owes. */
+function capItems(items: OrderShare["items"], limit: number) {
+  let left = limit;
+  return items.flatMap((item) => {
+    const cents = Math.min(item.cents, left);
+    left -= cents;
+    return cents > 0 ? [{ ...item, cents }] : [];
+  });
+}
+
+function itemShares(order: BillOrder, participants: string[], request: SplitRequest): OrderShare {
+  const paid = order.payments.flatMap((p) => p.items.map((item) => ({ ...item, participantId: p.participantId })));
+  const who = request.participantId ?? "";
+  const items = shareLines(order, participants).map((line) => {
+    const mine = paid.filter((p) => p.orderItemId === line.id);
+    const lineLeft = line.cents - sum(mine.map((p) => p.cents));
+    if (request.mode === "SELECTED_ITEMS") {
+      return { orderItemId: line.id, cents: request.itemIds?.includes(line.id) ? Math.max(0, lineLeft) : 0 };
     }
-    case "EQUAL": {
-      const ways = Math.max(1, Math.floor(input.splitWays || 1));
-      explicitBase = round2(remainingBill / ways);
-      break;
-    }
-    case "MY_ITEMS": {
-      shareSubtotal = input.items
-        .filter((i) => i.isMine)
-        .reduce((sum, i) => sum + Math.max(0, i.amount), 0);
-      break;
-    }
-    case "SELECTED_ITEMS": {
-      const chosen = new Set(input.selectedItemIds ?? []);
-      shareSubtotal = input.items
-        .filter((i) => chosen.has(i.id))
-        .reduce((sum, i) => sum + Math.max(0, i.amount), 0);
-      break;
-    }
-    case "FOR_GUEST": {
-      const target = (input.targetGuestName ?? "").trim().toLowerCase();
-      shareSubtotal = input.items
-        .filter((i) => i.guestName.trim().toLowerCase() === target)
-        .reduce((sum, i) => sum + Math.max(0, i.amount), 0);
-      break;
-    }
-    case "SPLIT_SHARED": {
-      const ways = Math.max(1, Math.floor(input.splitWays || 1));
-      const myOwn = input.items
-        .filter((i) => i.isMine && !i.isShared)
-        .reduce((sum, i) => sum + Math.max(0, i.amount), 0);
-      const sharedTotal = input.items
-        .filter((i) => i.isShared)
-        .reduce((sum, i) => sum + Math.max(0, i.amount), 0);
-      shareSubtotal = myOwn + sharedTotal / ways;
-      break;
-    }
-    case "CUSTOM": {
-      const raw = Number(input.customAmount ?? 0);
-      if (!Number.isFinite(raw) || raw < 0) {
-        explicitBase = 0;
-        warnings.push("Enter a valid positive amount.");
-      } else if (raw > remainingBill) {
-        explicitBase = remainingBill;
-        warnings.push("Amount capped at remaining balance to prevent overpayment.");
-      } else {
-        explicitBase = round2(raw);
+    if (request.mode === "MY_ITEMS" && line.isShared) return { orderItemId: line.id, cents: 0 };
+    const already = sum(mine.filter((p) => p.participantId === who).map((p) => p.cents));
+    return { orderItemId: line.id, cents: Math.max(0, Math.min((line.portions.get(who) ?? 0) - already, lineLeft)) };
+  });
+  const capped = capItems(items, orderRemaining(order));
+  return { orderId: order.id, cents: sum(capped.map((item) => item.cents)), items: capped };
+}
+
+/** Takes an amount from each order in turn. */
+function takeFrom(orders: BillOrder[], cents: number): OrderShare[] {
+  let left = cents;
+  return orders.map((order) => {
+    const part = Math.min(left, orderRemaining(order));
+    left -= part;
+    return { orderId: order.id, cents: part, items: [] };
+  });
+}
+
+/** What a payer owes per order for the chosen split, never more than what is still unpaid. */
+export function quoteSplit(orders: BillOrder[], participants: string[], request: SplitRequest): OrderShare[] {
+  const remaining = sum(orders.map(orderRemaining));
+  const shares = (() => {
+    switch (request.mode) {
+      case "FULL":
+        return takeFrom(orders, remaining);
+      case "CUSTOM":
+        return takeFrom(orders, Math.min(remaining, Math.max(0, toCents(request.amount ?? 0))));
+      case "EQUAL": {
+        const ways = Math.max(1, Math.floor(request.ways ?? 1));
+        const parts = equalShares(sum(orders.map((o) => toCents(o.total))), ways);
+        // One payer covering several orders is still one share, so shares are counted by amount.
+        const settled = sum(orders.flatMap((o) => o.payments.filter((p) => p.mode === "EQUAL" && p.ways === ways).map((p) => p.cents)));
+        let taken = 0;
+        let covered = 0;
+        while (taken < ways && covered + parts[taken] <= settled) covered += parts[taken++];
+        return takeFrom(orders, Math.min(remaining, parts[taken] ?? remaining));
       }
-      break;
+      default:
+        return orders.map((order) => itemShares(order, participants, request));
     }
-  }
-
-  let ratio = safeSubtotal > 0 ? clamp(shareSubtotal / safeSubtotal, 0, 1) : 1;
-  if (explicitBase !== null && originalBill > 0) {
-    ratio = clamp(explicitBase / originalBill, 0, 1);
-  }
-
-  const allocatedSubtotal = round2(safeSubtotal * ratio);
-  const allocatedTax = round2(input.billTax * ratio);
-  const allocatedServiceCharge = round2(input.billServiceCharge * ratio);
-  const allocatedDiscount = round2(input.billDiscount * ratio);
-
-  const computedBase =
-    explicitBase !== null
-      ? round2(clamp(explicitBase, 0, remainingBill))
-      : round2(
-          clamp(
-            allocatedSubtotal + allocatedTax + allocatedServiceCharge - allocatedDiscount,
-            0,
-            remainingBill
-          )
-        );
-
-  const tipAmount =
-    typeof input.customTipAmount === "number" && input.customTipAmount > 0
-      ? round2(input.customTipAmount)
-      : input.tipPercent && input.tipPercent > 0
-        ? round2((computedBase * input.tipPercent) / 100)
-        : 0;
-
-  return {
-    mode: input.mode,
-    originalBill,
-    paidAmount,
-    remainingBill,
-    allocatedSubtotal,
-    allocatedTax,
-    allocatedServiceCharge,
-    allocatedDiscount,
-    basePayable: computedBase,
-    tipAmount,
-    finalPayable: round2(computedBase + tipAmount),
-    warnings,
-  };
+  })();
+  return shares.filter((share) => share.cents > 0);
 }
 
-/**
- * Ensures equal split amounts sum EXACTLY to totalAmount (assigning remainder pennies to the first shares).
- */
-export function distributeEqualShares(totalAmount: number, ways: number): number[] {
-  const n = Math.max(1, Math.floor(ways || 1));
-  const cents = Math.round(Math.max(0, totalAmount) * 100);
-  const base = Math.floor(cents / n);
-  const rem = cents - base * n;
-  return Array.from({ length: n }, (_, i) => (base + (i < rem ? 1 : 0)) / 100);
+/** Every participant's own total, plus anything nobody has claimed. */
+export function participantTotals(orders: BillOrder[], participants: string[]) {
+  const totals = new Map(participants.map((id) => [id, 0]));
+  let unclaimed = 0;
+  for (const order of orders) {
+    for (const line of shareLines(order, participants)) {
+      if (!line.portions.size) unclaimed += line.cents;
+      for (const [id, cents] of line.portions) totals.set(id, (totals.get(id) ?? 0) + cents);
+    }
+  }
+  return { totals, unclaimed };
 }

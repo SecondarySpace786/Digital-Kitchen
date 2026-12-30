@@ -33,7 +33,7 @@ export async function GET() {
     return NextResponse.json({
       inDemo,
       modules: DEMO_MODULES.map(({ id, label }) => ({ id, label })),
-      scenarios: SCENARIOS.map(({ id, label, expect, href }) => ({ id, label, expect, href })),
+      scenarios: SCENARIOS.map(({ id, label, expect, href, group }) => ({ id, label, expect, href, group: group ?? "Restaurant" })),
       status: workspace ? await demoStatus(workspace.restaurantId) : null,
     });
   } catch (error) {

@@ -3,6 +3,9 @@ import { syncOrderStock } from "@/services/inventory/order-stock.service";
 import { randomInt } from "node:crypto";
 import type { Prisma, TableAccessMode } from "@prisma/client";
 import { AppError, ConflictError, NotFoundError } from "@/lib/errors";
+import { cxReadyNow } from "@/services/cx/ready";
+import { REAL_REQUEST } from "@/lib/cx/service-requests";
+import { syncRecoveryOrder } from "@/services/cx/recovery-order";
 import { CLOSED_ORDER_STATUSES, isVisitFinished, statusAfterPayment } from "@/lib/settlement";
 
 type Tx = Prisma.TransactionClient;
@@ -59,14 +62,19 @@ export async function closeSession(tx: Tx, sessionId: string) {
     where: { id: sessionId },
     data: { status: "CLOSED", closedAt: new Date(), joinCode: null },
   });
+  const unanswered = { tableId: { in: tableIds }, status: { not: "RESOLVED" }, ...REAL_REQUEST } satisfies Prisma.ServiceRequestWhereInput;
+  if (cxReadyNow()) {
+    await tx.serviceRequestDetail.updateMany({ where: { request: unanswered }, data: { stage: "CANCELLED", cancelledAt: new Date() } });
+  }
   await tx.serviceRequest.updateMany({
-    where: { tableId: { in: tableIds }, status: { not: "RESOLVED" } },
+    where: unanswered,
     data: { status: "RESOLVED", resolvedAt: new Date() },
   });
   await tx.table.updateMany({
     where: { id: { in: tableIds } },
     data: { activeSessionId: null, status: "NEEDS_CLEANING" },
   });
+  if (cxReadyNow()) await tx.sharedCartItem.deleteMany({ where: { sessionId } });
 }
 
 /** Closes the visit, or frees a table without one, once its orders are all settled. */
@@ -105,6 +113,7 @@ export async function settleOrder(tx: Tx, orderId: string) {
 
   await tx.order.update({ where: { id: orderId }, data: { status: next, completedAt: new Date() } });
   await syncOrderStock(tx, orderId);
+  if (cxReadyNow()) await syncRecoveryOrder(tx, orderId, next);
   if (order.tableId) await releaseTableIfFinished(tx, order.tableId);
 }
 
@@ -158,6 +167,12 @@ export async function transferVisit(tx: Tx, restaurantId: string, fromId: string
     where: { tableId: fromId, status: { not: "RESOLVED" } },
     data: { tableId: toId },
   });
+  if (cxReadyNow()) {
+    const moved = { where: { sessionId: from.session.id, tableId: fromId }, data: { tableId: toId } };
+    await tx.serviceRequestDetail.updateMany(moved);
+    await tx.guestParticipant.updateMany(moved);
+    await tx.sharedCartItem.updateMany(moved);
+  }
 }
 
 /** Joins `otherId` to the visit at `tableId`; their bills become one. */
@@ -179,6 +194,12 @@ export async function mergeVisit(
       where: { diningSessionId: otherSessionId },
       data: { diningSessionId: session.id },
     });
+    if (cxReadyNow()) {
+      const moved = { where: { sessionId: otherSessionId }, data: { sessionId: session.id } };
+      await tx.guestParticipant.updateMany({ ...moved, data: { ...moved.data, isOrganizer: false } });
+      await tx.sharedCartItem.updateMany(moved);
+      await tx.customerRecognition.updateMany(moved);
+    }
     await tx.table.updateMany({
       where: { activeSessionId: otherSessionId },
       data: { activeSessionId: session.id },
@@ -274,6 +295,13 @@ export async function removeGuest(tx: Tx, restaurantId: string, tableId: string,
     select: { guestKey: true },
   });
   if (!order?.guestKey) throw new NotFoundError("This order was not placed from a guest's phone.");
+  if (cxReadyNow()) {
+    const removed = await tx.guestParticipant.findFirst({ where: { sessionId: session.id, guestKey: order.guestKey }, select: { id: true } });
+    if (removed) {
+      await tx.sharedCartItem.deleteMany({ where: { participantId: removed.id } });
+      await tx.guestParticipant.update({ where: { id: removed.id }, data: { status: "REMOVED", leftAt: new Date() } });
+    }
+  }
   await tx.diningSession.update({
     where: { id: session.id },
     data: { revokedGuestKeys: { push: order.guestKey }, joinCode: session.joinCode && createJoinCode() },

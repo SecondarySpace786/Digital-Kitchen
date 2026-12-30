@@ -1,5 +1,7 @@
 # Phase 06 — Advanced Customer Experience Progress & Architecture
 
+> **Out of date.** The verified status is in [PHASE_06_AUDIT_REPORT.md](PHASE_06_AUDIT_REPORT.md).
+
 ## Overview
 Phase 06 enhances the end-to-end TableOS customer journey (QR scan → browsing → allergen safety → smart recommendations → group/split bill → checkout → order tracking → waiter requests → private complaints → multilingual UI) while strictly preserving the existing TableOS design system, sidebar structure, and database safety.
 

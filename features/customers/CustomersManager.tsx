@@ -26,6 +26,9 @@ import { TOPICS } from "@/lib/realtime/topics";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
+import { AttentionBadge } from "@/features/complaints/Attention";
+import { customerCode } from "@/lib/cx/customer-code";
+import { CustomerTimeline } from "./CustomerTimeline";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { CustomerDirectoryRow } from "@/services/customer.service";
 
@@ -65,15 +68,22 @@ export function CustomersManager({
 }) {
   const [customers, setCustomers] = useState(initialCustomers);
   const [search, setSearch] = useState("");
-  const loyaltyView = useSearchParams().get("view") === "loyalty";
+  const params = useSearchParams();
+  const loyaltyView = params.get("view") === "loyalty";
   const [filter, setFilter] = useSyncedState<
     "ALL" | "REPEAT" | "REWARD_READY" | "INACTIVE"
   >(loyaltyView ? "REWARD_READY" : "ALL");
   const [inactiveDays, setInactiveDays] = useState(30);
   const [nowMs] = useState(() => Date.now());
   const [page, setPage] = useState(1);
+  const linkedCustomer = params.get("customer");
   const [selectedCustomer, setSelectedCustomer] =
-    useState<CustomerDirectoryRow | null>(null);
+    useState<CustomerDirectoryRow | null>(() => initialCustomers.find((c) => c.id === linkedCustomer) ?? null);
+  const [seenLink, setSeenLink] = useState(linkedCustomer);
+  if (linkedCustomer !== seenLink) {
+    setSeenLink(linkedCustomer);
+    setSelectedCustomer(customers.find((c) => c.id === linkedCustomer) ?? null);
+  }
   const [eventModalCustomer, setEventModalCustomer] =
     useState<CustomerDirectoryRow | null>(null);
   const [eventType, setEventType] = useState<EventKey>("REENGAGE");
@@ -114,6 +124,7 @@ export function CustomersManager({
       }
       if (!q) return true;
       return (
+        customerCode(c.id).toLowerCase().includes(q) ||
         (c.name ?? "").toLowerCase().includes(q) ||
         (c.email ?? "").toLowerCase().includes(q) ||
         (c.phone ?? "").toLowerCase().includes(q)
@@ -312,6 +323,8 @@ export function CustomersManager({
                       <h3 className="truncate text-sm font-bold text-zinc-900">
                         {customer.name || "Guest Customer"}
                       </h3>
+                      <span className="font-mono text-[10px] text-zinc-500">{customerCode(customer.id)}</span>
+                      <AttentionBadge customerId={customer.id} />
                       <Badge
                         variant={
                           customer.totalVisits >= 2 ? "success" : "neutral"
@@ -476,6 +489,8 @@ export function CustomersManager({
                 </p>
               </div>
             </div>
+
+            <CustomerTimeline key={selectedCustomer.id} customerId={selectedCustomer.id} currency={currency} />
 
             <div>
               <h4 className="mb-2 font-bold uppercase tracking-wider text-zinc-500">

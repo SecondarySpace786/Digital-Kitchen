@@ -8,6 +8,7 @@ import { NavigationProvider } from "@/components/navigation/NavigationProvider";
 import { PageTabs } from "@/components/navigation/PageTabs";
 import { useUnsavedGuard } from "@/components/navigation/unsaved";
 import { can, type AccessSubject } from "@/lib/access";
+import { AttentionProvider } from "@/features/complaints/Attention";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { useSidebarCollapsed } from "@/components/layout/useSidebarCollapsed";
 import { Header } from "@/components/layout/Header";
@@ -83,7 +84,7 @@ export function DashboardShell({
         <div className="relative flex flex-1 flex-col">
           <PageLoader />
           <PageTabs />
-          <main data-page-content className="flex-1 px-4 pt-6 pb-16 sm:px-6 lg:px-8">{children}</main>
+          <main data-page-content className="flex-1 px-4 pt-6 pb-16 sm:px-6 lg:px-8">{variant === "restaurant" ? <AttentionProvider viewer={viewer}>{children}</AttentionProvider> : children}</main>
         </div>
         {variant === "restaurant" && (
           <DashboardFooter

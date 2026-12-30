@@ -1,178 +1,74 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Save, Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/Button";
-import { useToast } from "@/components/ui/ToastProvider";
-import {
-  DEFAULT_CX_SETTINGS,
-  type CustomerExperienceSettings,
-} from "@/lib/cx/settings";
+import React from "react";
+import { Sparkles } from "lucide-react";
+import { Field, FIELD, Section } from "@/features/complaints/parts";
+import { REQUEST_KIND_META, REQUEST_KINDS } from "@/lib/cx/service-requests";
+import type { CustomerExperienceSettings } from "@/lib/cx/settings";
+import { SettingsCard, Toggle, useSettingsForm } from "./parts";
 
-const TOGGLES: Array<{ key: keyof CustomerExperienceSettings; label: string; hint: string }> = [
-  { key: "guestOrderingEnabled", label: "Guest Ordering (No Sign-Up)", hint: "Allow guests to order directly after scanning a table QR code." },
-  { key: "groupOrderingEnabled", label: "Shared Table / Group Ordering", hint: "Let multiple guests join the same table session from their phones." },
-  { key: "individualPaymentsEnabled", label: "Individual Payments", hint: "Allow each guest to pay for their own items." },
-  { key: "sharedDishSplittingEnabled", label: "Shared Dish Splitting", hint: "Split drinks, fries, and desserts evenly across participants." },
-  { key: "customSplitEnabled", label: "Custom Split Amounts", hint: "Allow guests to enter a custom payment amount up to the balance." },
-  { key: "recommendationsEnabled", label: "Smart Recommendations", hint: "Show deterministic meal, drink, and dessert suggestions." },
-  { key: "favouritesEnabled", label: "Favourite Dishes & Recently Viewed", hint: "Let guests bookmark dishes and view recently browsed items." },
-  { key: "reorderEnabled", label: "One-Tap Reorder", hint: "Allow reordering previous dishes with fresh price verification." },
-  { key: "gamesEnabled", label: "Waiting Games", hint: "Enable lightweight table games while food is being prepared." },
-  { key: "feedbackEnabled", label: "Guest Reviews", hint: "Allow customers to submit star ratings and written feedback." },
-  { key: "complaintsEnabled", label: "Private Complaints", hint: "Route complaints privately to management separate from public reviews." },
-  { key: "waiterRequestsEnabled", label: "Quick Waiter Requests", hint: "Enable Call Waiter, water, tissues, cutlery, and bill requests." },
-  { key: "showPrepTime", label: "Show Preparation Times", hint: "Display honest estimated prep time ranges on dishes and orders." },
-  { key: "showIngredientsAndAllergens", label: "Show Allergens & Dietary Labels", hint: "Warn guests when disclosed allergens conflict with their preferences." },
-  { key: "customerNotificationsEnabled", label: "Live Customer Notifications", hint: "Show real-time order, waiter, and payment updates to guests." },
+type Key = { [K in keyof CustomerExperienceSettings]: CustomerExperienceSettings[K] extends boolean ? K : never }[keyof CustomerExperienceSettings];
+
+const GROUPS: { title: string; toggles: [Key, string, string][] }[] = [
+  { title: "Ordering", toggles: [
+    ["guestOrderingEnabled", "Guest ordering", "Guests order after scanning the table's QR code, without an account."],
+    ["groupOrderingEnabled", "Group ordering", "Guests at one table build one order from their own phones."],
+    ["recommendationsEnabled", "Suggestions", "Suggest dishes from your real orders and menu."],
+    ["favouritesEnabled", "Favourites and recently viewed", "Guests can save dishes and find them again."],
+    ["reorderEnabled", "Order again", "Repeat an earlier order at today's prices."],
+    ["showPrepTime", "Preparation times", "Show how long each dish usually takes."],
+    ["showIngredientsAndAllergens", "Ingredients and allergens", "Show them, and warn guests about their own allergies."],
+  ] },
+  { title: "Splitting the bill", toggles: [
+    ["individualPaymentsEnabled", "Pay for your own dishes", "Each guest can pay their own part."],
+    ["sharedDishSplittingEnabled", "Shared dishes", "Divide a shared dish between the people who had it."],
+    ["customSplitEnabled", "Custom amounts", "Guests choose how much to pay, up to what is owed."],
+  ] },
+  { title: "Service", toggles: [
+    ["waiterRequestsEnabled", "Requests to the waiter", "Guests can ask for the things ticked below."],
+    ["gamesEnabled", "Waiting games", "Small games while the food is being cooked."],
+    ["feedbackEnabled", "Reviews", "Guests can rate their visit."],
+    ["complaintsEnabled", "Private complaints", "Guests can tell a manager about a problem privately."],
+    ["customerNotificationsEnabled", "Live updates for guests", "Tell guests when their order, request or payment changes."],
+  ] },
 ];
+const LANGUAGES = [["en", "English"], ["ur", "Urdu"], ["roman", "Roman Urdu"]] as const;
 
 export function CustomerExperienceSettingsPanel() {
-  const { toast } = useToast();
-  const [settings, setSettings] = useState<CustomerExperienceSettings>(DEFAULT_CX_SETTINGS);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    fetch("/api/restaurant/cx-settings", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.settings) setSettings(data.settings);
-      })
-      .finally(() => setLoading(false));
-  }, []);
-
-  const save = async () => {
-    setSaving(true);
-    try {
-      const res = await fetch("/api/restaurant/cx-settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(settings),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to save settings");
-      setSettings(data.settings);
-      toast({ variant: "success", title: "Customer experience settings saved" });
-    } catch (err) {
-      toast({
-        variant: "error",
-        title: err instanceof Error ? err.message : "Could not save settings",
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="rounded-2xl border border-zinc-200 bg-white p-5 text-xs text-zinc-500">
-        Loading Customer Experience settings...
-      </div>
-    );
-  }
-
+  const form = useSettingsForm<CustomerExperienceSettings>("/api/restaurant/cx-settings");
+  const { settings, set } = form;
+  const flip = <T,>(list: readonly T[], value: T) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
   return (
-    <div className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400">
-            <Sparkles className="h-4.5 w-4.5" />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-              Customer Experience (Phase 06)
-            </h3>
-            <p className="text-xs text-zinc-500">
-              Configure QR ordering, group sessions, split bills, allergies, languages, and private complaints.
-            </p>
-          </div>
-        </div>
-        <Button type="button" onClick={save} isLoading={saving} size="sm">
-          <Save className="mr-1.5 h-3.5 w-3.5" />
-          Save Changes
-        </Button>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1">
-          <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-            Default Customer Language
-          </label>
-          <select
-            value={settings.defaultLanguage}
-            onChange={(e) =>
-              setSettings({
-                ...settings,
-                defaultLanguage: e.target.value as CustomerExperienceSettings["defaultLanguage"],
-              })
-            }
-            className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 text-xs dark:border-zinc-700 dark:bg-zinc-900"
-          >
-            <option value="en">English (LTR)</option>
-            <option value="roman">Roman Urdu (LTR)</option>
-            <option value="ur">Urdu (RTL)</option>
-          </select>
-        </div>
-
-        <div className="space-y-1">
-          <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-            Max Group Participants
-          </label>
-          <input
-            type="number"
-            min={2}
-            max={50}
-            value={settings.maxGroupParticipants}
-            onChange={(e) =>
-              setSettings({
-                ...settings,
-                maxGroupParticipants: Number(e.target.value) || 12,
-              })
-            }
-            className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 text-xs dark:border-zinc-700 dark:bg-zinc-900"
-          />
-        </div>
-      </div>
-
-      <div className="space-y-1">
-        <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-          Welcome Message
-        </label>
-        <input
-          type="text"
-          maxLength={200}
-          value={settings.welcomeMessage}
-          onChange={(e) =>
-            setSettings({ ...settings, welcomeMessage: e.target.value })
-          }
-          className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 text-xs dark:border-zinc-700 dark:bg-zinc-900"
-        />
-      </div>
-
-      <div className="grid gap-2.5 sm:grid-cols-2">
-        {TOGGLES.map(({ key, label, hint }) => (
-          <label
-            key={key}
-            className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-zinc-100 bg-zinc-50/70 p-3 hover:border-amber-200 dark:border-zinc-800 dark:bg-zinc-800/40"
-          >
-            <div>
-              <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                {label}
-              </p>
-              <p className="text-[11px] text-zinc-500">{hint}</p>
+    <SettingsCard title="Customer Experience" description="What guests can do on their phone at the table." icon={Sparkles} form={form}>
+      {settings && (
+        <>
+          <Section title="Welcome and languages">
+            <Field label="Welcome message">{(p) => <input {...p} required maxLength={200} value={settings.welcomeMessage} onChange={(event) => set({ welcomeMessage: event.target.value })} className={FIELD} />}</Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <fieldset><legend className="text-xs font-semibold text-zinc-700">Languages guests can choose</legend>
+                <div className="mt-1 flex flex-wrap gap-3">{LANGUAGES.map(([code, label]) => <label key={code} className="flex min-h-10 cursor-pointer items-center gap-1.5 text-xs text-zinc-700"><input type="checkbox" className="accent-amber-600" checked={settings.supportedLanguages.includes(code)} disabled={settings.defaultLanguage === code} onChange={() => set({ supportedLanguages: flip(settings.supportedLanguages, code) })} />{label}</label>)}</div>
+              </fieldset>
+              <Field label="First language shown">{(p) => <select {...p} value={settings.defaultLanguage} onChange={(event) => set({ defaultLanguage: event.target.value as CustomerExperienceSettings["defaultLanguage"] })} className={FIELD}>{LANGUAGES.filter(([code]) => settings.supportedLanguages.includes(code)).map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select>}</Field>
             </div>
-            <input
-              type="checkbox"
-              checked={Boolean(settings[key])}
-              onChange={(e) =>
-                setSettings({ ...settings, [key]: e.target.checked })
-              }
-              className="mt-0.5 h-4 w-4 accent-amber-600"
-            />
-          </label>
-        ))}
-      </div>
-    </div>
+          </Section>
+          {GROUPS.map((group) => (
+            <Section key={group.title} title={group.title}>
+              <div className="grid gap-2.5 sm:grid-cols-2">{group.toggles.map(([key, label, hint]) => <Toggle key={key} label={label} hint={hint} checked={settings[key]} onChange={(on) => set({ [key]: on })} />)}</div>
+              {group.title === "Ordering" && settings.groupOrderingEnabled && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Joining a group order">{(p) => <select {...p} value={settings.groupJoinRule} onChange={(event) => set({ groupJoinRule: event.target.value as "OPEN" | "APPROVAL" })} className={FIELD}><option value="OPEN">Anyone at the table joins</option><option value="APPROVAL">The organizer lets people in</option></select>}</Field>
+                  <Field label="Most people in one group">{(p) => <input {...p} type="number" min={2} max={50} required value={settings.maxGroupParticipants || ""} onChange={(event) => set({ maxGroupParticipants: Number(event.target.value) })} className={FIELD} />}</Field>
+                </div>
+              )}
+              {group.title === "Service" && settings.waiterRequestsEnabled && (
+                <fieldset><legend className="text-xs font-semibold text-zinc-700">Requests guests can send</legend>
+                  <div className="mt-1 flex flex-wrap gap-x-4">{REQUEST_KINDS.map((kind) => <label key={kind} className="flex min-h-9 cursor-pointer items-center gap-1.5 text-xs text-zinc-700"><input type="checkbox" className="accent-amber-600" checked={settings.requestKinds.includes(kind)} disabled={settings.requestKinds.length === 1 && settings.requestKinds[0] === kind} onChange={() => set({ requestKinds: flip(settings.requestKinds, kind) })} />{REQUEST_KIND_META[kind].label}</label>)}</div>
+                </fieldset>
+              )}
+            </Section>
+          ))}
+        </>
+      )}
+    </SettingsCard>
   );
 }

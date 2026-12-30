@@ -88,6 +88,22 @@ export function refund(payment: RefundSource): Posting {
   ));
 }
 
+/** Part of a payment returned to settle a complaint. */
+export const partRefund = (source: Omit<RefundSource, "tipAmount">): Posting => {
+  const entry = refund({ ...source, tipAmount: 0 });
+  return { ...entry, sourceType: "PAYMENT_REFUND", sourceKey: `PAYMENT_REFUND:${source.id}` };
+};
+
+/** A discount given after the sale was already in the books. */
+export function lateDiscount(source: { id: string; orderNumber: string; date: Date; discount: Amount; tax: Amount; service: Amount; total: Amount }): Posting {
+  return posting("RECOVERY_DISCOUNT", source.id, source.date, `Service recovery discount on ${source.orderNumber}`, lines(
+    [ACCOUNT.discounts, Number(source.discount)],
+    [ACCOUNT.tax, Number(source.tax)],
+    [ACCOUNT.serviceIncome, Number(source.service)],
+    [ACCOUNT.receivable, -Number(source.total)],
+  ));
+}
+
 const STOCK_COUNTERPART: Partial<Record<StockMovementType, string>> = {
   OPENING: ACCOUNT.openingEquity,
   PURCHASE: ACCOUNT.payable,

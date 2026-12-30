@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
 import { AnimatedList } from "@/components/motion/AnimatedList";
+import { AttentionBadge } from "@/features/complaints/Attention";
 import { OrderStatusBadge } from "@/features/orders/OrderStatusBadge";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
@@ -97,7 +98,9 @@ export function LiveOrdersManager({
 }) {
   const { toast } = useToast();
   const [orders, setOrders] = useState<LiveOrderRow[]>(initialOrders);
-  const linkedFilter = toOrderFilter(useSearchParams().get("status"));
+  const params = useSearchParams();
+  const linkedFilter = toOrderFilter(params.get("status"));
+  const [linkedOrder, setLinkedOrder] = useState(params.get("q"));
   const [filter, setFilter] = useState<OrderFilter>(linkedFilter ?? "ACTIVE");
   const [seenLinkedFilter, setSeenLinkedFilter] = useState(linkedFilter);
   const [page, setPage] = useState(1);
@@ -157,6 +160,7 @@ export function LiveOrdersManager({
   };
 
   const visibleOrders = orders.filter((o) => {
+    if (linkedOrder) return o.orderNumber === linkedOrder;
     if (filter === "PENDING_APPROVAL" || filter === "READY") return o.status === filter;
     if (filter === "ACTIVE") {
       return !["COMPLETED", "CANCELLED"].includes(o.status);
@@ -180,7 +184,7 @@ export function LiveOrdersManager({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5 shadow-xs">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-60">
           <h1 className="text-lg sm:text-xl font-bold tracking-tight text-zinc-900">
             Live Orders &amp; One-Tap Approval
           </h1>
@@ -189,7 +193,7 @@ export function LiveOrdersManager({
             preparation in real time.
           </p>
         </div>
-        <div className="ml-auto flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
           {pendingCount > 0 && (
             <Badge variant="warning" className="motion-pop">
               <AnimatedCounter value={`${pendingCount} Waiting Approval`} />
@@ -198,6 +202,12 @@ export function LiveOrdersManager({
           <RefreshButton onRefresh={refreshOrders} />
         </div>
       </div>
+      {linkedOrder && (
+        <p className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          Showing only order {linkedOrder}.{!visibleOrders.length && " It is older than the orders listed here."}
+          <button type="button" onClick={() => setLinkedOrder(null)} className="font-semibold underline cursor-pointer">Show all orders</button>
+        </p>
+      )}
 
       {/* Filter Tabs & View Controls */}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
@@ -344,6 +354,7 @@ export function LiveOrdersManager({
                         .join(", ")}
                     </td>
                     <td className="px-4 py-2.5 whitespace-nowrap">
+                      <AttentionBadge orderId={order.id} />
                       <OrderStatusBadge key={order.status} status={order.status} {...badge} />
                     </td>
                     <td className="px-4 py-2.5 text-right font-bold text-zinc-900 whitespace-nowrap">
@@ -475,6 +486,7 @@ export function LiveOrdersManager({
                   </div>
                   <OrderStatusBadge key={order.status} status={order.status} {...badge} />
                 </div>
+                <AttentionBadge orderId={order.id} className="mt-2" />
 
                 <div className="mt-3 divide-y divide-zinc-100 border-t border-zinc-100">
                   {order.items.map((item) => (

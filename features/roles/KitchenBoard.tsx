@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Maximize2, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import type { listRestaurantOrders } from "@/services/operations.service";
+import { AttentionBadge } from "@/features/complaints/Attention";
 import { PageHeader, Section, TaskCard, useStaffAction } from "./workspace";
 
 type Ticket = Awaited<ReturnType<typeof listRestaurantOrders>>[number];
@@ -68,6 +69,7 @@ export function KitchenBoard({ tickets }: { tickets: Ticket[] }) {
                   urgency={lane.next ? "waiting" : "ready"}
                   detail={
                     <>
+                      <AttentionBadge orderId={ticket.id} />
                       <ul className="mt-1 space-y-1">
                         {ticket.items.map((item) => (
                           <li key={item.id} className="text-sm text-zinc-900">

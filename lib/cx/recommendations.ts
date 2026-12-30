@@ -4,108 +4,52 @@ export interface RecommendableDish {
   id: string;
   name: string;
   categoryName: string;
-  basePrice: number;
-  isFeatured?: boolean;
-  todayOrdersCount?: number;
-  allergens?: string[];
-  isVegetarian?: boolean;
-  isVegan?: boolean;
-  isGlutenFree?: boolean;
+  isAvailable: boolean;
+  isFeatured: boolean;
+  soldRecently: number;
+  orderedWith: string[];
+  allergens: string[];
+  isVegetarian: boolean;
+  isVegan: boolean;
+  isGlutenFree: boolean;
 }
 
-export interface RecommendationGroup<T extends RecommendableDish> {
-  key: "complete" | "drinks" | "desserts" | "trending" | "chefs";
-  title: string;
-  items: T[];
-}
+export type RecommendationKey = "together" | "complete" | "drinks" | "desserts" | "popular" | "chefs";
 
-const DRINK_RE = /drink|beverage|shake|juice|tea|coffee|soda|mojito|margarita|lassi|water/i;
-const DESSERT_RE = /dessert|cake|ice\s*cream|sweet|brownie|pudding|gulab|kheer|waffle/i;
-const SIDE_RE = /side|fries|bread|salad|starter|appetizer|dip|sauce|raita|naan|roti/i;
+const DRINK = /drink|beverage|shake|juice|\btea\b|chai|coffee|latte|soda|cola|mojito|margarita|lassi|water/i;
+const DESSERT = /dessert|cake|ice\s*cream|sweet|brownie|pudding|gulab|kheer|waffle/i;
+const SIDE = /\bsides?\b|fries|bread|salad|starter|appeti[sz]er|\bdips?\b|raita|naan|roti/i;
 
 /**
- * Deterministic, zero-AI-cost food recommendation engine using real menu,
- * category, popularity, and customer dietary/allergen preferences.
+ * Suggestions worked out from this restaurant's own sales and menu. Sold-out dishes,
+ * dishes already chosen, and dishes against the guest's diet or allergies are left out.
+ * No dish is suggested twice.
  */
 export function buildDishRecommendations<T extends RecommendableDish>(
-  allDishes: readonly T[],
-  cartDishIds: readonly string[],
-  options?: {
-    prefs?: DietaryPreferences;
-    maxPerGroup?: number;
+  dishes: readonly T[], chosenIds: readonly string[], options: { prefs?: DietaryPreferences; maxPerGroup?: number } = {},
+): { key: RecommendationKey; items: T[] }[] {
+  const { prefs, maxPerGroup = 4 } = options;
+  const chosen = dishes.filter((d) => chosenIds.includes(d.id));
+  const used = new Set(chosenIds);
+  const suits = (d: T) => d.isAvailable && (!prefs || (dishMatchesDietary(d, prefs) && !detectAllergenConflicts(d.allergens, prefs.allergens).length));
+  const kind = (d: T) => `${d.categoryName} ${d.name}`;
+  const pool = dishes.filter(suits).sort((a, b) => b.soldRecently - a.soldRecently || Number(b.isFeatured) - Number(a.isFeatured));
+
+  const groups: { key: RecommendationKey; items: T[] }[] = [];
+  const offer = (key: RecommendationKey, candidates: T[]) => {
+    const items = candidates.filter((d) => !used.has(d.id)).slice(0, maxPerGroup);
+    items.forEach((d) => used.add(d.id));
+    if (items.length) groups.push({ key, items });
+  };
+
+  if (chosen.length) {
+    const partners = new Set(chosen.flatMap((d) => d.orderedWith));
+    offer("together", pool.filter((d) => partners.has(d.id)));
+    if (!chosen.some((d) => DRINK.test(kind(d)))) offer("drinks", pool.filter((d) => DRINK.test(kind(d))));
+    if (!chosen.some((d) => DESSERT.test(kind(d)))) offer("desserts", pool.filter((d) => DESSERT.test(kind(d))));
+    offer("complete", pool.filter((d) => SIDE.test(kind(d))));
   }
-): RecommendationGroup<T>[] {
-  const max = options?.maxPerGroup ?? 4;
-  const inCart = new Set(cartDishIds);
-  const prefs = options?.prefs;
-
-  const eligible = allDishes.filter((dish) => {
-    if (inCart.has(dish.id)) return false;
-    if (prefs) {
-      if (!dishMatchesDietary(dish, prefs)) return false;
-      if (detectAllergenConflicts(dish.allergens, prefs.allergens).length > 0) return false;
-    }
-    return true;
-  });
-
-  const hasDrinkInCart = allDishes.some(
-    (d) => inCart.has(d.id) && DRINK_RE.test(`${d.categoryName} ${d.name}`)
-  );
-  const hasDessertInCart = allDishes.some(
-    (d) => inCart.has(d.id) && DESSERT_RE.test(`${d.categoryName} ${d.name}`)
-  );
-
-  const byPopularity = (a: T, b: T) =>
-    (b.todayOrdersCount ?? 0) - (a.todayOrdersCount ?? 0) ||
-    Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured));
-
-  const groups: RecommendationGroup<T>[] = [];
-
-  if (cartDishIds.length > 0) {
-    const sides = eligible
-      .filter((d) => SIDE_RE.test(`${d.categoryName} ${d.name}`))
-      .sort(byPopularity)
-      .slice(0, max);
-    if (sides.length > 0) {
-      groups.push({ key: "complete", title: "Complete Your Meal", items: sides });
-    }
-  }
-
-  if (!hasDrinkInCart) {
-    const drinks = eligible
-      .filter((d) => DRINK_RE.test(`${d.categoryName} ${d.name}`))
-      .sort(byPopularity)
-      .slice(0, max);
-    if (drinks.length > 0) {
-      groups.push({ key: "drinks", title: "Recommended Drinks", items: drinks });
-    }
-  }
-
-  if (!hasDessertInCart) {
-    const desserts = eligible
-      .filter((d) => DESSERT_RE.test(`${d.categoryName} ${d.name}`))
-      .sort(byPopularity)
-      .slice(0, max);
-    if (desserts.length > 0) {
-      groups.push({ key: "desserts", title: "Recommended Desserts", items: desserts });
-    }
-  }
-
-  const trending = eligible
-    .filter((d) => (d.todayOrdersCount ?? 0) > 0)
-    .sort(byPopularity)
-    .slice(0, max);
-  if (trending.length > 0) {
-    groups.push({ key: "trending", title: "Trending Today", items: trending });
-  }
-
-  const chefs = eligible
-    .filter((d) => d.isFeatured)
-    .sort(byPopularity)
-    .slice(0, max);
-  if (chefs.length > 0) {
-    groups.push({ key: "chefs", title: "Chef's Picks", items: chefs });
-  }
-
+  offer("popular", pool.filter((d) => d.soldRecently > 0));
+  offer("chefs", pool.filter((d) => d.isFeatured));
   return groups;
 }

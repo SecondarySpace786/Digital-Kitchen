@@ -1,3 +1,5 @@
+import { getZonedParts } from "@/lib/timezone";
+
 export interface RestaurantHoursInfo {
   openingTime?: string | null;
   closingTime?: string | null;
@@ -60,3 +62,9 @@ export function isRestaurantOpenNow(
   // Overnight schedule (e.g. 12:00 to 02:00)
   return currentMinutes >= openMinutes || currentMinutes <= closeMinutes;
 }
+
+/** Whether the restaurant is open by its own clock, wherever the server runs. Null when no hours are set. */
+export const isOpenNow = (hours: RestaurantHoursInfo & { timezone: string }, now = new Date()) => {
+  const { hour, minute } = getZonedParts(now, hours.timezone);
+  return isRestaurantOpenNow(hours.openingTime, hours.closingTime, new Date(2000, 0, 1, hour, minute));
+};

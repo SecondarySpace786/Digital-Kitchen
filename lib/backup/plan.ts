@@ -136,6 +136,7 @@ const imageFieldsOf = (spec: EntitySpec) =>
 const SOURCE_MODEL: Record<string, ModelName> = {
   ORDER: "Order", PAYMENT: "Payment", REFUND: "Payment", STOCK: "StockMovement", SUPPLIER_PAYMENT: "SupplierPayment",
   SUPPLIER_OPENING: "Supplier", EXPENSE: "Expense", EXPENSE_PAYMENT: "ExpensePayment", DRAWER: "CashSession", REVERSAL: "JournalEntry",
+  PAYMENT_REFUND: "PaymentRefund", RECOVERY_DISCOUNT: "ServiceRecovery",
 };
 
 /** Points a journal entry at its source's new id, so a restore can never post it twice. */

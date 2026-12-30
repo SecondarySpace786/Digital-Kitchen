@@ -9,6 +9,7 @@ import { consumeStock, levelsOf, lockIngredients } from "@/services/inventory/st
 import {
   approveOrder, callWaiter, demoEnv, guestArrives, leaveReview, makeReservation, newDelivery, takePayment, type DemoEnv,
 } from "./events";
+import { CARE_SCENARIOS } from "./care-scenarios";
 import { FINANCE_SCENARIOS } from "./finance-scenarios";
 import { MARKETING_SCENARIOS } from "./marketing-scenarios";
 import { POS_SCENARIOS } from "./pos-scenarios";
@@ -20,6 +21,8 @@ export interface Scenario {
   label: string;
   expect: string;
   href: string;
+  /** Heading in the Demo & Testing panel. */
+  group?: string;
   run: (env: DemoEnv) => Promise<unknown>;
 }
 
@@ -199,6 +202,7 @@ export const SCENARIOS: Scenario[] = [
   ...FINANCE_SCENARIOS,
   ...POS_SCENARIOS,
   ...MARKETING_SCENARIOS,
+  ...CARE_SCENARIOS,
 ];
 
 export async function runScenario(restaurantId: string, id: string) {

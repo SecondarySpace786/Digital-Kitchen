@@ -1,15 +1,3 @@
-/**
- * Smart Customer Recognition & Service Attention Engine (Phase 06.5)
- *
- * Rules:
- * - Never matches customers solely on name, table number, IP, or device fingerprint.
- * - Normalizes Pakistani (0300..., +92300..., 0092300...) and international phone numbers.
- * - Flags duplicate/shared contacts as UNCERTAIN so staff verify before revealing history.
- * - Classifies service attention states strictly around staff actions, never punitive labels.
- */
-
-export type MatchConfidence = "HIGH" | "UNCERTAIN" | "NONE";
-
 export type ServiceAttentionState =
   | "CRITICAL"
   | "ATTENTION_REQUIRED"
@@ -17,157 +5,61 @@ export type ServiceAttentionState =
   | "RECOVERED"
   | "NORMAL";
 
-export interface RecognizableCustomer {
-  id: string;
-  name: string | null;
-  email: string | null;
-  phone: string | null;
-  totalVisits: number;
-}
-
-export interface RecognitionMatch {
-  confidence: MatchConfidence;
-  matchedBy: "CUSTOMER_ID" | "PHONE" | "EMAIL" | "NONE";
-  requiresVerification: boolean;
-  reason: string;
-  customer: RecognizableCustomer | null;
-  candidates: RecognizableCustomer[];
-}
-
+/** Pakistani numbers in any common form, and other international numbers, as +<digits>. */
 export function normalizePhone(raw: string | null | undefined): string {
-  if (!raw) return "";
-  const digits = raw.replace(/\D+/g, "");
+  const digits = (raw ?? "").replace(/\D+/g, "").replace(/^00/, "");
   if (!digits) return "";
-
-  // Pakistani formats: 03001234567 -> +923001234567, 00923001234567 -> +923001234567
-  if (digits.startsWith("0092") && digits.length === 14) {
-    return `+${digits.slice(2)}`;
-  }
-  if (digits.startsWith("92") && digits.length === 12) {
-    return `+${digits}`;
-  }
-  if (digits.startsWith("0") && digits.length === 11) {
-    return `+92${digits.slice(1)}`;
-  }
-  if (digits.startsWith("3") && digits.length === 10) {
-    return `+92${digits}`;
-  }
+  if (digits.startsWith("0") && digits.length === 11) return `+92${digits.slice(1)}`;
+  if (digits.startsWith("3") && digits.length === 10) return `+92${digits}`;
   return `+${digits}`;
 }
 
 export function normalizeEmail(raw: string | null | undefined): string {
-  if (!raw) return "";
-  const clean = raw.trim().toLowerCase();
-  if (!clean.includes("@") || clean.length < 5) return "";
-  return clean;
+  const clean = (raw ?? "").trim().toLowerCase();
+  return /^\S+@\S+\.\S+$/.test(clean) ? clean : "";
 }
 
-export function matchCustomer(
-  input: {
-    customerId?: string | null;
-    phone?: string | null;
-    email?: string | null;
-    isVerifiedIdentity?: boolean;
-  },
-  directory: readonly RecognizableCustomer[]
-): RecognitionMatch {
-  if (input.customerId) {
-    const exact = directory.find((c) => c.id === input.customerId) ?? null;
-    if (exact) {
-      return {
-        confidence: "HIGH",
-        matchedBy: "CUSTOMER_ID",
-        requiresVerification: false,
-        reason: "Matched by authenticated customer ID.",
-        customer: exact,
-        candidates: [exact],
-      };
-    }
-  }
-
-  const normPhone = normalizePhone(input.phone);
-  if (normPhone) {
-    const phoneHits = directory.filter((c) => normalizePhone(c.phone) === normPhone);
-    if (phoneHits.length === 1) {
-      return {
-        confidence: input.isVerifiedIdentity ? "HIGH" : "UNCERTAIN",
-        matchedBy: "PHONE",
-        requiresVerification: !input.isVerifiedIdentity,
-        reason: input.isVerifiedIdentity
-          ? "Matched uniquely by verified phone number."
-          : "Phone matches one customer record; staff confirmation required before showing history.",
-        customer: phoneHits[0],
-        candidates: phoneHits,
-      };
-    }
-    if (phoneHits.length > 1) {
-      return {
-        confidence: "UNCERTAIN",
-        matchedBy: "PHONE",
-        requiresVerification: true,
-        reason: "Multiple customer profiles share this phone number (e.g. family contact).",
-        customer: null,
-        candidates: phoneHits,
-      };
-    }
-  }
-
-  const normEmail = normalizeEmail(input.email);
-  if (normEmail) {
-    const emailHits = directory.filter((c) => normalizeEmail(c.email) === normEmail);
-    if (emailHits.length === 1) {
-      return {
-        confidence: input.isVerifiedIdentity ? "HIGH" : "UNCERTAIN",
-        matchedBy: "EMAIL",
-        requiresVerification: !input.isVerifiedIdentity,
-        reason: input.isVerifiedIdentity
-          ? "Matched uniquely by verified email address."
-          : "Email matches one customer record; verify identity before revealing complaint history.",
-        customer: emailHits[0],
-        candidates: emailHits,
-      };
-    }
-    if (emailHits.length > 1) {
-      return {
-        confidence: "UNCERTAIN",
-        matchedBy: "EMAIL",
-        requiresVerification: true,
-        reason: "Multiple customer profiles share this email address.",
-        customer: null,
-        candidates: emailHits,
-      };
-    }
-  }
-
-  return {
-    confidence: "NONE",
-    matchedBy: "NONE",
-    requiresVerification: false,
-    reason: "No reliable identifier matched an existing customer.",
-    customer: null,
-    candidates: [],
-  };
+export interface KnownCustomer {
+  id: string;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
 }
 
-export function classifyServiceAttention(complaints: readonly {
-  status: string;
-  priority: string;
-  followUpCompleted?: boolean;
-}[]): ServiceAttentionState {
-  if (complaints.length === 0) return "NORMAL";
+export interface Identity {
+  /** A customer record staff chose themselves. */
+  customerId?: string | null;
+  /** An email this person proved they own. */
+  verifiedEmail?: string | null;
+  /** Contact details somebody typed. They only ever suggest a match. */
+  phone?: string | null;
+  email?: string | null;
+}
 
-  const unresolved = complaints.filter(
-    (c) => c.status !== "RESOLVED" && c.status !== "CLOSED"
-  );
-  if (unresolved.some((c) => c.priority === "CRITICAL")) return "CRITICAL";
-  if (unresolved.length > 0) return "ATTENTION_REQUIRED";
+export interface RecognitionMatch {
+  confidence: "CONFIRMED" | "UNCERTAIN" | "NONE";
+  matchedBy: "CUSTOMER_ID" | "VERIFIED_EMAIL" | "PHONE" | "EMAIL" | "NONE";
+  customerId: string | null;
+  candidates: string[];
+}
 
-  const needsFollowUp = complaints.some(
-    (c) => (c.status === "RESOLVED" || c.status === "CLOSED") && !c.followUpCompleted
-  );
-  if (needsFollowUp) return "FOLLOW_UP_PENDING";
+/** Names, tables, addresses and devices are never considered. */
+export function matchCustomer(identity: Identity, known: readonly KnownCustomer[]): RecognitionMatch {
+  const chosen = identity.customerId && known.find((c) => c.id === identity.customerId);
+  if (chosen) return { confidence: "CONFIRMED", matchedBy: "CUSTOMER_ID", customerId: chosen.id, candidates: [chosen.id] };
 
-  return "RECOVERED";
+  const byEmail = (email: string) => (email ? known.filter((c) => normalizeEmail(c.email) === email) : []);
+  const verified = byEmail(normalizeEmail(identity.verifiedEmail));
+  if (verified.length === 1) {
+    return { confidence: "CONFIRMED", matchedBy: "VERIFIED_EMAIL", customerId: verified[0].id, candidates: [verified[0].id] };
+  }
+
+  const phone = normalizePhone(identity.phone);
+  const phoneHits = phone ? known.filter((c) => normalizePhone(c.phone) === phone) : [];
+  const emailHits = verified.length ? verified : byEmail(normalizeEmail(identity.email));
+  const candidates = [...new Set([...phoneHits, ...emailHits].map((c) => c.id))];
+  if (!candidates.length) return { confidence: "NONE", matchedBy: "NONE", customerId: null, candidates };
+  return { confidence: "UNCERTAIN", matchedBy: phoneHits.length ? "PHONE" : "EMAIL", customerId: null, candidates };
 }
 
 export const SERVICE_ATTENTION_META: Record<

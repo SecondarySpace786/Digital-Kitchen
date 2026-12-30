@@ -30,7 +30,7 @@ interface Call<T> {
 }
 
 /** Runs one Gemini request with limits, history and status kept up to date. */
-async function tracked<T>(
+export async function tracked<T>(
   actor: MarketingActor,
   requestId: string,
   kind: RequestKind,
@@ -58,7 +58,7 @@ async function tracked<T>(
   return { value: result.value, model: answered, simulated, estimatedCostUsd };
 }
 
-function parseReply<T>(text: string, schema: z.ZodType<T>): T {
+export function parseReply<T>(text: string, schema: z.ZodType<T>): T {
   try {
     return schema.parse(JSON.parse(text));
   } catch {

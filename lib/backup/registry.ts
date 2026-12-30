@@ -15,6 +15,7 @@ export const MODULES = [
   { id: "bookings", label: "Bookings" },
   { id: "delivery", label: "Delivery" },
   { id: "reviews", label: "Reviews" },
+  { id: "care", label: "Complaints & Customer Care" },
   { id: "staff", label: "Staff Records" },
   { id: "attendance", label: "Attendance" },
   { id: "activity", label: "Activity History" },
@@ -166,6 +167,9 @@ export const ENTITIES: EntitySpec[] = [
     terminal: ["COMPLETED", "CANCELLED"],
     omit: ["guestKey"],
   },
+  // Guest keys belong to a live visit, so none of them leave the workspace.
+  { model: "GuestParticipant", module: "orders", scope: tenant, refs: { sessionId: "DiningSession", tableId: "Table", customerId: "Customer" },
+    naturalKey: keyOf("sessionId", "joinedAt", "name"), omit: ["guestKey"], restoreAs: (row) => ({ leftAt: row.leftAt ?? row.joinedAt }) },
   {
     model: "OrderItem",
     module: "orders",
@@ -179,6 +183,7 @@ export const ENTITIES: EntitySpec[] = [
     naturalKey: keyOf("orderId", "createdAt", "nameSnapshot"),
     follows: "orderId",
   },
+  { model: "OrderItemShare", module: "orders", scope: tenant, refs: { orderId: "Order", orderItemId: "OrderItem", participantId: "GuestParticipant" }, naturalKey: keyOf("orderItemId"), follows: "orderId" },
   {
     model: "ServiceRequest",
     module: "orders",
@@ -187,6 +192,8 @@ export const ENTITIES: EntitySpec[] = [
     naturalKey: keyOf("tableId", "createdAt", "type"),
     terminal: ["RESOLVED"],
   },
+  { model: "ServiceRequestDetail", module: "orders", scope: tenant, refs: { tableId: "Table", serviceRequestId: "ServiceRequest", sessionId: "DiningSession" },
+    naturalKey: keyOf("serviceRequestId"), omit: ["guestKey"] },
   {
     model: "Payment",
     module: "payments",
@@ -195,6 +202,7 @@ export const ENTITIES: EntitySpec[] = [
     naturalKey: keyOf("orderId", "createdAt", "totalPaid", "method"),
     terminal: ["SUCCEEDED", "REFUNDED", "FAILED"],
   },
+  { model: "PaymentShare", module: "payments", scope: tenant, refs: { orderId: "Order", paymentId: "Payment", participantId: "GuestParticipant" }, naturalKey: keyOf("paymentId"), omit: ["payerKey"] },
   {
     model: "DigitalReceipt",
     module: "payments",
@@ -260,6 +268,24 @@ export const ENTITIES: EntitySpec[] = [
     refs: { deliveryId: "Delivery" },
     naturalKey: keyOf("deliveryId", "createdAt", "message"),
   },
+  { model: "CustomerPreference", module: "customers", scope: tenant, refs: { customerId: "Customer" }, naturalKey: keyOf("customerId") },
+  { model: "ReviewScreening", module: "reviews", scope: tenant, refs: { reviewId: "Review", sessionId: "DiningSession" }, naturalKey: keyOf("reviewId"),
+    omit: ["guestKey", "lockedUntil", "attempts"],
+    // A check that was waiting must not register complaints or alert anyone after a restore.
+    restoreAs: (row) => ({ status: row.status === "PENDING" ? "UNSCREENED" : row.status }) },
+  { model: "ComplaintCategory", module: "care", scope: tenant, naturalKey: keyOf("name") },
+  { model: "Complaint", module: "care", scope: tenant, naturalKey: keyOf("reference"), omit: ["guestKey"],
+    refs: { customerId: "Customer", sessionId: "DiningSession", tableId: "Table", orderId: "Order", deliveryId: "Delivery", bookingId: "TableBooking", menuItemId: "MenuItem",
+      stationId: "KitchenStation", assignedToId: "User", managerId: "User", createdById: "User", waiterId: "User", reviewId: "Review" } },
+  { model: "ComplaintEvent", module: "care", scope: tenant, refs: { complaintId: "Complaint", actorId: "User" }, naturalKey: keyOf("complaintId", "createdAt", "kind", "message") },
+  { model: "ComplaintAttachment", module: "care", scope: tenant, refs: { complaintId: "Complaint" }, naturalKey: keyOf("complaintId", "createdAt", "fileName") },
+  { model: "ServiceRecovery", module: "care", scope: tenant, naturalKey: keyOf("complaintId", "createdAt", "type"),
+    refs: { complaintId: "Complaint", customerId: "Customer", menuItemId: "MenuItem", orderId: "Order", paymentId: "Payment", resultOrderId: "Order", assignedToId: "User", requestedById: "User" },
+    terminal: ["COMPLETED", "REJECTED", "CANCELLED"],
+    // Compensation that was not finished must be asked for again, never carried out by a restore.
+    restoreAs: (row) => ({ status: row.status === "PENDING" || row.status === "APPROVED" ? "CANCELLED" : row.status }) },
+  { model: "ComplaintFollowUp", module: "care", scope: tenant, refs: { complaintId: "Complaint", assignedToId: "User" }, naturalKey: keyOf("complaintId", "createdAt") },
+  { model: "PaymentRefund", module: "payments", scope: tenant, refs: { paymentId: "Payment", orderId: "Order", recoveryId: "ServiceRecovery" }, naturalKey: keyOf("paymentId", "createdAt", "amount") },
   { model: "DeliverySettings", module: "settings", scope: tenant, naturalKey: () => "settings" },
   {
     model: "StaffShift",
@@ -328,10 +354,14 @@ export const ENTITIES: EntitySpec[] = [
 
 export const entity = (model: ModelName) => ENTITIES.find((spec) => spec.model === model)!;
 
-/** Sign-in history and sidebar favourites belong to the account, never to a restaurant backup. */
+/**
+ * Sign-in history and sidebar favourites belong to the account, never to a restaurant backup.
+ * Carts, customer sign-ins, codes, recognitions and staff alerts only make sense while they are live.
+ */
 export const EXCLUDED_MODELS: ModelName[] = [
   "DemoWorkspace",
-  "DemoMessage","LoginSession","NavigationPreference"];
+  "DemoMessage","LoginSession","NavigationPreference",
+  "SharedCartItem", "ContactVerification", "CustomerSession", "CustomerRecognition", "StaffAlert"];
 
 /** Settings travel in settings.json, everything else in database.json. */
 export const SETTINGS_MODELS: ModelName[] = ["Restaurant", "DeliverySettings"];

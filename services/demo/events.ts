@@ -1,5 +1,7 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import type { OrderStatus } from "@prisma/client";
+import { createGuestPass, guestCookieName } from "@/lib/guest-access";
 import { roleAccess } from "@/lib/viewer";
 import { demoPhone } from "@/lib/demo/config";
 import { guestOrderSchema, guestReviewSchema, guestServiceRequestSchema } from "@/lib/validations/guest";
@@ -7,7 +9,9 @@ import { prisma } from "@/lib/prisma";
 import type { TenantSession } from "@/types";
 import { createPublicBooking, createPublicBookingSchema, updateRestaurantBooking } from "@/services/booking.service";
 import { createDeliveryOrder, createDeliveryOrderSchema, updateDeliveryRecord } from "@/services/delivery.service";
-import { createGuestServiceRequest, placeGuestOrder, submitGuestReview } from "@/services/guest.service";
+import { createGuestServiceRequest, placeGuestOrder, submitGuestReview, type CookieReader } from "@/services/guest.service";
+import { cxReady } from "@/services/cx/ready";
+import { screenReviewSafely } from "@/services/cx/review-complaint.service";
 import { recordTablePayment, updateOrderStatus, updateServiceRequestStatus } from "@/services/operations.service";
 import { dishServings } from "@/services/inventory/availability.service";
 import { updateTableStatus } from "@/services/table.service";
@@ -49,11 +53,20 @@ const between = (min: number, max: number) => min + Math.floor(Math.random() * (
 const NAMES = ["Ayesha", "Imran", "Sana", "Kamran", "Hira", "Fahad", "Mahnoor", "Tariq"];
 const noCookie = () => undefined;
 
+/** The browser that placed this order, so later steps act as the same guest. */
+export async function browserOf(order: { id: string; tableId: string | null; diningSessionId: string | null; guestKey: string | null }): Promise<CookieReader> {
+  if (!order.tableId || !order.diningSessionId) return noCookie;
+  const guestKey = order.guestKey ?? randomUUID();
+  if (!order.guestKey) await prisma.order.update({ where: { id: order.id }, data: { guestKey } });
+  const { value } = createGuestPass(order.diningSessionId, order.tableId, guestKey);
+  return (name) => (name === guestCookieName(order.tableId!) ? value : undefined);
+}
+
 /** A basket can hold this many portions of dishes that share an ingredient. */
 const MIN_SERVINGS = 4;
 
 /** Dishes the kitchen still has stock for, so later steps are not refused. */
-async function dishes(env: DemoEnv) {
+export async function dishes(env: DemoEnv) {
   const [menu, servings] = await Promise.all([
     prisma.menuItem.findMany({ where: { restaurantId: env.restaurantId, isAvailable: true }, select: { id: true, name: true }, take: 200 }),
     dishServings(env.restaurantId),
@@ -141,7 +154,7 @@ export async function callWaiter(env: DemoEnv, type: "WAITER_CALL" | "BILL" | "O
 export async function answerCall(env: DemoEnv): Promise<DemoEvent | null> {
   const request = await prisma.serviceRequest.findFirst({ where: { restaurantId: env.restaurantId, status: "OPEN" }, orderBy: { createdAt: "asc" }, include: { table: true } });
   if (!request) return null;
-  await updateServiceRequestStatus(env.viewer, request.id, "RESOLVED");
+  await updateServiceRequestStatus(env.viewer, request.id, { status: "RESOLVED" });
   return { text: `Waiter attended table ${request.table.number}`, href: "/dashboard/floor" };
 }
 
@@ -156,7 +169,7 @@ export async function makeReservation(env: DemoEnv, type: "RESERVATION" | "WAITL
     guestPhone: `+92300000${between(1000, 9999)}`,
     reservedFor: type === "RESERVATION" ? local : "",
   });
-  await createPublicBooking(env.slug, input);
+  await createPublicBooking(env.slug, input, () => undefined);
   return { text: `New ${type.toLowerCase()} for ${partySize}`, href: "/dashboard/bookings" };
 }
 
@@ -205,7 +218,8 @@ export async function leaveReview(env: DemoEnv, rating = between(3, 5), comment 
     include: { table: true },
   });
   if (!order?.table) return null;
-  await submitGuestReview(env.slug, order.table.qrCodeToken, guestReviewSchema.parse({ rating, comment, orderId: order.id }));
+  const { review } = await submitGuestReview(env.slug, order.table.qrCodeToken, guestReviewSchema.parse({ rating, comment, orderId: order.id }), await browserOf(order));
+  if (await cxReady()) await screenReviewSafely(review.id);
   return { text: `${rating}-star review from table ${order.table.number}`, href: "/dashboard/reviews" };
 }
 

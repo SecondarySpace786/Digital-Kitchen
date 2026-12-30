@@ -31,8 +31,8 @@ export type RecoveryActionType =
   | "COMPLIMENTARY_DRINK"
   | "COMPLIMENTARY_DESSERT"
   | "REPLACEMENT_DISH"
-  | "DISCOUNT"
-  | "VOUCHER"
+  | "PERCENT_DISCOUNT"
+  | "FIXED_DISCOUNT"
   | "PARTIAL_REFUND"
   | "FULL_REFUND"
   | "CUSTOM"
@@ -153,20 +153,60 @@ export const COMPLAINT_CATEGORY_GROUPS: Array<{
   },
 ];
 
-export const RECOVERY_ACTIONS: Array<{ type: RecoveryActionType; label: string }> = [
-  { type: "APOLOGY", label: "Personal Apology" },
-  { type: "MANAGER_MEETING", label: "Manager Meeting" },
-  { type: "PRIORITY_ATTENTION", label: "Priority Attention" },
-  { type: "COMPLIMENTARY_DRINK", label: "Complimentary Drink" },
-  { type: "COMPLIMENTARY_DESSERT", label: "Complimentary Dessert" },
-  { type: "REPLACEMENT_DISH", label: "Replacement Dish" },
-  { type: "DISCOUNT", label: "Authorized Discount" },
-  { type: "VOUCHER", label: "Discount Voucher" },
-  { type: "PARTIAL_REFUND", label: "Partial Refund" },
-  { type: "FULL_REFUND", label: "Full Refund" },
-  { type: "FOLLOW_UP_CALL", label: "Follow-up Call" },
-  { type: "CUSTOM", label: "Custom Recovery" },
+export type RecoveryEffect = "NONE" | "FREE_ITEM" | "DISCOUNT" | "REFUND";
+
+export const RECOVERY_ACTIONS: Array<{ type: RecoveryActionType; label: string; effect: RecoveryEffect }> = [
+  { type: "APOLOGY", label: "Personal Apology", effect: "NONE" },
+  { type: "MANAGER_MEETING", label: "Manager Meeting", effect: "NONE" },
+  { type: "PRIORITY_ATTENTION", label: "Priority Attention", effect: "NONE" },
+  { type: "COMPLIMENTARY_DRINK", label: "Complimentary Drink", effect: "FREE_ITEM" },
+  { type: "COMPLIMENTARY_DESSERT", label: "Complimentary Dessert", effect: "FREE_ITEM" },
+  { type: "REPLACEMENT_DISH", label: "Replacement Dish", effect: "FREE_ITEM" },
+  { type: "PERCENT_DISCOUNT", label: "Percentage Discount", effect: "DISCOUNT" },
+  { type: "FIXED_DISCOUNT", label: "Fixed Discount", effect: "DISCOUNT" },
+  { type: "PARTIAL_REFUND", label: "Partial Refund", effect: "REFUND" },
+  { type: "FULL_REFUND", label: "Full Refund", effect: "REFUND" },
+  { type: "FOLLOW_UP_CALL", label: "Follow-up Call", effect: "NONE" },
+  { type: "CUSTOM", label: "Custom Recovery", effect: "NONE" },
 ];
+
+export const recoveryAction = (type: string) => RECOVERY_ACTIONS.find((action) => action.type === type);
+
+export const FOLLOW_UP_OUTCOMES: Array<{ value: FollowUpOutcome; label: string }> = [
+  { value: "SATISFIED", label: "Satisfied" },
+  { value: "PARTIALLY_SATISFIED", label: "Partially satisfied" },
+  { value: "STILL_DISSATISFIED", label: "Still dissatisfied" },
+  { value: "UNABLE_TO_CONTACT", label: "Unable to contact" },
+  { value: "FURTHER_INVESTIGATION", label: "Further investigation" },
+  { value: "MANAGER_INTERVENTION", label: "Manager intervention" },
+];
+
+export const COMPLAINT_SOURCES: ComplaintSource[] = [
+  "QR_FORM", "GUEST_REVIEW", "IN_PERSON", "PHONE", "WHATSAPP", "EMAIL", "DELIVERY", "POS", "MANAGER_OBSERVATION", "OTHER",
+];
+
+export const CLOSED_COMPLAINTS: ComplaintWorkflowStatus[] = ["RESOLVED", "CLOSED"];
+export const isOpenComplaint = (status: string) => !CLOSED_COMPLAINTS.includes(status as ComplaintWorkflowStatus);
+
+/** Finished complaints can only be closed or reopened; an open one never goes back to New. */
+export function canMoveComplaint(from: string, to: string): boolean {
+  if (from === to || to === "NEW") return false;
+  if (from === "CLOSED") return to === "REOPENED";
+  if (from === "RESOLVED") return to === "CLOSED" || to === "REOPENED";
+  return to !== "REOPENED";
+}
+
+export const nextStatuses = (from: string) => COMPLAINT_WORKFLOW_STATUSES.filter((to) => canMoveComplaint(from, to));
+
+export const groupOfCategory = (category: string) =>
+  COMPLAINT_CATEGORY_GROUPS.find((g) => g.items.includes(category))?.group ?? "Other";
+
+/** Complaints as a percentage of the orders that could have led to one. Null when there were none. */
+export const complaintRate = (complaints: number, eligibleOrders: number) =>
+  eligibleOrders > 0 ? Math.round((complaints / eligibleOrders) * 10_000) / 100 : null;
+
+/** Reads complaints that older versions stored inside service requests. */
+export const LEGACY_COMPLAINT_PREFIX = "[COMPLAINT";
 
 export interface ComplaintStatusHistoryEntry {
   from: string;
@@ -224,93 +264,6 @@ export interface ComplaintV2Payload {
 export const COMPLAINT_V2_PREFIX = "[COMPLAINT_V2]";
 export const COMPLAINT_V1_PREFIX = "[COMPLAINT:";
 
-export interface EscalationConfig {
-  enabled: boolean;
-  supervisorMinutes: number;
-  managerMinutes: number;
-  ownerMinutes: number;
-  followUpExpiryDays: number;
-  recurringThreshold: number;
-  compensationApprovalLimit: number;
-  recognitionEnabled: boolean;
-  kitchenInstructionsEnabled: boolean;
-  deliveryInstructionsEnabled: boolean;
-  bookingAlertsEnabled: boolean;
-  posAlertsEnabled: boolean;
-}
-
-export const DEFAULT_ESCALATION_CONFIG: EscalationConfig = {
-  enabled: true,
-  supervisorMinutes: 5,
-  managerMinutes: 10,
-  ownerMinutes: 20,
-  followUpExpiryDays: 90,
-  recurringThreshold: 3,
-  compensationApprovalLimit: 1500,
-  recognitionEnabled: true,
-  kitchenInstructionsEnabled: true,
-  deliveryInstructionsEnabled: true,
-  bookingAlertsEnabled: true,
-  posAlertsEnabled: true,
-};
-
-export function evaluateEscalationLevel(
-  createdAtIso: string,
-  status: ComplaintWorkflowStatus,
-  priority: ComplaintPriority,
-  config: EscalationConfig = DEFAULT_ESCALATION_CONFIG,
-  nowMs = Date.now()
-): "NONE" | "SUPERVISOR" | "MANAGER" | "OWNER" {
-  if (!config.enabled) return "NONE";
-  if (status === "RESOLVED" || status === "CLOSED") return "NONE";
-  if (priority === "CRITICAL" && status === "NEW") return "OWNER";
-
-  const elapsedMinutes = Math.max(0, (nowMs - new Date(createdAtIso).getTime()) / 60_000);
-  if (elapsedMinutes >= config.ownerMinutes) return "OWNER";
-  if (elapsedMinutes >= config.managerMinutes) return "MANAGER";
-  if (elapsedMinutes >= config.supervisorMinutes && status === "NEW") return "SUPERVISOR";
-  return "NONE";
-}
-
-export interface RecurringDishIssue {
-  dishName: string;
-  count: number;
-  topCategories: Array<{ category: string; count: number }>;
-  complaintRatePer100Orders: number | null;
-}
-
-export function detectRecurringDishIssues(
-  complaints: readonly { dishName?: string | null; category: string }[],
-  totalOrdersCount: number,
-  threshold = 3
-): RecurringDishIssue[] {
-  const map = new Map<string, { count: number; cats: Map<string, number> }>();
-  for (const c of complaints) {
-    const dish = c.dishName?.trim();
-    if (!dish) continue;
-    const entry = map.get(dish) ?? { count: 0, cats: new Map() };
-    entry.count += 1;
-    entry.cats.set(c.category, (entry.cats.get(c.category) ?? 0) + 1);
-    map.set(dish, entry);
-  }
-
-  return Array.from(map.entries())
-    .filter(([, entry]) => entry.count >= threshold)
-    .map(([dishName, entry]) => ({
-      dishName,
-      count: entry.count,
-      topCategories: Array.from(entry.cats.entries())
-        .map(([category, count]) => ({ category, count }))
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 3),
-      complaintRatePer100Orders:
-        totalOrdersCount > 0
-          ? Math.round((entry.count / totalOrdersCount) * 10000) / 100
-          : null,
-    }))
-    .sort((a, b) => b.count - a.count);
-}
-
 export function parseComplaintPayload(raw: string | null): ComplaintV2Payload | null {
   if (!raw) return null;
 
@@ -364,12 +317,8 @@ export function parseComplaintPayload(raw: string | null): ComplaintV2Payload | 
   return null;
 }
 
-export function serializeComplaintPayload(payload: ComplaintV2Payload): string {
-  return `${COMPLAINT_V2_PREFIX}${JSON.stringify(payload)}`;
-}
-
-export function generateComplaintReference(sequenceNumber = 1): string {
-  const year = new Date().getFullYear();
-  const suffix = String(sequenceNumber).padStart(4, "0");
-  return `CMP-${year}-${suffix}`;
-}
+/** "UNDER_INVESTIGATION" as "Under investigation". */
+export const complaintStatusLabel = (value: string) => {
+  const words = value.toLowerCase().replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};

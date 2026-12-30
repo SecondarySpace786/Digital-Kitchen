@@ -1,80 +1,22 @@
-import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
-import { handleApiError } from "@/lib/errors";
+import { cxSettingsSchema } from "@/lib/cx/settings";
+import { recordStaffActivitySafe } from "@/lib/activity";
 import { prisma } from "@/lib/prisma";
+import { route } from "@/lib/route";
 import { requireApiPermission } from "@/lib/tenant";
-import { DEFAULT_CX_SETTINGS, parseCxSettings } from "@/lib/cx/settings";
+import { mergeThresholds, readExperience } from "@/services/cx/settings.service";
 
-const cxSettingsSchema = z.object({
-  guestOrderingEnabled: z.boolean().optional(),
-  groupOrderingEnabled: z.boolean().optional(),
-  maxGroupParticipants: z.number().int().min(2).max(50).optional(),
-  individualPaymentsEnabled: z.boolean().optional(),
-  sharedDishSplittingEnabled: z.boolean().optional(),
-  customSplitEnabled: z.boolean().optional(),
-  recommendationsEnabled: z.boolean().optional(),
-  favouritesEnabled: z.boolean().optional(),
-  reorderEnabled: z.boolean().optional(),
-  gamesEnabled: z.boolean().optional(),
-  feedbackEnabled: z.boolean().optional(),
-  complaintsEnabled: z.boolean().optional(),
-  waiterRequestsEnabled: z.boolean().optional(),
-  supportedLanguages: z.array(z.enum(["en", "roman", "ur"])).min(1).max(3).optional(),
-  defaultLanguage: z.enum(["en", "roman", "ur"]).optional(),
-  welcomeMessage: z.string().trim().min(1).max(200).optional(),
-  showPrepTime: z.boolean().optional(),
-  showIngredientsAndAllergens: z.boolean().optional(),
-  customerNotificationsEnabled: z.boolean().optional(),
+export const GET = route(async () => {
+  const { restaurantId } = await requireApiPermission("settings.manage");
+  return { settings: (await readExperience(restaurantId)).cx };
 });
 
-export async function GET() {
-  try {
-    const session = await requireApiPermission("settings.manage");
-    const restaurant = await prisma.restaurant.findUnique({
-      where: { id: session.restaurantId },
-      select: { alertThresholds: true },
-    });
-    return NextResponse.json({
-      settings: parseCxSettings(restaurant?.alertThresholds),
-    });
-  } catch (error) {
-    return handleApiError(error);
-  }
-}
-
-export async function PATCH(request: NextRequest) {
-  try {
-    const session = await requireApiPermission("settings.manage");
-    const body = cxSettingsSchema.parse(await request.json());
-
-    const restaurant = await prisma.restaurant.findUnique({
-      where: { id: session.restaurantId },
-      select: { alertThresholds: true },
-    });
-
-    const root =
-      restaurant?.alertThresholds &&
-      typeof restaurant.alertThresholds === "object" &&
-      !Array.isArray(restaurant.alertThresholds)
-        ? { ...(restaurant.alertThresholds as Record<string, unknown>) }
-        : {};
-
-    const current = parseCxSettings(root);
-    const next = {
-      ...DEFAULT_CX_SETTINGS,
-      ...current,
-      ...body,
-    };
-
-    root.customerExperience = next;
-
-    await prisma.restaurant.update({
-      where: { id: session.restaurantId },
-      data: { alertThresholds: root as object },
-    });
-
-    return NextResponse.json({ settings: next });
-  } catch (error) {
-    return handleApiError(error);
-  }
-}
+export const PATCH = route(async (request) => {
+  const { restaurantId, userId } = await requireApiPermission("settings.manage");
+  const change = cxSettingsSchema.partial().parse(await request.json());
+  await prisma.$transaction(async (tx) => {
+    const current = (await readExperience(restaurantId, tx)).cx;
+    await mergeThresholds(tx, restaurantId, () => ({ customerExperience: { ...current, ...change } }));
+    await recordStaffActivitySafe(tx, { restaurantId, userId, action: "Changed customer experience settings", entityType: "Restaurant", entityId: restaurantId });
+  });
+  return { settings: (await readExperience(restaurantId)).cx };
+});

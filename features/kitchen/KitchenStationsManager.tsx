@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { ThermalRestaurantMeta } from "@/lib/thermal-print";
+import { AttentionBadge } from "@/features/complaints/Attention";
 import { cn, formatRelativeTime } from "@/lib/utils";
 import type { LiveOrderRow } from "@/features/orders/LiveOrdersManager";
 
@@ -467,6 +468,8 @@ export function KitchenStationsManager({
                           </div>
                         </div>
                       </div>
+
+                      <AttentionBadge orderId={order.id} className="mt-2" />
 
                       {/* Customer Note if any */}
                       {order.notes && (

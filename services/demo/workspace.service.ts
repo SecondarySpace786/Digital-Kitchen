@@ -2,12 +2,13 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import type { Prisma, UserRole } from "@prisma/client";
 import { isPinAuthMode } from "@/lib/auth-mode";
-import { ENTITIES } from "@/lib/backup/registry";
+import { presentEntities } from "@/lib/backup/database";
 import { DEMO_EMAIL_DOMAIN, DEMO_RESTAURANT_NAME, demoPhone, isDemoGenerationAllowed } from "@/lib/demo/config";
 import { isDemoRestaurant } from "@/lib/demo/sandbox";
 import { ForbiddenError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import type { TenantSession } from "@/types";
+import { cxReady } from "@/services/cx/ready";
 
 export const DEMO_ROLES: UserRole[] = ["OWNER", "MANAGER", "WAITER", "KITCHEN", "CASHIER", "RECEPTIONIST", "RIDER", "CLEANING", "ACCOUNTANT"];
 
@@ -69,6 +70,7 @@ async function applyProfile(tx: Prisma.TransactionClient, restaurantId: string) 
       maxBookingPartySize: 12,
       onlineBookingEnabled: true,
       waitlistEnabled: true,
+      alertThresholds: {},
     },
   });
   const delivery = { isEnabled: true, defaultFee: 150, minOrderAmount: 500, freeDeliveryThreshold: 2500, estimatedMinutes: 35, availableHours: "9:00 AM - 11:59 PM" };
@@ -129,7 +131,7 @@ export async function wipeWorkspace(tx: Prisma.TransactionClient, restaurantId: 
     throw new NotFoundError("Demo workspace not found.");
   }
   const accounts = DEMO_ROLES.map((role) => accountId(restaurantId, role));
-  for (const spec of [...ENTITIES].reverse()) {
+  for (const spec of (await presentEntities(tx)).reverse()) {
     if (spec.model === "Restaurant") continue;
     const delegate = (tx as unknown as Record<string, { deleteMany(args: object): Promise<unknown> }>)[
       spec.model[0].toLowerCase() + spec.model.slice(1)
@@ -138,6 +140,12 @@ export async function wipeWorkspace(tx: Prisma.TransactionClient, restaurantId: 
     await delegate.deleteMany({ where: spec.model === "User" ? { ...scope, id: { notIn: accounts } } : scope });
   }
   await tx.demoMessage.deleteMany({ where: { restaurantId } });
+  if (await cxReady()) {
+    await tx.contactVerification.deleteMany({ where: { restaurantId } });
+    await tx.customerSession.deleteMany({ where: { restaurantId } });
+    await tx.customerRecognition.deleteMany({ where: { restaurantId } });
+    await tx.staffAlert.deleteMany({ where: { restaurantId } });
+  }
   await applyProfile(tx, restaurantId);
   await ensureAccounts(tx, restaurantId);
 }

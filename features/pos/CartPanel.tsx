@@ -4,6 +4,7 @@ import React from "react";
 import { ChefHat, CreditCard, Minus, PauseCircle, Percent, Plus, ShoppingBag, Trash2, User, UtensilsCrossed } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { lineTotal, type PosTotals } from "@/lib/pos/totals";
+import { CustomerCare } from "@/features/complaints/Attention";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { PosData } from "@/services/pos/catalog.service";
 import type { Cart, DescribedLine } from "./cart";
@@ -64,6 +65,7 @@ export function CartPanel({ data, cart, lines, totals, busy, className, onChange
             <span className="truncate">{cart.customer?.name ?? (cart.guestName || "Walk-in guest")}</span>
           </button>
         </div>
+        {cart.customer && <CustomerCare key={cart.customer.id} customerId={cart.customer.id} />}
         {table && due > 0 && <p className="text-[11px] font-semibold text-amber-700">This table already owes {money(due)}. New items are added to it.</p>}
         {cart.orderType === "DELIVERY" && (
           <div className="grid grid-cols-2 gap-1.5">

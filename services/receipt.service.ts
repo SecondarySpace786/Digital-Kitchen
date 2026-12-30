@@ -6,10 +6,14 @@ import { AppError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import type { ReceiptDelivery } from "@/lib/receipt/delivery";
 import {
+  receiptPdfBlocks,
   renderReceiptEmail,
   type ReceiptItem,
   type ReceiptModel,
 } from "@/lib/receipt/template";
+import { createPdf, pdfResponse } from "@/lib/pdf";
+import { cxReady } from "@/services/cx/ready";
+import { resolveGuest, type CookieReader } from "@/services/guest.service";
 import { safeTimeZone } from "@/lib/timezone";
 
 const MAX_SEND_ATTEMPTS = 6;
@@ -269,29 +273,45 @@ export async function recordProviderDeliveryEvent(
 
 const GUEST_RESEND_WINDOW_MS = 24 * 60 * 60 * 1000;
 
-/**
- * A table QR code is shared by every party that sits there, so guests also need
- * the unguessable receipt id and only get a limited window.
- */
-export async function resendGuestReceipt(
-  slug: string,
-  qrToken: string,
-  receiptId: string,
-  email: string
-) {
-  const receipt = await prisma.digitalReceipt.findFirst({
-    where: {
-      id: receiptId,
-      createdAt: { gte: new Date(Date.now() - GUEST_RESEND_WINDOW_MS) },
-      order: {
-        table: { qrCodeToken: qrToken, isActive: true },
-        restaurant: { slug, isActive: true },
-      },
-    },
-    select: { id: true },
-  });
+/** A receipt belongs to whoever placed the order or paid that share, on the browser they used. */
+async function findGuestReceipt(slug: string, qrToken: string, receiptId: string, readCookie: CookieReader) {
+  const { restaurant, guestKey, ownSessionIds } = await resolveGuest(slug, qrToken, readCookie);
+  const paidShare = (await cxReady()) && guestKey ? [{ payment: { share: { payerKey: guestKey } } }] : [];
+  const receipt = guestKey && ownSessionIds.length
+    ? await prisma.digitalReceipt.findFirst({
+        where: {
+          id: receiptId,
+          restaurantId: restaurant.id,
+          order: { diningSessionId: { in: ownSessionIds } },
+          OR: [{ order: { guestKey } }, ...paidShare],
+        },
+        select: { id: true, receiptNumber: true, createdAt: true },
+      })
+    : null;
   if (!receipt) throw new NotFoundError("Receipt not found. Please ask a staff member.");
+  return receipt;
+}
+
+export async function resendGuestReceipt(slug: string, qrToken: string, receiptId: string, email: string, readCookie: CookieReader) {
+  const receipt = await findGuestReceipt(slug, qrToken, receiptId, readCookie);
+  if (receipt.createdAt.getTime() < Date.now() - GUEST_RESEND_WINDOW_MS) {
+    throw new AppError("This receipt is too old to email from here. Please ask a staff member.", 409, "RECEIPT_TOO_OLD");
+  }
   return deliverReceipt(receipt.id, email);
+}
+
+/** The same receipt that is emailed, as a page to print or a PDF to keep. */
+export async function renderGuestReceipt(slug: string, qrToken: string, receiptId: string, pdf: boolean, readCookie: CookieReader) {
+  const receipt = await findGuestReceipt(slug, qrToken, receiptId, readCookie);
+  const model = await loadReceiptModel(receipt.id);
+  if (pdf) return pdfResponse(receipt.receiptNumber, createPdf(`Receipt ${receipt.receiptNumber}`, receiptPdfBlocks(model)));
+  return new Response(renderReceiptEmail(model).html, {
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "private, no-store",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; base-uri 'none'",
+    },
+  });
 }
 
 export async function resendStaffReceipt(

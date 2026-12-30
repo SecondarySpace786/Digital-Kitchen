@@ -1,4 +1,9 @@
 import "server-only";
+import {
+  canMoveRequest, kindOfType, REAL_REQUEST, STAGE_OF_STATUS, STAGE_TIME, STATUS_OF_STAGE, type RequestKind, type RequestStage,
+} from "@/lib/cx/service-requests";
+import { cxReady } from "@/services/cx/ready";
+import { syncRecoveryOrder } from "@/services/cx/recovery-order";
 import { syncOrderStock } from "@/services/inventory/order-stock.service";
 import { refreshAvailability } from "@/services/inventory/availability.service";
 import {
@@ -153,6 +158,7 @@ export async function updateOrderStatus(
 
   const now = new Date();
   const validStaffId = await resolveStaffUserId(prisma, userId);
+  const cxTables = await cxReady();
 
   // A station cook finishing their items leaves the order open for other stations.
   let orderStatus = nextStatus;
@@ -265,6 +271,7 @@ export async function updateOrderStatus(
     }
 
     await syncOrderStock(tx, orderId);
+    if (cxTables) await syncRecoveryOrder(tx, orderId, nextStatus);
 
     await recordStaffActivitySafe(tx, {
       restaurantId,
@@ -300,6 +307,7 @@ export async function updateOrderStatus(
 }
 
 export async function getFloorMapData(restaurantId: string, viewer?: TenantSession) {
+  const cxTables = await cxReady();
   const visibleTables = viewer ? tableScope(viewer) : {};
   const [restaurantMeta, tables, serviceRequests] = await Promise.all([
     prisma.restaurant.findUnique({
@@ -327,7 +335,7 @@ export async function getFloorMapData(restaurantId: string, viewer?: TenantSessi
           orderBy: { createdAt: "desc" },
         },
         serviceRequests: {
-          where: { status: { in: ["OPEN", "ACKNOWLEDGED"] } },
+          where: { status: { in: ["OPEN", "ACKNOWLEDGED"] }, ...REAL_REQUEST },
           orderBy: { createdAt: "desc" },
         },
       },
@@ -337,9 +345,11 @@ export async function getFloorMapData(restaurantId: string, viewer?: TenantSessi
         restaurantId,
         status: { in: ["OPEN", "ACKNOWLEDGED"] },
         table: visibleTables,
+        ...REAL_REQUEST,
       },
       orderBy: { createdAt: "desc" },
       include: {
+        ...(cxTables ? { detail: { select: { kind: true, stage: true } } } : {}),
         table: { select: { id: true, number: true, name: true, zone: true } },
       },
     }),
@@ -376,6 +386,8 @@ export async function getFloorMapData(restaurantId: string, viewer?: TenantSessi
     })),
     serviceRequests: serviceRequests.map((r) => ({
       id: r.id,
+      kind: (r.detail?.kind as RequestKind | undefined) ?? kindOfType(r.type),
+      stage: (r.detail?.stage as RequestStage | undefined) ?? STAGE_OF_STATUS[r.status],
       type: r.type,
       message: r.message,
       status: r.status,
@@ -385,42 +397,42 @@ export async function getFloorMapData(restaurantId: string, viewer?: TenantSessi
   };
 }
 
+/** Moves a guest's request forward. Older screens send a status, newer ones the exact stage. */
 export async function updateServiceRequestStatus(
   viewer: TenantSession & { restaurantId: string },
   requestId: string,
-  status: ServiceRequestStatus
+  change: { status: ServiceRequestStatus } | { stage: RequestStage }
 ) {
   const { restaurantId, userId } = viewer;
+  const cxTables = await cxReady();
   const existing = await prisma.serviceRequest.findFirst({
-    where: { id: requestId, restaurantId, table: tableScope(viewer) },
+    where: { id: requestId, restaurantId, table: tableScope(viewer), ...REAL_REQUEST },
   });
-  if (!existing) {
-    throw new NotFoundError("Service request not found.");
-  }
+  if (!existing) throw new NotFoundError("Service request not found.");
+  const detail = cxTables ? await prisma.serviceRequestDetail.findUnique({ where: { serviceRequestId: requestId } }) : null;
+  const from = (detail?.stage as RequestStage | undefined) ?? STAGE_OF_STATUS[existing.status];
+  const stage = "stage" in change ? change.stage : STAGE_OF_STATUS[change.status];
+  const done = { id: existing.id, status: STATUS_OF_STAGE[stage], stage };
+  if (from === stage) return done;
+  if (!canMoveRequest(from, stage)) throw new ConflictError("This request has already moved on. Refresh to see it.");
 
-  // Idempotent guard: if already at the target status, avoid redundant DB writes
-  if (existing.status === status) {
-    return {
-      id: existing.id,
-      status: existing.status,
-    };
-  }
-
-  const validStaffId = await resolveStaffUserId(prisma, userId);
-
-  const updated = await prisma.serviceRequest.update({
-    where: { id: requestId },
-    data: {
-      status,
-      handledById: validStaffId,
-      ...(status === "RESOLVED" ? { resolvedAt: new Date() } : {}),
-    },
+  const now = new Date();
+  const staffId = await resolveStaffUserId(prisma, userId);
+  await prisma.$transaction(async (tx) => {
+    const moved = await tx.serviceRequest.updateMany({
+      where: { id: requestId, status: existing.status },
+      data: { status: done.status, handledById: staffId, ...(done.status === "RESOLVED" ? { resolvedAt: now } : {}) },
+    });
+    if (!moved.count) throw new ConflictError("This request has already moved on. Refresh to see it.");
+    if (!cxTables) return;
+    const times = stage === "REQUESTED" ? {} : { [STAGE_TIME[stage]]: now, ...(detail?.acknowledgedAt || stage === "CANCELLED" ? {} : { acknowledgedAt: now }) };
+    await tx.serviceRequestDetail.upsert({
+      where: { serviceRequestId: requestId },
+      create: { serviceRequestId: requestId, restaurantId, tableId: existing.tableId, kind: kindOfType(existing.type), stage, ...times },
+      update: { stage, ...times },
+    });
   });
-
-  return {
-    id: updated.id,
-    status: updated.status,
-  };
+  return done;
 }
 
 export async function listPaymentsAndBills(restaurantId: string, viewer?: TenantSession) {

@@ -6,7 +6,7 @@ type Status = Awaited<ReturnType<typeof demoStatus>>;
 export interface DemoOverview {
   inDemo: boolean;
   modules: { id: string; label: string }[];
-  scenarios: { id: string; label: string; expect: string; href: string }[];
+  scenarios: { id: string; label: string; expect: string; href: string; group: string }[];
   status: Status | null;
 }
 

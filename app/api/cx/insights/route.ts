@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { CLOSED_COMPLAINTS } from "@/lib/cx/complaints";
+import { REAL_REQUEST } from "@/lib/cx/service-requests";
+import { cxReady } from "@/services/cx/ready";
 import { requireApiPermission } from "@/lib/tenant";
 
 export async function GET(request: NextRequest) {
@@ -9,6 +12,8 @@ export async function GET(request: NextRequest) {
     const daysParam = Number(request.nextUrl.searchParams.get("days") ?? 30);
     const days = Number.isFinite(daysParam) && daysParam > 0 ? Math.min(365, daysParam) : 30;
     const since = new Date(Date.now() - days * 86_400_000);
+
+    const ready = await cxReady();
 
     const [
       totalCustomers,
@@ -33,25 +38,11 @@ export async function GET(request: NextRequest) {
         _avg: { rating: true },
         _count: { id: true },
       }),
-      prisma.serviceRequest.count({
-        where: {
-          restaurantId: session.restaurantId,
-          type: "OTHER",
-          message: { startsWith: "[COMPLAINT:" },
-          status: { in: ["OPEN", "ACKNOWLEDGED"] },
-        },
-      }),
-      prisma.serviceRequest.count({
-        where: {
-          restaurantId: session.restaurantId,
-          type: "OTHER",
-          message: { startsWith: "[COMPLAINT:" },
-          status: "RESOLVED",
-        },
-      }),
+      ready ? prisma.complaint.count({ where: { restaurantId: session.restaurantId, status: { notIn: CLOSED_COMPLAINTS } } }) : 0,
+      ready ? prisma.complaint.count({ where: { restaurantId: session.restaurantId, status: { in: CLOSED_COMPLAINTS } } }) : 0,
       prisma.serviceRequest.groupBy({
         by: ["type"],
-        where: { restaurantId: session.restaurantId, createdAt: { gte: since } },
+        where: { restaurantId: session.restaurantId, createdAt: { gte: since }, ...REAL_REQUEST },
         _count: { id: true },
         orderBy: { _count: { id: "desc" } },
       }),

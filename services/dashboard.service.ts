@@ -1,4 +1,5 @@
 import "server-only";
+import { REAL_REQUEST } from "@/lib/cx/service-requests";
 import { prisma } from "@/lib/prisma";
 import { NotFoundError } from "@/lib/errors";
 import { getZonedParts, startOfZonedDay } from "@/lib/timezone";
@@ -88,6 +89,7 @@ export async function getRestaurantDashboardOverview(
       where: {
         restaurantId,
         status: { in: ["OPEN", "ACKNOWLEDGED"] },
+        ...REAL_REQUEST,
       },
     }),
     prisma.payment.findMany({

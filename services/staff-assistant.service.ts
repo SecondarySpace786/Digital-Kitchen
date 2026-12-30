@@ -1,4 +1,5 @@
 import "server-only";
+import { REAL_REQUEST } from "@/lib/cx/service-requests";
 import { can, canVisit } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { getRoleLandingRoute, ROLE_LABELS } from "@/lib/rbac";
@@ -47,7 +48,7 @@ async function ownWork(viewer: Viewer) {
       "Guest requests",
       () =>
         prisma.serviceRequest.count({
-          where: { restaurantId, status: { in: ["OPEN", "ACKNOWLEDGED"] }, table: tableScope(viewer) },
+          where: { restaurantId, status: { in: ["OPEN", "ACKNOWLEDGED"] }, table: tableScope(viewer), ...REAL_REQUEST },
         }),
     ],
     [

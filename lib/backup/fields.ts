@@ -39,6 +39,7 @@ export function toJsonRow(model: ModelName, row: Row): Row {
     fieldsOf(model).map(({ name }) => {
       const value = row[name];
       if (value instanceof Date) return [name, value.toISOString()];
+      if (value instanceof Uint8Array) return [name, Buffer.from(value).toString("base64")];
       if (Prisma.Decimal.isDecimal(value)) return [name, value.toString()];
       return [name, value ?? null];
     })
@@ -53,6 +54,7 @@ function fieldSchema(field: FieldInfo): z.ZodType {
     DateTime: z.iso.datetime(),
     Decimal: z.union([z.string().regex(/^-?\d{1,12}(\.\d{1,6})?$/), z.number().finite()]),
     Json: z.json(),
+    Bytes: z.base64().max(4_000_000),
   };
   const base = field.isEnum ? z.enum(enums.get(field.type) as [string, ...string[]]) : scalar[field.type];
   if (field.isList) return z.array(base);
@@ -86,7 +88,7 @@ export function toWriteData(model: ModelName, row: Row, mode: "create" | "update
       if (mode === "update") data[field.name] = Prisma.DbNull;
       continue;
     }
-    data[field.name] = value;
+    data[field.name] = field.type === "Bytes" && typeof value === "string" ? Buffer.from(value, "base64") : value;
   }
   return data;
 }

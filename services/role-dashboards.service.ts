@@ -1,4 +1,5 @@
 import "server-only";
+import { REAL_REQUEST } from "@/lib/cx/service-requests";
 import type { Prisma } from "@prisma/client";
 import { can } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
@@ -64,7 +65,7 @@ async function listActiveOrders(where: Prisma.OrderWhereInput) {
 
 async function listOpenCalls(restaurantId: string, table: Prisma.TableWhereInput) {
   const calls = await prisma.serviceRequest.findMany({
-    where: { restaurantId, status: { in: ["OPEN", "ACKNOWLEDGED"] }, table },
+    where: { restaurantId, status: { in: ["OPEN", "ACKNOWLEDGED"] }, table, ...REAL_REQUEST },
     orderBy: { createdAt: "asc" },
     include: { table: { select: { number: true } } },
   });

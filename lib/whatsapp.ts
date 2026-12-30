@@ -10,6 +10,8 @@ export interface WhatsAppTemplatePayload {
   name: string;
   languageCode?: string;
   bodyParams?: string[];
+  /** The one-time code an authentication template puts behind its copy button. */
+  buttonCode?: string;
 }
 
 export interface WhatsAppSendOptions {
@@ -104,6 +106,9 @@ export async function sendWhatsAppAlert(
                             })
                           ),
                         },
+                        ...(options.template.buttonCode
+                          ? [{ type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: options.template.buttonCode }] }]
+                          : []),
                       ],
                     }
                   : {}),

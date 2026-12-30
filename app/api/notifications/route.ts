@@ -2,12 +2,16 @@ import { connection, NextResponse } from "next/server";
 import { can } from "@/lib/access";
 import { handleApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { kindOfType, REAL_REQUEST, REQUEST_KIND_META, type RequestKind } from "@/lib/cx/service-requests";
+import { listAlerts } from "@/services/cx/alert.service";
+import { runEscalationsSoon } from "@/services/cx/escalation.service";
+import { cxReady } from "@/services/cx/ready";
 import { orderScope, tableScope } from "@/lib/scope";
 import { requireTenantApiSession } from "@/lib/tenant";
 
 export interface LiveNotificationItem {
   id: string;
-  kind: "NEW_ORDER" | "ORDER_READY" | "SERVICE_REQUEST" | "PAYMENT" | "FINANCE";
+  kind: "NEW_ORDER" | "ORDER_READY" | "SERVICE_REQUEST" | "PAYMENT" | "FINANCE" | "CUSTOMER_CARE";
   title: string;
   message: string;
   href: string;
@@ -39,6 +43,10 @@ export async function GET() {
 
     const thirtyMinsAgo = new Date(Date.now() - 30 * 60_000);
 
+    const cxTables = await cxReady();
+    // Keeps deadlines moving on plans whose scheduler only runs daily.
+    if (cxTables) await runEscalationsSoon(session.restaurantId);
+    const alerts = cxTables ? await listAlerts(session) : [];
     const approvals = can(session, "finance.approve") ? await pendingExpenses(session.restaurantId) : [];
 
     const [orders, requests, payments] = await Promise.all([
@@ -64,10 +72,12 @@ export async function GET() {
           restaurantId: session.restaurantId,
           status: "OPEN",
           table: tableScope(session),
+          ...REAL_REQUEST,
           ...(can(session, "orders.serve", "payments.process") ? {} : { id: { in: [] } }),
         },
         include: {
           table: { select: { number: true } },
+          ...(cxTables ? { detail: { select: { kind: true } } } : {}),
         },
         orderBy: { createdAt: "desc" },
         take: 15,
@@ -109,6 +119,15 @@ export async function GET() {
           createdAt: order.updatedAt.toISOString(),
         };
       }),
+      ...alerts.map((alert) => ({
+        id: `alert:${alert.id}`,
+        kind: "CUSTOMER_CARE" as const,
+        title: alert.title,
+        message: alert.message,
+        href: alert.href,
+        severity: alert.severity as LiveNotificationItem["severity"],
+        createdAt: alert.createdAt.toISOString(),
+      })),
       ...approvals.map((expense) => ({
         id: `expense:${expense.id}`,
         kind: "FINANCE" as const,
@@ -121,7 +140,7 @@ export async function GET() {
       ...requests.map((req) => ({
         id: `req:${req.id}`,
         kind: "SERVICE_REQUEST" as const,
-        title: `${req.type.replaceAll("_", " ")} · Table ${req.table.number}`,
+        title: `${REQUEST_KIND_META[(req.detail?.kind as RequestKind | undefined) ?? kindOfType(req.type)].label} · Table ${req.table.number}`,
         message: req.message?.trim() || "Customer requested assistance",
         href: "/dashboard/floor-map",
         severity: "urgent" as const,

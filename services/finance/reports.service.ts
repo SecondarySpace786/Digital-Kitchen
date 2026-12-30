@@ -6,8 +6,10 @@ import { percent, roundMoney, sumMoney } from "@/lib/finance/money";
 import { addDays, localDay, startOfDay } from "@/lib/finance/period";
 import { forecast } from "@/lib/finance/planning";
 import { balanceSheet, cashFlow, natural, profitAndLoss, trialBalance } from "@/lib/finance/statements";
+import { recoveryAction } from "@/lib/cx/complaints";
 import { prisma } from "@/lib/prisma";
 import { action, optionalDate, periodOf, profileOf, type Actor, type Resource } from "./context";
+import { cxReady } from "@/services/cx/ready";
 import { balances, cashMoves, dailyTotals, ensureChart, inLedger, pendingPostings, settingsOf, syncLedger } from "./ledger.service";
 import { budgetRows, menuProfitability, payables, receivables } from "./analysis.service";
 
@@ -304,8 +306,26 @@ const REPORTS: Record<string, { title: string; build: (s: Scope) => Promise<Tabl
   refunds: {
     title: "Refunds",
     async build(s) {
-      const rows = await prisma.payment.findMany({ where: { restaurantId: s.restaurantId, status: "REFUNDED", updatedAt: between(s) }, include: { order: { select: { orderNumber: true } } } });
-      return { columns: ["Date", "Bill", "Method", "Amount"], rows: rows.map((p) => [day(p.updatedAt), p.order.orderNumber, p.method, Number(p.amount)]) };
+      const [full, partial] = await Promise.all([
+        prisma.payment.findMany({ where: { restaurantId: s.restaurantId, status: "REFUNDED", updatedAt: between(s) }, include: { order: { select: { orderNumber: true } } } }),
+        (await cxReady())
+          ? prisma.paymentRefund.findMany({ where: { restaurantId: s.restaurantId, createdAt: between(s) }, include: { payment: { select: { method: true, order: { select: { orderNumber: true } } } } } })
+          : [],
+      ]);
+      const rows = [
+        ...full.map((p) => ({ at: p.updatedAt, bill: p.order.orderNumber, method: p.method, reason: "Whole payment", amount: Number(p.amount) })),
+        ...partial.map((r) => ({ at: r.createdAt, bill: r.payment.order.orderNumber, method: r.payment.method, reason: r.reason, amount: Number(r.amount) })),
+      ].sort((a, b) => a.at.getTime() - b.at.getTime());
+      return { columns: ["Date", "Bill", "Method", "Reason", "Amount"], rows: rows.map((r) => [day(r.at), r.bill, r.method, r.reason, r.amount]) };
+    },
+  },
+  compensation: {
+    title: "Service Recovery",
+    async build(s) {
+      const rows = (await cxReady())
+        ? await prisma.serviceRecovery.findMany({ where: { restaurantId: s.restaurantId, status: "COMPLETED", value: { gt: 0 }, completedAt: between(s) }, orderBy: { completedAt: "asc" }, include: { complaint: { select: { reference: true } } } })
+        : [];
+      return { columns: ["Date", "Complaint", "Compensation", "Approved by", "Value"], rows: rows.map((r) => [day(r.completedAt!), r.complaint.reference, recoveryAction(r.type)?.label ?? r.type, r.reviewedByName ?? "", Number(r.value)]) };
     },
   },
   discounts: {
@@ -365,6 +385,7 @@ export const reportsResource: Resource = {
 
 /** What activating would add to the books. Writes nothing that stays. */
 async function preview(restaurantId: string, since: Date) {
+  await cxReady();
   return inLedger(restaurantId, async (db) => {
     const pending = await pendingPostings(db, restaurantId, since);
     const groups = new Map<string, { type: string; records: number; amount: number }>();

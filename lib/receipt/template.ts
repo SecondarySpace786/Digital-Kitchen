@@ -1,3 +1,4 @@
+import type { PdfBlock } from "@/lib/pdf";
 import { formatCurrency } from "@/lib/utils";
 
 export interface ReceiptItem {
@@ -161,6 +162,31 @@ function header(model: ReceiptModel): string {
     .join("<br>");
 
   return `<tr><td class="pad" align="center" bgcolor="#26221f" style="padding:24px 28px;background:#26221f;border-top:5px solid #f59e0b;border-radius:18px 18px 0 0">${logo}<div style="font:bold 13px/18px ${FONT};letter-spacing:1.5px;text-transform:uppercase;color:#ffcb76">${escapeHtml(name)}</div><h1 style="margin:8px 0 0;font:bold 23px/30px ${FONT};color:#ffffff">Digital Payment Receipt</h1>${contacts ? `<div style="padding-top:8px;font:12px/18px ${FONT};color:#d9d2ca">${contacts}</div>` : ""}</td></tr>`;
+}
+
+export function receiptPdfBlocks(model: ReceiptModel): PdfBlock[] {
+  const money = (amount: number) => formatCurrency(amount, model.currency);
+  const rows = (list: Row[]) => list.map(([label, value]) => ({ kind: "row" as const, label, value }));
+  const { name, address, phone, email, taxRegistrationNumber } = model.restaurant;
+  return [
+    { kind: "title", text: name },
+    ...[address, [phone, email].filter(Boolean).join(" | "), taxRegistrationNumber && `Tax registration: ${taxRegistrationNumber}`]
+      .filter((line): line is string => !!line)
+      .map((text) => ({ kind: "small" as const, text })),
+    { kind: "line" },
+    { kind: "heading", text: "Payment receipt" },
+    ...rows([["Paid on", model.paidAt], ...detailRows(model)]),
+    { kind: "line" },
+    ...model.items.flatMap((item): PdfBlock[] => [
+      { kind: "row", label: `${item.quantity} x ${item.name}`, value: money(item.lineTotal) },
+      ...(item.details.length ? [{ kind: "small" as const, text: item.details.join(", ") }] : []),
+    ]),
+    { kind: "line" },
+    ...rows(breakdownRows(model)),
+    { kind: "row", label: "Total paid", value: money(model.totalPaid), bold: true },
+    { kind: "line" },
+    { kind: "small", text: THANK_YOU[model.orderType] },
+  ];
 }
 
 export function renderReceiptEmail(model: ReceiptModel): RenderedEmail {

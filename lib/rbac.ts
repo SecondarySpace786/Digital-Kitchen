@@ -35,6 +35,10 @@ export type PermissionKey =
   | "customers.view"
   | "customers.manage"
   | "customers.loyalty"
+  | "complaints.view"
+  | "complaints.create"
+  | "complaints.manage"
+  | "complaints.approve"
   | "reservations.view"
   | "reservations.manage"
   | "delivery.view"
@@ -109,6 +113,10 @@ export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
   { key: "customers.view", label: "View Customers", category: "Customers", description: "View customer directory" },
   { key: "customers.manage", label: "Manage Customers", category: "Customers", description: "Edit profiles and send re-engagement messages" },
   { key: "customers.loyalty", label: "Manage Loyalty", category: "Customers", description: "Adjust loyalty points and rewards" },
+  { key: "complaints.view", label: "View Complaints", category: "Customers", description: "See every complaint, internal notes and analytics" },
+  { key: "complaints.create", label: "Record Complaints", category: "Customers", description: "Log a complaint and request a recovery" },
+  { key: "complaints.manage", label: "Manage Complaints", category: "Customers", description: "Assign, investigate, answer and resolve complaints" },
+  { key: "complaints.approve", label: "Approve Compensation", category: "Customers", description: "Approve recoveries up to the restaurant's limit" },
   { key: "reservations.view", label: "View Reservations", category: "Operations", description: "View bookings and walk-in waitlist" },
   { key: "reservations.manage", label: "Manage Reservations", category: "Operations", description: "Create, confirm, seat, or cancel bookings" },
   { key: "delivery.view", label: "View Deliveries", category: "Operations", description: "View delivery queue and rider status" },
@@ -175,6 +183,10 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionMap> = {
     "customers.view": true,
     "customers.manage": true,
     "customers.loyalty": true,
+    "complaints.view": true,
+    "complaints.create": true,
+    "complaints.manage": true,
+    "complaints.approve": true,
     "reservations.view": true,
     "reservations.manage": true,
     "delivery.view": true,
@@ -207,6 +219,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionMap> = {
     "inventory.wastage": true,
   },
   WAITER: {
+    "complaints.create": true,
     "orders.view": true,
     "orders.create": true,
     "orders.approve": true,
@@ -222,6 +235,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionMap> = {
     "ai.use": true,
   },
   CASHIER: {
+    "complaints.create": true,
     "orders.view": true,
     "orders.create": true,
     "payments.view": true,
@@ -241,6 +255,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionMap> = {
     "ai.use": true,
   },
   RECEPTIONIST: {
+    "complaints.create": true,
     "tables.view": true,
     "tables.assign": true,
     "reservations.view": true,

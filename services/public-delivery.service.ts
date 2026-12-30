@@ -1,8 +1,16 @@
 import "server-only";
-import { PaymentMethod, Prisma } from "@prisma/client";
+import { createHash, randomUUID } from "node:crypto";
+import type { Delivery, PaymentMethod, Prisma } from "@prisma/client";
+import { sumMoney } from "@/lib/finance/money";
+import { lineTotal } from "@/lib/pos/totals";
+import { linkCustomer } from "@/services/cx/customer-link.service";
+import { provenIdentity, readGuestIdentity } from "@/services/cx/identity.service";
+import type { CookieReader } from "@/services/guest.service";
+import { recognize } from "@/services/cx/recognition.service";
+import { priceItems } from "@/services/pricing.service";
 import { isValidPhoneNumber, parsePhoneNumber } from "libphonenumber-js";
 import { z } from "zod";
-import { AppError, ConflictError, NotFoundError } from "@/lib/errors";
+import { AppError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { sendOrderConfirmationEmail } from "@/lib/email";
 import { isOnlinePaymentConfigured } from "@/lib/payments";
@@ -184,6 +192,7 @@ export const createPublicDeliveryOrderSchema = z.object({
   city: z.string().trim().min(2, "City is required.").max(80),
   deliveryInstructions: z.string().trim().max(300).optional().or(z.literal("")),
   paymentMethod: z.enum(["CASH", "CARD"]).default("CASH"),
+  requestId: z.string().trim().min(16).max(64).optional(),
   items: z
     .array(
       z.object({
@@ -199,7 +208,8 @@ export const createPublicDeliveryOrderSchema = z.object({
 
 export async function createPublicDeliveryOrder(
   slug: string,
-  input: z.infer<typeof createPublicDeliveryOrderSchema>
+  input: z.infer<typeof createPublicDeliveryOrderSchema>,
+  readCookie: CookieReader
 ) {
   const restaurant = await prisma.restaurant.findUnique({
     where: { slug, isActive: true },
@@ -236,87 +246,18 @@ export async function createPublicDeliveryOrder(
     );
   }
 
-  // Server-side menu & price lookup (never trust client-submitted prices)
-  const itemIds = Array.from(new Set(input.items.map((i) => i.menuItemId)));
-  const dbItems = await prisma.menuItem.findMany({
-    where: {
-      restaurantId: restaurant.id,
-      id: { in: itemIds },
-      isAvailable: true,
-    },
-    include: {
-      variants: true,
-      modifiers: true,
-    },
-  });
-  const itemMap = new Map(dbItems.map((i) => [i.id, i]));
+  const orderNumber = `ORD-${createHash("sha256").update(`${restaurant.id}:${input.requestId ?? randomUUID()}`).digest("hex").slice(0, 10).toUpperCase()}`;
+  const placedBefore = async (db: Prisma.TransactionClient) => {
+    if (!input.requestId) return null;
+    const order = await db.order.findFirst({ where: { restaurantId: restaurant.id, orderNumber }, include: { items: true, delivery: true } });
+    return order?.delivery ? { order, delivery: order.delivery } : null;
+  };
+  const earlier = await placedBefore(prisma);
+  if (earlier) return summarize(earlier);
 
-  let subtotal = 0;
-  const orderItemsCreate: Prisma.OrderItemCreateWithoutOrderInput[] = [];
-
-  for (const cartItem of input.items) {
-    const dbItem = itemMap.get(cartItem.menuItemId);
-    if (!dbItem) {
-      throw new AppError(
-        "One or more items in your cart are no longer available.",
-        400,
-        "ITEM_UNAVAILABLE"
-      );
-    }
-
-    let unitPrice = Number(dbItem.basePrice);
-    let selectedVariantJson: Prisma.InputJsonValue | undefined;
-    if (cartItem.variantId) {
-      const variant = dbItem.variants.find((v) => v.id === cartItem.variantId);
-      if (variant) {
-        unitPrice += Number(variant.priceDelta);
-        selectedVariantJson = {
-          id: variant.id,
-          name: variant.name,
-          priceDelta: Number(variant.priceDelta),
-        };
-      }
-    }
-
-    const selectedMods = dbItem.modifiers.filter((m) =>
-      cartItem.modifierIds.includes(m.id)
-    );
-    for (const mod of selectedMods) {
-      unitPrice += Number(mod.priceDelta);
-    }
-    const selectedModifiersJson: Prisma.InputJsonValue | undefined =
-      selectedMods.length > 0
-        ? selectedMods.map((m) => ({
-            id: m.id,
-            name: m.name,
-            priceDelta: Number(m.priceDelta),
-          }))
-        : undefined;
-
-    unitPrice = Math.max(0, Number(unitPrice.toFixed(2)));
-    subtotal += unitPrice * cartItem.quantity;
-
-    orderItemsCreate.push({
-      menuItem: { connect: { id: dbItem.id } },
-      ...(dbItem.kitchenStationId
-        ? { kitchenStation: { connect: { id: dbItem.kitchenStationId } } }
-        : {}),
-      nameSnapshot: selectedVariantJson
-        ? `${dbItem.name} (${
-            (selectedVariantJson as { name: string }).name
-          })`
-        : dbItem.name,
-      unitPrice,
-      quantity: cartItem.quantity,
-      ...(selectedVariantJson ? { selectedVariant: selectedVariantJson } : {}),
-      ...(selectedModifiersJson
-        ? { selectedModifiers: selectedModifiersJson }
-        : {}),
-      notes: cartItem.notes || null,
-    });
-  }
-
-  subtotal = Number(subtotal.toFixed(2));
+  const verified = await readGuestIdentity(restaurant.id, readCookie);
+  const lines = await priceItems(prisma, restaurant.id, input.items);
+  const subtotal = sumMoney(lines.map((line) => lineTotal(line.unitPrice, line.quantity)));
   const minOrder = Number(ds?.minOrderAmount ?? 0);
   if (minOrder > 0 && subtotal < minOrder) {
     throw new AppError(
@@ -354,80 +295,15 @@ export async function createPublicDeliveryOrder(
     .filter(Boolean)
     .join(", ");
 
-  // Prevent accidental duplicate order submissions within 15 seconds
-  const fifteenSecondsAgo = new Date(Date.now() - 15000);
-  const recentDuplicate = await prisma.order.findFirst({
-    where: {
-      restaurantId: restaurant.id,
-      orderType: "DELIVERY",
-      deliveryPhone: input.customerPhone,
-      totalAmount,
-      createdAt: { gte: fifteenSecondsAgo },
-    },
-    select: { id: true, orderNumber: true },
-  });
-  if (recentDuplicate) {
-    throw new ConflictError(
-      `Order ${recentDuplicate.orderNumber} was just placed. Please wait a moment before submitting again.`
-    );
-  }
-
-  const codeSuffix = Math.random().toString(36).slice(2, 8).toUpperCase();
-  const orderNumber = `ORD-${codeSuffix}`;
-  const deliveryCode = `DEL-${codeSuffix}`;
+  const deliveryCode = `DEL-${orderNumber.slice(4)}`;
   const estimatedMinutes = ds?.estimatedMinutes ?? 35;
   const now = new Date();
 
   const created = await prisma.$transaction(async (tx) => {
-    let customerId: string | null = null;
-    if (input.customerEmail) {
-      const cust = await tx.customer.upsert({
-        where: {
-          restaurantId_email: {
-            restaurantId: restaurant.id,
-            email: input.customerEmail,
-          },
-        },
-        update: {
-          name: input.customerName,
-          phone: input.customerPhone,
-          totalVisits: { increment: 1 },
-        },
-        create: {
-          restaurantId: restaurant.id,
-          email: input.customerEmail,
-          name: input.customerName,
-          phone: input.customerPhone,
-          totalVisits: 1,
-        },
-      });
-      customerId = cust.id;
-    } else {
-      const existingCust = await tx.customer.findFirst({
-        where: { restaurantId: restaurant.id, phone: input.customerPhone },
-        select: { id: true },
-      });
-      if (existingCust) {
-        customerId = existingCust.id;
-        await tx.customer.update({
-          where: { id: existingCust.id },
-          data: {
-            name: input.customerName,
-            totalVisits: { increment: 1 },
-          },
-        });
-      } else {
-        const cust = await tx.customer.create({
-          data: {
-            restaurantId: restaurant.id,
-            name: input.customerName,
-            phone: input.customerPhone,
-            totalVisits: 1,
-          },
-        });
-        customerId = cust.id;
-      }
-    }
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${orderNumber}))`;
+    const repeated = await placedBefore(tx);
+    if (repeated) return { ...repeated, repeated: true };
+    const customerId = verified?.customerId ?? await linkCustomer(tx, restaurant.id, { name: input.customerName, phone: input.customerPhone, email: input.customerEmail });
 
     const order = await tx.order.create({
       data: {
@@ -447,18 +323,11 @@ export async function createPublicDeliveryOrder(
         totalAmount,
         notes: input.deliveryInstructions || null,
         items: {
-          create: orderItemsCreate,
+          create: lines,
         },
       },
       include: {
-        items: {
-          select: {
-            id: true,
-            nameSnapshot: true,
-            quantity: true,
-            unitPrice: true,
-          },
-        },
+        items: true,
       },
     });
 
@@ -487,8 +356,15 @@ export async function createPublicDeliveryOrder(
       },
     });
 
-    return { order, delivery };
+    return { order, delivery, repeated: false };
   });
+  if (created.repeated) return summarize(created);
+
+  await recognize(
+    restaurant.id,
+    { contextType: "ORDER", contextId: created.order.id, orderId: created.order.id, deliveryId: created.delivery.id, channel: "ONLINE_DELIVERY", label: input.customerName },
+    verified ? provenIdentity(verified) : { phone: input.customerPhone, email: input.customerEmail }
+  );
 
   if (restaurant.alertNewOrder) {
     void sendWhatsAppAlert(
@@ -530,26 +406,30 @@ export async function createPublicDeliveryOrder(
     });
   }
 
+  return summarize(created);
+}
+
+function summarize({ order, delivery }: { order: Prisma.OrderGetPayload<{ include: { items: true } }>; delivery: Delivery }) {
   return {
-    orderId: created.order.id,
-    orderNumber: created.order.orderNumber,
-    deliveryCode: created.delivery.deliveryCode,
-    customerName: created.delivery.customerName,
-    customerPhone: created.delivery.customerPhone,
-    deliveryAddress: created.delivery.deliveryAddress,
-    paymentMethod: created.delivery.paymentMethod,
-    estimatedMinutes,
-    subtotal,
-    taxAmount,
-    deliveryFee,
-    totalAmount,
-    items: created.order.items.map((i) => ({
+    orderId: order.id,
+    orderNumber: order.orderNumber,
+    deliveryCode: delivery.deliveryCode,
+    customerName: delivery.customerName,
+    customerPhone: delivery.customerPhone,
+    deliveryAddress: delivery.deliveryAddress,
+    paymentMethod: delivery.paymentMethod,
+    estimatedMinutes: delivery.estimatedMinutes,
+    subtotal: Number(order.subtotal),
+    taxAmount: Number(order.taxAmount),
+    deliveryFee: Number(order.deliveryFee),
+    totalAmount: Number(order.totalAmount),
+    items: order.items.map((i) => ({
       id: i.id,
       name: i.nameSnapshot,
       quantity: i.quantity,
       unitPrice: Number(i.unitPrice),
     })),
-    trackingPath: `/delivery/track/${created.order.id}`,
+    trackingPath: `/delivery/track/${order.id}`,
   };
 }
 

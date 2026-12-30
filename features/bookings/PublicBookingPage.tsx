@@ -33,6 +33,7 @@ import {
   formatRestaurantTimings,
   isRestaurantOpenNow,
 } from "@/lib/restaurant-hours";
+import { IdentityPanel } from "@/features/identity/IdentityPanel";
 import { cn } from "@/lib/utils";
 
 interface PublicBookingData {
@@ -570,6 +571,8 @@ export function PublicBookingPage({
             </div>
           </div>
         )}
+
+        <IdentityPanel slug={data.restaurant.slug} />
 
         {/* Booking / Waitlist Form */}
         <form

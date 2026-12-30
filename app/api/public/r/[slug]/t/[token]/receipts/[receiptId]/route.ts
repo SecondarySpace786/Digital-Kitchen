@@ -1,19 +1,19 @@
-import { connection, NextRequest, NextResponse } from "next/server";
-import { handleApiError } from "@/lib/errors";
+import { requestCookies } from "@/lib/guest-cookie";
+import { assertRateLimit, clientIp } from "@/lib/rate-limit";
+import { route } from "@/lib/route";
 import { resendReceiptSchema } from "@/lib/validations/receipt";
-import { resendGuestReceipt } from "@/services/receipt.service";
+import { renderGuestReceipt, resendGuestReceipt } from "@/services/receipt.service";
+
+type Params = { slug: string; token: string; receiptId: string };
+
+/** The receipt as a printable page, or as a PDF with ?format=pdf. */
+export const GET = route<Params>((request, { slug, token, receiptId }) =>
+  renderGuestReceipt(slug, token, receiptId, request.nextUrl.searchParams.get("format") === "pdf", requestCookies(request)),
+);
 
 /** Re-sends the receipt email only; no payment is created or changed. */
-export async function POST(
-  request: NextRequest,
-  context: { params: Promise<{ slug: string; token: string; receiptId: string }> }
-) {
-  await connection();
-  try {
-    const { slug, token, receiptId } = await context.params;
-    const { email } = resendReceiptSchema.parse(await request.json());
-    return NextResponse.json(await resendGuestReceipt(slug, token, receiptId, email));
-  } catch (error) {
-    return handleApiError(error);
-  }
-}
+export const POST = route<Params>(async (request, { slug, token, receiptId }) => {
+  assertRateLimit(`receipt:${clientIp(request.headers)}`, 10, 10 * 60_000);
+  const { email } = resendReceiptSchema.parse(await request.json());
+  return resendGuestReceipt(slug, token, receiptId, email, requestCookies(request));
+});

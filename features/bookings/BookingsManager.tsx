@@ -30,6 +30,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/ToastProvider";
+import { AttentionBadge } from "@/features/complaints/Attention";
 import { cn } from "@/lib/utils";
 import { buildWhatsAppShareUrl } from "@/lib/whatsapp-link";
 
@@ -242,7 +243,7 @@ export function BookingsManager({
             with customers.
           </p>
         </div>
-        <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           <a
             href={bookingUrl}
             target="_blank"
@@ -327,6 +328,7 @@ export function BookingsManager({
                     <span className="text-sm font-bold text-zinc-900 mr-1">
                       {b.guestName}
                     </span>
+                    <AttentionBadge bookingId={b.id} />
                     <Badge
                       variant={b.type === "WAITLIST" ? "warning" : "neutral"}
                       className="text-[10px] px-2 py-0.5 leading-none"

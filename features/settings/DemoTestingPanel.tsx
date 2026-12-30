@@ -189,9 +189,10 @@ export function DemoTestingPanel() {
             <SimulationCard simulation={status.simulation} disabled={busy} onStepped={refresh} onAction={(body) => void run(() => demoAction(body))} />
           </Section>
 
-          <Section title="Scenarios">
+          {[...new Set(data.scenarios.map((s) => s.group))].map((group) => (
+          <Section key={group} title={`Scenarios: ${group}`}>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {data.scenarios.map((scenario) => (
+              {data.scenarios.filter((s) => s.group === group).map((scenario) => (
                 <div key={scenario.id} className="flex flex-col justify-between gap-2 rounded-2xl border border-zinc-200 p-3">
                   <div>
                     <p className="text-xs font-bold text-zinc-900">{scenario.label}</p>
@@ -205,6 +206,7 @@ export function DemoTestingPanel() {
               ))}
             </div>
           </Section>
+          ))}
 
           <Section title="Demo inbox">
             {status.messages.length === 0 ? (

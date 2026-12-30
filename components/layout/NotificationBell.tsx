@@ -8,6 +8,7 @@ import {
   BellRing,
   CheckCheck,
   CreditCard,
+  HeartHandshake,
   MessageCircle,
   Utensils,
   Volume2,
@@ -136,8 +137,13 @@ export function NotificationBell() {
     }
   };
 
+  /** Care alerts are stored on the server, so other devices see that they were read. */
+  const tellServer = (ids: string[]) =>
+    ids.filter((id) => id.startsWith("alert:")).forEach((id) => void fetch(`/api/cx/alerts/${id.slice(6)}`, { method: "POST" }).catch(() => {}));
+
   const markAllRead = () => {
     const next = new Set(readIds);
+    tellServer(items.map((n) => n.id).filter((id) => !next.has(id)));
     items.forEach((n) => next.add(n.id));
     persistReadIds(next);
   };
@@ -186,7 +192,7 @@ export function NotificationBell() {
                 Live Alerts ({unreadCount} unread)
               </p>
               <p className="text-[11px] text-zinc-500">
-                Orders, waiter calls &amp; payments
+                Orders, waiter calls, payments &amp; guest care
               </p>
             </div>
             <div className="flex items-center gap-1">
@@ -230,6 +236,7 @@ export function NotificationBell() {
                     type="button"
                     onClick={() => {
                       const next = new Set(readIds);
+                      if (isUnread) tellServer([item.id]);
                       next.add(item.id);
                       persistReadIds(next);
                       setOpen(false);
@@ -252,6 +259,8 @@ export function NotificationBell() {
                     >
                       {item.kind === "SERVICE_REQUEST" ? (
                         <BellRing className="h-3.5 w-3.5" />
+                      ) : item.kind === "CUSTOMER_CARE" ? (
+                        <HeartHandshake className="h-3.5 w-3.5" />
                       ) : item.kind === "PAYMENT" ? (
                         <CreditCard className="h-3.5 w-3.5" />
                       ) : (
@@ -274,7 +283,7 @@ export function NotificationBell() {
                         <p className="text-[10px] text-zinc-400">
                           <TimeAgo date={item.createdAt} />
                         </p>
-                        <a
+                        {item.kind !== "CUSTOMER_CARE" && <a
                           href={buildWhatsAppShareUrl(
                             `[${item.title}] ${item.message}`
                           )}
@@ -286,7 +295,7 @@ export function NotificationBell() {
                         >
                           <MessageCircle className="h-3 w-3" />
                           WhatsApp
-                        </a>
+                        </a>}
                       </div>
                     </div>
                   </button>

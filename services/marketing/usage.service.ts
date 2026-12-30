@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { startOfZonedDay } from "@/lib/timezone";
 import type { MarketingActor } from "./context";
 
-export type RequestKind = "image" | "caption" | "auto_post" | "transform";
+export type RequestKind = "image" | "caption" | "auto_post" | "transform" | "review_check";
 const PENDING_IMAGE_WINDOW_MS = 4 * 60_000;
 
 async function periods(restaurantId: string) {

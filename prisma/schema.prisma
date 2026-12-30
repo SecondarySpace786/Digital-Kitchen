@@ -171,6 +171,24 @@ model DemoMessage {
 }
 
 model Restaurant {
+  guestParticipants      GuestParticipant[]
+  sharedCartItems        SharedCartItem[]
+  orderItemShares        OrderItemShare[]
+  paymentShares          PaymentShare[]
+  paymentRefunds         PaymentRefund[]
+  serviceRequestDetails  ServiceRequestDetail[]
+  contactVerifications   ContactVerification[]
+  customerSessions       CustomerSession[]
+  reviewScreenings       ReviewScreening[]
+  customerPreferences    CustomerPreference[]
+  customerRecognitions   CustomerRecognition[]
+  complaintCategories    ComplaintCategory[]
+  complaints             Complaint[]
+  complaintEvents        ComplaintEvent[]
+  complaintAttachments   ComplaintAttachment[]
+  serviceRecoveries      ServiceRecovery[]
+  complaintFollowUps     ComplaintFollowUp[]
+  staffAlerts            StaffAlert[]
   marketingDesigns       MarketingDesign[]
   marketingUsage         MarketingUsage[]
   marketingSettings      MarketingSettings?
@@ -186,9 +204,9 @@ model Restaurant {
   financeSettings        FinanceSettings?
   demoWorkspace          DemoWorkspace?
   demoMessages           DemoMessage[]
-  id                     String             @id @default(cuid())
+  id                     String                 @id @default(cuid())
   name                   String
-  slug                   String             @unique
+  slug                   String                 @unique
   description            String?
   logoUrl                String?
   logoPublicId           String?
@@ -199,48 +217,48 @@ model Restaurant {
   phone                  String?
   email                  String?
   address                String?
-  currency               String             @default("USD")
-  timezone               String             @default("UTC")
-  openingTime            String?            @default("11:00")
-  closingTime            String?            @default("23:00")
-  openingDays            String?            @default("Mon - Sun")
+  currency               String                 @default("USD")
+  timezone               String                 @default("UTC")
+  openingTime            String?                @default("11:00")
+  closingTime            String?                @default("23:00")
+  openingDays            String?                @default("Mon - Sun")
   wifiSsid               String?
   wifiPassword           String?
-  taxRate                Decimal            @default(0) @db.Decimal(5, 2)
-  serviceChargeRate      Decimal            @default(0) @db.Decimal(5, 2)
-  taxLabel               String?            @default("Tax")
+  taxRate                Decimal                @default(0) @db.Decimal(5, 2)
+  serviceChargeRate      Decimal                @default(0) @db.Decimal(5, 2)
+  taxLabel               String?                @default("Tax")
   taxRegistrationNumber  String?
-  receiptFooterNote      String?            @default("Thank you for dining with us!")
-  showWifiOnBill         Boolean            @default(true)
-  reservationSlotMinutes Int                @default(90)
-  onlineBookingEnabled   Boolean            @default(true)
-  waitlistEnabled        Boolean            @default(true)
-  maxBookingPartySize    Int                @default(12)
+  receiptFooterNote      String?                @default("Thank you for dining with us!")
+  showWifiOnBill         Boolean                @default(true)
+  reservationSlotMinutes Int                    @default(90)
+  onlineBookingEnabled   Boolean                @default(true)
+  waitlistEnabled        Boolean                @default(true)
+  maxBookingPartySize    Int                    @default(12)
   whatsappAlertPhone     String?
-  alertNewOrder          Boolean            @default(true)
-  alertWaiterCall        Boolean            @default(true)
-  alertNewBooking        Boolean            @default(true)
-  soundAlertsEnabled     Boolean            @default(true)
-  acceptedPaymentMethods String[]           @default(["CARD", "APPLE_PAY", "GOOGLE_PAY", "EASYPAISA", "JAZZCASH", "BANK_TRANSFER", "CASH"])
+  alertNewOrder          Boolean                @default(true)
+  alertWaiterCall        Boolean                @default(true)
+  alertNewBooking        Boolean                @default(true)
+  soundAlertsEnabled     Boolean                @default(true)
+  acceptedPaymentMethods String[]               @default(["CARD", "APPLE_PAY", "GOOGLE_PAY", "EASYPAISA", "JAZZCASH", "BANK_TRANSFER", "CASH"])
   bankAccountTitle       String?
   bankIban               String?
   easypaisaNumber        String?
   jazzcashNumber         String?
-  aiAssistantEnabled     Boolean            @default(true)
-  aiMenuEnabled          Boolean            @default(true)
-  publicReviewsEnabled   Boolean            @default(true)
-  reviewsPerPage         Int                @default(6)
-  subscriptionTier       SubscriptionTier   @default(STARTER)
-  subscriptionStatus     SubscriptionStatus @default(TRIAL)
-  isActive               Boolean            @default(true)
-  pinDevicesOnly         Boolean            @default(false)
-  pinDeviceVersion       Int                @default(0)
-  tableAccessMode        TableAccessMode    @default(OPEN)
-  idleLockMinutes        Int                @default(0)
-  sharedTableOrders      Boolean            @default(false)
+  aiAssistantEnabled     Boolean                @default(true)
+  aiMenuEnabled          Boolean                @default(true)
+  publicReviewsEnabled   Boolean                @default(true)
+  reviewsPerPage         Int                    @default(6)
+  subscriptionTier       SubscriptionTier       @default(STARTER)
+  subscriptionStatus     SubscriptionStatus     @default(TRIAL)
+  isActive               Boolean                @default(true)
+  pinDevicesOnly         Boolean                @default(false)
+  pinDeviceVersion       Int                    @default(0)
+  tableAccessMode        TableAccessMode        @default(OPEN)
+  idleLockMinutes        Int                    @default(0)
+  sharedTableOrders      Boolean                @default(false)
   alertThresholds        Json?
-  createdAt              DateTime           @default(now())
-  updatedAt              DateTime           @updatedAt
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
 
   users               User[]
   tables              Table[]
@@ -336,12 +354,12 @@ model User {
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
-  restaurant      Restaurant?        @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  customRole      CustomRole?        @relation(fields: [customRoleId], references: [id], onDelete: SetNull)
-  assignedStation KitchenStation?    @relation(fields: [assignedStationId], references: [id], onDelete: SetNull)
-  assignedTables  Table[]            @relation("WaiterTables")
-  approvedOrders  Order[]            @relation("ApprovedOrders")
-  handledRequests ServiceRequest[]   @relation("HandledRequests")
+  restaurant      Restaurant?            @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  customRole      CustomRole?            @relation(fields: [customRoleId], references: [id], onDelete: SetNull)
+  assignedStation KitchenStation?        @relation(fields: [assignedStationId], references: [id], onDelete: SetNull)
+  assignedTables  Table[]                @relation("WaiterTables")
+  approvedOrders  Order[]                @relation("ApprovedOrders")
+  handledRequests ServiceRequest[]       @relation("HandledRequests")
   activityLogs    StaffActivityLog[]
   shifts          StaffShift[]
   logins          LoginSession[]
@@ -461,6 +479,9 @@ model DiningSession {
   restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   tables     Table[]    @relation("ActiveSession")
   orders     Order[]
+
+  participants GuestParticipant[]
+  cartItems    SharedCartItem[]
 
   @@index([restaurantId, status])
 }
@@ -652,6 +673,8 @@ model Order {
   reviews             Review[]
   delivery            Delivery?
 
+  itemShares OrderItemShare[]
+
   @@unique([restaurantId, orderNumber])
   @@index([restaurantId, status])
   @@index([restaurantId, createdAt])
@@ -700,6 +723,8 @@ model ServiceRequest {
   table      Table      @relation(fields: [tableId], references: [id], onDelete: Cascade)
   handledBy  User?      @relation("HandledRequests", fields: [handledById], references: [id], onDelete: SetNull)
 
+  detail ServiceRequestDetail?
+
   @@index([restaurantId, status])
   @@index([tableId])
 }
@@ -730,6 +755,9 @@ model Payment {
   restaurant Restaurant       @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   order      Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
   receipts   DigitalReceipt[]
+
+  share   PaymentShare?
+  refunds PaymentRefund[]
 
   @@index([restaurantId, status])
   @@index([orderId])
@@ -775,6 +803,10 @@ model Customer {
   loyaltyTransactions LoyaltyTransaction[]
   reviews             Review[]
 
+  preference CustomerPreference?
+  complaints Complaint[]
+  sessions   CustomerSession[]
+
   @@unique([restaurantId, email])
   @@index([restaurantId])
 }
@@ -809,6 +841,8 @@ model Review {
   table      Table?     @relation(fields: [tableId], references: [id], onDelete: SetNull)
   order      Order?     @relation(fields: [orderId], references: [id], onDelete: SetNull)
   customer   Customer?  @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  screening ReviewScreening?
 
   @@index([restaurantId, rating])
 }
@@ -1667,4 +1701,448 @@ model NavigationPreference {
 
   @@unique([userId, restaurantId])
   @@index([restaurantId])
+}
+
+/// One phone in a table's group order. The organizer may remove others.
+model GuestParticipant {
+  id           String    @id @default(cuid())
+  restaurantId String
+  sessionId    String
+  tableId      String
+  guestKey     String?
+  name         String
+  isOrganizer  Boolean   @default(false)
+  status       String    @default("ACTIVE")
+  customerId   String?
+  joinedAt     DateTime  @default(now())
+  leftAt       DateTime?
+
+  restaurant Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  session    DiningSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, guestKey])
+  @@index([restaurantId])
+}
+
+/// A line in a group's cart that has not been ordered yet.
+model SharedCartItem {
+  id            String   @id @default(cuid())
+  restaurantId  String
+  sessionId     String
+  tableId       String
+  participantId String
+  isShared      Boolean  @default(false)
+  /// Participant ids that split a shared line. Empty means everyone.
+  sharedWith    Json     @default("[]")
+  selection     Json
+  quantity      Int
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  restaurant Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  session    DiningSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@index([restaurantId])
+}
+
+/// Who an ordered line belongs to.
+model OrderItemShare {
+  id            String  @id @default(cuid())
+  restaurantId  String
+  orderId       String
+  orderItemId   String  @unique
+  participantId String?
+  isShared      Boolean @default(false)
+  sharedWith    Json    @default("[]")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  order      Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([restaurantId])
+}
+
+/// What a split payment covers.
+model PaymentShare {
+  id            String   @id @default(cuid())
+  restaurantId  String
+  orderId       String
+  paymentId     String   @unique
+  mode          String
+  payerKey      String?
+  /// Whose share was paid, when that is one participant.
+  participantId String?
+  ways          Int?
+  /// [{ orderItemId, cents }]
+  itemAmounts   Json     @default("[]")
+  createdAt     DateTime @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  payment    Payment    @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([restaurantId])
+}
+
+/// Money returned for part of a payment. A payment refunded whole uses its status instead.
+model PaymentRefund {
+  id           String   @id @default(cuid())
+  restaurantId String
+  paymentId    String
+  orderId      String
+  recoveryId   String?  @unique
+  amount       Decimal  @db.Decimal(10, 2)
+  reason       String
+  createdBy    String?
+  createdAt    DateTime @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  payment    Payment    @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId])
+  @@index([restaurantId, createdAt])
+}
+
+/// The guest-facing kind and progress of a ServiceRequest.
+model ServiceRequestDetail {
+  id               String    @id @default(cuid())
+  restaurantId     String
+  tableId          String
+  serviceRequestId String    @unique
+  sessionId        String?
+  guestKey         String?
+  kind             String
+  stage            String    @default("REQUESTED")
+  acknowledgedAt   DateTime?
+  onTheWayAt       DateTime?
+  completedAt      DateTime?
+  cancelledAt      DateTime?
+  createdAt        DateTime  @default(now())
+
+  restaurant Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  request    ServiceRequest @relation(fields: [serviceRequestId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, createdAt])
+  @@index([sessionId])
+}
+
+/// A one-time code proving that a guest controls an email address.
+model ContactVerification {
+  id           String    @id @default(cuid())
+  restaurantId String
+  /// EMAIL or PHONE.
+  channel      String    @default("EMAIL")
+  contact      String
+  codeHash     String
+  attempts     Int       @default(0)
+  expiresAt    DateTime
+  verifiedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, contact])
+}
+
+/// A browser that proved a customer's contact and may be remembered. Only a hash of its token is stored.
+model CustomerSession {
+  id           String    @id @default(cuid())
+  restaurantId String
+  /// Empty when a shared phone number was proved, because it names nobody in particular.
+  customerId   String?
+  channel      String
+  contact      String
+  tokenHash    String    @unique
+  remembered   Boolean   @default(false)
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  customer   Customer?  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, customerId])
+}
+
+/// Whether a review contains a complaint. Saved with the review, so no review is missed.
+model ReviewScreening {
+  id           String    @id @default(cuid())
+  restaurantId String
+  reviewId     String    @unique
+  /// PENDING, UNSCREENED, NORMAL, NEEDS_REVIEW, REGISTERED or DISMISSED.
+  status       String    @default("PENDING")
+  /// RATING, LOCAL, GEMINI or STAFF.
+  method       String?
+  confidence   Int       @default(0)
+  categories   Json      @default("[]")
+  title        String?
+  summary      String?
+  priority     String?
+  dishName     String?
+  /// Set when the review was edited after a complaint was registered.
+  reassess     Boolean   @default(false)
+  guestKey     String?
+  sessionId    String?
+  guestName    String?
+  textHash     String    @default("")
+  attempts     Int       @default(0)
+  lockedUntil  DateTime?
+  decidedBy    String?
+  decidedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  review     Review     @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, status])
+}
+
+model CustomerPreference {
+  id           String   @id @default(cuid())
+  restaurantId String
+  customerId   String   @unique
+  language     String?
+  allergies    String[] @default([])
+  diets        String[] @default([])
+  /// Menu item ids.
+  favourites   Json     @default("[]")
+  updatedAt    DateTime @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId])
+}
+
+/// Links a visit, order, delivery or booking to a known customer. Staff only.
+model CustomerRecognition {
+  id             String    @id @default(cuid())
+  restaurantId   String
+  /// GUEST, ORDER, DELIVERY or BOOKING, with that record's id.
+  contextType    String
+  contextId      String
+  channel        String
+  label          String?
+  sessionId      String?
+  orderId        String?
+  deliveryId     String?
+  bookingId      String?
+  customerId     String?
+  /// Possible customer ids when the match is uncertain.
+  candidates     Json      @default("[]")
+  /// CONFIRMED or UNCERTAIN.
+  confidence     String
+  matchedBy      String
+  confirmedBy    String?
+  acknowledgedBy String?
+  acknowledgedAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, contextType, contextId])
+  @@index([restaurantId, customerId, createdAt])
+  @@index([restaurantId, createdAt])
+  @@index([sessionId])
+}
+
+model ComplaintCategory {
+  id           String   @id @default(cuid())
+  restaurantId String
+  group        String
+  name         String
+  isActive     Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, name])
+}
+
+model Complaint {
+  id               String    @id @default(cuid())
+  restaurantId     String
+  reference        String
+  title            String
+  /// Copied from the category, so later category changes leave history intact.
+  category         String
+  categoryGroup    String
+  priority         String    @default("MEDIUM")
+  status           String    @default("NEW")
+  source           String
+  description      String
+  /// The only staff text a customer may read.
+  publicResponse   String?
+  customerId       String?
+  contactName      String?
+  contactPhone     String?
+  contactEmail     String?
+  identityVerified Boolean   @default(false)
+  guestKey         String?
+  sessionId        String?
+  tableId          String?
+  zone             String?
+  orderId          String?
+  deliveryId       String?
+  bookingId        String?
+  menuItemId       String?
+  dishName         String?
+  stationId        String?
+  assignedToId     String?
+  managerId        String?
+  dueAt            DateTime?
+  firstResponseAt  DateTime?
+  resolvedAt       DateTime?
+  closedAt         DateTime?
+  reopenedAt       DateTime?
+  archivedAt       DateTime?
+  satisfaction     String?
+  escalation       String    @default("NONE")
+  version          Int       @default(1)
+  createdById      String?
+  /// One complaint per review. Not a relation, so the history outlives a removed review.
+  reviewId         String?   @unique
+  reviewRating     Int?
+  detectedBy       String?
+  alsoCategories   Json      @default("[]")
+  waiterId         String?
+  /// Imported history: no alerts, deadlines or attention until a manager activates it.
+  onHold           Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  restaurant  Restaurant            @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  customer    Customer?             @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  events      ComplaintEvent[]
+  attachments ComplaintAttachment[]
+  recoveries  ServiceRecovery[]
+  followUps   ComplaintFollowUp[]
+
+  @@unique([restaurantId, reference])
+  @@index([restaurantId, status, createdAt])
+  @@index([restaurantId, createdAt])
+  @@index([restaurantId, customerId])
+  @@index([restaurantId, guestKey])
+}
+
+/// Append-only history, including internal notes.
+model ComplaintEvent {
+  id           String   @id @default(cuid())
+  restaurantId String
+  complaintId  String
+  kind         String
+  message      String
+  data         Json?
+  actorId      String?
+  actorName    String
+  createdAt    DateTime @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  complaint  Complaint  @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+
+  @@index([complaintId, createdAt])
+  @@index([restaurantId])
+}
+
+/// Kept in the database, never in the public uploads folder.
+model ComplaintAttachment {
+  id           String   @id @default(cuid())
+  restaurantId String
+  complaintId  String
+  fileName     String
+  mime         String
+  size         Int
+  content      Bytes
+  uploadedBy   String?
+  createdAt    DateTime @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  complaint  Complaint  @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+
+  @@index([complaintId])
+  @@index([restaurantId])
+}
+
+model ServiceRecovery {
+  id              String    @id @default(cuid())
+  restaurantId    String
+  complaintId     String
+  customerId      String?
+  type            String
+  reason          String
+  status          String    @default("PENDING")
+  /// What the customer receives: price of a free item, discount or refund.
+  value           Decimal   @default(0) @db.Decimal(10, 2)
+  percent         Decimal?  @db.Decimal(5, 2)
+  /// Change to a sale already in the books: { total, tax, service, discount }.
+  adjustment      Json?
+  menuItemId      String?
+  quantity        Int       @default(1)
+  orderId         String?
+  paymentId       String?
+  resultOrderId   String?
+  assignedToId    String?
+  requestedById   String?
+  requestedByName String
+  reviewedByName  String?
+  reviewedAt      DateTime?
+  reviewNote      String?
+  completedAt     DateTime?
+  createdAt       DateTime  @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  complaint  Complaint  @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+
+  @@index([complaintId])
+  @@index([restaurantId, status])
+}
+
+model ComplaintFollowUp {
+  id           String    @id @default(cuid())
+  restaurantId String
+  complaintId  String
+  dueAt        DateTime
+  assignedToId String?
+  note         String?
+  outcome      String?
+  outcomeNote  String?
+  completedAt  DateTime?
+  completedBy  String?
+  createdBy    String?
+  createdAt    DateTime  @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  complaint  Complaint  @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+
+  @@index([complaintId])
+  @@index([restaurantId, completedAt, dueAt])
+}
+
+/// An internal notice for some roles. dedupeKey stops a repeated job sending it twice.
+model StaffAlert {
+  id           String    @id @default(cuid())
+  restaurantId String
+  dedupeKey    String
+  audience     String[]
+  /// Limits the alert to one employee.
+  userId       String?
+  severity     String    @default("warning")
+  title        String
+  message      String
+  href         String
+  complaintId  String?
+  contextId    String?
+  readBy       String[]  @default([])
+  endedAt      DateTime?
+  createdAt    DateTime  @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, dedupeKey])
+  @@index([restaurantId, endedAt, createdAt])
+  @@index([complaintId])
 }

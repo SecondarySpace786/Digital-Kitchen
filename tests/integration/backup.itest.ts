@@ -2,6 +2,7 @@ import "./env";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
+import type { Prisma } from "@prisma/client";
 import { after, before, describe, test } from "node:test";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { buildZip, parseBackup, type BackupData } from "@/lib/backup/archive";
@@ -28,7 +29,7 @@ import {
   saveUploadPart,
   type Actor,
 } from "@/services/restore.service";
-import { createRichWorkspace, createWorkspace, OWNER_PASSWORD } from "./fixture";
+import { createRichWorkspace, createWorkspace, OWNER_PASSWORD, removeWorkspace } from "./fixture";
 
 const PASSWORD = "backup-pass-123";
 const workspaces: string[] = [];
@@ -40,12 +41,20 @@ const total = (rows: Row[] | undefined, field: string) =>
   (rows ?? []).reduce((sum, row) => sum + Math.round(Number(row[field]) * 100), 0);
 const counts = (data: BackupData) => Object.fromEntries(ENTITIES.map((s) => [s.model, data[s.model]?.length ?? 0]));
 
+/** Leftovers of an interrupted run would clash with the names used here. */
+async function clear(tag: string) {
+  const old = await prisma.restaurant.findUnique({ where: { slug: `cafe-${tag}` } });
+  if (old) await removeWorkspace(prisma, old.id);
+}
+
 async function rich(tag: string) {
+  await clear(tag);
   const workspace = await createRichWorkspace(prisma, tag);
   workspaces.push(workspace.restaurant.id);
   return workspace;
 }
 async function empty(tag: string) {
+  await clear(tag);
   const workspace = await createWorkspace(prisma, tag);
   workspaces.push(workspace.restaurant.id);
   return workspace;
@@ -100,7 +109,9 @@ async function assertSameBusiness(source: BackupData, target: BackupData, target
   };
 
   for (const spec of ENTITIES) {
-    const ignore = changes[spec.model] ?? ["restaurantId"];
+    // Fields a restore deliberately changes, such as closing an open till, are checked by their own tests.
+    const deliberate = (source[spec.model] ?? []).flatMap((row) => Object.keys(spec.restoreAs?.(row) ?? {}));
+    const ignore = [...(changes[spec.model] ?? ["restaurantId"]), ...deliberate];
     const tidy = (rows: Row[]) =>
       rows
         .filter((row) => !(spec.model === "User" && row.role !== "WAITER"))
@@ -123,16 +134,12 @@ async function assertSameBusiness(source: BackupData, target: BackupData, target
   }
 }
 
-before(async () => {
-  await prisma.restaurant.deleteMany({ where: { slug: { startsWith: "cafe-" } } });
-});
-
 after(async () => {
   for (const id of workspaces) {
     await fs.rm(path.join(process.cwd(), "public", "uploads", id), { recursive: true, force: true });
   }
   await fs.rm(process.env.BACKUP_STORAGE_DIR!, { recursive: true, force: true });
-  await prisma.restaurant.deleteMany({ where: { slug: { startsWith: "cafe-" } } });
+  for (const id of workspaces) await removeWorkspace(prisma, id);
   await prisma.$disconnect();
 });
 
@@ -153,7 +160,7 @@ describe("backup and restore", () => {
 
   test("the fixture and the export cover every model", () => {
     const document = parseBackup(bytes);
-    for (const spec of ENTITIES) assert.ok(document.data[spec.model]?.length, `${spec.model} missing from backup`);
+    assert.deepEqual(ENTITIES.map((spec) => spec.model).filter((model) => !document.data[model]?.length), [], "models missing from backup");
     assert.equal(document.manifest.assets.length, 8);
     assert.ok(document.signed);
   });
@@ -162,6 +169,7 @@ describe("backup and restore", () => {
     const text = Object.values(unzipSync(bytes)).map((b) => strFromU8(b)).join("");
     assert.doesNotMatch(text, /passwordHash|\$2[aby]\$/);
     assert.doesNotMatch(text, /owner-source@example\.test|Owner source/);
+    assert.doesNotMatch(text, /secret-/, "sign-ins, codes, alerts and guest keys stay out of backups");
   });
 
   test("another account cannot restore without the backup password", async () => {
@@ -216,6 +224,12 @@ describe("backup and restore", () => {
 
     await assertSameBusiness(original, target, b.restaurant.id);
     assert.ok(result.reprintQrCodes);
+    assert.deepEqual(target.ServiceRecovery!.map((r) => r.status).sort(), ["CANCELLED", "COMPLETED"], "unfinished compensation is never carried out by a restore");
+    assert.equal(target.PaymentRefund!.length, 1);
+    assert.deepEqual(target.OrderStock!.map((r) => r.state), ["RELEASED"], "stock held by an old order is let go");
+    assert.ok(target.CashSession!.every((r) => r.closedAt), "no till comes back open");
+    const live = { where: { restaurantId: b.restaurant.id } };
+    assert.deepEqual(await Promise.all([prisma.staffAlert.count(live), prisma.customerSession.count(live), prisma.contactVerification.count(live), prisma.customerRecognition.count(live)]), [0, 0, 0, 0]);
     assert.equal(total(target.Order, "totalAmount"), total(original.Order, "totalAmount"));
     assert.equal(total(target.Payment, "totalPaid"), total(original.Payment, "totalPaid"));
     assert.equal(target.Customer![0].loyaltyPoints, 120);
@@ -339,7 +353,7 @@ describe("backup and restore", () => {
     const source = await rich("lost");
     const lost = await snapshot(source.restaurant.id);
     const { bytes: copy } = await exportZip(source.restaurant.id);
-    await prisma.restaurant.delete({ where: { id: source.restaurant.id } });
+    await removeWorkspace(prisma, source.restaurant.id);
     await fs.rm(path.join(process.cwd(), "public", "uploads", source.restaurant.id), { recursive: true, force: true });
 
     const fresh = await empty("recovered");
@@ -392,7 +406,7 @@ describe("damaged and hostile files", () => {
     const victim = await rich("victim");
     const document = parseBackup(bytes);
     const reviews = document.data.Review!.map((r) => ({ ...r, id: "injected", createdAt: "2026-01-01T00:00:00.000Z", tableId: victim.table.id, restaurantId: victim.restaurant.id }));
-    const uploadId = await upload(c.actor, buildZip(document.manifest, { ...document.data, Review: reviews }, document.files));
+    const uploadId = await upload(c.actor, buildZip({ ...document.manifest, counts: { ...document.manifest.counts, ReviewScreening: 0 } }, { ...document.data, Review: reviews, ReviewScreening: [] }, document.files));
     await runRestore(c.actor, request({ uploadId }));
     const injected = await prisma.review.findUniqueOrThrow({ where: { id: "injected" } });
     assert.equal(injected.restaurantId, c.restaurant.id);
@@ -427,6 +441,31 @@ describe("damaged and hostile files", () => {
     await prisma.review.deleteMany({ where: { restaurantId: c.restaurant.id } });
     await runRestore(c.actor, request({ backupId: backup.id }));
     assert.ok((await prisma.review.count({ where: { restaurantId: c.restaurant.id } })) > 0);
+  });
+});
+
+describe("a database that has not received the newest tables", () => {
+  const undo = new Error("undo");
+  /** Hides the tables for one transaction that is always rolled back. */
+  const without = (tables: string[], work: (tx: Prisma.TransactionClient) => Promise<void>) =>
+    prisma.$transaction(async (tx) => {
+      for (const table of tables) await tx.$executeRawUnsafe(`ALTER TABLE "${table}" RENAME TO "${table}_hidden"`);
+      await work(tx);
+      throw undo;
+    }, { timeout: 60_000 }).catch((error) => { if (error !== undo) throw error; });
+
+  test("a backup still saves everything that exists", async () => {
+    const workspace = await rich("oldtables");
+    const full = await snapshot(workspace.restaurant.id);
+    await without(["ServiceRecovery", "ComplaintCategory"], async (tx) => {
+      const saved = await readWorkspace(tx, workspace.restaurant.id);
+      assert.equal(saved.ServiceRecovery, undefined);
+      assert.equal(saved.ComplaintCategory, undefined);
+      assert.equal(saved.Order!.length, full.Order!.length);
+      assert.equal(saved.Payment!.length, full.Payment!.length);
+      assert.equal(saved.Complaint!.length, 1);
+    });
+    assert.equal((await snapshot(workspace.restaurant.id)).ServiceRecovery!.length, 2);
   });
 });
 

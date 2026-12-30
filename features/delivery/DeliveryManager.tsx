@@ -34,6 +34,7 @@ import { ImageUploadField } from "@/components/ui/ImageUploadField";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/ToastProvider";
+import { AttentionBadge } from "@/features/complaints/Attention";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { getDeliveryWorkspaceData } from "@/services/delivery.service";
 
@@ -744,13 +745,14 @@ export function DeliveryManager({
                       className="flex items-start justify-between gap-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3.5 text-xs"
                     >
                       <div className="space-y-1 min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono font-bold text-zinc-900">
                             {d.deliveryCode}
                           </span>
                           <Badge variant={STATUS_BADGE_VARIANT[d.status] ?? "neutral"}>
                             {formatStatusLabel(d.status)}
                           </Badge>
+                          <AttentionBadge deliveryId={d.id} />
                         </div>
                         <p className="font-semibold text-zinc-800">
                           {d.customerName} · {d.customerPhone}
@@ -860,6 +862,7 @@ export function DeliveryManager({
                         <p className="text-[11px] text-zinc-500">
                           {d.customerPhone}
                         </p>
+                        <AttentionBadge deliveryId={d.id} />
                       </td>
                       <td className="px-3.5 py-3 max-w-48 truncate text-zinc-600">
                         {d.deliveryAddress}

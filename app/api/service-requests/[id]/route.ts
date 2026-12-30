@@ -4,9 +4,10 @@ import { handleApiError } from "@/lib/errors";
 import { requireApiPermission } from "@/lib/tenant";
 import { updateServiceRequestStatus } from "@/services/operations.service";
 
-const schema = z.object({
-  status: z.enum(["OPEN", "ACKNOWLEDGED", "RESOLVED"]),
-});
+const schema = z.union([
+  z.object({ stage: z.enum(["ACKNOWLEDGED", "ON_THE_WAY", "COMPLETED", "CANCELLED"]) }),
+  z.object({ status: z.enum(["OPEN", "ACKNOWLEDGED", "RESOLVED"]) }),
+]);
 
 export async function PATCH(
   request: NextRequest,
@@ -17,11 +18,11 @@ export async function PATCH(
     const session = await requireApiPermission("orders.serve", "payments.process");
     const { id } = await context.params;
     const body = await request.json();
-    const { status } = schema.parse(body);
+    const change = schema.parse(body);
     const updated = await updateServiceRequestStatus(
       session,
       id,
-      status
+      change
     );
     return NextResponse.json({ request: updated });
   } catch (error) {

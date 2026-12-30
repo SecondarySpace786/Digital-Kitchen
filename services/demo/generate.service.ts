@@ -6,6 +6,7 @@ import { WORLD_KEYS, type World } from "@/lib/demo/context";
 import { SeededRandom } from "@/lib/demo/prng";
 import { buildWorld } from "@/lib/demo/registry";
 import { prisma } from "@/lib/prisma";
+import { cxReady } from "@/services/cx/ready";
 import { syncLedger } from "@/services/finance/ledger.service";
 import { withLease } from "./lease";
 import { accountId, DEMO_ROLES, wipeWorkspace } from "./workspace.service";
@@ -62,7 +63,7 @@ export async function generateDemo(restaurantId: string, options: z.infer<typeof
     const counts = { ...DEMO_PRESETS[options.preset], ...options.counts };
     const days = options.days ?? RANGE_DAYS[options.range];
     progress("Building records", 0, 1);
-    const { world, modules } = buildWorld(
+    const { world, modules: built } = buildWorld(
       {
         restaurantId,
         counts,
@@ -75,6 +76,7 @@ export async function generateDemo(restaurantId: string, options: z.infer<typeof
       },
       options.modules
     );
+    const modules = (await cxReady()) ? built : built.filter((m) => m.id !== "care");
     const owned = new Set(modules.flatMap((m) => m.owns));
     const keys = WORLD_KEYS.filter((key) => owned.has(key));
     const total = keys.reduce((sum, key) => sum + world[key].length, 0);

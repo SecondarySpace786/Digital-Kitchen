@@ -1,4 +1,7 @@
 import "server-only";
+import { provenIdentity, readGuestIdentity } from "@/services/cx/identity.service";
+import type { CookieReader } from "@/services/guest.service";
+import { recognize } from "@/services/cx/recognition.service";
 import { ensureSession, setVisitDetails } from "@/services/dining-session.service";
 import { parseZonedDateTime } from "@/lib/timezone";
 import { BookingStatus, BookingType, Prisma } from "@prisma/client";
@@ -216,7 +219,8 @@ export async function getPublicBookingInfo(
         id: latest.id,
         type: latest.type,
         status: latest.status,
-        guestName: latest.guestName,
+        // A phone number alone does not prove who is asking.
+        guestName: latest.guestName.split(" ")[0],
         partySize: latest.partySize,
         tableNumber: latest.tableNumber,
         tableQrToken,
@@ -247,7 +251,8 @@ export async function getPublicBookingInfo(
 
 export async function createPublicBooking(
   slug: string,
-  input: z.infer<typeof createPublicBookingSchema>
+  input: z.infer<typeof createPublicBookingSchema>,
+  readCookie: CookieReader
 ) {
   const restaurant = await prisma.restaurant.findUnique({
     where: { slug, isActive: true },
@@ -266,6 +271,8 @@ export async function createPublicBooking(
   if (!restaurant) {
     throw new NotFoundError("Restaurant not found.");
   }
+
+  const verified = await readGuestIdentity(restaurant.id, readCookie);
 
   if (input.type === "RESERVATION" && !restaurant.onlineBookingEnabled) {
     throw new AppError(
@@ -431,6 +438,12 @@ export async function createPublicBooking(
     });
   });
 
+  await recognize(
+    restaurant.id,
+    { contextType: "BOOKING", contextId: booking.id, bookingId: booking.id, channel: input.type === "WAITLIST" ? "WAITLIST" : "BOOKING", label: input.guestName },
+    verified ? provenIdentity(verified) : { phone: input.guestPhone, email: input.guestEmail }
+  );
+
   let queuePosition: number | null = null;
   if (input.type === "WAITLIST") {
     queuePosition = await prisma.tableBooking.count({
@@ -526,10 +539,11 @@ async function seatBooking(
     where: { id: booking.restaurantId },
     select: { tableAccessMode: true },
   });
-  await ensureSession(tx, { restaurantId: booking.restaurantId, tableId: table.id, mode: tableAccessMode });
+  const visit = await ensureSession(tx, { restaurantId: booking.restaurantId, tableId: table.id, mode: tableAccessMode });
   if (booking.partySize <= table.capacity) {
     await setVisitDetails(tx, booking.restaurantId, table.id, { guestCount: booking.partySize });
   }
+  return visit.id;
 }
 
 export async function updateRestaurantBooking(
@@ -545,7 +559,7 @@ export async function updateRestaurantBooking(
     throw new NotFoundError("Booking not found.");
   }
 
-  const updated = await prisma.$transaction(async (tx) => {
+  const { booking: updated, sessionId } = await prisma.$transaction(async (tx) => {
     const booking = await tx.tableBooking.update({
       where: { id: bookingId },
       data: {
@@ -556,10 +570,17 @@ export async function updateRestaurantBooking(
       },
     });
     if (input.status === "SEATED" && existing.status !== "SEATED" && booking.tableNumber) {
-      await seatBooking(tx, booking);
+      return { booking, sessionId: await seatBooking(tx, booking) };
     }
-    return booking;
+    return { booking, sessionId: null };
   });
+  if (sessionId) {
+    await recognize(
+      restaurantId,
+      { contextType: "BOOKING", contextId: updated.id, bookingId: updated.id, sessionId, channel: "CHECK_IN", label: updated.guestName },
+      { phone: updated.guestPhone, email: updated.guestEmail }
+    );
+  }
 
   if (input.status === "CONFIRMED" && existing.guestPhone) {
     let preOrderUrl = "";

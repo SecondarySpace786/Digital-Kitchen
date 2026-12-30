@@ -3,7 +3,8 @@ import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
 import { requirePageAccess } from "@/lib/tenant";
 import { getDashboardRestaurantReviews } from "@/services/reviews.service";
 import { PublicReviewsPage } from "@/features/reviews/PublicReviewsPage";
-import { ComplaintsManagerPanel } from "@/features/reviews/ComplaintsManagerPanel";
+import { DashboardReviews } from "@/features/reviews/DashboardReviews";
+import { can } from "@/lib/access";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
 async function DashboardReviewsContent() {
@@ -61,15 +62,13 @@ async function DashboardReviewsContent() {
   }
 
   return (
-    <div className="space-y-6">
-      <PublicReviewsPage
-        isDashboard
-        restaurant={data.restaurant}
-        stats={data.stats}
-        reviews={data.reviews}
-      />
-      <ComplaintsManagerPanel />
-    </div>
+    <DashboardReviews
+      restaurant={data.restaurant}
+      stats={data.stats}
+      reviews={data.reviews}
+      mayManage={can(session, "complaints.manage")}
+      mayImport={can(session, "complaints.approve")}
+    />
   );
 }
 

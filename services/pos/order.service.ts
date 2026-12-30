@@ -1,64 +1,18 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { AppError, ConflictError, NotFoundError } from "@/lib/errors";
-import { OptionError, priceDish } from "@/lib/pos/pricing";
 import { posTotals } from "@/lib/pos/totals";
 import { tableScope } from "@/lib/scope";
 import type { PosDraft, PosSettingsInput } from "@/lib/validations/pos";
 import { ensureSession } from "@/services/dining-session.service";
 import { LOYALTY_DISCOUNT_PERCENT, LOYALTY_REWARD_THRESHOLD } from "@/services/guest.service";
+import { priceItems } from "@/services/pricing.service";
 import { syncOrderStock } from "@/services/inventory/order-stock.service";
 import { assertCan, isSupervisor, type PosActor } from "./context";
 
 type Tx = Prisma.TransactionClient;
 
 export const LOYALTY_POINTS_PER_ORDER = 10;
-
-/** Turns cart choices into order lines priced from the menu. Prices sent by a browser are never used. */
-async function priceItems(tx: Tx, restaurantId: string, items: PosDraft["items"]) {
-  const [dishes, combos] = await Promise.all([
-    tx.menuItem.findMany({
-      where: { restaurantId, id: { in: items.flatMap((i) => i.menuItemId ?? []) } },
-      include: { variants: true, modifiers: true },
-    }),
-    tx.comboDeal.findMany({ where: { restaurantId, id: { in: items.flatMap((i) => i.comboDealId ?? []) }, isActive: true } }),
-  ]);
-  const now = new Date();
-
-  return items.map((item) => {
-    const line = { quantity: item.quantity, notes: item.notes || null };
-    if (item.comboDealId) {
-      const combo = combos.find((c) => c.id === item.comboDealId);
-      if (!combo || (combo.validFrom && combo.validFrom > now) || (combo.validUntil && combo.validUntil < now)) {
-        throw new ConflictError("A combo in the cart is no longer on offer.");
-      }
-      return { ...line, comboDealId: combo.id, nameSnapshot: combo.name, unitPrice: Number(combo.comboPrice) };
-    }
-
-    const dish = dishes.find((d) => d.id === item.menuItemId);
-    if (!dish) throw new ConflictError("A dish in the cart is no longer on the menu.");
-    if (!dish.isAvailable) throw new ConflictError(`${dish.name} is sold out.`);
-    const priced = priceDish(
-      {
-        name: dish.name,
-        basePrice: Number(dish.basePrice),
-        variants: dish.variants.map((v) => ({ ...v, priceDelta: Number(v.priceDelta) })),
-        modifiers: dish.modifiers.map((m) => ({ ...m, priceDelta: Number(m.priceDelta) })),
-      },
-      item.variantId,
-      item.modifierIds,
-    );
-    return {
-      ...line,
-      menuItemId: dish.id,
-      kitchenStationId: dish.kitchenStationId,
-      nameSnapshot: dish.name,
-      unitPrice: priced.unitPrice,
-      selectedVariant: priced.variant ?? undefined,
-      selectedModifiers: priced.modifiers.length ? priced.modifiers : undefined,
-    };
-  });
-}
 
 function assertDiscountAllowed(actor: PosActor, settings: PosSettingsInput, subtotal: number, amount: number, reason: string) {
   assertCan(actor, "payments.discount");
@@ -114,13 +68,7 @@ export async function createOrder(
     : null;
   if (draft.customerId && !customer) throw new NotFoundError("Customer not found.");
 
-  let lines;
-  try {
-    lines = await priceItems(tx, restaurantId, draft.items);
-  } catch (error) {
-    if (error instanceof OptionError) throw new AppError(error.message, 400, "INVALID_OPTIONS");
-    throw error;
-  }
+  const lines = await priceItems(tx, restaurantId, draft.items);
 
   if (draft.redeemReward) {
     assertCan(actor, "customers.loyalty", "payments.discount");

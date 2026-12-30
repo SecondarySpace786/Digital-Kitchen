@@ -1,7 +1,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import bcrypt from "bcryptjs";
-import type { PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
+import { delegate } from "@/lib/backup/database";
+import { ENTITIES } from "@/lib/backup/registry";
 
 export const OWNER_PASSWORD = "owner-pass-123";
 
@@ -35,6 +37,83 @@ export async function createWorkspace(prisma: PrismaClient, tag: string) {
   });
   await prisma.kitchenStation.create({ data: { restaurantId: restaurant.id, name: "Main Kitchen", code: "MAIN" } });
   return { restaurant, owner, actor: { restaurantId: restaurant.id, userId: owner.id, role: "OWNER" } };
+}
+
+/** Children first, because stock and ledger rows refuse to lose the records they refer to. */
+export async function removeWorkspace(prisma: PrismaClient, restaurantId: string) {
+  for (const spec of [...ENTITIES].reverse()) await delegate(prisma, spec.model).deleteMany({ where: spec.scope(restaurantId) });
+}
+
+/** Adds a plain row to every backed-up model that has none yet, so a new table is tested without touching this file. */
+async function fillUncovered(prisma: PrismaClient, restaurantId: string, at: Date) {
+  const models = Prisma.dmmf.datamodel.models;
+  const enums = new Map(Prisma.dmmf.datamodel.enums.map((e) => [e.name, e.values[0].name]));
+  const existing = async (model: string): Promise<Record<string, unknown> | null> => {
+    const spec = ENTITIES.find((e) => e.model === model);
+    return spec ? (await delegate(prisma, spec.model).findMany({ where: spec.scope(restaurantId), take: 1 }))[0] ?? null : null;
+  };
+  for (const spec of ENTITIES) {
+    if (await existing(spec.model)) continue;
+    const fields = models.find((m) => m.name === spec.model)!.fields;
+    const data: Record<string, unknown> = {};
+    for (const [column, model] of Object.entries(spec.refs ?? {})) {
+      const parent = model === spec.model ? null : await existing(model);
+      if (parent) data[column] = parent.id;
+    }
+    for (const field of fields) {
+      if (field.kind === "object") {
+        const [column] = field.relationFromFields ?? [];
+        if (!column) continue;
+        const parent = field.type === "Restaurant" ? { id: restaurantId } : field.type === spec.model ? null : await existing(field.type);
+        if (parent) data[column] = parent[field.relationToFields![0]];
+      } else if (field.isRequired && !field.hasDefaultValue && !field.isUpdatedAt && !field.isList && data[field.name] === undefined) {
+        const samples: Record<string, unknown> = { String: `${spec.model} ${field.name}`, Int: 1, Decimal: 1, Float: 1, Boolean: true, DateTime: at, Json: {} };
+        data[field.name] = field.kind === "enum" ? enums.get(field.type) : samples[field.type];
+      }
+    }
+    await delegate(prisma, spec.model).createMany({ data: [data] });
+  }
+}
+
+/** Group orders, split bills, complaints and compensation, with live-visit secrets that must never be exported. */
+async function createCareRecords(prisma: PrismaClient, ids: { restaurantId: string; at: Date; customerId: string; tableId: string; orderId: string; dishId: string; stationId: string; waiterId: string }) {
+  const { at, customerId, tableId, orderId, dishId, stationId, waiterId } = ids;
+  const scope = { restaurantId: ids.restaurantId };
+  const session = await prisma.diningSession.create({ data: { ...scope, tableId, status: "CLOSED", openedAt: at, closedAt: at } });
+  await prisma.order.update({ where: { id: orderId }, data: { diningSessionId: session.id, guestKey: "secret-guest-key" } });
+  const [item] = await prisma.orderItem.findMany({ where: { orderId }, orderBy: { id: "asc" } });
+  const payment = await prisma.payment.findFirstOrThrow({ where: { orderId, status: "SUCCEEDED" } });
+  const review = await prisma.review.findFirstOrThrow({ where: scope });
+  const request = await prisma.serviceRequest.findFirstOrThrow({ where: scope });
+
+  const people = [];
+  for (const name of ["Abdul", "Bilal"]) {
+    people.push(await prisma.guestParticipant.create({ data: { ...scope, sessionId: session.id, tableId, name, isOrganizer: name === "Abdul", customerId: name === "Abdul" ? customerId : null, guestKey: `secret-${name}`, joinedAt: at, leftAt: at } }));
+  }
+  await prisma.orderItemShare.create({ data: { ...scope, orderId, orderItemId: item.id, participantId: people[0].id, isShared: true, sharedWith: people.map((p) => p.id) } });
+  await prisma.paymentShare.create({ data: { ...scope, orderId, paymentId: payment.id, mode: "SPLIT_SHARED", payerKey: "secret-payer", participantId: people[0].id, itemAmounts: [{ orderItemId: item.id, cents: 100 }], createdAt: at } });
+  await prisma.serviceRequestDetail.create({ data: { ...scope, tableId, serviceRequestId: request.id, sessionId: session.id, guestKey: "secret-request", kind: "WATER", stage: "COMPLETED", createdAt: at } });
+  await prisma.customerPreference.create({ data: { ...scope, customerId, language: "ur", allergies: ["Nuts"], favourites: [dishId] } });
+  await prisma.reviewScreening.create({ data: { ...scope, reviewId: review.id, status: "REGISTERED", method: "LOCAL", confidence: 85, categories: ["Cold food"], guestKey: "secret-review", createdAt: at } });
+  await prisma.complaintCategory.create({ data: { ...scope, group: "Service", name: "Valet parking", createdAt: at } });
+  const complaint = await prisma.complaint.create({
+    data: {
+      ...scope, reference: "CMP-2026-FIXED1", title: "Cold food", category: "Cold food", categoryGroup: "Food Quality", status: "RESOLVED", source: "GUEST_REVIEW", description: "Roll thanda tha.",
+      customerId, sessionId: session.id, tableId, orderId, menuItemId: dishId, stationId, assignedToId: waiterId, waiterId, reviewId: review.id, guestKey: "secret-complaint", resolvedAt: at, createdAt: at,
+      events: { create: [{ ...scope, kind: "NOTE", message: "Fryer was off", actorId: waiterId, actorName: "Sara Waiter", createdAt: at }] },
+      attachments: { create: [{ ...scope, fileName: "roll.png", mime: "image/png", size: PNG.length, content: PNG, createdAt: at }] },
+      followUps: { create: [{ ...scope, dueAt: at, assignedToId: waiterId, createdAt: at }] },
+    },
+  });
+  const recovery = (type: string, status: string, value: number, minutes: number) =>
+    prisma.serviceRecovery.create({ data: { ...scope, complaintId: complaint.id, customerId, type, status, value, reason: "Cold food", orderId, paymentId: payment.id, requestedById: waiterId, requestedByName: "Sara Waiter", createdAt: new Date(at.getTime() + minutes * 60_000), completedAt: status === "COMPLETED" ? at : null } });
+  const done = await recovery("PARTIAL_REFUND", "COMPLETED", 100, 1);
+  await recovery("FIXED_DISCOUNT", "PENDING", 50, 2);
+  await prisma.paymentRefund.create({ data: { ...scope, paymentId: payment.id, orderId, recoveryId: done.id, amount: 100, reason: "Cold food", createdAt: at } });
+
+  await prisma.customerSession.create({ data: { ...scope, customerId, channel: "EMAIL", contact: "x@example.test", tokenHash: `secret-token-${scope.restaurantId}`, expiresAt: new Date(Date.now() + 1e9) } });
+  await prisma.contactVerification.create({ data: { ...scope, channel: "EMAIL", contact: "x@example.test", codeHash: "secret-code", expiresAt: new Date(Date.now() + 1e9) } });
+  await prisma.staffAlert.create({ data: { ...scope, dedupeKey: "k", audience: ["OWNER"], title: "t", message: "secret-alert", href: "/" } });
 }
 
 /** A workspace holding at least one record of every model. */
@@ -187,6 +266,15 @@ export async function createRichWorkspace(prisma: PrismaClient, tag: string) {
   await prisma.posHeldOrder.create({
     data: { restaurantId, reference: "Held", total: 100, createdByName: "Owner", payload: { items: [{ menuItemId: dish.id }] } },
   });
+
+  const shelf = await prisma.inventoryCategory.create({ data: { ...scope, name: "Dry goods" } });
+  await prisma.ingredient.updateMany({ where: scope, data: { categoryId: shelf.id } });
+  const store = await prisma.storageLocation.create({ data: { ...scope, name: "Dry store" } });
+  await prisma.ingredient.updateMany({ where: scope, data: { locationId: store.id } });
+  await prisma.customRole.create({ data: { ...scope, name: "Shift lead", permissions: ["orders.serve"], createdAt: at } });
+  await createCareRecords(prisma, { restaurantId, at, customerId: customer.id, tableId: table.id, orderId: order.id, dishId: dish.id, stationId: station.id, waiterId: waiter.id });
+
+  await fillUncovered(prisma, restaurantId, at);
 
   return { ...workspace, waiter, dish, customer, table };
 }

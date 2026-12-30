@@ -58,6 +58,9 @@ interface PublicReviewsPageProps {
   isDashboard?: boolean;
   backFrom?: string;
   backToken?: string;
+  /** Extra details under each review, for staff screens only. */
+  staffNote?: (reviewId: string) => React.ReactNode;
+  focusedId?: string | null;
 }
 
 function RatingStars({ rating, size = "sm" }: { rating: number; size?: "sm" | "lg" }) {
@@ -85,12 +88,15 @@ export function PublicReviewsPage({
   isDashboard = false,
   backFrom,
   backToken,
+  staffNote,
+  focusedId,
 }: PublicReviewsPageProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [restaurant, setRestaurant] = useState(initialRestaurant);
   const [stats, setStats] = useState(initialStats);
   const [reviews, setReviews] = useState(initialReviews);
+  const focusedReview = reviews.find((r) => r.id === focusedId);
   const [refreshing, setRefreshing] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [starFilter, setStarFilter] = useState<"ALL" | 5 | 4 | 3 | "LOW">("ALL");
@@ -153,7 +159,7 @@ export function PublicReviewsPage({
         if (!silent) setRefreshing(false);
       }
     },
-    [isDashboard, restaurant.slug, toast]
+    [isDashboard, restaurant.slug, setPageSize, toast]
   );
 
   useLiveData(TOPICS.reviews, () => handleRefresh(true));
@@ -510,7 +516,7 @@ export function PublicReviewsPage({
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {paginatedReviews.map((rev) => {
+            {[...(focusedReview ? [focusedReview] : []), ...paginatedReviews.filter((r) => r !== focusedReview)].map((rev) => {
               const initials = rev.guestName
                 .split(" ")
                 .filter(Boolean)
@@ -528,7 +534,7 @@ export function PublicReviewsPage({
               return (
                 <article
                   key={rev.id}
-                  className="flex flex-col justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs transition-shadow hover:shadow-sm"
+                  className={cn("flex flex-col justify-between gap-3 rounded-2xl border bg-white p-5 shadow-xs transition-shadow hover:shadow-sm", rev === focusedReview ? "border-amber-500 ring-2 ring-amber-200" : "border-zinc-200")}
                 >
                   <div className="space-y-3">
                     {/* Reviewer Header */}
@@ -627,6 +633,7 @@ export function PublicReviewsPage({
                       )}
                     </div>
                   )}
+                  {staffNote?.(rev.id)}
                 </article>
               );
             })}

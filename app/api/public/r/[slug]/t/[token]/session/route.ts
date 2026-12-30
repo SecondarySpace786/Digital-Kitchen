@@ -1,7 +1,7 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiError } from "@/lib/errors";
-import { withGuestPass } from "@/lib/guest-cookie";
+import { requestCookies, withGuestPass } from "@/lib/guest-cookie";
 import { assertRateLimit, clientIp } from "@/lib/rate-limit";
 import { joinGuestVisit } from "@/services/guest.service";
 
@@ -14,10 +14,13 @@ export async function POST(
   await connection();
   try {
     const { slug, token } = await context.params;
-    // Keeps the four-digit table code from being guessed.
-    assertRateLimit(`join:${token}:${clientIp(request.headers)}`, 8, 10 * 60_000);
     const { code } = schema.parse(await request.json().catch(() => ({})));
-    const { tableId, pass } = await joinGuestVisit(slug, token, code);
+    const ip = clientIp(request.headers);
+    // Keeps the four-digit table code from being guessed.
+    if (code) assertRateLimit(`join-code:${token}:${ip}`, 8, 10 * 60_000);
+    // Everyone at a table shares the restaurant's Wi-Fi address, so plain joins get far more room.
+    else assertRateLimit(`join:${token}:${ip}`, 60, 10 * 60_000);
+    const { tableId, pass } = await joinGuestVisit(slug, token, code, requestCookies(request));
     return withGuestPass(NextResponse.json({ joined: true }), tableId, pass);
   } catch (error) {
     return handleApiError(error);

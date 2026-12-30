@@ -1,6 +1,7 @@
 import { strToU8, zipSync } from "fflate";
+import { toCsv, type Cell } from "@/lib/csv";
 
-export type Cell = string | number | null | undefined;
+export { toCsv, type Cell };
 
 function download(name: string, content: Blob) {
   const link = document.createElement("a");
@@ -8,17 +9,6 @@ function download(name: string, content: Blob) {
   link.download = name;
   link.click();
   URL.revokeObjectURL(link.href);
-}
-
-/** A leading =, +, - or @ would run as a formula in a spreadsheet. */
-const inert = (text: string) => (/^[=+\-@\t\r]/.test(text) ? `'${text}` : text);
-
-export function toCsv(columns: string[], rows: Cell[][]): string {
-  const cell = (value: Cell) => {
-    const text = typeof value === "number" ? String(value) : inert(String(value ?? ""));
-    return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
-  };
-  return [columns, ...rows].map((row) => row.map(cell).join(",")).join("\r\n");
 }
 
 export function downloadCsv(name: string, columns: string[], rows: Cell[][]) {

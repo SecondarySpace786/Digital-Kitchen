@@ -1,3 +1,4 @@
+import { REAL_REQUEST } from "@/lib/cx/service-requests";
 import { connection, NextRequest, NextResponse } from "next/server";
 import { isValidPhoneNumber, parsePhoneNumber } from "libphonenumber-js";
 import QRCode from "qrcode";
@@ -153,6 +154,7 @@ export async function POST(request: NextRequest) {
         where: {
           restaurantId: session.restaurantId,
           status: { in: ["OPEN", "ACKNOWLEDGED"] },
+          ...REAL_REQUEST,
         },
       }),
       prisma.table.findMany({

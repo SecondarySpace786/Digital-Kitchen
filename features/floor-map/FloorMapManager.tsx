@@ -2,6 +2,8 @@
 
 import { TimeAgo } from "@/components/ui/TimeAgo";
 import React, { useState } from "react";
+import { AttentionBadge } from "@/features/complaints/Attention";
+import { canMoveRequest, REQUEST_KIND_META, type RequestKind, type RequestStage } from "@/lib/cx/service-requests";
 import { TableVisits } from "@/features/floor-map/TableVisits";
 import { useLiveData } from "@/components/realtime/hooks";
 import { RefreshButton } from "@/components/realtime/RefreshButton";
@@ -57,6 +59,8 @@ export interface FloorTableNode {
 export interface FloorServiceRequest {
   id: string;
   type: string;
+  kind: RequestKind;
+  stage: RequestStage;
   message: string | null;
   status: string;
   createdAt: string;
@@ -120,14 +124,14 @@ export function FloorMapManager({
 
   const handleRequest = async (
     requestId: string,
-    status: "ACKNOWLEDGED" | "RESOLVED"
+    stage: "ACKNOWLEDGED" | "ON_THE_WAY" | "COMPLETED"
   ) => {
     setUpdatingReqId(requestId);
     try {
       const res = await fetch(`/api/service-requests/${requestId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
+        body: JSON.stringify({ stage }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => null);
@@ -205,7 +209,7 @@ export function FloorMapManager({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5 shadow-xs">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-60">
           <h1 className="text-lg sm:text-xl font-bold tracking-tight text-zinc-900">
             Live Restaurant Floor Map
           </h1>
@@ -214,7 +218,7 @@ export function FloorMapManager({
             live customer assistance alerts.
           </p>
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 sm:ml-auto">
           <div className="inline-flex rounded-xl border border-zinc-200 bg-zinc-50 p-0.5">
             <button
               type="button"
@@ -325,10 +329,10 @@ export function FloorMapManager({
                       Table {req.table.number}
                     </span>
                     <Badge variant="danger">
-                      {req.type.replaceAll("_", " ")}
+                      {REQUEST_KIND_META[req.kind].label}
                     </Badge>
-                    {req.status === "ACKNOWLEDGED" && (
-                      <Badge variant="warning">Staff On Way</Badge>
+                    {req.stage !== "REQUESTED" && (
+                      <Badge variant="warning">{req.stage === "ON_THE_WAY" ? "Staff On Way" : "Seen"}</Badge>
                     )}
                   </div>
                   {req.message && (
@@ -339,14 +343,17 @@ export function FloorMapManager({
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center justify-end gap-2 self-end sm:self-center">
-                  {req.status === "OPEN" && (
+                  {canMoveRequest(req.stage, "ACKNOWLEDGED") && (
+                    <Button size="sm" variant="outline" className="h-8 px-2.5 text-xs font-semibold" disabled={updatingReqId !== null} onClick={() => void handleRequest(req.id, "ACKNOWLEDGED")}>Seen</Button>
+                  )}
+                  {canMoveRequest(req.stage, "ON_THE_WAY") && (
                     <Button
                       size="sm"
                       variant="outline"
                       className="h-8 min-w-[88px] px-2.5 text-xs font-semibold"
                       isLoading={updatingReqId === req.id}
                       disabled={updatingReqId !== null}
-                      onClick={() => void handleRequest(req.id, "ACKNOWLEDGED")}
+                      onClick={() => void handleRequest(req.id, "ON_THE_WAY")}
                       leftIcon={<Navigation className="h-3.5 w-3.5" />}
                     >
                       On Way
@@ -358,7 +365,7 @@ export function FloorMapManager({
                     className="h-8 min-w-[80px] px-2.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
                     isLoading={updatingReqId === req.id}
                     disabled={updatingReqId !== null}
-                    onClick={() => void handleRequest(req.id, "RESOLVED")}
+                    onClick={() => void handleRequest(req.id, "COMPLETED")}
                     leftIcon={<Check className="h-3.5 w-3.5" />}
                   >
                     Done
@@ -517,7 +524,7 @@ export function FloorMapManager({
                   return (
                     <tr key={t.id} className="hover:bg-zinc-50/70">
                       <td className="px-4 py-2.5 font-bold text-zinc-900 whitespace-nowrap">
-                        Table {t.number}
+                        Table {t.number} <AttentionBadge tableId={t.id} />
                       </td>
                       <td className="px-4 py-2.5 text-zinc-600 whitespace-nowrap">
                         {t.zone}
@@ -605,6 +612,7 @@ export function FloorMapManager({
                         <Users className="h-3 w-3" /> {t.capacity}
                       </span>
                     </p>
+                    <AttentionBadge tableId={t.id} className="mt-1.5" />
                   </div>
                   <Badge
                     variant={

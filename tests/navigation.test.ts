@@ -83,7 +83,7 @@ describe("navigation list", () => {
     assert.deepEqual(inGroup("quick"), ["Overview", "Point of Sale", "Orders"]);
     assert.deepEqual(inGroup("service"), ["Live Floor Map", "Kitchen Display", "Delivery", "Payments", "Bookings & Waitlist"]);
     assert.deepEqual(inGroup("menu"), ["Menu & Combos", "Tables & QR", "Kitchen Stations"]);
-    assert.deepEqual(inGroup("customers"), ["Customers", "Guest Reviews", "Loyalty & Rewards"]);
+    assert.deepEqual(inGroup("customers"), ["Customers", "Guest Reviews", "Complaints", "Loyalty & Rewards"]);
     assert.deepEqual(inGroup("inventory"), ["Inventory Overview", "Ingredients", "Recipes & Costing", "Stock Management", "Suppliers & Purchases", "Waste & Expiry"]);
     assert.deepEqual(inGroup("finance"), ["Financial Overview", "Expenses", "Cash & Banking", "Money Owed"]);
     assert.deepEqual(inGroup("workforce"), ["Workforce Overview", "Team & Roles", "Attendance & Shifts", "Payroll", "Leave Management", "Tasks & Announcements", "HR Documents"]);

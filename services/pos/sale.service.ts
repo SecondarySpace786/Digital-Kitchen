@@ -11,6 +11,8 @@ import type { PosSettingsInput, SubmitInput } from "@/lib/validations/pos";
 import { settleOrder } from "@/services/dining-session.service";
 import { refreshAvailability } from "@/services/inventory/availability.service";
 import { updateOrderStatus } from "@/services/operations.service";
+import { recognize } from "@/services/cx/recognition.service";
+import { cxReady } from "@/services/cx/ready";
 import { emailReceiptAfterPayment } from "@/services/receipt.service";
 import { assertCan, staffId, type PosActor } from "./context";
 import { createOrder, reverseLoyalty } from "./order.service";
@@ -65,7 +67,7 @@ async function lockBills(tx: Tx, actor: PosActor, orderIds: string[]) {
   return bills.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 }
 
-async function assertDrawerOpen(tx: Tx, restaurantId: string, settings: PosSettingsInput) {
+export async function assertDrawerOpen(tx: Tx, restaurantId: string, settings: PosSettingsInput) {
   if (!settings.requireDrawer) return;
   if (!(await tx.cashSession.findFirst({ where: { restaurantId, closedAt: null }, select: { id: true } }))) {
     throw new AppError("Open the cash drawer before taking or returning cash.", 409, "DRAWER_CLOSED");
@@ -160,6 +162,18 @@ async function takePayments(
  * The one way the counter sends food to the kitchen and takes money. A new cart,
  * existing unpaid orders, or both, are handled in a single transaction.
  */
+async function recognizeSale(restaurantId: string, orderId: string, draft: NonNullable<SubmitInput["draft"]>) {
+  const order = await prisma.order.findUnique({ where: { id: orderId }, select: { diningSessionId: true, guestName: true, delivery: { select: { id: true } } } });
+  await recognize(
+    restaurantId,
+    {
+      contextType: "ORDER", contextId: orderId, orderId, sessionId: order?.diningSessionId, deliveryId: order?.delivery?.id, label: order?.guestName,
+      channel: draft.orderType === "DELIVERY" ? "ONLINE_DELIVERY" : draft.orderType === "TAKEAWAY" ? "TAKEAWAY" : "POS",
+    },
+    { customerId: draft.customerId, phone: draft.deliveryPhone, email: draft.guestEmail },
+  );
+}
+
 export async function submitSale(actor: PosActor, input: SubmitInput) {
   if (!input.draft && !input.orderIds.length) throw new AppError("Nothing to submit.", 400);
   if (input.tip && !input.tenders.length) throw new AppError("A tip needs a payment.", 400);
@@ -210,6 +224,7 @@ export async function submitSale(actor: PosActor, input: SubmitInput) {
   if (!result.repeated) {
     if (result.receiptIds[0]) void emailReceiptAfterPayment(result.receiptIds[0], result.email);
     await refreshAvailability(actor.restaurantId);
+    if (input.draft) await recognizeSale(actor.restaurantId, result.orderIds.at(-1)!, input.draft);
   }
   return { orderIds: result.orderIds, repeated: result.repeated };
 }
@@ -228,10 +243,14 @@ export async function cancelOrder(actor: PosActor, orderId: string) {
 export async function refundPayment(actor: PosActor, paymentId: string, reason: string) {
   assertCan(actor, "payments.refund");
   const { settings } = await getPosSettings(actor.restaurantId);
+  const partRefunds = await cxReady();
   await prisma.$transaction(async (tx) => {
     const payment = await tx.payment.findFirst({ where: { id: paymentId, restaurantId: actor.restaurantId } });
     if (!payment) throw new NotFoundError("Payment not found.");
     await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${payment.orderId} FOR UPDATE`;
+    if (partRefunds && (await tx.paymentRefund.count({ where: { paymentId } }))) {
+      throw new ConflictError("Part of this payment was already refunded through a complaint. Refund the rest there.");
+    }
     if (payment.method === "CASH") await assertDrawerOpen(tx, actor.restaurantId, settings);
 
     // Conditional update: the same money cannot be returned twice.

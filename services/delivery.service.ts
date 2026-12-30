@@ -1,4 +1,9 @@
 import "server-only";
+import { sumMoney } from "@/lib/finance/money";
+import { lineTotal } from "@/lib/pos/totals";
+import { linkCustomer } from "@/services/cx/customer-link.service";
+import { recognize } from "@/services/cx/recognition.service";
+import { priceItems } from "@/services/pricing.service";
 import { syncOrderStock } from "@/services/inventory/order-stock.service";
 import { refreshAvailability } from "@/services/inventory/availability.service";
 import { randomBytes } from "node:crypto";
@@ -452,46 +457,8 @@ export async function createDeliveryOrder(
     );
   }
 
-  const menuIds = Array.from(new Set(input.items.map((i) => i.menuItemId)));
-  const dbMenuItems = await prisma.menuItem.findMany({
-    where: {
-      restaurantId,
-      id: { in: menuIds },
-      isAvailable: true,
-    },
-    select: {
-      id: true,
-      name: true,
-      basePrice: true,
-      kitchenStationId: true,
-    },
-  });
-  const menuMap = new Map(dbMenuItems.map((m) => [m.id, m]));
-
-  let subtotal = 0;
-  const orderItemsData: Array<{
-    menuItemId: string;
-    kitchenStationId: string | null;
-    nameSnapshot: string;
-    unitPrice: number;
-    quantity: number;
-  }> = [];
-
-  for (const item of input.items) {
-    const found = menuMap.get(item.menuItemId);
-    if (!found) {
-      throw new AppError("One or more selected menu items are unavailable.", 400);
-    }
-    const unitPrice = Number(found.basePrice);
-    subtotal += unitPrice * item.quantity;
-    orderItemsData.push({
-      menuItemId: found.id,
-      kitchenStationId: found.kitchenStationId,
-      nameSnapshot: found.name,
-      unitPrice,
-      quantity: item.quantity,
-    });
-  }
+  const orderItemsData = await priceItems(prisma, restaurantId, input.items);
+  const subtotal = sumMoney(orderItemsData.map((line) => lineTotal(line.unitPrice, line.quantity)));
 
   const minOrder = Number(settings.minOrderAmount);
   if (minOrder > 0 && subtotal < minOrder) {
@@ -527,56 +494,7 @@ export async function createDeliveryOrder(
   const now = new Date();
 
   const result = await prisma.$transaction(async (tx) => {
-    // Reuse existing Customer without creating duplicates
-    let customerId: string | null = null;
-    if (input.customerEmail) {
-      const cust = await tx.customer.upsert({
-        where: {
-          restaurantId_email: {
-            restaurantId,
-            email: input.customerEmail,
-          },
-        },
-        update: {
-          name: input.customerName,
-          phone: input.customerPhone,
-          totalVisits: { increment: 1 },
-        },
-        create: {
-          restaurantId,
-          email: input.customerEmail,
-          name: input.customerName,
-          phone: input.customerPhone,
-          totalVisits: 1,
-        },
-      });
-      customerId = cust.id;
-    } else {
-      const existingByPhone = await tx.customer.findFirst({
-        where: { restaurantId, phone: input.customerPhone },
-        select: { id: true },
-      });
-      if (existingByPhone) {
-        customerId = existingByPhone.id;
-        await tx.customer.update({
-          where: { id: existingByPhone.id },
-          data: {
-            name: input.customerName,
-            totalVisits: { increment: 1 },
-          },
-        });
-      } else {
-        const createdCust = await tx.customer.create({
-          data: {
-            restaurantId,
-            name: input.customerName,
-            phone: input.customerPhone,
-            totalVisits: 1,
-          },
-        });
-        customerId = createdCust.id;
-      }
-    }
+    const customerId = await linkCustomer(tx, restaurantId, { name: input.customerName, phone: input.customerPhone, email: input.customerEmail });
 
     const assignedRiderId = input.riderId?.trim() || null;
     if (assignedRiderId) {
@@ -683,6 +601,11 @@ export async function createDeliveryOrder(
     return delivery;
   });
 
+  await recognize(
+    restaurantId,
+    { contextType: "ORDER", contextId: result.orderId, orderId: result.orderId, deliveryId: result.id, channel: "ONLINE_DELIVERY", label: input.customerName },
+    { phone: input.customerPhone, email: input.customerEmail },
+  );
   return result;
 }
 

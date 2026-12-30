@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 export type Topic = Prisma.ModelName;
 
 const ORDERS: Topic[] = ["Order", "OrderItem", "Payment", "Table"];
+const VISIT: Topic[] = ["ServiceRequest", "ServiceRequestDetail", "GuestParticipant", "SharedCartItem"];
 const MENU: Topic[] = ["MenuCategory", "MenuItem", "ComboDeal", "Restaurant"];
 const DELIVERY: Topic[] = [
   "Delivery",
@@ -30,7 +31,7 @@ export const TOPICS = {
   ],
   orders: [...ORDERS, "Restaurant"],
   kitchen: [...ORDERS, "KitchenStation", "Restaurant"],
-  floor: ["Table", "ServiceRequest", "Order", "TableBooking", "Restaurant"],
+  floor: ["Table", "ServiceRequest", "ServiceRequestDetail", "Order", "TableBooking", "Restaurant"],
   payments: [...ORDERS, "DigitalReceipt"],
   bookings: ["TableBooking", "Table"],
   customers: ["Customer", "LoyaltyTransaction", "Order"],
@@ -39,13 +40,17 @@ export const TOPICS = {
   tables: ["Table", "Restaurant", "User"],
   staff: ["User", "StaffShift", "KitchenStation"],
   shifts: ["StaffShift", "User"],
-  notifications: ["Order", "ServiceRequest", "Payment", "TableBooking", "Expense"],
+  notifications: ["Order", "ServiceRequest", "Payment", "TableBooking", "Expense", "StaffAlert"],
+  complaints: ["Complaint", "ComplaintEvent", "ComplaintFollowUp", "ServiceRecovery", "CustomerRecognition", "ComplaintCategory", "ReviewScreening"],
+  attention: ["CustomerRecognition", "Complaint", "ServiceRecovery", "ComplaintFollowUp", "Order", "Table", "TableBooking"],
   settings: ["Restaurant"],
   audit: ["StaffActivityLog"],
   delivery: [...DELIVERY, "MenuItem"],
   deliveryChat: ["DeliveryMessage"],
   admin: ["Restaurant", "User", "Order"],
-  guestTable: [...ORDERS, ...MENU, "ServiceRequest", "LoyaltyTransaction", "Customer", "GameSession"],
+  guestTable: [...ORDERS, ...MENU, ...VISIT, "LoyaltyTransaction", "Customer", "GameSession"],
+  guestVisit: [...ORDERS, ...VISIT],
+  guestGroup: ["GuestParticipant", "SharedCartItem", "Order", "Payment"],
   publicMenu: [...MENU, "DeliverySettings"],
   publicBooking: ["TableBooking", "Table", "Restaurant"],
   tracking: DELIVERY,
@@ -59,6 +64,6 @@ export const TOPICS = {
   pos: [...ORDERS, ...MENU, "PosHeldOrder", "PosSettings", "CashSession"],
   finance: [
     "Order", "Payment", "StockMovement", "SupplierPayment", "PurchaseOrder", "Expense", "ExpensePayment",
-    "JournalEntry", "CashSession", "Budget", "FinanceSettings",
+    "JournalEntry", "CashSession", "Budget", "FinanceSettings", "PaymentRefund", "ServiceRecovery",
   ],
 } satisfies Record<string, Topic[]>;

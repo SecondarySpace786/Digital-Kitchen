@@ -5,8 +5,8 @@ import { CHART_OF_ACCOUNTS } from "@/lib/finance/accounts";
 import { roundMoney } from "@/lib/finance/money";
 import {
   expenseBill, expensePayment, POSTABLE_MOVEMENTS, receipt, refund, reverse, sale, stockMovement, supplierOpening,
-  supplierPayment, type Line, type Posting,
-} from "@/lib/finance/posting";
+  supplierPayment, type Line, type Posting, lateDiscount, partRefund } from "@/lib/finance/posting";
+import { cxReady, cxReadyNow } from "@/services/cx/ready";
 import type { Balance, CashMove } from "@/lib/finance/statements";
 import { ConflictError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
@@ -62,10 +62,28 @@ export async function pendingPostings(db: Db, restaurantId: string, since: Date)
     include: { expense: { select: { categoryCode: true, title: true } } },
   });
 
+  const partRefunds = cxReadyNow()
+    ? await db.paymentRefund.findMany({
+        where: await find("PAYMENT_REFUND", "PaymentRefund", Prisma.sql`s."createdAt" >= ${since}`),
+        include: { payment: { select: { method: true, order } } },
+      })
+    : [];
+  const lateDiscounts = cxReadyNow()
+    ? await db.serviceRecovery.findMany({
+        where: await find("RECOVERY_DISCOUNT", "ServiceRecovery", Prisma.sql`s.status = 'COMPLETED' AND jsonb_typeof(s.adjustment) = 'object' AND s."completedAt" >= ${since}`),
+      })
+    : [];
+  const discounted = await db.order.findMany({ where: { id: { in: lateDiscounts.flatMap((r) => r.orderId ?? []) } }, select: { id: true, orderNumber: true } });
+
   return [
     ...orders.map((o) => sale({ ...o, date: o.servedAt ?? o.completedAt ?? o.updatedAt })),
     ...payments.map((p) => receipt({ ...p, date: p.createdAt, orderNumber: p.order.orderNumber })),
     ...refunds.map((p) => refund({ ...p, date: p.updatedAt, orderNumber: p.order.orderNumber, orderTotal: p.order.totalAmount, orderTax: p.order.taxAmount })),
+    ...partRefunds.map(({ payment, ...r }) => partRefund({ ...r, date: r.createdAt, method: payment.method, orderNumber: payment.order.orderNumber, orderTotal: payment.order.totalAmount, orderTax: payment.order.taxAmount })),
+    ...lateDiscounts.map((r) => lateDiscount({
+      ...(r.adjustment as { discount: number; tax: number; service: number; total: number }),
+      id: r.id, date: r.completedAt!, orderNumber: discounted.find((o) => o.id === r.orderId)?.orderNumber ?? "",
+    })),
     ...movements.flatMap((m) => stockMovement({ ...m, date: m.createdAt, ingredient: m.ingredient.name }) ?? []),
     ...supplierPayments.map((p) => supplierPayment({ ...p, date: p.paidAt, supplier: p.supplier.name })),
     ...suppliers.map((s) => supplierOpening({ ...s, date: s.createdAt > since ? s.createdAt : since })),
@@ -147,6 +165,7 @@ export async function reversalOf(db: Db, restaurantId: string, ids: string[], da
 export async function syncLedger(restaurantId: string) {
   const settings = await settingsOf(restaurantId);
   if (!settings?.activatedAt) return false;
+  await cxReady();
   await inLedger(restaurantId, async (db) => {
     const pending = await pendingPostings(db, restaurantId, settings.startDate ?? new Date(0));
     await insertEntries(db, restaurantId, pending.map((p) => ({ ...p, date: openDate(p.date, settings.lockedThrough) })));

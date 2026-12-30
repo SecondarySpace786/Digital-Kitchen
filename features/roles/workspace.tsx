@@ -8,6 +8,7 @@ import { RefreshButton } from "@/components/realtime/RefreshButton";
 import { useToast } from "@/components/ui/ToastProvider";
 import { useLiveRouterRefresh } from "@/components/realtime/hooks";
 import type { Topic } from "@/lib/realtime/topics";
+import { AttentionPanel } from "@/features/complaints/Attention";
 import { cn } from "@/lib/utils";
 
 /** Sends one staff action, reports the result and reloads the screen's data. */
@@ -82,6 +83,7 @@ export function PageHeader({
   children?: React.ReactNode;
 }) {
   return (
+    <>
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs sm:p-5">
       <div className="min-w-0 flex-1">
         <h1 className="text-lg font-bold tracking-tight text-zinc-900 sm:text-xl">{title}</h1>
@@ -92,6 +94,8 @@ export function PageHeader({
         {onRefresh && <RefreshButton onRefresh={onRefresh} />}
       </div>
     </div>
+    <AttentionPanel />
+    </>
   );
 }
 

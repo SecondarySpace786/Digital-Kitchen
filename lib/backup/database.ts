@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import type { BackupData } from "@/lib/backup/archive";
 import { fieldsOf, selectFor, toJsonRow, toWriteData } from "@/lib/backup/fields";
 import type { Occupied, PlanStep } from "@/lib/backup/plan";
+import { AppError } from "@/lib/errors";
 import { ENTITIES, type ModelName, type Row } from "@/lib/backup/registry";
 
 const BATCH = 500;
@@ -25,6 +26,13 @@ export const delegate = (tx: Prisma.TransactionClient, model: ModelName) =>
 const chunks = <T>(items: T[]) =>
   Array.from({ length: Math.ceil(items.length / BATCH) }, (_, i) => items.slice(i * BATCH, (i + 1) * BATCH));
 
+/** Entities whose table exists, so a workspace waiting for a database update can still be saved. */
+export async function presentEntities(tx: Prisma.TransactionClient) {
+  const rows = await tx.$queryRaw<{ name: string }[]>`SELECT tablename AS name FROM pg_tables WHERE schemaname = current_schema()`;
+  const names = new Set(rows.map((row) => row.name));
+  return ENTITIES.filter((spec) => names.has(spec.model));
+}
+
 /** Every record owned by one restaurant, as JSON values. */
 export async function readWorkspace(
   tx: Prisma.TransactionClient,
@@ -32,7 +40,8 @@ export async function readWorkspace(
   onProgress?: Progress
 ): Promise<BackupData> {
   const data: BackupData = {};
-  for (const [index, spec] of ENTITIES.entries()) {
+  const entities = await presentEntities(tx);
+  for (const [index, spec] of entities.entries()) {
     const rows: Row[] = [];
     let cursor: unknown;
     do {
@@ -47,7 +56,7 @@ export async function readWorkspace(
       cursor = page.length === BATCH * 4 ? page[page.length - 1].id : undefined;
     } while (cursor);
     data[spec.model] = rows;
-    onProgress?.(spec.model, index + 1, ENTITIES.length);
+    onProgress?.(spec.model, index + 1, entities.length);
   }
   return data;
 }
@@ -77,7 +86,7 @@ export async function findOccupied(
   const values = (model: ModelName, column: string) => (incoming[model] ?? []).map((row) => row[column]);
 
   const ids: Occupied["ids"] = {};
-  for (const spec of ENTITIES) ids[spec.model] = await taken(spec.model, "id", values(spec.model, "id"));
+  for (const spec of await presentEntities(tx)) ids[spec.model] = await taken(spec.model, "id", values(spec.model, "id"));
   return {
     ids,
     email: await taken("User", "email", values("User", "email").map((v) => String(v).toLowerCase())),
@@ -90,7 +99,7 @@ export async function findOccupied(
 
 /** Removes business records before a complete restore. Accounts and the workspace stay. */
 export async function clearWorkspace(tx: Prisma.TransactionClient, restaurantId: string) {
-  for (const spec of [...ENTITIES].reverse()) {
+  for (const spec of (await presentEntities(tx)).reverse()) {
     if (spec.model === "Restaurant" || spec.model === "User") continue;
     await delegate(tx, spec.model).deleteMany({ where: spec.scope(restaurantId) });
   }
@@ -99,7 +108,11 @@ export async function clearWorkspace(tx: Prisma.TransactionClient, restaurantId:
 export async function applySteps(tx: Prisma.TransactionClient, steps: PlanStep[], onProgress?: Progress) {
   const total = steps.reduce((sum, step) => sum + step.create.length + step.update.length, 0);
   let done = 0;
+  const present = new Set((await presentEntities(tx)).map((spec) => spec.model));
+  const missing = steps.filter((step) => step.create.length + step.update.length > 0 && !present.has(step.model));
+  if (missing.length) throw new AppError(`This backup needs a database update first. Missing: ${missing.map((step) => step.model).join(", ")}.`, 409, "DATABASE_UPDATE_NEEDED");
   for (const step of steps) {
+    if (!present.has(step.model)) continue;
     const table = delegate(tx, step.model);
     for (const part of chunks(step.create)) {
       await table.createMany({
@@ -123,7 +136,7 @@ export async function applySteps(tx: Prisma.TransactionClient, steps: PlanStep[]
 
 /** Confirms every planned record is present before the transaction commits. */
 export async function verifySteps(tx: Prisma.TransactionClient, restaurantId: string, steps: PlanStep[]) {
-  for (const step of steps) {
+  for (const step of steps.filter((s) => s.create.length)) {
     const scope = ENTITIES.find((spec) => spec.model === step.model)!.scope(restaurantId);
     const ids = step.create.map((row) => row.id as string);
     let found = 0;

@@ -1,5 +1,7 @@
 # Phase 06.5 — Smart Customer Recognition, Complaint Management & Service Recovery
 
+> **Out of date.** The verified status is in [PHASE_06_AUDIT_REPORT.md](PHASE_06_AUDIT_REPORT.md).
+
 ## Summary
 Implements the complete internal-only returning customer recognition, complaint workflow, escalation engine, recurring dish issue detector, follow-up tracking, and service recovery system with **zero destructive database changes** and full multi-tenant isolation.
 
