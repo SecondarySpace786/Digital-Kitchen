@@ -1,228 +1,319 @@
-PHASE 06.5 — SMART CUSTOMER RECOGNITION,
-COMPLAINT MANAGEMENT & SERVICE RECOVERY SYSTEM
+PHASE 07 — ADVANCED LOYALTY & MARKETING AUTOMATION
 
 PROJECT — TABLEOS SMART RESTAURANT MANAGEMENT SOFTWARE
 
-Act as a senior full-stack software engineer, restaurant technology specialist, database architect and professional SaaS UI/UX designer.
+Act as a senior full-stack software engineer, SaaS architect,
+restaurant technology specialist, database architect and
+professional UI/UX designer.
 
-I want you to implement a complete Smart Customer Recognition, Complaint Management and Service Recovery System inside my existing TableOS software.
+I want you to implement Phase 07 of my existing TableOS
+restaurant management software.
 
-This is an extension of Phase 06 — Advanced Customer Experience.
+The objective is to build a complete customer loyalty,
+membership, rewards, customer retention and marketing
+automation ecosystem.
 
-The primary objective is to help restaurant owners and authorized staff remember previous customer complaints, recognize returning customers automatically, prevent repeated service mistakes and improve customer satisfaction.
+This system should help restaurant owners increase repeat
+visits, reward loyal customers, create personalized promotions,
+manage marketing campaigns and measure campaign performance.
 
-This system must work across the complete restaurant ecosystem.
+Implement complete working functionality with frontend,
+backend, database integration, real-time synchronization,
+permissions, demo data, backup support and practical testing.
 
-Implement actual working frontend, backend, database integration, real-time synchronization, permissions, analytics, notifications, demo data and practical testing.
-
-Do not stop after creating an implementation plan or UI mockups.
-
-==================================================
-01 — CORE BUSINESS REQUIREMENT
-==================================================
-
-Understand this requirement carefully.
-
-Suppose a customer previously visited a restaurant and submitted a complaint regarding:
-
-- Cold food
-- Late service
-- Incorrect order
-- Poor food quality
-- Missing items
-- Incorrect billing
-- Poor delivery experience
-- Staff behaviour
-- Any other restaurant-related issue
-
-After several days or months, the same customer returns.
-
-The customer might:
-
-- Scan a table QR code and place an order
-- Place an online delivery order
-- Make a table reservation
-- Join a waitlist
-- Place a takeaway order
-- Place an order through POS
-- Check in at the restaurant
-- Contact the restaurant through an existing supported channel
-
-The system should automatically recognize the returning customer when a sufficiently reliable customer identity becomes available.
-
-It should immediately check their previous complaint history and active service recovery requirements.
-
-Relevant authorized restaurant staff should receive an internal notification so they can provide better service and avoid repeating previous mistakes.
-
-The customer must never see internal service attention flags, confidential staff notes, internal classifications or management instructions.
-
-The customer should continue receiving the normal professional customer-facing experience.
-
-Customers may still access their own submitted complaints and appropriate public resolution updates.
-
-The purpose is improved customer service, fair treatment and complaint resolution.
-
-Do not create a customer punishment system or automatic blacklist.
+Do not stop after creating a plan or frontend mockups.
 
 ==================================================
-02 — AUDIT THE EXISTING SOFTWARE FIRST
+00 — IMPORTANT PARALLEL DEVELOPMENT NOTICE
 ==================================================
 
-Before implementing anything, thoroughly inspect the existing project.
+Claude is currently auditing and improving Phase 06 and
+Phase 06.5 in this project.
+
+You are responsible for Phase 07.
+
+Preserve Claude's existing and ongoing changes.
+
+Begin with an implementation audit and independent Phase 07
+components, services, calculation logic and tests.
+
+Take particular care with shared files:
+
+- prisma/schema.prisma
+- Customer CRM
+- Customer authentication
+- Customer recognition
+- Orders
+- Payments
+- Finance
+- Inventory
+- Existing loyalty functionality
+- Marketing Studio
+- Sidebar
+- Settings
+- Notifications
+- Backup registry
+- Demo workspace
+- package.json
+- pnpm-lock.yaml
+
+Inspect the latest contents before editing.
+
+Avoid replacing entire shared files.
+
+Use targeted changes.
+
+If Claude is actively modifying the same file, defer the
+overlapping integration work and document it clearly.
+
+Do not overwrite another agent's changes.
+
+Do not run simultaneous database synchronization or conflicting
+build processes in the shared workspace.
+
+Do not execute Git reset, restore, clean or stash.
+
+Do not commit, push or deploy.
+
+Do not modify the live Neon database.
+
+Maintain a list of pending cross-phase integrations.
+
+Complete all independent work that can be safely performed.
+
+==================================================
+01 — PROJECT CONTEXT
+==================================================
+
+Existing development roadmap:
+
+Phase 01 — System Audit & Stability
+Phase 02 — Smart Inventory & Suppliers
+Phase 02.5 — Demo Data & Live Simulation
+Phase 03 — Finance & Accounting
+Phase 04 — Advanced POS System
+Phase 04.5 — AI Marketing Studio
+Phase 05 — Staff, HR & Payroll Management
+Phase 06 — Advanced Customer Experience
+Phase 06.5 — Customer Recognition & Complaints
+
+Current phase:
+
+Phase 07 — Loyalty & Marketing Automation
+
+Future phases:
+
+Phase 08 — Advanced Delivery Management
+Phase 09 — Business Intelligence & Analytics
+Phase 10 — Advanced AI Assistant
+Phase 11 — PWA & Offline Management
+Phase 12 — Multi-Branch Management
+Phase 13 — Menu & QR Customization
+Phase 14 — SaaS & Super Admin
+
+Implement Phase 07 only.
+
+Do not independently change this development roadmap.
+
+==================================================
+02 — COMPLETE EXISTING SYSTEM AUDIT
+==================================================
+
+First inspect the complete existing application.
 
 Review:
 
-- Prisma database schema
-- Existing Customer and CRM models
-- Guest Reviews
-- Existing complaint functionality
-- Phase 06 customer experience implementation
+- Existing customer loyalty points
+- Existing reward redemption
+- Existing review rewards
+- Customer Rewards tab
 - Customer profiles
-- Customer identification
 - Customer authentication
-- QR ordering
-- Table sessions
-- Group ordering
-- Online orders
-- Delivery
-- Takeaway
-- Bookings
-- Waitlist
+- Customer verification
+- Customer recognition
+- Existing CRM
 - POS
+- Orders
 - Payments
-- Kitchen Display
-- Live Floor Map
-- Waiter workspace
-- Staff and workforce management
-- Role-based permissions
+- Split bills
+- Finance
+- Inventory
+- Existing marketing campaigns
+- AI Marketing Studio
+- Gemini caption generation
+- Marketing Brand Kit
+- Email SMTP integration
+- WhatsApp integration
 - Notifications
-- Existing real-time synchronization
-- Finance and accounting
-- Inventory management
-- Activity logs
+- Existing discounts
+- Complaint service recovery
+- Demo workspace
 - Backup and restore
-- Demo and testing workspace
+- Prisma schema
+- Existing APIs
+- Existing permissions
 
-Identify what already exists.
+Identify existing features and upgrade them.
 
-Reuse and extend existing functionality.
+Do not create a second independent loyalty system.
 
-Avoid creating duplicate complaint systems, customer profiles, notification services, database records or business logic.
+Preserve existing customer balances, earned points,
+redemption history and active promotions.
 
-If Phase 06 has already implemented basic complaints, upgrade that implementation into this complete system.
+Create an internal checklist of existing, incomplete and
+missing functionality.
 
 ==================================================
-03 — STRICT DESIGN REQUIREMENTS
+03 — STRICT DESIGN PRESERVATION
 ==================================================
 
-My existing application has an established TableOS design system.
+My working branch contains my original TableOS design.
 
-All new functionality must follow my original software design.
+All new components must follow my existing software
+design system.
 
 Preserve:
 
-- Original TableOS logo
+- TableOS logo
 - Original restaurant branding
+- Restaurant workspace card
+- Existing color palette
+- Existing font family
 - Existing typography
-- Existing fonts
-- Existing orange and golden accents
-- Existing background colors
-- Existing rounded cards
-- Existing buttons
-- Existing dark charcoal components
-- Existing table designs
-- Existing modal designs
-- Existing input fields
+- Orange and golden accents
+- Dark charcoal buttons
+- Rounded cards
+- Existing forms
+- Existing tables
+- Existing modals
 - Existing icons
-- Existing light and dark themes
+- Header and footer
+- Light and dark themes
 - Existing animations
-- Existing dashboard layout
-- Existing header and footer
 - Existing sidebar architecture
+- Existing customer-facing design
 
-Use existing reusable components wherever possible.
+Use existing reusable components.
 
-Use professional Lucide icons.
+Use Lucide icons.
 
-Do not introduce unrelated dashboard layouts.
+Do not introduce an unrelated design system.
 
-Do not create excessive colorful cards or unnecessary decorations.
+Improve visual hierarchy, alignment, responsiveness,
+readability and usability where appropriate.
 
-Keep the interface clean, premium, responsive and easy to understand.
+The loyalty dashboard and customer rewards experience
+should feel professional, modern and premium.
 
 ==================================================
-04 — DEDICATED COMPLAINTS MANAGEMENT PAGE
+04 — SIDEBAR AND NAVIGATION STRUCTURE
 ==================================================
 
-Create a dedicated Complaints navigation destination inside the existing Customers & CRM sidebar group.
+I recently reorganized the sidebar to reduce navigation
+clutter.
 
-Final structure:
+Do not add separate sidebar links for every new feature.
 
-Customers & CRM
+Use existing navigation groups.
+
+CUSTOMERS & CRM
 
 - Customers
 - Guest Reviews
 - Complaints
-- Loyalty & Rewards where available
+- Loyalty & Rewards
 
-Suggested route:
+MARKETING
 
-/dashboard/customers/complaints
+- Marketing Studio
+- Campaigns
+- Brand Kit
 
-Adapt the route to the existing application architecture.
+Organize Loyalty & Rewards using page-level tabs.
 
-The Complaints page must follow the existing TableOS page layout.
-
-Include the following page-level tabs:
+Suggested tabs:
 
 1. Overview
-2. All Complaints
-3. Returning Customers
-4. Follow-ups
-5. Service Recovery
-6. Analytics
+2. Members
+3. Membership Levels
+4. Points History
+5. Reward Store
+6. Coupons
+7. Stamp Cards
+8. Referrals
 
-Include professional page actions:
+Organize the existing Campaigns page using tabs.
 
-- Add Complaint
-- Refresh
-- Export
-- Filters
+1. Overview
+2. All Campaigns
+3. Automations
+4. Customer Segments
+5. Message Templates
+6. Scheduled Messages
+7. Analytics
 
-Use correct breadcrumbs.
+Use responsive tab navigation.
 
-Customers & CRM / Complaints
+On smaller screens, use appropriate horizontal scrolling
+or an accessible overflow menu.
 
-Preserve the current single-open sidebar accordion behaviour and original navigation link styling.
+Place configuration inside existing centralized Settings.
 
-Do not add separate sidebar links for every complaint-related feature.
+Preserve:
+
+- Single-open accordion behaviour
+- Original link alignment
+- Original active indicator
+- Existing sidebar search
+- Existing favourites
+- Breadcrumbs
+- Role-based visibility
+- Existing mobile navigation
 
 ==================================================
-05 — COMPLAINTS OVERVIEW DASHBOARD
+05 — LOYALTY OVERVIEW DASHBOARD
 ==================================================
 
-Create a professional complaint management dashboard.
+Create a professional Loyalty & Rewards dashboard.
 
 Include dynamically calculated KPI cards:
 
-- Total Complaints
-- Open Complaints
-- Pending Complaints
-- Under Investigation
-- Resolved Complaints
-- Overdue Complaints
-- Critical Complaints
-- Returning Customers Requiring Attention
-- Average Response Time
-- Average Resolution Time
-- Customer Recovery Rate
-- Total Compensation Cost
+- Total Loyalty Members
+- Active Members
+- New Members
+- Returning Customers
+- Total Points Issued
+- Total Points Redeemed
+- Available Customer Points
+- Expired Points
+- Pending Points
+- Rewards Redeemed
+- Active Coupons
+- Referral Conversions
+- Estimated Outstanding Reward Value
+- Repeat Customer Rate
 
-Use existing animated counters and card styling.
+Include visualizations:
 
-Provide relevant comparison indicators against previous periods where sufficient information exists.
+- Points earned versus redeemed
+- Membership distribution
+- Monthly member growth
+- Reward redemption trends
+- Returning customer trends
+- Most redeemed rewards
+- Top performing promotions
+- Membership upgrades
 
-Include date filters:
+Include:
+
+- Recently joined members
+- Recent reward transactions
+- Upcoming customer birthdays
+- Upcoming point expirations
+- Pending reward approvals
+- Inactive customer summary
+
+Provide filters:
 
 - Today
 - Yesterday
@@ -230,1391 +321,1883 @@ Include date filters:
 - Last 30 Days
 - This Month
 - Last Month
+- This Year
 - Custom Range
 
-Include useful visualizations:
+Use actual restaurant records.
 
-- Complaint trends
-- Complaints by category
-- Complaints by service channel
-- Resolution performance
-- Repeat complaint trends
-- Most reported dishes
-- Customer recovery performance
-
-Display an actionable list of:
-
-- Recent complaints
-- Critical unresolved complaints
-- Returning customers currently active
-- Overdue follow-ups
-- Complaints awaiting manager approval
-
-All figures must come from actual restaurant data.
-
-Do not use hardcoded statistics.
+Never display fabricated statistics.
 
 ==================================================
-06 — CREATE AND REGISTER COMPLAINTS
+06 — ADVANCED LOYALTY POINTS ENGINE
 ==================================================
 
-Implement a professional Add Complaint form.
+Implement a centralized server-side loyalty engine.
 
-Allow authorized staff to register complaints received through:
+Allow each restaurant owner to configure their earning
+and redemption rules.
 
-- Customer-facing complaint form
-- Guest Reviews
-- In-person complaint
-- Phone call
-- WhatsApp
-- Email
-- Delivery complaint
-- POS interaction
-- Manager observation
-- Other supported channels
+Example earning rule:
 
-External complaints received manually may be recorded by staff.
+Every PKR 100 of eligible spending earns 1 point.
 
-Do not claim automatic WhatsApp or email ingestion unless the existing integration actually supports it.
+Example:
 
-COMPLAINT INFORMATION
+Eligible order amount: PKR 2,500
+Points earned: 25
 
-- Automatically generated complaint reference
-- Customer name
-- Customer phone
-- Customer email
-- Existing customer profile
+These values must be configurable.
+
+Support earning methods:
+
+- Eligible completed purchases
+- First eligible order
+- Verified membership registration
+- Approved referral
+- Eligible customer review
+- Birthday bonus
+- Special campaigns
+- Promotional multiplier
+- Authorized manual adjustment
+
+Preserve existing legitimate review rewards.
+
+Review rewards must follow the same rules regardless of
+whether the review is positive or negative.
+
+Support configuration for:
+
+- Minimum order amount
+- Points per eligible spending amount
+- Maximum points per order
+- Maximum points per day
+- Maximum points per customer
+- Included order channels
+- Eligible menu categories
+- Excluded dishes
+- Discounted item eligibility
+- Tax inclusion or exclusion
+- Service charge inclusion or exclusion
+- Delivery fee inclusion or exclusion
+- Points expiration
+- Redemption limits
+- Minimum redemption amount
+
+Exclude tips by default.
+
+Define and document the order lifecycle event that makes
+points eligible.
+
+Award points only after the applicable payment and order
+completion conditions are satisfied.
+
+Do not award points repeatedly during status updates.
+
+Use decimal-safe calculations.
+
+Prevent duplicate earning from:
+
+- Double submissions
+- Payment retries
+- Multiple devices
+- Browser refresh
+- Duplicate webhooks
+- Repeated order status changes
+- Replayed synchronization events
+
+==================================================
+07 — LOYALTY TRANSACTION LEDGER
+==================================================
+
+Implement a reliable points transaction history.
+
+Use existing suitable database structures where available.
+
+Support transaction types:
+
+- Earned
+- Redeemed
+- Reserved
+- Released
+- Expired
+- Refunded
+- Reversed
+- Referral Bonus
+- Birthday Bonus
+- Campaign Bonus
+- Manual Adjustment
+- Opening Balance
+
+Every applicable transaction should include:
+
+- Restaurant ID
+- Customer ID
+- Transaction reference
+- Transaction type
+- Points amount
+- Previous balance
+- Resulting balance
 - Related order
-- Related reservation
-- Related delivery
-- Table number
-- Restaurant zone
-- Related dish
-- Related kitchen station
-- Relevant employee
-- Complaint source
-- Complaint category
-- Complaint title
-- Detailed description
-- Priority
-- Date and time
-- Attachments
-- Assigned staff member
-- Internal notes
-
-Allow searching existing customers by authorized identifiers.
-
-Automatically retrieve relevant order information where available.
-
-Support complaints from unidentified guests without creating false customer matches.
-
-Allow authenticated staff to register complaints on behalf of customers.
-
-Provide clear form validation.
-
-Prevent accidental duplicate submissions.
-
-Generate unique complaint references.
-
-Example:
-
-CMP-2026-0001
-
-==================================================
-07 — COMPLAINT CATEGORIES
-==================================================
-
-Support structured complaint categories.
-
-FOOD QUALITY
-
-- Cold food
-- Overcooked food
-- Undercooked food
-- Incorrect taste
-- Poor presentation
-- Incorrect portion size
-- Food freshness
-- Food safety concern
-- Allergy-related concern
-
-SERVICE
-
-- Slow service
-- Waiter unavailable
-- Staff behaviour
-- Poor communication
-- Incorrect service
-- Delayed bill
-
-ORDER ISSUES
-
-- Incorrect dish
-- Missing item
-- Incorrect customization
-- Duplicate item
-- Cancelled order
-- Delayed order
-
-PAYMENT AND BILLING
-
-- Incorrect bill
-- Duplicate charge
-- Incorrect discount
-- Payment issue
-- Refund delay
-
-DELIVERY
-
-- Late delivery
-- Damaged packaging
-- Missing delivery items
-- Incorrect delivery
-- Food temperature
-- Delivery staff behaviour
-
-RESTAURANT ENVIRONMENT
-
-- Cleanliness
-- Seating arrangement
-- Noise
-- Air conditioning
-- Table condition
-- Washroom cleanliness
-
-BOOKINGS
-
-- Incorrect booking
-- Reservation delay
-- Table unavailable
-- Incorrect seating capacity
-
-OTHER
-
-- General feedback
-- Suggestions
-- Other complaints
-
-Allow owners to create and manage custom complaint categories.
-
-Preserve historical category references.
-
-==================================================
-08 — COMPLAINT PRIORITY AND STATUS MANAGEMENT
-==================================================
-
-Implement complaint priority levels:
-
-- Low
-- Medium
-- High
-- Critical
-
-Implement complaint workflow statuses:
-
-- New
-- Acknowledged
-- Assigned
-- Under Investigation
-- In Progress
-- Awaiting Customer Response
-- Awaiting Manager Approval
-- Resolved
-- Closed
-- Reopened
-
-Track:
-
-- Creation time
-- First response time
-- Acknowledgement time
-- Assignment time
-- Resolution time
-- Closure time
-- Reopening time
-
-Maintain complete status history.
-
-Every status change must record:
-
-- Previous status
-- New status
-- Authorized staff member
-- Timestamp
-- Relevant notes
-
-Prevent unauthorized status changes.
-
-Allow authorized managers to reopen complaints when an issue occurs again.
-
-Do not allow routine deletion of complaint history.
-
-Support authorized archival and appropriate data retention workflows.
-
-==================================================
-09 — AUTOMATIC CUSTOMER RECOGNITION ENGINE
-==================================================
-
-This is the most important feature of this phase.
-
-Implement a centralized server-side customer recognition service.
-
-The service must be reusable across all relevant restaurant modules.
-
-Whenever a customer is identified, check for:
-
-- Existing verified customer account
-- Existing customer relationship
-- Verified phone number
-- Verified email address
-- Authorized customer session
-- Existing CRM customer identifier
-
-Normalize phone numbers consistently.
-
-Support Pakistani phone formats such as:
-
-03001234567
-+923001234567
-00923001234567
-
-Handle international phone numbers using appropriate country codes.
-
-Normalize email addresses according to the existing authentication and customer identity rules.
-
-CUSTOMER MATCHING RULES
-
-High-confidence identification:
-
-- Existing authenticated customer ID
-- Verified customer account
-- Verified phone number linked to one customer
-- Verified email linked to one customer
-
-Uncertain identification:
-
-- Unverified guest email
-- Unverified phone number
-- Shared family contact information
-- Multiple customer records using the same identifier
-
-Uncertain matches should require an appropriate verification or authorized staff confirmation before associating private complaint history.
-
-Never automatically match customers using only:
-
-- Customer name
-- Similar spelling
-- Table number
-- Delivery address
-- IP address
-- Device fingerprint
-
-Never reveal private complaint details based on an unverified email or phone number entered into a public form.
-
-Do not automatically merge uncertain customer profiles.
-
-All matching must be restricted to the current restaurant workspace.
-
-Never expose complaint history from another restaurant.
-
-==================================================
-10 — AUTOMATIC RECOGNITION ACROSS ALL CHANNELS
-==================================================
-
-Integrate the recognition engine with the following workflows.
-
-A. QR TABLE ORDERING
-
-When a previously identified customer joins a table session or submits an order:
-
-- Check existing complaint history.
-- Detect active service follow-ups.
-- Notify authorized staff.
-- Associate the service attention with the correct session.
-
-B. ONLINE DELIVERY
-
-When a recognized customer places a delivery order:
-
-- Check previous relevant delivery complaints.
-- Notify delivery management.
-- Show relevant packing instructions.
-- Show relevant service instructions.
-
-C. TABLE BOOKINGS
-
-When an identified customer creates a reservation:
-
-- Check complaint history.
-- Add an internal follow-up indicator.
-- Notify authorized reservation staff.
-- Provide relevant information before customer arrival.
-
-D. WAITLIST
-
-When a recognized customer joins a waitlist:
-
-- Detect relevant service recovery requirements.
-- Notify authorized reception staff.
-
-E. POS
-
-When a cashier or authorized employee selects an existing customer:
-
-- Check customer service history.
-- Display appropriate internal information.
-- Show approved compensation where applicable.
-
-F. TAKEAWAY
-
-Check previous takeaway, food quality and packaging complaints.
-
-G. CUSTOMER CHECK-IN
-
-When a reservation customer arrives:
-
-- Re-evaluate active service attention requirements.
-- Notify the relevant waiter or manager.
-
-H. CUSTOMER CRM
-
-When an authorized employee opens a customer profile:
-
-- Display appropriate complaint history.
-- Display active follow-ups.
-- Display previous resolutions.
-- Display service recovery actions.
-
-I. GROUP ORDERING
-
-When multiple participants share a table:
-
-- Associate complaints with the correct identified participant.
-- Do not apply one participant's private complaint history to everyone.
-- Do not reveal complaint information to other participants.
-
-If a customer is anonymous, continue normal service until reliable identification becomes available.
-
-==================================================
-11 — SMART INTERNAL CUSTOMER ALERTS
-==================================================
-
-Create a professional real-time internal alert system.
-
-Example alert:
-
-Returning Customer — Service Attention Required
-
-Customer:
-Bilal Ahmed
-
-Current Table:
-T-08
-
-Previous Complaints:
-2
-
-Last Complaint:
-12 December 2026
-
-Previous Issue:
-Food was served cold and preparation was delayed.
-
-Recommended Actions:
-
-- Verify food temperature before serving.
-- Monitor preparation time.
-- Follow up after serving.
-
-Available Actions:
-
-- View History
-- Acknowledge
-- Assign Manager
-- Add Internal Note
-- Start Follow-up
-- Mark Follow-up Completed
-
-Display only the information appropriate to the current user's permissions.
-
-ALERT BEHAVIOUR
-
-- Immediately display relevant internal notifications.
-- Use the existing notification center.
-- Support appropriate optional notification sounds.
-- Display timestamp.
-- Link to the relevant complaint, order or booking.
-- Record acknowledgement.
-- Track assigned staff.
-- Prevent duplicate alerts.
-- Update acknowledgement status across staff devices.
-- Escalate unacknowledged alerts according to configuration.
-
-Avoid repeatedly displaying the same alert during every page refresh.
-
-Create a single relevant service attention event per complaint, customer visit and applicable workflow.
-
-A booking followed by check-in or ordering should update the related visit context instead of producing uncontrolled duplicate alerts.
-
-==================================================
-12 — CUSTOMER SERVICE ATTENTION INDICATORS
-==================================================
-
-Implement internal service attention states.
-
-CRITICAL
-
-For serious unresolved issues requiring immediate management attention.
-
-ATTENTION REQUIRED
-
-For relevant previous complaints that require service follow-up.
-
-FOLLOW-UP PENDING
-
-For resolved complaints requiring customer satisfaction follow-up during a subsequent visit.
-
-RECOVERED
-
-For successfully completed service recovery.
-
-NORMAL
-
-For customers without active service attention requirements.
-
-Use existing design tokens.
-
-Suggested indicators:
-
-- Red for critical
-- Orange for attention required
-- Yellow for follow-up pending
-- Green for recovered
-- Neutral for normal
-
-Use meaningful icons and readable labels in addition to colors.
-
-Important rules:
-
-- These states represent service requirements.
-- Never label customers as bad, dangerous, difficult or problematic.
-- Do not automatically increase prices or restrict customer access.
-- Do not automatically reject bookings or orders.
-- Do not permanently retain negative service indicators.
-- Allow authorized managers to review and correct classifications.
-- Separate historical complaints from current service attention.
-
-The owner should be able to configure follow-up duration and reminder rules.
-
-==================================================
-13 — LIVE FLOOR MAP INTEGRATION
-==================================================
-
-Integrate relevant service attention indicators into the existing Live Floor Map.
-
-Example:
-
-Table T-08
-
-Occupied
-4 Guests
-Service Attention Required
-
-Display a compact internal icon or badge on relevant table cards.
-
-When authorized staff select the indicator, show:
-
-- Current service requirements
-- Relevant customer information where permitted
-- Related complaint category
-- Assigned staff
-- Follow-up instructions
-- Acknowledgement status
-
-Preserve existing:
-
-- Table availability
-- Occupancy
-- Reservation state
-- Cleaning state
-- Table timers
-- Order totals
-- Waiter requests
-- Floor map layout
-
-Do not replace or interfere with the existing table status system.
-
-Remove active table indicators when the associated visit ends.
-
-Preserve the complaint history in the authorized customer profile.
-
-==================================================
-14 — ORDERS AND POS INTEGRATION
-==================================================
-
-Integrate service attention indicators into:
-
-- Orders listing
-- Order details
-- POS customer selection
-- POS order creation
-- Held orders
-- Takeaway orders
-- Payment workspace where appropriate
-
-Example:
-
-Order ORD-45821
-Returning Guest — Follow-up Required
-
-Display relevant instructions such as:
-
-- Confirm order customization.
-- Verify final bill.
-- Confirm all items before handover.
-- Manager follow-up requested.
-
-Only authorized employees should see these instructions.
-
-Never include confidential internal notes in customer receipts, order confirmation emails or public order tracking.
-
-==================================================
-15 — KITCHEN DISPLAY INTEGRATION
-==================================================
-
-Integrate relevant food preparation instructions into the existing Kitchen Display.
-
-Example:
-
-Order ORD-45821
-
-Service Quality Check
-
-- Confirm correct spice level.
-- Verify food temperature.
-- Confirm selected add-ons.
-
-Kitchen staff should only receive relevant operational instructions.
-
-Do not display:
-
-- Complete personal customer information
-- Customer phone numbers
-- Previous compensation amounts
-- Confidential staff notes
-- Complete complaint history
-- Unrelated complaint details
-
-Ensure allergy-related instructions remain clearly distinguishable from ordinary food preferences.
-
-Do not treat historical complaints as confirmed current allergy information without appropriate customer disclosure or confirmation.
-
-Preserve existing kitchen ticket functionality and status transitions.
-
-==================================================
-16 — DELIVERY MANAGEMENT INTEGRATION
-==================================================
-
-Display relevant service attention instructions inside existing delivery management.
-
-Examples:
-
-- Verify packaging before dispatch.
-- Confirm all ordered items.
-- Check drinks and sauces.
-- Confirm delivery instructions.
-- Monitor delivery time.
-
-Allow authorized staff to complete a dispatch checklist.
-
-Track checklist completion and responsible employee.
-
-Keep delivery customer-facing tracking free from internal complaint classifications.
-
-Do not start implementing the complete Phase 08 delivery roadmap.
-
-Integrate with the existing delivery architecture only.
-
-==================================================
-17 — BOOKINGS AND RECEPTION INTEGRATION
-==================================================
-
-When a previously identified customer makes a booking, display an appropriate internal service indicator.
-
-Example:
-
-Bilal Ahmed
-4 Guests
-8:00 PM
-Previous Service Follow-up Required
-
-Allow authorized reception staff to:
-
-- View relevant service instructions.
-- Acknowledge the alert.
-- Assign a manager.
-- Add a booking-specific internal note.
-- Schedule a follow-up.
-
-Provide an optional reminder before arrival.
-
-Allow management to configure the reminder timing.
-
-Ensure the customer does not see confidential internal information on the public booking page or booking confirmation.
-
-==================================================
-18 — CUSTOMER PROFILE AND COMPLETE TIMELINE
-==================================================
-
-Extend the existing Customer CRM profile with relevant tabs.
-
-Suggested tabs:
-
-- Overview
-- Order History
-- Complaints
-- Service Recovery
-- Follow-ups
-- Internal Notes
-- Activity Timeline
-
-Preserve existing customer profile functionality.
-
-Display appropriate information:
-
-- Total visits
-- Total orders
-- Last visit
-- Total spending
-- Total complaints
-- Open complaints
-- Resolved complaints
-- Previous complaint categories
-- Previous resolutions
-- Compensation history
-- Current follow-up status
-
-Create a chronological customer activity timeline.
-
-Example:
-
-05 December
-Customer placed first order.
-
-12 December
-Customer registered a cold food complaint.
-
-12 December
-Manager acknowledged complaint.
-
-12 December
-Replacement dish provided.
-
-29 December
-Customer returned through a table booking.
-
-29 December
-Staff received service attention notification.
-
-29 December
-Manager completed service follow-up.
-
-29 December
-Customer submitted a positive review.
-
-29 December
-Service recovery completed.
-
-Allow authorized users to filter timeline events.
-
-Ensure historical entries accurately reference the original records.
-
-==================================================
-19 — SMART SERVICE RECOVERY MANAGEMENT
-==================================================
-
-Create a Service Recovery workflow for authorized restaurant management.
-
-Managers should be able to select appropriate actions:
-
-- Apology
-- Manager meeting
-- Priority attention
-- Complimentary drink
-- Complimentary dessert
-- Replacement dish
-- Discount
-- Discount voucher
-- Partial refund
-- Full refund
-- Custom compensation
-- Follow-up call
-- Other recovery action
-
-Each recovery record should include:
-
-- Related complaint
-- Related customer
-- Related visit
-- Related order
-- Action type
+- Related payment
+- Related reward
+- Related campaign
+- Related refund
 - Reason
-- Financial value
-- Assigned staff
-- Approval status
-- Approved by
-- Completion status
-- Completion time
-- Internal notes
+- Created timestamp
+- Responsible staff member where appropriate
+- Expiration information
+- Idempotency reference
 
-Implement appropriate approval rules.
+Preserve historical transactions.
+
+Use corrective ledger entries instead of silently editing
+historical balances.
+
+Use atomic transactions and concurrency safeguards.
+
+Prevent accidental negative balances.
+
+Define a clear policy for refunds when previously earned
+points have already been spent.
+
+Existing customer balances must be migrated accurately
+without granting the same points again.
+
+Provide reconciliation tools to compare stored balances
+against the ledger.
+
+==================================================
+08 — MEMBERSHIP LEVELS
+==================================================
+
+Implement configurable customer membership tiers.
+
+Provide example default tiers:
+
+- Bronze
+- Silver
+- Gold
+- Platinum
+- VIP
+
+Allow the restaurant owner to customize:
+
+- Membership name
+- Icon
+- Accent color
+- Minimum eligible spending
+- Minimum completed orders
+- Minimum earned points
+- Qualification period
+- Membership validity
+- Points multiplier
+- Discount percentage
+- Birthday benefit
+- Exclusive rewards
+- Free delivery benefit
+- Upgrade conditions
+- Downgrade conditions
+- Grace period
+
+Example membership configuration:
+
+Bronze
+Starting membership
+Standard points
+
+Silver
+PKR 10,000 eligible spending
+1.25x points
+
+Gold
+PKR 25,000 eligible spending
+1.5x points
+
+Platinum
+PKR 50,000 eligible spending
+2x points
+
+VIP
+PKR 100,000 eligible spending
+Exclusive restaurant benefits
+
+These are example configurations.
+
+Do not automatically activate discounts or costly benefits
+for existing restaurants without owner configuration.
+
+Automatically calculate eligible membership upgrades.
+
+Maintain membership history.
+
+Display progress toward the next membership level.
 
 Example:
 
-A waiter may request a complimentary dish.
+Gold Membership
 
-An authorized manager approves or rejects the request.
+PKR 18,500 of PKR 25,000
 
-The existing business workflow records the approved action.
+PKR 6,500 remaining to unlock the next configured tier.
 
-Prevent unauthorized compensation.
+Ensure qualification progress uses consistent thresholds.
 
-Prevent duplicate redemption or duplicate refunds.
-
-Do not automatically issue financial compensation simply because a customer has previous complaints.
-
-==================================================
-20 — FINANCE, INVENTORY AND POS INTEGRATION
-==================================================
-
-Integrate approved recovery actions with the existing financial and operational architecture.
-
-COMPLIMENTARY DISH
-
-- Record approved complimentary item.
-- Deduct ingredients using existing inventory logic.
-- Record the applicable cost.
-- Preserve financial reporting accuracy.
-
-REPLACEMENT DISH
-
-- Reference the original order item.
-- Record replacement reason.
-- Record additional ingredient consumption where applicable.
-- Avoid charging the customer twice.
-
-DISCOUNT
-
-- Apply authorized discount rules.
-- Record the approval.
-- Update the appropriate financial values.
-
-REFUND
-
-- Use existing refund functionality.
-- Prevent refunds exceeding eligible paid amounts.
-- Preserve original payment records.
-- Maintain transaction history.
-- Update financial reports correctly.
-
-VOUCHER
-
-- Use existing supported voucher functionality.
-- Track issuance and redemption.
-- Respect expiry and restaurant ownership.
-
-All financial values must use the existing decimal and currency handling rules.
-
-Use transactions and idempotency safeguards.
-
-Never create duplicate finance entries, stock deductions or refunds.
-
-Keep future Phase 07 loyalty automation compatible.
+Handle refunds and cancelled orders according to a
+documented membership policy.
 
 ==================================================
-21 — AUTOMATIC COMPLAINT ESCALATION
+09 — DIGITAL MEMBERSHIP CARD
 ==================================================
 
-Implement configurable complaint response and escalation rules.
+Create a premium digital membership card inside the
+customer Rewards experience.
 
-Example default configuration:
+Display:
 
-Immediately:
-Notify assigned employee.
-
-After 5 minutes:
-Notify supervisor if unacknowledged.
-
-After 10 minutes:
-Notify manager if unresolved or overdue according to policy.
-
-After 20 minutes:
-Notify owner for eligible unresolved cases.
-
-Allow separate rules based on:
-
-- Complaint category
-- Priority
-- Restaurant operating hours
-- First response deadline
-- Resolution deadline
-- Staff assignment
-- Complaint status
-
-Critical food safety issues should support immediate escalation to authorized management.
-
-Allow owners to customize these timings.
-
-Avoid repeated notification spam.
-
-Stop or update escalation appropriately after acknowledgement, resolution, closure or cancellation.
-
-Use the existing scheduling architecture where available.
-
-Ensure scheduling works correctly in the Vercel deployment environment.
-
-Do not depend exclusively on persistent in-memory timers or an open browser window.
-
-Handle application restarts and duplicate scheduler executions safely.
-
-==================================================
-22 — FOLLOW-UP MANAGEMENT
-==================================================
-
-Create a complete follow-up management interface.
-
-Include:
-
-- Scheduled follow-ups
-- Today's follow-ups
-- Overdue follow-ups
-- Completed follow-ups
-- Returning customer follow-ups
-- Assigned employees
-- Follow-up outcomes
-
-Allow authorized staff to:
-
-- Schedule a follow-up
-- Assign responsibility
-- Add a reminder
-- Record customer response
-- Record satisfaction
-- Reschedule
-- Complete follow-up
-- Reopen the related complaint
-
-Possible outcomes:
-
-- Customer satisfied
-- Customer partially satisfied
-- Customer still dissatisfied
-- Unable to contact
-- Further investigation required
-- Manager intervention required
-
-Integrate with existing Workforce tasks and notifications where appropriate.
-
-Customer contact through email or WhatsApp must follow existing communication permissions, customer preferences and restaurant configuration.
-
-Do not automatically send real messages during testing.
-
-==================================================
-23 — RECURRING COMPLAINT DETECTION
-==================================================
-
-Implement data-driven detection of repeated restaurant service problems.
-
-Analyze complaint patterns by:
-
-- Dish
-- Menu category
-- Kitchen station
-- Service channel
-- Delivery process
-- Time period
-- Restaurant zone
-- Complaint category
-- Staff assignment where appropriate
+- Restaurant logo
+- Restaurant name
+- Customer display name
+- Unique membership ID
+- Membership tier
+- Available points
+- Available rewards
+- Membership start date
+- Membership expiry where applicable
+- Progress toward the next membership
+- Personal membership QR code
 
 Example:
 
-Recurring Food Quality Issue
+Digital Restaurant
+Gold Member
+MEM-000125
+Available Points: 850
 
-Chicken Burger received 8 complaints during the last 7 days.
+Design a visually polished membership card that follows
+the existing restaurant branding.
 
-- Cold food: 4
-- Incorrect customization: 3
-- Missing ingredient: 1
+Provide:
 
-Actions:
+- Show Membership Card
+- Expand Card
+- Display QR
+- View Benefits
+- View Points History
+- Download Membership Card where appropriate
 
-- View Complaints
-- Assign Investigation
-- Create Corrective Task
+Ensure membership QR scanning works through authorized
+staff interfaces and POS.
 
-Provide configurable thresholds.
+The QR must use an opaque secure reference.
 
-Where possible, calculate complaint rates relative to actual order volume.
+Do not embed:
+
+- Customer password
+- OTP
+- Email address
+- Phone number
+- Internal complaint information
+- Private customer information
+- Authentication secrets
+
+A persistent membership QR should identify a customer
+record for authorized staff lookup.
+
+It must not independently authorize access to private
+history or high-value reward redemption.
+
+Require appropriate verification for sensitive actions.
+
+==================================================
+10 — CUSTOMER MEMBERS MANAGEMENT
+==================================================
+
+Create a Members management page inside Loyalty & Rewards.
+
+Display:
+
+- Customer name
+- Membership ID
+- Membership level
+- Available points
+- Lifetime earned points
+- Lifetime redeemed points
+- Total eligible spending
+- Completed orders
+- Last visit
+- Membership status
+- Joining date
+
+Provide:
+
+- Search
+- Tier filter
+- Status filter
+- Available points filter
+- Date filter
+- Sorting
+- Pagination
+- Export CSV
+- Refresh
+
+Authorized actions:
+
+- View member profile
+- View membership card
+- View transaction history
+- Adjust points
+- Assign membership level
+- Issue reward
+- Issue coupon
+- Suspend membership benefits where authorized
+- Reactivate membership
+
+Require appropriate approval and audit records for
+sensitive manual changes.
+
+Do not expose customer information to unauthorized staff.
+
+==================================================
+11 — REWARD STORE
+==================================================
+
+Create a configurable Reward Store.
+
+Customers should be able to redeem eligible points for
+available restaurant rewards.
+
+Support reward types:
+
+- Free dish
+- Free drink
+- Free dessert
+- Percentage discount
+- Fixed amount discount
+- Free delivery
+- Free upgrade
+- Complimentary add-on
+- Exclusive combo
+- Custom reward
+
+Example reward catalog:
+
+100 points — Free soft drink
+250 points — Free fries
+500 points — Free burger
+750 points — Free dessert combo
+1000 points — PKR 500 discount
+
+Restaurant owners must control all reward values.
+
+Reward configuration:
+
+- Reward name
+- Description
+- Image
+- Required points
+- Reward type
+- Related dish
+- Related variation
+- Related category
+- Eligible memberships
+- Minimum order
+- Start date
+- End date
+- Quantity limit
+- Per-customer usage limit
+- Available order channels
+- Active status
+
+Integrate with actual menu and inventory availability.
+
+Do not allow customers to redeem unavailable dishes.
+
+Show customers:
+
+- Available rewards
+- Locked rewards
+- Points remaining
+- Expiring rewards
+- Redeemed rewards
+- Redemption history
+
+Use safe points reservation during checkout.
+
+Release reservations when checkout is cancelled or expires.
+
+Prevent duplicate or concurrent redemption.
+
+==================================================
+12 — DIGITAL STAMP CARDS
+==================================================
+
+Implement restaurant-configurable digital stamp cards.
 
 Example:
 
-8 complaints from 1,000 orders should be interpreted differently from 8 complaints from 20 orders.
+Buy 5 Burgers, Get 1 Free.
 
-Avoid misleading conclusions based on small sample sizes.
-
-Do not automatically penalize employees based on unverified complaints.
-
-Allow managers to investigate supporting evidence.
-
-Use deterministic analytics.
-
-No paid AI API should be required.
-
-==================================================
-24 — COMPLAINT AND SERVICE RECOVERY ANALYTICS
-==================================================
-
-Implement comprehensive reporting.
-
-Include:
-
-- Total complaints
-- Complaint rate per 100 eligible orders
-- Complaint resolution rate
-- Repeat complaint rate
-- Average first response time
-- Average resolution time
-- Overdue complaint percentage
-- Customer return rate after complaint
-- Follow-up completion rate
-- Customer satisfaction after resolution
-- Total compensation cost
-- Average compensation cost
-- Most common complaints
-- Most reported dishes
-- Complaints by service channel
-- Complaint trends
-- Recovery outcomes
-
-Provide transparent calculation definitions.
-
-Distinguish:
-
-- Customers who returned
-- Customers who completed a follow-up
-- Customers who confirmed satisfaction
-- Customers whose current outcome is unknown
-
-Do not automatically count a returning customer as satisfied.
-
-Do not label customers as permanently lost without sufficient evidence.
+The customer should see a visual progress card showing
+completed and remaining stamps.
 
 Support:
 
-- Date filters
-- Category filters
-- Priority filters
-- Status filters
-- Staff filters where authorized
-- Export CSV
-- Export PDF
-- Print report
+- Specific dish purchases
+- Category purchases
+- Eligible order count
+- Eligible restaurant visits
+- Minimum order value
 
-Reuse existing reporting and chart components.
+Configuration:
 
-Integrate appropriate reporting into Reports & Analytics without unnecessary sidebar links.
+- Stamp card title
+- Description
+- Target stamps
+- Eligible products
+- Required quantity
+- Start date
+- End date
+- Reward
+- Usage limit
+- Repeatable card
+- Eligible customer tiers
+
+Automatically issue stamps after qualifying transactions.
+
+Handle refunds and cancelled orders.
+
+Prevent issuing duplicate stamps.
+
+Ensure completed stamp cards produce the correct reward
+exactly once.
+
+Provide attractive progress animations and a reward
+completion experience.
 
 ==================================================
-25 — NOTIFICATION CENTER INTEGRATION
+13 — DIGITAL COUPONS AND PROMOTIONAL VOUCHERS
 ==================================================
 
-Use the existing global notification infrastructure.
+Create a complete promotional coupon management system.
 
-Support notifications for:
+Support:
 
-- New complaint
-- Critical complaint
-- Overdue complaint
-- Complaint assignment
-- Complaint escalation
-- Returning customer detected
-- Follow-up required
-- Compensation approval requested
-- Compensation approved
-- Complaint resolved
-- Complaint reopened
-- Recurring service issue
+- Percentage discount
+- Fixed amount discount
+- Buy One Get One
+- Buy X Get Y
+- Free delivery
+- Free dish
+- Free add-on
+- First-order discount
+- Membership-exclusive discount
+- Birthday coupon
+- Referral coupon
+- Customer-specific voucher
+
+Coupon configuration:
+
+- Coupon name
+- Coupon code
+- Automatic generated code
+- Description
+- Discount type
+- Discount amount
+- Minimum eligible order
+- Maximum discount cap
+- Eligible dishes
+- Eligible categories
+- Excluded products
+- Eligible membership levels
+- Eligible order channels
+- Start date
+- Expiry date
+- Available days
+- Available time
+- Total usage limit
+- Per-customer usage limit
+- Customer-specific eligibility
+- Combinable discount rules
+- Active status
+
+Example:
+
+WELCOME20
+20% discount
+Minimum order PKR 1,000
+Maximum discount PKR 500
+First eligible order only
+
+Validate all coupons on the server.
+
+Display meaningful errors:
+
+- Invalid coupon
+- Coupon expired
+- Minimum spending not reached
+- Usage limit reached
+- Customer not eligible
+- Product not eligible
+- Coupon already used
+- Coupon cannot be combined
+- Coupon not available at this time
+
+Integrate coupon application with:
+
+- Customer checkout
+- POS
+- Delivery orders
+- Takeaway orders
+- Digital receipts
+- Finance
+- Existing service recovery
+
+Distinguish promotional coupons from purchased gift cards
+or stored-value financial products.
+
+Do not introduce a separate stored-value payment system.
+
+==================================================
+14 — DISCOUNT AND REWARD CALCULATION ENGINE
+==================================================
+
+Implement one consistent calculation service for eligible
+loyalty discounts, promotional coupons and rewards.
+
+Inspect existing financial calculations first.
+
+Support configuration for:
+
+- Loyalty redemption
+- Membership discounts
+- Promotional coupons
+- Existing restaurant discounts
+- Happy hours
+- Existing service recovery compensation
+
+Define clear precedence and compatibility rules.
+
+Prevent unintended discount stacking.
+
+Provide an owner-configurable maximum combined discount
+where permitted by existing business rules.
+
+Example:
+
+Order subtotal: PKR 2,000
+Coupon discount: PKR 200
+Loyalty redemption: PKR 100
+Remaining eligible subtotal: PKR 1,700
+
+Apply existing tax and service charge rules correctly.
+
+Never change existing configured tax policy silently.
+
+Ensure POS, customer checkout, receipts and Finance show
+consistent totals.
+
+Test rounding, partial refunds, split payments and
+simultaneous redemption.
+
+==================================================
+15 — BIRTHDAY AND ANNIVERSARY AUTOMATION
+==================================================
+
+Implement optional customer birthday and anniversary
+preferences.
+
+Allow customers to voluntarily provide relevant dates.
+
+Collect only necessary information.
+
+Support owner-defined automated rewards.
+
+Examples:
+
+- Free birthday dessert
+- Birthday bonus points
+- Birthday percentage discount
+- Anniversary meal offer
+- Membership anniversary reward
+
+Allow configuration:
+
+- Reward type
+- Reward value
+- Eligible tiers
+- Days before occasion
+- Validity period
+- Delivery method
+- Message template
+- Campaign status
+
+Prevent duplicate birthday rewards during the same
+qualifying period.
+
+Handle date and timezone boundaries correctly.
+
+Handle leap-day birthdays according to documented
+restaurant configuration.
+
+Respect customer marketing preferences.
+
+Do not send messages to customers who have not authorized
+the relevant marketing channel.
+
+==================================================
+16 — CUSTOMER REFERRAL SYSTEM
+==================================================
+
+Create a customer referral program.
+
+Each eligible member receives a unique referral code.
+
+Example:
+
+BASHIR-7K92
+
+Provide:
+
+- Referral code
+- Referral link
+- Copy action
+- Share action
+- Referral history
+- Successful referrals
+- Pending referrals
+- Earned referral rewards
+
+Reward configuration:
+
+- Referrer reward
+- New customer reward
+- Minimum qualifying purchase
+- Maximum rewards per period
+- Eligibility conditions
+- Reward expiry
+- Program activation
+
+Example:
+
+New customer receives 10% discount.
+
+Referrer receives 100 points after the referred
+customer completes an eligible first purchase.
+
+Prevent:
+
+- Self-referrals
+- Duplicate referral rewards
+- Repeated reward issuance
+- Cancelled-order referral rewards
+- Invalid referral references
+
+Handle refunds and eligibility reversals consistently.
+
+Do not automatically reward account creation alone unless
+explicitly configured by the owner.
+
+Provide referral performance reporting.
+
+==================================================
+17 — SMART CUSTOMER SEGMENTATION
+==================================================
+
+Implement automatic customer segmentation using existing
+restaurant-specific customer records.
+
+Provide segments such as:
+
+- New Customers
+- First-Time Customers
+- Returning Customers
+- Regular Customers
+- High-Spending Customers
+- VIP Customers
+- Inactive Customers
+- Customers with Expiring Points
+- Customers Near Membership Upgrade
+- Birthday Customers
+- Customers with Available Rewards
+- Delivery Customers
+- Dine-In Customers
+- Takeaway Customers
+
+Allow owner-defined segments using filters.
+
+Supported filter examples:
+
+- Number of completed orders
+- Last visit
+- Total eligible spending
+- Average order value
+- Membership tier
+- Available points
+- Favourite dishes
+- Preferred ordering channel
+- Customer language
+- Marketing consent
+
+Example segment:
+
+Customers who completed at least five orders,
+spent more than PKR 10,000 and have not returned
+during the last 30 days.
+
+Display:
+
+- Matching customer count
+- Eligible marketing recipients
+- Customers excluded due to preferences
+- Segment conditions
+- Last evaluation time
+
+Allow saving and editing segments.
+
+Exclude sensitive complaint information, confidential
+internal notes and allergy data from promotional targeting.
+
+==================================================
+18 — WIN-BACK MARKETING AUTOMATION
+==================================================
+
+Implement configurable customer retention workflows.
+
+Detect eligible customers who have not completed an order
+for a configured period.
+
+Example:
+
+After 15 days:
+Friendly reminder.
+
+After 30 days:
+Personalized promotional offer.
+
+After 60 days:
+Owner-configured return incentive.
+
+Allow restaurants to configure:
+
+- Inactivity threshold
+- Eligible customer segment
+- Reward
+- Message template
+- Communication channel
+- Sending time
+- Campaign duration
+- Frequency limits
+
+Stop the current inactivity sequence when a customer
+completes a qualifying new order.
+
+Prevent repeated unnecessary messages.
+
+Respect customer opt-outs even when a campaign has already
+been scheduled.
+
+Use appropriate customer marketing consent.
+
+Do not contact customers through unsupported channels.
+
+==================================================
+19 — HAPPY HOURS AND TIME-BASED OFFERS
+==================================================
+
+Implement configurable time-based promotional campaigns.
+
+Examples:
+
+Lunch Deal
+Monday to Friday
+12 PM to 3 PM
+15% discount on selected dishes.
+
+Weekend Family Deal
+Saturday and Sunday
+6 PM to 10 PM
+Free dessert with eligible family combos.
+
+Configuration:
+
+- Campaign name
+- Eligible dishes
+- Eligible categories
+- Discount or reward type
+- Start date
+- End date
+- Selected weekdays
+- Start time
+- End time
+- Eligible order channels
+- Maximum redemptions
+- Membership restrictions
+
+Support overnight promotions.
+
+Respect restaurant timezone.
+
+Automatically show applicable offers on eligible:
+
+- Customer menu
+- Customer cart
+- POS
+- Checkout
+- Marketing campaigns
+
+Revalidate eligibility on the server before order submission.
+
+Handle overlapping campaign rules consistently.
+
+==================================================
+20 — PERSONALIZED CUSTOMER OFFERS
+==================================================
+
+Generate rule-based personalized offer recommendations
+using appropriate customer purchase history.
+
+Examples:
+
+- Frequently ordered dishes
+- Favourite categories
+- Existing available rewards
+- Recently expired promotional interests
+- Customer membership benefits
+- Previous purchase patterns
+
+Example:
+
+A customer frequently orders pizza.
+
+The system may suggest an eligible pizza and drink combo.
+
+Do not require a paid AI API.
+
+Avoid using confidential staff notes, complaints or
+sensitive customer information for promotional profiling.
+
+Allow customers to disable personalization.
+
+Allow owners to enable or disable personalized offers.
+
+==================================================
+21 — PROFESSIONAL MARKETING CAMPAIGN BUILDER
+==================================================
+
+Inspect the existing Marketing Studio and Campaigns pages.
+
+Upgrade and reuse the existing implementation.
+
+Create a professional multi-step campaign builder.
+
+STEP 1 — Campaign Information
+
+- Campaign name
+- Campaign type
+- Internal description
+- Campaign objective
+
+STEP 2 — Audience
+
+- All eligible opted-in customers
+- Selected customer segment
+- Selected membership level
+- Selected authorized customers
+
+Display estimated eligible recipient count.
+
+STEP 3 — Content
+
+- Email
+- WhatsApp
+- Existing in-app notifications
+- Subject
+- Message
+- Call-to-action
+- Coupon
+- Existing Marketing Studio design
+- Existing promotional image
+
+STEP 4 — Scheduling
+
+- Save as draft
+- Schedule campaign
+- Selected date and time
+- Restaurant timezone
+- Recurring schedule where supported
+
+STEP 5 — Review and Approval
+
+- Campaign summary
+- Audience count
+- Excluded recipients
+- Selected reward
+- Message preview
+- Mobile preview
+- Schedule
+- Approval action
+
+Campaign statuses:
+
+- Draft
+- Pending Approval
+- Scheduled
+- Processing
+- Paused
+- Completed
+- Cancelled
+- Failed
+
+Only authorized users may approve or activate campaigns.
+
+Do not send real promotional campaigns during development
+or testing.
+
+==================================================
+22 — MARKETING AUTOMATION RULE BUILDER
+==================================================
+
+Create an understandable automation builder.
+
+Use the following structure:
+
+WHEN → IF → THEN
+
+SUPPORTED TRIGGERS
+
+- Customer joins loyalty program
+- First qualifying order completed
+- Eligible order completed
+- Customer reaches spending threshold
+- Membership upgraded
+- Birthday approaching
+- Anniversary approaching
+- Points approaching expiry
+- Customer inactive for selected days
+- Stamp card completed
+- Referral successfully completed
+
+SUPPORTED CONDITIONS
+
+- Membership tier
+- Customer segment
+- Minimum spending
+- Completed order count
+- Customer language
+- Selected order type
+- Marketing permission
+- Previous campaign frequency
+
+SUPPORTED ACTIONS
+
+- Award bonus points
+- Issue eligible coupon
+- Unlock reward
+- Send authorized email
+- Queue authorized WhatsApp message
+- Create in-app notification
+- Notify restaurant management
+
+Example automation:
+
+WHEN a customer completes their fifth eligible order
+
+IF the customer has not received this reward before
+
+THEN issue a free dessert coupon.
+
+Provide:
+
+- Enable or disable automation
+- Test using demo data
+- Preview eligible customers
+- Execution history
+- Last successful run
+- Failed execution information
+- Pause and resume
+
+Prevent duplicate executions and recursive automation loops.
+
+==================================================
+23 — WHATSAPP MARKETING INTEGRATION
+==================================================
+
+Inspect the existing WhatsApp integration.
+
+Reuse the existing provider and server-side configuration.
+
+Support:
+
+- Approved marketing templates where applicable
+- Personalized template variables
+- Birthday messages
+- Reward reminders
+- Coupon notifications
+- Authorized win-back campaigns
+- Campaign delivery history
+- Available provider delivery statuses
+
+Respect existing provider capabilities and template
+requirements.
+
+Use approved recipient marketing permissions.
+
+Do not treat an order confirmation or transactional message
+permission as automatic promotional consent.
+
+Support unsubscribe or opt-out processing.
+
+Prevent duplicate promotional messages.
+
+Handle:
+
+- Missing configuration
+- Invalid recipient
+- Failed delivery
+- Provider errors
+- Unsupported templates
+- Rate limits
+
+Never expose access tokens through client components.
+
+Do not send real WhatsApp messages during implementation
+or automated testing.
+
+==================================================
+24 — EMAIL MARKETING INTEGRATION
+==================================================
+
+Inspect the existing Gmail SMTP email service.
+
+Preserve the existing payment receipt workflow.
+
+Implement professional responsive marketing email templates.
+
+Support:
+
+- Welcome email
+- Membership confirmation
+- Birthday offer
+- Membership upgrade
+- Reward unlocked
+- Points expiry reminder
+- Promotional coupon
+- Customer return offer
+- Special restaurant campaign
+
+Each applicable marketing email should include:
+
+- Restaurant branding
+- Restaurant logo
+- Customer display name
+- Offer details
+- Clear conditions
+- Promotion expiry
+- Call-to-action
+- Restaurant contact information
+- Unsubscribe action
+- Marketing preferences link
+
+Use responsive HTML email layouts.
+
+Include plain-text fallback.
+
+Support dark mode readability.
+
+Respect SMTP sending limits and configured provider
+capabilities.
+
+Use controlled batches, retry handling and duplicate
+prevention.
+
+Preserve transactional receipt sending independently
+from promotional campaigns.
+
+Do not claim delivery success merely because a message
+was queued.
+
+Do not send real emails during development testing.
+
+==================================================
+25 — MARKETING STUDIO AND GEMINI INTEGRATION
+==================================================
+
+Integrate existing Marketing Studio functionality.
+
+Allow authorized users to:
+
+- Select a saved promotional design
+- Attach an existing poster to a campaign
+- Use an existing campaign template
+- Generate optional captions with Gemini
+- Edit generated captions
+- Select English, Urdu or Roman Urdu
+- Insert eligible coupon details
+- Preview campaign content
+
+Preserve the existing Gemini-only configuration.
+
+Do not reintroduce OpenAI.
+
+Do not require paid image generation.
+
+Gemini caption generation must remain independent of
+image generation.
+
+All campaign creation and loyalty functionality must remain
+usable without AI availability.
+
+Provide editable local message templates.
+
+Avoid sending private customer information to external
+AI providers.
+
+==================================================
+26 — PROFESSIONAL MESSAGE TEMPLATE EDITOR
+==================================================
+
+Create a reusable message template manager.
+
+Support dynamic placeholders:
+
+{{customer_name}}
+{{restaurant_name}}
+{{membership_level}}
+{{available_points}}
+{{reward_name}}
+{{coupon_code}}
+{{discount_value}}
+{{expiry_date}}
+{{order_count}}
+{{ordering_link}}
+
+Provide:
+
+- Create template
+- Edit template
+- Duplicate template
+- Language selection
+- Channel selection
+- Live preview
+- Sample customer preview
+- Placeholder insertion
+- Validation
+- Save draft
+- Archive template
+
+Support English, Urdu and Roman Urdu.
+
+Provide proper RTL presentation for Urdu where applicable.
+
+Prevent broken placeholders from reaching customers.
+
+Use appropriate HTML sanitization and escaping.
+
+==================================================
+27 — CUSTOMER COMMUNICATION PREFERENCES
+==================================================
+
+Implement customer-controlled communication preferences.
+
+Allow customers to manage:
+
+- Promotional emails
+- Promotional WhatsApp messages
+- In-app promotional notifications
+- Birthday offers
+- Personalized recommendations
+- Reward notifications
+- Preferred language
+
+Keep transactional communications separate from marketing.
+
+Record relevant:
+
+- Customer choice
+- Channel
+- Timestamp
+- Consent source
+- Applicable preference version
+- Withdrawal time
+
+Do not automatically enable promotional communications
+for existing customers.
+
+Implement unsubscribe functionality.
+
+An unsubscribe action must prevent future applicable
+promotional sends, including previously queued messages
+that have not yet been sent.
+
+Allow customers to update preferences without losing
+their legitimate existing loyalty balances.
+
+Do not require customers to accept marketing messages
+to place ordinary orders.
+
+==================================================
+28 — CAMPAIGN SCHEDULING AND DELIVERY ENGINE
+==================================================
+
+Implement reliable server-side execution compatible with
+the project's Vercel deployment architecture.
+
+Support:
+
+- Scheduled campaigns
+- Birthday automation
+- Expiring points reminders
+- Membership updates
+- Referral processing
+- Inactivity campaigns
+- Recurring promotions
+- Automation executions
+
+Use persistent scheduling and job records.
+
+Do not rely exclusively on browser timers or persistent
+in-memory Node.js timers.
+
+Implement:
+
+- Execution locks
+- Idempotency
+- Controlled batching
+- Retry limits
+- Failure tracking
+- Pause and resume
+- Cancellation
+- Delivery status
+- Execution history
+- Recovery after application restart
+
+Check current hosting constraints before selecting the
+scheduling architecture.
+
+Document any required scheduling configuration or
+external provider setup.
+
+Do not enable recurring paid services automatically.
+
+Recheck customer eligibility and consent immediately
+before sending any promotional communication.
+
+==================================================
+29 — CAMPAIGN PERFORMANCE AND ANALYTICS
+==================================================
+
+Upgrade existing marketing analytics.
+
+Provide:
+
+- Total campaigns
+- Scheduled campaigns
+- Completed campaigns
+- Eligible recipients
+- Messages queued
+- Messages accepted
+- Messages delivered where confirmed
+- Failed messages
+- Coupon redemptions
+- Reward redemptions
+- Customer conversions
+- Orders associated with campaigns
+- Attributed sales
+- Promotional discounts
+- Campaign costs
+- Estimated campaign contribution
+- Customer retention trends
+
+Provide campaign comparison.
+
+Allow date and channel filtering.
+
+Clearly define attribution rules and attribution windows.
+
+Do not claim that every order after a campaign was caused
+by that campaign.
+
+Do not display fabricated open rates, delivery statistics
+or read receipts.
+
+If provider analytics are unavailable, display an honest
+unavailable state.
+
+Integrate relevant reports into Reports & Analytics.
+
+Support CSV and PDF export using existing application
+patterns.
+
+==================================================
+30 — CUSTOMER-FACING REWARDS EXPERIENCE
+==================================================
+
+Improve the existing Rewards tab on the customer side.
+
+Create a premium mobile-first experience.
 
 Include:
 
-- Relevant icon
-- Priority
-- Timestamp
-- Read and unread status
-- Direct navigation
-- Acknowledgement where required
+- Digital membership card
+- Available points
+- Membership level
+- Next level progress
+- Available rewards
+- Active coupons
+- Stamp cards
+- Referral code
+- Expiring points
+- Points history
+- Redeemed rewards
+- Marketing preferences
+- How to earn points
+- How to redeem rewards
 
-Add a dynamic badge beside the Complaints sidebar link showing actionable open complaints.
+Example:
 
-Hide the badge when the count is zero.
+Hello, Bashir!
 
-Avoid excessive notification duplication.
+Gold Member
 
-Respect assigned staff roles and permissions.
+Available Points
+850
 
-==================================================
-26 — OWNER CONFIGURATION
-==================================================
+150 more points to unlock your next configured reward.
 
-Inside the existing centralized Settings architecture, add:
+Available Actions:
 
-Customer Experience → Complaints & Service Recovery
+- View Membership Card
+- Redeem Rewards
+- View Coupons
+- Invite Friends
+- Points History
 
-Provide configuration for:
+Provide visually polished progress indicators.
 
-- Enable complaint management
-- Enable returning customer recognition
-- Enable internal customer alerts
-- Enable waiter notifications
-- Enable kitchen instructions
-- Enable delivery instructions
-- Enable booking alerts
-- Enable POS alerts
-- Enable customer follow-ups
-- Enable recurring complaint detection
-- Enable escalation rules
-- Notification sound
-- Complaint categories
-- Priority levels
-- First response deadlines
-- Resolution deadlines
-- Follow-up reminder duration
-- Service attention expiry
-- Compensation approval limits
-- Authorized compensation roles
-- Complaint attachment settings
-- Data retention preferences
+Use existing animations and restaurant branding.
 
-Use sensible defaults.
+Allow guests to browse regular menus without mandatory
+membership registration.
 
-All settings must be restaurant-specific.
+Use secure verification before displaying private loyalty
+balances and transaction history.
 
-Preserve existing settings permissions.
+Support English, Urdu and Roman Urdu.
 
 ==================================================
-27 — ROLE-BASED ACCESS CONTROL
+31 — POS AND CUSTOMER CHECKOUT INTEGRATION
 ==================================================
 
-Implement appropriate permissions using the existing role-based access architecture.
+Integrate loyalty functionality into:
+
+- POS
+- QR table ordering
+- Online orders
+- Takeaway
+- Delivery
+- Customer checkout
+- Digital receipts
+
+When an authorized customer is identified, display:
+
+- Membership level
+- Available points
+- Eligible rewards
+- Available coupons
+- Applicable discounts
+- Expected points after purchase
+
+Allow authorized redemption.
+
+For cashiers, support membership identification through:
+
+- Verified customer lookup
+- Membership ID
+- Membership QR scanning
+- Existing customer selection
+
+Prevent unauthorized access to customer rewards.
+
+Support shared table payments.
+
+Ensure each participant earns eligible points only for
+the spending attributed to them according to the restaurant's
+configured rules.
+
+Prevent awarding the same bill's full points to multiple
+participants.
+
+Do not duplicate rewards when a bill is split.
+
+==================================================
+32 — PHASE 06 AND 06.5 INTEGRATION
+==================================================
+
+Integrate the new loyalty system with the existing and
+ongoing customer experience architecture.
+
+Reuse:
+
+- Stable Customer ID
+- Verified customer identity
+- Remembered customer login
+- Existing customer profiles
+- Order history
+- Favourites
+- Shared table ordering
+- Split payments
+- Existing rewards
+- Customer preferences
+
+Integrate with complaint service recovery where appropriate.
+
+Example:
+
+A manager approves a complimentary dessert after a
+customer complaint.
+
+The approved reward should become available through the
+appropriate reward workflow.
+
+Maintain a clear distinction between:
+
+- Standard loyalty rewards
+- Promotional rewards
+- Complaint compensation
+- Refunds
+
+Do not expose confidential complaint history, internal
+service attention flags or staff notes to customers.
+
+Do not automatically send promotions mentioning previous
+customer complaints.
+
+Do not create separate customer identity records.
+
+==================================================
+33 — FINANCE AND INVENTORY INTEGRATION
+==================================================
+
+Integrate Phase 07 with existing Finance and Inventory.
+
+For approved free dishes:
+
+- Validate availability.
+- Deduct ingredients using existing stock logic.
+- Record applicable promotional cost.
+- Prevent duplicate stock consumption.
+
+For loyalty discounts:
+
+- Record redeemed value.
+- Update the applicable invoice.
+- Preserve payment accuracy.
+- Preserve existing tax and service rules.
+- Record appropriate financial effects.
+
+For cancelled orders:
+
+- Restore eligible reserved points.
+- Release eligible coupons.
+- Reverse applicable earning transactions.
+
+For refunds:
+
+- Recalculate remaining eligible spending.
+- Adjust earned points according to configured rules.
+- Prevent duplicate reversals.
+
+Track promotional costs separately where supported.
+
+Avoid double counting promotional discounts, complimentary
+items and campaign expenses.
+
+Preserve existing financial ledger integrity.
+
+==================================================
+34 — ROLE-BASED PERMISSIONS
+==================================================
+
+Integrate with existing role and permission architecture.
 
 OWNER
 
-- Complete complaint access
-- Complete customer service history
-- Compensation approvals
+- Complete loyalty management
+- Membership configuration
+- Points configuration
+- Campaign approval
+- Reward approval
 - Analytics
 - Settings
-- Escalation configuration
 
 MANAGER
 
-- Authorized complaint management
-- Investigation
-- Assignment
-- Resolution
-- Approved compensation limits
-- Follow-ups
-
-WAITER
-
-- Relevant assigned service instructions
-- Acknowledge service requests
-- Submit complaints
-- Record relevant follow-up actions
-- Request management assistance
-
-KITCHEN
-
-- Relevant preparation instructions
-- Relevant food quality instructions
-- Relevant allergy instructions
-
-DELIVERY STAFF
-
-- Relevant packaging instructions
-- Relevant delivery quality checks
+- Authorized member management
+- Reward management
+- Coupon management
+- Authorized points adjustments
+- Campaign management within assigned permissions
 
 CASHIER
 
-- Authorized billing instructions
-- Approved compensation information
-- Relevant payment resolution actions
+- Authorized customer lookup
+- View eligible rewards
+- Apply approved coupons
+- Redeem authorized points
 
-RECEPTIONIST
+MARKETING STAFF
 
-- Relevant booking instructions
-- Customer arrival follow-ups
+- Campaign creation
+- Authorized customer segments
+- Message templates
+- Campaign analytics
+- Marketing Studio
 
 ACCOUNTANT
 
-- Authorized financial recovery records
-- Compensation costs
-- Refund reporting
+- Authorized financial reports
+- Promotional costs
+- Reward redemption reports
+
+WAITER
+
+- Relevant eligible customer benefits
+- Authorized reward requests
 
 CUSTOMER
 
-- Submit their own complaint
-- View authorized public complaint status
-- View appropriate resolution messages
+- Their own points
+- Their own membership
+- Their own eligible rewards
+- Their own coupons
+- Their own preferences
 
-Customers must not have access to:
+Respect existing custom roles.
 
-- Internal notes
-- Staff-only alerts
-- Internal service attention classifications
-- Staff performance information
-- Confidential investigation details
-- Management decisions awaiting approval
-- Other customers' complaints
+Do not automatically grant new permissions.
 
-Enforce permissions at the server, API, database query and user interface levels.
+Enforce restaurant and user authorization on the server.
 
-Do not rely exclusively on hiding frontend components.
+Restrict sensitive customer contact information and exports.
 
 ==================================================
-28 — REAL-TIME SYNCHRONIZATION
+35 — REWARD ABUSE PREVENTION AND AUDIT HISTORY
 ==================================================
 
-Integrate with the existing application-wide real-time synchronization system.
+Implement defensive business controls for:
 
-When an identified customer returns:
+- Duplicate reward issuance
+- Duplicate coupon redemption
+- Repeated referral rewards
+- Unauthorized manual point changes
+- Concurrent redemption
+- Repeated compensation redemption
+- Expired coupons
+- Invalid reward combinations
+- Cancelled order rewards
+- Cross-restaurant reward use
 
-- Evaluate active service requirements.
-- Notify authorized staff.
-- Update the relevant order or booking.
-- Update the customer profile.
-- Update the Live Floor Map where applicable.
-- Update the relevant staff workspace.
-- Update dashboard counts.
-- Update the Complaints page.
-- Update relevant notification badges.
+Record sensitive administrative actions.
 
-When a complaint is resolved:
+Include:
 
-- Synchronize the updated status.
-- Update relevant service attention indicators.
-- Stop eligible escalation jobs.
-- Update analytics.
-- Schedule appropriate follow-up if required.
+- Responsible employee
+- Previous value
+- Updated value
+- Reason
+- Related customer
+- Related transaction
+- Timestamp
 
-Reuse existing real-time infrastructure.
+Provide authorized managers with a clear activity history.
 
-Avoid individual polling intervals for each component.
-
-Ensure real-time events are properly scoped to authorized restaurant users.
-
-Prevent internal alerts from reaching customer-facing subscriptions.
-
-Measure actual synchronization latency using independent sessions.
-
-Provide reconnection and stale-data recovery behaviour.
+Flag unusual activity for review without automatically
+penalizing legitimate customers.
 
 ==================================================
-29 — COMPLETE DEMO DATA AND SIMULATION
+36 — CENTRALIZED LOYALTY AND MARKETING SETTINGS
+==================================================
+
+Add or extend the following settings categories:
+
+Settings → Loyalty & Rewards
+
+- Enable loyalty program
+- Points earning rules
+- Points redemption rules
+- Points expiration
+- Maximum redemption
+- Minimum spending
+- Membership thresholds
+- Membership benefits
+- Birthday rewards
+- Referral rewards
+- Stamp cards
+- Coupon rules
+- Discount compatibility
+- Manual adjustment permissions
+
+Settings → Marketing & AI
+
+- Campaign configuration
+- Communication channels
+- Promotional preferences
+- Campaign approval rules
+- Sending windows
+- Frequency limits
+- Message templates
+- Existing Gemini configuration
+- Existing AI usage
+
+All settings must be restaurant-specific.
+
+Use safe defaults.
+
+Provide explanations of important settings.
+
+Ensure changing a setting affects the actual backend
+business logic.
+
+Avoid creating configuration toggles that only change
+frontend appearance.
+
+==================================================
+37 — REAL-TIME SYNCHRONIZATION
+==================================================
+
+Integrate with the existing real-time synchronization system.
+
+Synchronize relevant changes across:
+
+- Customer Rewards tab
+- Customer profile
+- Loyalty dashboard
+- POS
+- Orders
+- Finance
+- Inventory
+- Campaigns
+- Marketing analytics
+- Authorized staff notifications
+
+Examples:
+
+When a customer earns points, the Rewards tab should update.
+
+When a customer redeems points, available balance should
+update across authorized devices.
+
+When a coupon is used, the remaining usage count should
+update.
+
+When membership is upgraded, the customer's membership
+card should refresh.
+
+When a campaign is paused, scheduled processing should
+respect the updated status.
+
+Prevent duplicate events and stale balance information.
+
+Do not introduce excessive database queries or individual
+polling intervals for every component.
+
+Keep manual Refresh actions where appropriate.
+
+Measure actual synchronization latency using independent
+sessions during practical testing.
+
+==================================================
+38 — COMPLETE DEMO DATA AND LIVE SIMULATION
 ==================================================
 
 This is a mandatory requirement.
 
-Integrate the entire complaint management system with the existing Demo & Testing workspace.
+Integrate every new Phase 07 feature with the existing
+Demo & Testing workspace.
 
-Generate realistic, connected synthetic records.
+Use realistic, connected synthetic restaurant data.
 
 Suggested demo dataset:
 
-- 100 customer profiles
-- 50 historical complaints
-- 10 unresolved complaints
-- 5 critical complaint scenarios
-- 15 returning customer scenarios
-- 10 scheduled follow-ups
-- 10 completed recovery actions
-- Multiple compensation types
-- Multiple complaint categories
-- Multiple customer service channels
-- Different staff assignments
-- Historical complaint timelines
-- Recurring dish complaints
-- Overdue complaints
+- 150 loyalty members
+- Five membership levels
+- 500 points transactions
+- 20 available rewards
+- 15 active and expired coupons
+- 10 stamp card programs
+- 30 referral records
+- 15 marketing campaigns
+- 10 automation rules
+- 10 customer segments
+- Upcoming customer birthdays
+- Inactive customers
+- Customers nearing membership upgrades
+- Customers with expiring points
+- Historical reward redemptions
+- Promotional financial records
 
-Reuse existing compatible demo customers and orders where possible.
+Reuse compatible existing demo records.
 
-Maintain correct relationships with demo restaurant data.
+Ensure data remains internally consistent.
 
-DEMO CUSTOMER SCENARIOS
+Do not generate arbitrary ledger balances that disagree
+with transaction history.
 
-Scenario 1:
+DEMO SIMULATION CONTROLS
 
-Bilal Ahmed previously complained about cold food.
+Add practical simulation actions:
 
-He returns through QR ordering.
+- Register loyalty member
+- Complete eligible order
+- Earn points
+- Redeem points
+- Upgrade membership
+- Issue birthday reward
+- Simulate customer birthday
+- Complete referral
+- Issue coupon
+- Redeem coupon
+- Complete stamp card
+- Expire points
+- Simulate inactive customer
+- Trigger win-back automation
+- Simulate marketing campaign
+- Simulate campaign delivery
+- Simulate service recovery reward
+- Simulate refund
+- Reverse eligible points
 
-Authorized staff receive a service attention alert.
+Provide a demo communication inbox or use the existing
+demo message system.
 
-Kitchen receives relevant preparation instructions.
+Allow viewing simulated emails and WhatsApp campaigns.
 
-Scenario 2:
+Demo mode must never:
 
-Ayesha previously complained about damaged packaging.
+- Send real promotional emails
+- Send real WhatsApp messages
+- Charge customers
+- Execute real refunds
+- Modify production loyalty balances
+- Deduct real inventory
+- Consume paid AI services
+- Access another restaurant's records
 
-She places another delivery order.
-
-Delivery management receives a packaging checklist.
-
-Scenario 3:
-
-Ahmed previously experienced a booking delay.
-
-He makes another reservation.
-
-Reception staff receive appropriate follow-up instructions.
-
-Scenario 4:
-
-A customer has an unresolved billing complaint.
-
-The customer is selected through POS.
-
-The authorized manager receives an internal notification.
-
-Scenario 5:
-
-Two customers have the same name.
-
-Verify that the system does not incorrectly associate their complaint histories.
-
-Scenario 6:
-
-A customer uses a shared family phone number.
-
-Verify that uncertain identity matching requires verification.
-
-Scenario 7:
-
-A customer received a replacement meal and confirmed satisfaction.
-
-Verify that the active service attention status is cleared appropriately.
-
-Scenario 8:
-
-Multiple complaints are submitted about the same dish.
-
-Verify recurring complaint detection.
-
-LIVE DEMO SIMULATION
-
-Extend existing demo simulation controls with:
-
-- Create complaint
-- Simulate returning customer
-- Simulate returning customer delivery
-- Simulate returning customer booking
-- Simulate returning customer QR order
-- Simulate complaint escalation
-- Simulate manager acknowledgement
-- Simulate compensation approval
-- Simulate service recovery
-- Simulate follow-up completion
-
-Demo mode must never send real customer communications, process real payments, modify real inventory or access another restaurant's data.
+Ensure demo reset and reseeding work correctly.
 
 ==================================================
-30 — BACKUP AND RESTORE INTEGRATION
+39 — BACKUP AND RESTORE INTEGRATION
 ==================================================
 
-Update existing backup and restore functionality for new persistent business records.
+Extend existing backup and restore support.
 
-Include relevant:
+Include appropriate Phase 07 business records:
 
-- Complaints
-- Complaint categories
-- Complaint status history
-- Attachments
-- Complaint assignments
-- Complaint settings
-- Historical service recovery records
-- Follow-up records
-- Compensation references
-- Historical customer relationships
-- Resolution records
-- Authorized internal notes
-- Relevant audit records
+- Loyalty configuration
+- Membership levels
+- Customer memberships
+- Points ledger
+- Reward catalog
+- Reward redemptions
+- Stamp cards
+- Coupons
+- Coupon usage
+- Referrals
+- Customer communication preferences
+- Customer segments
+- Campaigns
+- Message templates
+- Automation rules
+- Execution history
+- Campaign financial references
 
-Respect sensitive information handling and retention rules.
+Support existing backup workflows:
 
-Preserve existing supported restore modes:
-
-- Merge
-- Complete
-- Selective
+- Complete backup
+- Selective backup
+- Merge restore
+- Complete restore
 - Move to this account
 
-Preserve existing restaurant ownership migration behaviour.
+Preserve relationships and historical balances.
 
-Do not automatically transfer previous owners' credentials or personal preferences.
+Prevent duplicate rewards and duplicate financial records
+during restore.
 
-Ensure sensitive complaint records remain restricted to authorized users.
+Do not automatically resend historical marketing messages.
 
-Re-evaluate pending notifications and follow-up jobs after restore.
+Do not re-execute completed automations.
 
-Do not automatically resend old complaint notifications or execute historical compensation transactions.
+Do not automatically reactivate scheduled campaigns after
+ownership migration.
 
-Support older backup files without complaint data.
+Respect customer consent scope and require appropriate
+review before promotional sending resumes after migration.
 
-==================================================
-31 — SECURITY AND CUSTOMER PRIVACY
-==================================================
+Never restore previous owners' authentication credentials
+or external provider secrets.
 
-This system contains confidential customer and restaurant information.
-
-Implement strict protection.
-
-- Restaurant tenant isolation
-- Role-based authorization
-- Verified customer identification
-- Appropriate retention controls
-- Restricted attachment access
-- Server-side validation
-- Appropriate rate limiting
-- Secure complaint references
-- Audit logging
-- Controlled internal notes
-- Safe error handling
-
-Do not expose confidential information through:
-
-- Customer-facing interfaces
-- Public API responses
-- Customer QR pages
-- Public booking pages
-- Receipt PDFs
-- Customer emails
-- Public order tracking
-- Browser console logs
-- Unrestricted real-time channels
-- Public image or document links
-
-Internal staff alerts must remain available exclusively within authorized staff interfaces.
-
-Keep a clear distinction between private staff notes and customer-visible resolution messages.
-
-Support authorized correction of inaccurate customer associations and complaint information.
+Maintain compatibility with older backup files.
 
 ==================================================
-32 — DATABASE SAFETY AND TECHNICAL REQUIREMENTS
+40 — ANIMATIONS AND RESPONSIVE DESIGN
 ==================================================
 
-Follow my existing technology stack:
+Preserve the existing TableOS animation system.
+
+Implement appropriate:
+
+- Membership upgrade animation
+- Points counter animation
+- Points earned feedback
+- Reward redemption confirmation
+- Stamp collection animation
+- Reward unlocked animation
+- Coupon application feedback
+- Membership progress animation
+- Dashboard card entrance
+- Chart transitions
+- Loading skeletons
+- Modal transitions
+- Button interactions
+
+Keep animations lightweight.
+
+Avoid unnecessary delays.
+
+Respect reduced-motion preferences.
+
+Test responsive layouts:
+
+- 320px
+- 375px
+- 390px
+- 430px
+- 768px
+- 1024px
+- 1366px
+- 1920px
+
+Verify:
+
+- Customer membership card
+- Rewards tabs
+- Coupon entry
+- Campaign forms
+- Customer segments
+- Dashboard statistics
+- Marketing previews
+- Mobile keyboard behaviour
+- Urdu RTL layout
+- Light and dark themes
+
+==================================================
+41 — DATABASE AND TECHNICAL SAFETY
+==================================================
+
+Follow existing project architecture.
+
+Current stack includes:
 
 - Next.js App Router
 - React
@@ -1623,41 +2206,59 @@ Follow my existing technology stack:
 - Neon PostgreSQL
 - NextAuth
 - Tailwind CSS
-- Lucide React
 - Cloudinary
+- Gmail SMTP
+- WhatsApp integration
+- Gemini
 - pnpm
 - Vercel
 
-Inspect existing installed versions and project conventions.
+Inspect actual installed versions.
 
-Reuse existing architecture.
+Keep Prisma and server-side providers out of browser
+bundles.
 
-Design appropriate database relationships and indexes for fast restaurant-scoped customer recognition.
+Avoid:
 
-Avoid unnecessary database queries.
+- Missing database table errors
+- Prisma browser bundling
+- Hydration mismatches
+- Next.js prerendering errors
+- Circular imports
+- Duplicate API requests
+- Excessive database queries
+- Race conditions
+- Memory leaks
+- Duplicate real-time subscriptions
 
-Keep Prisma server-only.
+My existing database contains valuable restaurant data.
 
-Prevent browser bundling errors, hydration errors and missing database table errors.
+Use additive and backward-compatible database changes.
 
-My existing Neon database contains valuable restaurant data.
+Preserve:
 
-Before database changes:
+- Existing loyalty balances
+- Existing customer data
+- Existing rewards
+- Existing transactions
+- Existing tables
+- Existing relationships
+- Existing financial records
 
-- Inspect existing schema.
-- Reuse existing models where possible.
-- Use additive backward-compatible changes.
-- Preserve existing records.
-- Preserve existing relationships.
-- Preserve financial and inventory integrity.
+Review the current Prisma migration strategy.
 
-Provide exact Prisma schema changes and SQL differences.
+Provide:
 
-Provide safe database synchronization commands.
+- Required schema changes
+- Exact database diff
+- Safe synchronization commands
+- Rollback instructions
+- Data migration explanation
+- Existing balance reconciliation plan
 
-Provide rollback instructions.
-
-Test using an isolated development database.
+If Claude is modifying prisma/schema.prisma, maintain a
+separate proposed Phase 07 schema change document until
+the shared schema can be safely integrated.
 
 Never reset my database.
 
@@ -1667,160 +2268,278 @@ Never use force-reset.
 
 Never use accept-data-loss.
 
-Do not modify my live Neon database without explicit authorization.
+Do not apply changes to the live Neon database without
+my explicit authorization.
 
 ==================================================
-33 — COMPLETE PRACTICAL TESTING
+42 — COMPLETE PRACTICAL TESTING
 ==================================================
 
-Perform actual end-to-end testing, including:
+Perform practical functional and integration testing using
+isolated development data.
 
-1. Register a complaint.
-2. Assign a complaint to a manager.
-3. Acknowledge a complaint.
-4. Resolve a complaint.
-5. Reopen a complaint.
-6. Detect a returning customer through QR ordering.
-7. Detect a returning customer through delivery.
-8. Detect a returning customer through booking.
-9. Detect a returning customer through POS.
-10. Detect a returning customer through takeaway.
-11. Verify waiter instructions.
-12. Verify kitchen instructions.
-13. Verify delivery instructions.
-14. Verify staff-only notifications.
-15. Verify customer-facing privacy.
-16. Verify shared table participant isolation.
-17. Verify restaurant tenant isolation.
-18. Verify uncertain customer matches.
-19. Verify duplicate alert prevention.
-20. Verify complaint escalation.
-21. Verify follow-up scheduling.
-22. Verify compensation approval.
-23. Verify inventory integration.
-24. Verify finance integration.
-25. Verify refund duplication prevention.
-26. Verify recurring complaint analytics.
-27. Verify PDF and CSV exports.
-28. Verify notification badges.
-29. Verify backup and restore.
-30. Verify demo simulations.
-31. Verify real-time updates using independent sessions.
-32. Verify mobile and desktop layouts.
-33. Verify light and dark modes.
-34. Verify existing application functionality.
+SCENARIO 01 — POINTS EARNING
 
-Test the complete journey using separate authorized staff and customer browser sessions.
+Configure 1 point per PKR 100.
 
-Confirm that customer-facing responses contain no confidential service attention information.
+Complete an eligible PKR 2,500 order.
 
-Run available project checks:
+Verify exactly 25 points are awarded.
+
+Repeat the completion event.
+
+Verify no duplicate points.
+
+SCENARIO 02 — POINTS REDEMPTION
+
+Customer has 500 available points.
+
+Redeem 200 points.
+
+Verify remaining eligible balance is 300.
+
+SCENARIO 03 — CONCURRENT REDEMPTION
+
+Customer has 500 points.
+
+Two independent sessions attempt to redeem 400 points
+simultaneously.
+
+Verify only an eligible redemption succeeds.
+
+SCENARIO 04 — MEMBERSHIP UPGRADE
+
+Complete orders that cross a membership threshold.
+
+Verify accurate automatic upgrade and history.
+
+SCENARIO 05 — STAMP CARD
+
+Complete five qualifying purchases.
+
+Verify one applicable reward is issued.
+
+SCENARIO 06 — REFERRAL
+
+Customer A refers Customer B.
+
+Customer B completes their first eligible purchase.
+
+Verify configured referral rewards are issued exactly once.
+
+SCENARIO 07 — BIRTHDAY
+
+Simulate a customer birthday.
+
+Verify the correct reward is generated once.
+
+SCENARIO 08 — COUPON
+
+Apply an eligible coupon.
+
+Verify minimum order, discount cap, expiry and usage limits.
+
+SCENARIO 09 — REFUND
+
+Complete a qualifying order and issue a simulated refund.
+
+Verify appropriate points and financial adjustments.
+
+SCENARIO 10 — SPLIT BILL
+
+Three customers split one order.
+
+Verify eligible spending allocations and prevent duplicate
+full-bill rewards.
+
+SCENARIO 11 — MARKETING CAMPAIGN
+
+Create a campaign for 50 synthetic customers.
+
+Include customers with different communication preferences.
+
+Verify that only eligible recipients enter the simulated
+delivery queue.
+
+SCENARIO 12 — UNSUBSCRIBE
+
+A customer unsubscribes after a campaign is scheduled.
+
+Verify the customer is excluded before sending.
+
+SCENARIO 13 — CUSTOMER RETURN
+
+An inactive customer receives a simulated win-back offer.
+
+The customer completes a new order.
+
+Verify the applicable inactivity sequence stops.
+
+SCENARIO 14 — COMPLAINT RECOVERY
+
+Manager approves a complimentary dessert.
+
+Verify the reward is available without appearing as an
+ordinary promotional reward or generating duplicate costs.
+
+SCENARIO 15 — RESTAURANT ISOLATION
+
+Verify customers cannot access or redeem another
+restaurant's rewards.
+
+SCENARIO 16 — BACKUP
+
+Export and restore Phase 07 demo records into an isolated
+workspace.
+
+Verify balances, transactions and relationships.
+
+SCENARIO 17 — AUTOMATION RETRY
+
+Simulate repeated scheduler execution.
+
+Verify rewards and messages are not duplicated.
+
+SCENARIO 18 — EXISTING LOYALTY DATA
+
+Verify previously existing customer points remain accurate
+after implementation.
+
+Run appropriate project checks:
 
 - Prisma validation
-- TypeScript checking
+- TypeScript checks
 - ESLint
 - Unit tests
 - Integration tests
-- End-to-end tests
+- Browser tests
 - Production build
 
-Add relevant automated regression tests.
+Use pnpm.
 
-Do not claim any test passed unless it was actually executed.
+Coordinate shared build processes with ongoing development.
+
+Add appropriate automated regression tests.
+
+Do not claim that tests passed unless they were executed.
 
 ==================================================
-34 — FINAL IMPLEMENTATION REPORT
+43 — FINAL IMPLEMENTATION REPORT
 ==================================================
 
-After implementation, provide a complete report containing:
+Provide a detailed final report.
 
-1. Existing functionality discovered.
-2. Newly implemented functionality.
-3. Existing features improved.
-4. Customer recognition architecture.
-5. Supported recognition channels.
-6. Complaint management workflow.
-7. Service recovery implementation.
-8. Compensation approval implementation.
-9. Role-based permission verification.
-10. Customer privacy verification.
-11. Real-time synchronization results.
-12. Measured notification latency.
-13. Database models and relationships.
-14. Required database synchronization.
-15. Finance and inventory integration.
-16. Demo data and simulation.
-17. Backup and restore compatibility.
-18. Files created and modified.
-19. Dependencies added.
-20. Automated testing results.
-21. Browser testing results.
-22. Production build results.
-23. Remaining issues.
-24. Manual testing instructions.
+Include:
 
-Create a Phase 06.5 implementation document in the project for subsequent independent review by another developer.
+1. Existing loyalty functionality discovered.
+2. Existing features improved.
+3. New functionality implemented.
+4. Membership calculation logic.
+5. Points earning and redemption logic.
+6. Coupon and discount rules.
+7. Stamp card implementation.
+8. Referral implementation.
+9. Marketing automation architecture.
+10. Email and WhatsApp integration.
+11. Customer communication preferences.
+12. Finance integration.
+13. Inventory integration.
+14. POS integration.
+15. Phase 06 integration.
+16. Phase 06.5 integration.
+17. Real-time synchronization results.
+18. Demo data and simulation.
+19. Backup and restore compatibility.
+20. Database schema changes.
+21. Required database synchronization.
+22. Files created and modified.
+23. Dependencies added.
+24. Automated test results.
+25. Browser testing results.
+26. Performance improvements.
+27. Remaining issues.
+28. Pending shared-file integrations with Claude.
+29. Manual testing instructions.
+30. Production readiness assessment.
 
-For each major requirement, indicate:
+Create a document inside the project:
 
-- Already working
-- Implemented
+docs/PHASE_07_IMPLEMENTATION.md
+
+Include the complete implementation details and testing
+checklist for an independent Claude review.
+
+For each major feature, indicate:
+
+- Already implemented
 - Improved
-- Tested
+- Completed and verified
+- Implemented but unverified
 - Partially completed
+- Pending integration
 - Blocked
-- Not tested
 
-Provide screenshots of implemented interfaces where available.
+Provide screenshots of important interfaces where available.
 
 ==================================================
 FINAL IMPORTANT INSTRUCTIONS
 ==================================================
 
-Implement this complete Phase 06.5 system in my existing TableOS project.
+Implement Phase 07 thoroughly inside my existing project.
 
 Preserve my original design.
 
-Preserve my existing sidebar structure.
+Preserve all existing working functionality.
 
-Preserve all existing business functionality.
+Preserve existing customer loyalty balances.
 
-Preserve existing customer-facing functionality.
+Preserve Claude's ongoing work.
 
-Preserve existing authentication and permissions.
+Preserve existing database records.
 
 Preserve restaurant data isolation.
 
-Preserve all financial and inventory calculations.
+Preserve role-based permissions.
 
-Preserve existing backup functionality.
+Preserve existing real-time synchronization.
 
-Preserve demo workspace isolation.
+Preserve backup and restore.
+
+Preserve existing navigation structure.
 
 Do not create unnecessary sidebar links.
 
-Do not introduce paid AI dependencies.
+Do not replace my existing loyalty system with an
+incompatible implementation.
 
-Do not create fake functionality.
+Do not create fake features.
 
-Do not hardcode customers, complaints or statistics outside demo mode.
+Do not hardcode production statistics.
 
-Do not expose internal flags or staff instructions to customers.
+Do not introduce unnecessary paid dependencies.
 
-Do not send real external messages during testing.
+Do not send real promotional messages.
 
-Do not process real refunds or payments during testing.
+Do not execute real financial transactions.
 
-Do not begin Phase 07.
+Do not modify live Neon database records.
 
-Do not commit, push or deploy without my explicit instruction.
+Do not begin Phase 08.
+
+Do not commit, push or deploy.
 
 Divide the implementation into manageable internal stages.
 
-Maintain a progress checklist and continue through all independent implementation stages.
+Maintain a progress checklist.
 
-Do not stop after giving recommendations.
+Continue completing all independent work while respecting
+parallel development boundaries.
 
-Implement, integrate, test and document the complete functionality.
+If a genuine shared-file conflict prevents an integration,
+document the exact pending change and continue other work.
 
-The final experience should allow restaurant management to recognize returning customers with previous service concerns immediately, provide appropriate staff guidance and prevent previous service mistakes from happening again.
+Implement, integrate, test and document the complete system.
+
+The final TableOS loyalty and marketing experience should
+be professional, scalable, financially accurate, reliable
+and easy for restaurant owners and customers to use.
