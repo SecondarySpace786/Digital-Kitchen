@@ -18,7 +18,9 @@ import { menuInsight } from "@/services/cx/menu-insight.service";
 import { cxReady, requireCx } from "@/services/cx/ready";
 import { guestContextId, recognize } from "@/services/cx/recognition.service";
 import { queueScreening, reviewEdited } from "@/services/cx/review-complaint.service";
-import { priceItems } from "@/services/pricing.service";
+import { assertChosen, holdBenefits, priceBenefits, priceCart } from "@/services/loyalty/checkout.service";
+import { expiryFor, post, readProgram } from "@/services/loyalty/ledger.service";
+import { loyaltyReadyIn } from "@/services/loyalty/ready";
 import { ensureSession, lockTable } from "@/services/dining-session.service";
 import type {
   GuestGameActionInput,
@@ -740,12 +742,20 @@ export async function placeGuestOrder(
       if (repeated) return repeated;
       await group?.claim(tx);
 
-      const lines = (await priceItems(tx, restaurant.id, input.items)).map((line) => ({ id: randomUUID(), ...line }));
+      const customerProven = verified?.customerId ?? null;
+      const priced = await priceCart(tx, restaurant.id, customerProven, input.voucherIds, input.items);
+      const lines = priced.lines.map((line) => ({ id: randomUUID(), ...line }));
       const subtotal = sumMoney(lines.map((line) => lineTotal(line.unitPrice, line.quantity)));
 
-      let discountAmount = 0;
-      let redeemedPoints = 0;
-      if (input.redeemReward) {
+      const usesLedger = await loyaltyReadyIn(tx);
+      const checkout = await priceBenefits(tx, {
+        restaurantId: restaurant.id, timezone: restaurant.timezone, channel: "DINE_IN", customerId: customerProven, lines, deliveryFee: 0, choice: input,
+      }, { lock: true });
+      assertChosen(checkout, input.expectedDiscount);
+      let discountAmount = checkout.discount;
+      let redeemedPoints = checkout.pointsUsed;
+      const earnedNow = usesLedger ? 0 : 10;
+      if (input.redeemReward && !usesLedger) {
         discountAmount = roundMoney((subtotal * LOYALTY_DISCOUNT_PERCENT) / 100);
         redeemedPoints = LOYALTY_REWARD_THRESHOLD;
         // Conditional decrement: two orders at once cannot spend the same points.
@@ -765,13 +775,13 @@ export async function placeGuestOrder(
       const customer = verified?.customerId
         ? await tx.customer.update({
             where: { id: verified.customerId },
-            data: { loyaltyPoints: { increment: 10 }, totalVisits: { increment: 1 }, ...(input.guestName && !verified.name ? { name: input.guestName } : {}) },
+            data: { loyaltyPoints: { increment: earnedNow }, totalVisits: { increment: 1 }, ...(input.guestName && !verified.name ? { name: input.guestName } : {}) },
           })
         : guestEmail
         ? await tx.customer.upsert({
             where: { restaurantId_email: { restaurantId: restaurant.id, email: guestEmail } },
-            update: { loyaltyPoints: { increment: 10 }, totalVisits: { increment: 1 } },
-            create: { restaurantId: restaurant.id, email: guestEmail, name: input.guestName || null, loyaltyPoints: 10, totalVisits: 1 },
+            update: { loyaltyPoints: { increment: earnedNow }, totalVisits: { increment: 1 } },
+            create: { restaurantId: restaurant.id, email: guestEmail, name: input.guestName || null, loyaltyPoints: earnedNow, totalVisits: 1 },
           })
         : null;
       const customerId = customer?.id ?? (await linkCustomer(tx, restaurant.id, { name: input.guestName, phone: input.guestPhone }));
@@ -809,13 +819,16 @@ export async function placeGuestOrder(
 
       if (cxTables) {
         const me = await tx.guestParticipant.findFirst({ where: { sessionId: visit.id, guestKey: pass.guestKey, status: "ACTIVE" }, select: { id: true } });
-        const shares = group?.shares ?? (me ? lines.map(() => ({ participantId: me.id, isShared: false, sharedWith: [] })) : []);
+        const own = me ? [{ participantId: me.id, isShared: false, sharedWith: [] }] : [];
+        // Free dishes from a reward follow the cart's own lines and belong to whoever used the reward.
+        const shares = group ? [...group.shares, ...Array(priced.added).fill(own).flat()] : lines.flatMap(() => own);
         await tx.orderItemShare.createMany({
           data: shares.map((share, i) => ({ restaurantId: restaurant.id, orderId: order.id, orderItemId: lines[i].id, ...share })),
         });
       }
 
-      if (customerId) {
+      if (usesLedger) await holdBenefits(tx, order, customerProven, checkout);
+      else if (customerId) {
         const entry = { restaurantId: restaurant.id, customerId, orderId: order.id };
         await tx.loyaltyTransaction.createMany({
           data: [
@@ -832,7 +845,7 @@ export async function placeGuestOrder(
         pass,
         order: serializeOrder(order),
         // A balance is personal, so only a proven owner of the email sees it.
-        loyaltyPoints: verified?.customerId ? (customer?.loyaltyPoints ?? null) : null,
+        loyaltyPoints: verified?.customerId && customer ? customer.loyaltyPoints - (usesLedger ? redeemedPoints : 0) : null,
         discountAmount,
         redeemedPoints,
         repeated: false,
@@ -992,6 +1005,18 @@ export async function submitGuestReview(
     if (cxTables) await queueScreening(tx, review, { guestKey, sessionId: ownSessionIds[0], guestName: input.guestName || null });
     if (!customerId) return shown(review, false);
 
+    if (await loyaltyReadyIn(tx)) {
+      if (input.guestName && !verified?.name) await tx.customer.update({ where: { id: customerId }, data: { name: input.guestName } });
+      const program = await readProgram(tx, restaurant.id);
+      const member = await tx.membership.findUnique({ where: { customerId }, select: { status: true } });
+      if (!program.enabled || !program.earn.reviewPoints || member?.status === "SUSPENDED") return shown(review, false);
+      // The same thanks for every opinion, whatever the rating, and once per order or visit.
+      const thanks = await post(tx, {
+        restaurantId: restaurant.id, customerId, type: "CAMPAIGN_BONUS", points: program.earn.reviewPoints, key: `review:${input.orderId ?? ownSessionIds[0]}:${customerId}`,
+        reason: "Thank you for your feedback", source: { type: "REVIEW", id: review.id }, expiresAt: expiryFor(program),
+      });
+      return shown(review, false, thanks?.balance ?? null);
+    }
     const customer = await tx.customer.update({
       where: { id: customerId },
       data: { loyaltyPoints: { increment: 5 }, ...(input.guestName && !verified?.name ? { name: input.guestName } : {}) },

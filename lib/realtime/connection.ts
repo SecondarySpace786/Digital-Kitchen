@@ -9,6 +9,9 @@ export type ConnectionStatus =
 
 export type LiveSignal = { type: "change"; topic: Topic } | { type: "resync" };
 
+/** Send this when the visitor signs in or out: what they may hear is decided when the stream opens. */
+export const LIVE_RESTART = "tableos-live-restart";
+
 const MAX_BACKOFF_MS = 30_000;
 const FALLBACK_POLL_MS = 15_000;
 /** The server pings every 20 seconds, so silence this long means a dead socket. */
@@ -114,6 +117,7 @@ export function createLiveConnection(url: string, { closeWhenHidden = false } = 
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
     window.addEventListener("tableos-live-sync", resync);
+    window.addEventListener(LIVE_RESTART, open);
     document.addEventListener("visibilitychange", onVisibility);
     fallback = setInterval(() => {
       if (status !== "connected" && document.visibilityState === "visible") resync();
@@ -132,6 +136,7 @@ export function createLiveConnection(url: string, { closeWhenHidden = false } = 
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
       window.removeEventListener("tableos-live-sync", resync);
+      window.removeEventListener(LIVE_RESTART, open);
       document.removeEventListener("visibilitychange", onVisibility);
       status = "connecting";
     }, 2000);

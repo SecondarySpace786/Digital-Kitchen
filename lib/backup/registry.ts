@@ -45,7 +45,9 @@ export interface EntitySpec {
   terminal?: string[];
   omit?: string[];
   /** Applied to records a restore adds, for state that must not come back to life. */
-  restoreAs?: (row: Row) => Row;
+  restoreAs?: (row: Row, replaced?: Row) => Row;
+  /** Text columns holding ids of earlier entities, alone or between colons. */
+  loose?: string[];
   imageFields?: string[];
 }
 
@@ -350,6 +352,40 @@ export const ENTITIES: EntitySpec[] = [
   { model: "MarketingDesign", module: "marketing", scope: tenant, naturalKey: keyOf("name", "createdAt"), imageFields: ["imageUrl"] },
   { model: "MarketingUsage", module: "marketing", scope: tenant, naturalKey: keyOf("requestId"),
     restoreAs: (row) => ({ status: row.status === "PENDING" ? "FAILED" : row.status }) },
+  { model: "LoyaltyProgram", module: "loyalty", scope: tenant, naturalKey: (row) => String(row.restaurantId) },
+  { model: "MembershipLevel", module: "loyalty", scope: tenant, naturalKey: keyOf("name") },
+  { model: "LoyaltyReward", module: "loyalty", scope: tenant, naturalKey: keyOf("name"), imageFields: ["imageUrl"] },
+  { model: "LoyaltyOffer", module: "loyalty", scope: tenant, naturalKey: (row) => (row.code ? keyOf("code")(row) : keyOf("kind", "name")(row)) },
+  { model: "StampCard", module: "loyalty", scope: tenant, naturalKey: keyOf("name") },
+  { model: "Membership", module: "loyalty", scope: tenant, refs: { customerId: "Customer", levelId: "MembershipLevel" }, naturalKey: keyOf("customerId") },
+  { model: "MembershipEvent", module: "loyalty", scope: tenant, refs: { customerId: "Customer" }, naturalKey: keyOf("customerId", "createdAt", "kind") },
+  { model: "Referral", module: "loyalty", scope: tenant, refs: { referrerId: "Customer", refereeId: "Customer", orderId: "Order" }, naturalKey: keyOf("refereeId") },
+  { model: "LoyaltyPurchase", module: "loyalty", scope: tenant, refs: { customerId: "Customer", orderId: "Order" }, naturalKey: keyOf("orderId", "customerId") },
+  { model: "StampEvent", module: "loyalty", scope: tenant, refs: { cardId: "StampCard", customerId: "Customer", orderId: "Order" }, naturalKey: keyOf("cardId", "customerId", "orderId") },
+  { model: "CustomerSegment", module: "marketing", scope: tenant, naturalKey: keyOf("name") },
+  { model: "MessageTemplate", module: "marketing", scope: tenant, naturalKey: keyOf("name") },
+  // Nothing may send, reward or run by itself because a backup came back.
+  { model: "Campaign", module: "marketing", scope: tenant, refs: { offerId: "LoyaltyOffer", designId: "MarketingDesign", createdById: "User" }, naturalKey: keyOf("name", "createdAt"),
+    restoreAs: (row) => {
+      const statusNote = "Stopped when a backup was restored";
+      // One that was already going out is closed, because starting it again would reach the same people twice.
+      return row.status === "PROCESSING" || (row.status === "PAUSED" && row.round) ? { status: "COMPLETED", statusNote } : row.status === "SCHEDULED" ? { status: "PAUSED", statusNote } : {};
+    } },
+  { model: "Automation", module: "marketing", scope: tenant, naturalKey: keyOf("name"), restoreAs: () => ({ isActive: false }) },
+  { model: "Voucher", module: "loyalty", scope: tenant, refs: { customerId: "Customer", orderId: "Order" }, loose: ["key", "sourceId"], naturalKey: keyOf("key"), terminal: ["USED", "EXPIRED", "CANCELLED"] },
+  { model: "OrderBenefit", module: "loyalty", scope: tenant, refs: { orderId: "Order", customerId: "Customer" }, loose: ["refId"], naturalKey: (row) => `${row.orderId}|${row.kind}|${row.refId}` },
+  { model: "LoyaltyEntry", module: "loyalty", scope: tenant, refs: { customerId: "Customer", transactionId: "LoyaltyTransaction", orderId: "Order", actorId: "User" }, loose: ["key", "sourceId"], naturalKey: keyOf("key") },
+  { model: "MarketingConsent", module: "marketing", scope: tenant, refs: { customerId: "Customer" }, naturalKey: keyOf("customerId", "channel"),
+    // The customer may have changed their mind since the backup, so an old yes only counts if it is still a yes today.
+    restoreAs: (row, replaced) => ({ granted: row.granted === true && replaced?.granted === true }) },
+  { model: "MarketingConsentEvent", module: "marketing", scope: tenant, refs: { customerId: "Customer" }, naturalKey: keyOf("customerId", "channel", "createdAt") },
+  { model: "LoyaltyEvent", module: "loyalty", scope: tenant, refs: { customerId: "Customer", orderId: "Order" }, loose: ["key"], naturalKey: keyOf("key"),
+    restoreAs: (row) => ({ processedAt: row.processedAt ?? row.createdAt }) },
+  { model: "AutomationRun", module: "marketing", scope: tenant, refs: { automationId: "Automation", customerId: "Customer" }, loose: ["key"], naturalKey: keyOf("automationId", "key") },
+  { model: "MarketingMessage", module: "marketing", scope: tenant, refs: { customerId: "Customer", offerId: "LoyaltyOffer", campaignId: "Campaign", automationId: "Automation" }, loose: ["key"], naturalKey: keyOf("key"),
+    imageFields: ["imageUrl"], omit: ["leaseUntil"],
+    // Five attempts is the limit, so a message from a backup can never be sent again.
+    restoreAs: (row) => (row.status === "SENT" || row.status === "SUPPRESSED" ? {} : { status: "CANCELLED", statusNote: "Not sent: a backup was restored", attempts: 5 }) },
 ];
 
 export const entity = (model: ModelName) => ENTITIES.find((spec) => spec.model === model)!;
@@ -361,7 +397,7 @@ export const entity = (model: ModelName) => ENTITIES.find((spec) => spec.model =
 export const EXCLUDED_MODELS: ModelName[] = [
   "DemoWorkspace",
   "DemoMessage","LoginSession","NavigationPreference",
-  "SharedCartItem", "ContactVerification", "CustomerSession", "CustomerRecognition", "StaffAlert"];
+  "SharedCartItem", "ContactVerification", "CustomerSession", "CustomerRecognition", "StaffAlert", "LoyaltyJob"];
 
 /** Settings travel in settings.json, everything else in database.json. */
 export const SETTINGS_MODELS: ModelName[] = ["Restaurant", "DeliverySettings"];

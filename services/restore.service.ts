@@ -1,6 +1,8 @@
 import "server-only";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
+import { matchBalances } from "@/services/loyalty/ledger.service";
+import { loyaltyReadyIn } from "@/services/loyalty/ready";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { LIMITS, parseBackup, type AssetEntry, type BackupData, type BackupDocument } from "@/lib/backup/archive";
 import { extensionFor, imageReferences, restoredName } from "@/lib/backup/assets";
@@ -309,6 +311,7 @@ export async function runRestore(actor: Actor, request: RestoreRequest, onProgre
         await applySteps(tx, finalPlan.steps, (model, done, total) => onProgress(`Restoring ${model}`, done, total));
         onProgress("Verifying restored data", 0, 1);
         await verifySteps(tx, actor.restaurantId, finalPlan.steps);
+        if (await loyaltyReadyIn(tx)) await matchBalances(tx, actor.restaurantId, "Balance kept when a backup was restored");
         await recordStaffActivitySafe(tx, {
           restaurantId: actor.restaurantId,
           userId: actor.userId,

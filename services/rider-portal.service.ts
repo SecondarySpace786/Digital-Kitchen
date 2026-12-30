@@ -1,6 +1,7 @@
 import "server-only";
 import { syncOrderStock } from "@/services/inventory/order-stock.service";
 import { canMoveDelivery } from "@/lib/settlement";
+import { syncOrderLoyalty } from "@/services/loyalty/order-loyalty.service";
 import { recordBalancePayment } from "@/services/payment-ledger.service";
 import { DeliveryStatus, OrderStatus } from "@prisma/client";
 import { z } from "zod";
@@ -189,6 +190,7 @@ export async function updateDeliveryStatusByRider(
           },
         });
         await syncOrderStock(tx, delivery.orderId);
+        await syncOrderLoyalty(tx, delivery.orderId);
       }
     }
   });

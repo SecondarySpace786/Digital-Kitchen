@@ -4,17 +4,11 @@ import { auth } from "@/lib/auth";
 import { ForbiddenError, NotFoundError, UnauthorizedError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { requireTenantApiSession } from "@/lib/tenant";
-import type { ChangeEvent } from "@/lib/realtime/change-feed";
-import { TOPICS, type Topic } from "@/lib/realtime/topics";
+import { guestTableAudience, includes, venueAudience, type Audience } from "@/lib/realtime/guest-audience";
+import { TOPICS } from "@/lib/realtime/topics";
+import type { CookieReader } from "@/services/guest.service";
 
-/** Who is listening, what they may hear, and when to check their access again. */
-export interface Audience {
-  sees: (event: ChangeEvent) => boolean;
-  affectsAccess: (event: ChangeEvent) => boolean;
-  stillAllowed: () => Promise<boolean>;
-}
-
-const includes = (topics: Topic[], topic: Topic) => topics.includes(topic);
+export type { Audience };
 
 async function staffAudience(): Promise<Audience> {
   const session = await auth();
@@ -41,28 +35,6 @@ async function staffAudience(): Promise<Audience> {
       restaurantId ? e.restaurantId === restaurantId : includes(TOPICS.admin, e.topic),
     affectsAccess: (e) => e.topic === "User" && !!userId && e.keys.includes(userId),
     stillAllowed,
-  };
-}
-
-async function guestTableAudience(slug: string, token: string): Promise<Audience> {
-  const find = () =>
-    prisma.table.findFirst({
-      where: { qrCodeToken: token, isActive: true, restaurant: { slug, isActive: true } },
-      select: { id: true, restaurantId: true },
-    });
-  const table = await find();
-  if (!table) throw new NotFoundError("This table QR code is invalid or no longer active.");
-
-  const venueWide: Topic[] = [...TOPICS.publicMenu, "GameSession"];
-  return {
-    // Named topics only: a guest must not even learn that a complaint was filed.
-    sees: (e) =>
-      e.restaurantId === table.restaurantId &&
-      (includes(venueWide, e.topic) || (includes(TOPICS.guestVisit, e.topic) && e.keys.includes(table.id))),
-    affectsAccess: (e) =>
-      e.restaurantId === table.restaurantId &&
-      (e.topic === "Restaurant" || (e.topic === "Table" && e.keys.includes(table.id))),
-    stillAllowed: async () => !!(await find()),
   };
 }
 
@@ -114,30 +86,14 @@ async function riderAudience(riderCode: string): Promise<Audience> {
   };
 }
 
-/** Anonymous visitors of a restaurant's public pages: menu, booking and review changes. */
-async function venueAudience(slug: string): Promise<Audience> {
-  const restaurant = await prisma.restaurant.findFirst({
-    where: { slug, isActive: true },
-    select: { id: true },
-  });
-  if (!restaurant) throw new NotFoundError("Restaurant not found or currently inactive.");
-
-  const open: Topic[] = [...TOPICS.publicMenu, ...TOPICS.publicBooking, "Review"];
-  return {
-    sees: (e) => e.restaurantId === restaurant.id && includes(open, e.topic),
-    affectsAccess: () => false,
-    stillAllowed: async () => true,
-  };
-}
-
-export function resolveAudience(params: URLSearchParams): Promise<Audience> {
+export function resolveAudience(params: URLSearchParams, readCookie: CookieReader): Promise<Audience> {
   const slug = params.get("slug");
   const token = params.get("token");
   const order = params.get("order");
   const rider = params.get("rider");
 
-  if (slug && token) return guestTableAudience(slug, token);
-  if (slug) return venueAudience(slug);
+  if (slug && token) return guestTableAudience(slug, token, readCookie);
+  if (slug) return venueAudience(slug, readCookie);
   if (order) return trackingAudience(order.trim());
   if (rider) return riderAudience(rider.trim());
   return staffAudience();

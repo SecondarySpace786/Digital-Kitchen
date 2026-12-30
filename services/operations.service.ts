@@ -25,6 +25,7 @@ import {
   emailReceiptAfterPayment,
   readReceiptDelivery,
 } from "@/services/receipt.service";
+import { syncOrderLoyalty } from "@/services/loyalty/order-loyalty.service";
 import { releaseTableIfFinished, settleOrder } from "@/services/dining-session.service";
 import { balanceDue, canMoveOrder, CLOSED_ORDER_STATUSES } from "@/lib/settlement";
 import { sendWhatsAppAlert } from "@/lib/whatsapp";
@@ -208,7 +209,9 @@ export async function updateOrderStatus(
     if (nextStatus === "SERVED") {
       // Completes a bill that was paid before the food arrived.
       await settleOrder(tx, orderId);
-    } else if (existing.tableId && (nextStatus === "COMPLETED" || nextStatus === "CANCELLED")) {
+    } else await syncOrderLoyalty(tx, orderId);
+    // Customers are locked before tables everywhere, so orders and payments cannot block each other.
+    if (existing.tableId && (nextStatus === "COMPLETED" || nextStatus === "CANCELLED")) {
       await releaseTableIfFinished(tx, existing.tableId);
     }
 

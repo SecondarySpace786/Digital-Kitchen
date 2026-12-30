@@ -11,6 +11,10 @@ import type { PosSettingsInput } from "@/lib/validations/pos";
 import { settleOrder } from "@/services/dining-session.service";
 import { refreshAvailability } from "@/services/inventory/availability.service";
 import { syncOrderStock } from "@/services/inventory/order-stock.service";
+import { enroll } from "@/services/loyalty/membership.service";
+import { loyaltyReady, loyaltyReadyIn } from "@/services/loyalty/ready";
+import { issueVoucher } from "@/services/loyalty/voucher.service";
+import { syncOrderLoyalty } from "@/services/loyalty/order-loyalty.service";
 import { assertDrawerOpen } from "@/services/pos/sale.service";
 import { getPosSettings } from "@/services/pos/settings.service";
 import { endAlerts, raiseAlerts } from "./alert.service";
@@ -133,6 +137,15 @@ async function serveFreeItem(tx: Tx, recovery: ServiceRecovery) {
   const visit = complaint.sessionId
     ? await tx.table.findFirst({ where: { activeSessionId: complaint.sessionId }, select: { id: true, activeSessionId: true } })
     : null;
+  // A customer who already left gets the dish as a reward to use next time, on any kind of order.
+  if (!visit && complaint.customerId && (await loyaltyReadyIn(tx))) {
+    await enroll(tx, recovery.restaurantId, complaint.customerId, "RECOVERY");
+    await issueVoucher(tx, {
+      restaurantId: recovery.restaurantId, customerId: complaint.customerId, key: `recovery:${recovery.id}`, source: "RECOVERY", sourceId: recovery.id,
+      name: `Complimentary ${dish.name}`, type: "FREE_DISH", config: { menuItemId: dish.id, quantity: recovery.quantity }, validDays: 60,
+    });
+    return { status: "APPROVED" };
+  }
   const now = new Date();
   const order = await tx.order.create({
     data: {
@@ -178,6 +191,7 @@ async function applyRefund(tx: Tx, recovery: ServiceRecovery, by: string, settin
   await tx.paymentRefund.create({
     data: { restaurantId: recovery.restaurantId, paymentId: payment.id, orderId: payment.orderId, recoveryId: recovery.id, amount: recovery.value, reason: recovery.reason, createdBy: by },
   });
+  await syncOrderLoyalty(tx, payment.orderId);
   return { status: "COMPLETED", completedAt: new Date() };
 }
 
@@ -218,6 +232,7 @@ export async function completeRecovery(viewer: Viewer, recoveryId: string) {
   const { restaurantId } = viewer;
   const recovery = await prisma.serviceRecovery.findFirst({ where: { id: recoveryId, restaurantId } });
   if (!recovery || (!can(viewer, "complaints.manage") && recovery.assignedToId !== viewer.userId)) throw new NotFoundError("Recovery not found.");
+  if ((await loyaltyReady()) && (await prisma.voucher.count({ where: { restaurantId, key: `recovery:${recoveryId}` } }))) throw new ConflictError("This finishes by itself when the customer uses it.");
   if (recovery.resultOrderId) throw new ConflictError("This finishes by itself when the dish is served.");
   await prisma.$transaction(async (tx) => {
     const { count } = await tx.serviceRecovery.updateMany({ where: { id: recoveryId, status: "APPROVED" }, data: { status: "COMPLETED", completedAt: new Date() } });

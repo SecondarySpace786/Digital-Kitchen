@@ -7,6 +7,7 @@ import { getHistory, getPosData, getSlip, searchCustomers } from "@/services/pos
 import { assertCan, type PosActor } from "@/services/pos/context";
 import { createCustomer } from "@/services/pos/customer.service";
 import { discardHold, saveHold } from "@/services/pos/hold.service";
+import { claimAtTill, getWallet, quoteCart } from "@/services/pos/rewards.service";
 import { cancelOrder, refundPayment, submitSale } from "@/services/pos/sale.service";
 import { savePosSettings } from "@/services/pos/settings.service";
 import { updateOrderStatus } from "@/services/operations.service";
@@ -25,6 +26,9 @@ export async function GET(request: NextRequest) {
       case "customers":
         if (!can(actor, "customers.view", "customers.manage", "payments.process")) throw new ForbiddenError();
         return NextResponse.json(await searchCustomers(actor, q));
+      case "wallet":
+        if (!can(actor, "customers.view", "customers.manage", "payments.process")) throw new ForbiddenError();
+        return NextResponse.json(await getWallet(actor, (query.get("customerId") ?? "").slice(0, 64)));
       case "history":
         return NextResponse.json(
           await getHistory(actor, {
@@ -64,6 +68,10 @@ async function run(actor: PosActor, input: PosAction) {
     case "create_customer":
       assertCan(actor, "customers.manage", "payments.process");
       return createCustomer(actor, input);
+    case "quote":
+      return quoteCart(actor, input.draft);
+    case "claim_reward":
+      return claimAtTill(actor, input);
     case "save_settings":
       assertCan(actor, "settings.manage");
       return savePosSettings(actor, input.settings);

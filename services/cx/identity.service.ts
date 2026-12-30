@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import type { PreferenceInput, VerifyInput } from "@/lib/validations/guest";
 import { isPhoneCodeConfigured, sendPhoneCode } from "@/lib/whatsapp-code";
 import type { CookieReader } from "@/services/guest.service";
+import { syncOrderLoyalty } from "@/services/loyalty/order-loyalty.service";
 import { cxReady, requireCx } from "./ready";
 import { findKnownCustomers } from "./recognition.service";
 
@@ -153,13 +154,16 @@ export async function adoptGuestHistory(restaurantId: string, customerId: string
     await tx.order.updateMany({ where: { restaurantId, guestKey, diningSessionId: { in: sessionIds }, customerId: null }, data: { customerId } });
     await tx.guestParticipant.updateMany({ where: { ...mine, customerId: null }, data: { customerId } });
     await tx.review.updateMany({ where: { restaurantId, customerId: null, screening: { guestKey, sessionId: { in: sessionIds } } }, data: { customerId } });
+    // Meals finished before the customer said who they are still earn what they should.
+    const finished = await tx.order.findMany({ where: { restaurantId, diningSessionId: { in: sessionIds }, status: "COMPLETED" }, select: { id: true }, orderBy: { id: "asc" } });
+    for (const { id } of finished) await syncOrderLoyalty(tx, id);
     const complaints = await tx.complaint.findMany({ where: { ...mine, customerId: null }, select: { id: true } });
     if (!complaints.length) return;
     const ids = { in: complaints.map((c) => c.id) };
     await tx.complaint.updateMany({ where: { id: ids }, data: { customerId, identityVerified: true } });
     await tx.serviceRecovery.updateMany({ where: { complaintId: ids, customerId: null }, data: { customerId } });
     await tx.complaintEvent.createMany({ data: complaints.map((c) => ({ restaurantId, complaintId: c.id, kind: "CUSTOMER", message: "The guest confirmed who they are", actorName: "Guest" })) });
-  });
+  }, { timeout: 15_000, maxWait: 10_000 });
 }
 
 export async function savePreference(restaurantId: string, customerId: string, input: PreferenceInput) {

@@ -6,7 +6,8 @@ import { tableScope } from "@/lib/scope";
 import type { PosDraft, PosSettingsInput } from "@/lib/validations/pos";
 import { ensureSession } from "@/services/dining-session.service";
 import { LOYALTY_DISCOUNT_PERCENT, LOYALTY_REWARD_THRESHOLD } from "@/services/guest.service";
-import { priceItems } from "@/services/pricing.service";
+import { assertChosen, holdBenefits, priceBenefits, priceCart, staffBenefit } from "@/services/loyalty/checkout.service";
+import { loyaltyReadyIn } from "@/services/loyalty/ready";
 import { syncOrderStock } from "@/services/inventory/order-stock.service";
 import { assertCan, isSupervisor, type PosActor } from "./context";
 
@@ -23,7 +24,7 @@ function assertDiscountAllowed(actor: PosActor, settings: PosSettingsInput, subt
   }
 }
 
-async function deliveryCharge(tx: Tx, restaurantId: string, subtotal: number) {
+export async function deliveryCharge(tx: Tx, restaurantId: string, subtotal: number) {
   const settings = await tx.deliverySettings.findUnique({ where: { restaurantId } });
   const minimum = Number(settings?.minOrderAmount ?? 0);
   if (subtotal < minimum) throw new AppError(`Delivery needs an order of at least ${minimum}.`, 400, "MIN_ORDER_NOT_MET");
@@ -60,7 +61,7 @@ export async function createOrder(
   const restaurantId = actor.restaurantId;
   const restaurant = await tx.restaurant.findUniqueOrThrow({
     where: { id: restaurantId },
-    select: { taxRate: true, serviceChargeRate: true },
+    select: { taxRate: true, serviceChargeRate: true, timezone: true },
   });
 
   const customer = draft.customerId
@@ -68,8 +69,15 @@ export async function createOrder(
     : null;
   if (draft.customerId && !customer) throw new NotFoundError("Customer not found.");
 
-  const lines = await priceItems(tx, restaurantId, draft.items);
+  const usesLedger = await loyaltyReadyIn(tx);
+  if (draft.voucherIds.length || draft.points) {
+    assertCan(actor, "customers.loyalty", "payments.discount");
+    if (!customer) throw new AppError("Choose a customer to use rewards.", 400);
+    if (!draft.identityChecked) throw new AppError(`Check that this is ${customer.name ?? "the customer"} before using their rewards.`, 403, "IDENTITY_NOT_CHECKED");
+  }
+  const { lines } = await priceCart(tx, restaurantId, customer?.id ?? null, draft.voucherIds, draft.items);
 
+  if (draft.redeemReward && usesLedger) throw new AppError("Please refresh this screen to use rewards.", 409, "OUTDATED_SCREEN");
   if (draft.redeemReward) {
     assertCan(actor, "customers.loyalty", "payments.discount");
     if (!customer) throw new AppError("Choose a customer to redeem points.", 400);
@@ -87,13 +95,18 @@ export async function createOrder(
   }
   const subtotal = posTotals({ lines, taxRate: 0, serviceRate: 0 }).subtotal;
   const delivery = isDelivery ? await deliveryCharge(tx, restaurantId, subtotal) : null;
+  const checkout = await priceBenefits(tx, {
+    restaurantId, timezone: restaurant.timezone, channel: draft.orderType, customerId: customer?.id ?? null, lines, deliveryFee: delivery?.fee ?? 0, choice: draft,
+  }, { lock: true });
+  assertChosen(checkout, draft.expectedDiscount);
   const totals = posTotals({
     lines,
+    ...(usesLedger ? { benefitDiscount: checkout.discount } : {}),
     discount: draft.discount,
     loyaltyPercent: draft.redeemReward ? LOYALTY_DISCOUNT_PERCENT : 0,
     taxRate: Number(restaurant.taxRate),
     serviceRate: draft.orderType === "TAKEAWAY" ? 0 : Number(restaurant.serviceChargeRate),
-    deliveryFee: delivery?.fee,
+    deliveryFee: checkout.deliveryFee,
   });
   if (totals.manualDiscount > 0) {
     assertDiscountAllowed(actor, context.settings, totals.subtotal, totals.manualDiscount, draft.discount?.reason ?? "");
@@ -158,7 +171,10 @@ export async function createOrder(
     });
   }
 
-  if (customer) await recordLoyalty(tx, restaurantId, customer.id, order, draft.redeemReward);
+  if (usesLedger) {
+    await holdBenefits(tx, order, customer?.id ?? null, { ...checkout, benefits: [...checkout.benefits, ...staffBenefit(totals.manualDiscount, draft.discount?.reason ?? "")] });
+    if (customer) await tx.customer.update({ where: { id: customer.id }, data: { totalVisits: { increment: 1 } } });
+  } else if (customer) await recordLoyalty(tx, restaurantId, customer.id, order, draft.redeemReward);
   await syncOrderStock(tx, order.id);
   return order;
 }
@@ -187,6 +203,7 @@ async function recordLoyalty(
 
 /** Undoes an order's points. Running it twice changes nothing, because the first run nets to zero. */
 export async function reverseLoyalty(tx: Tx, orderId: string) {
+  if (await loyaltyReadyIn(tx)) return;
   const entries = await tx.loyaltyTransaction.findMany({ where: { orderId } });
   const net = entries.reduce((sum, e) => sum + e.pointsDelta, 0);
   if (!net) return;

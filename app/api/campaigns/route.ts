@@ -1,125 +1,47 @@
-import { connection, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { handleApiError } from "@/lib/errors";
-import { prisma } from "@/lib/prisma";
+import { can } from "@/lib/access";
+import { ForbiddenError } from "@/lib/errors";
+import { campaignSchema, type CampaignMove } from "@/lib/loyalty/campaigns";
 import { requireApiPermission } from "@/lib/tenant";
-import {
-  DEFAULT_AUTOMATIONS,
-  DEFAULT_SEGMENTS,
-  type AutomationRule,
-  type SegmentRule,
-} from "@/lib/loyalty/automation";
+import { query, route } from "@/lib/route";
+import { deleteCampaign, duplicateCampaign, listCampaigns, listMessages, moveCampaign, retryCampaignFailures, saveCampaign } from "@/services/campaigns/campaign.service";
+import { jobStatus, runLoyaltyJobs } from "@/services/campaigns/scheduler.service";
+import { requireLoyalty } from "@/services/loyalty/ready";
 
-interface CampaignRecord {
-  id: string;
-  name: string;
-  channel: "EMAIL" | "WHATSAPP" | "IN_APP";
-  segmentId: string;
-  couponCode?: string;
-  message: string;
-  status: "DRAFT" | "SCHEDULED" | "PAUSED" | "COMPLETED";
-  scheduledFor?: string | null;
-  createdAt: string;
-}
+const id = z.string().min(1).max(64);
+const input = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("save"), id: id.nullish(), data: campaignSchema }),
+  z.object({ action: z.literal("move"), id, move: z.enum(["submit", "approve", "reject", "pause", "resume", "cancel", "retry"]), note: z.string().trim().max(300).default("") }),
+  z.object({ action: z.literal("duplicate"), id }),
+  z.object({ action: z.literal("retry-failed"), id }),
+  z.object({ action: z.literal("delete"), id }),
+  z.object({ action: z.literal("run-now") }),
+]);
+const messageQuery = z.object({ campaignId: id.optional(), status: z.string().max(20).optional(), page: z.coerce.number().int().min(1).max(10_000).default(1) });
+/** Anything that lets messages go out needs the approver, not only the author. */
+const APPROVER: CampaignMove[] = ["approve", "reject", "resume", "retry"];
 
-interface TemplateRecord {
-  id: string;
-  name: string;
-  channel: "EMAIL" | "WHATSAPP" | "IN_APP";
-  language: "en" | "roman" | "ur";
-  body: string;
-}
-
-interface StoredMarketingData {
-  campaigns: CampaignRecord[];
-  automations: AutomationRule[];
-  segments: SegmentRule[];
-  templates: TemplateRecord[];
-}
-
-function readMarketingData(alertThresholds: unknown): StoredMarketingData {
-  const root =
-    alertThresholds && typeof alertThresholds === "object" && !Array.isArray(alertThresholds)
-      ? (alertThresholds as Record<string, unknown>)
-      : {};
-  const raw =
-    root.marketingAutomation && typeof root.marketingAutomation === "object" && !Array.isArray(root.marketingAutomation)
-      ? (root.marketingAutomation as Partial<StoredMarketingData>)
-      : {};
-  return {
-    campaigns: Array.isArray(raw.campaigns) ? raw.campaigns : [],
-    automations: Array.isArray(raw.automations) && raw.automations.length > 0 ? raw.automations : DEFAULT_AUTOMATIONS,
-    segments: Array.isArray(raw.segments) && raw.segments.length > 0 ? raw.segments : DEFAULT_SEGMENTS,
-    templates: Array.isArray(raw.templates) ? raw.templates : [],
-  };
-}
-
-export async function GET() {
-  await connection();
-  try {
-    const session = await requireApiPermission("customers.view");
-    const [restaurant, customerCount, returningCount] = await Promise.all([
-      prisma.restaurant.findUnique({
-        where: { id: session.restaurantId },
-        select: { name: true, alertThresholds: true },
-      }),
-      prisma.customer.count({ where: { restaurantId: session.restaurantId } }),
-      prisma.customer.count({ where: { restaurantId: session.restaurantId, totalVisits: { gte: 2 } } }),
-    ]);
-
-    const data = readMarketingData(restaurant?.alertThresholds);
-
-    return NextResponse.json({
-      restaurantName: restaurant?.name ?? "Restaurant",
-      ...data,
-      audienceSummary: {
-        totalCustomers: customerCount,
-        returningCustomers: returningCount,
-      },
-    });
-  } catch (error) {
-    return handleApiError(error);
-  }
-}
-
-const patchSchema = z.object({
-  campaigns: z.array(z.any()).optional(),
-  automations: z.array(z.any()).optional(),
-  segments: z.array(z.any()).optional(),
-  templates: z.array(z.any()).optional(),
+export const GET = route(async (request) => {
+  const staff = await requireApiPermission("campaigns.manage", "campaigns.approve");
+  await requireLoyalty();
+  const { view, ...rest } = query(request);
+  if (view === "messages") return listMessages(staff.restaurantId, messageQuery.parse(rest));
+  const [campaigns, jobs] = await Promise.all([listCampaigns(staff.restaurantId), jobStatus(staff.restaurantId)]);
+  return { campaigns, jobs: jobs.map(({ name, lastRunAt, lastStatus }) => ({ name, lastRunAt, lastStatus })), can: { manage: can(staff, "campaigns.manage"), approve: can(staff, "campaigns.approve") } };
 });
 
-export async function PATCH(request: NextRequest) {
-  try {
-    const session = await requireApiPermission("settings.manage");
-    const body = patchSchema.parse(await request.json());
-
-    const restaurant = await prisma.restaurant.findUnique({
-      where: { id: session.restaurantId },
-      select: { alertThresholds: true },
-    });
-    const root =
-      restaurant?.alertThresholds && typeof restaurant.alertThresholds === "object" && !Array.isArray(restaurant.alertThresholds)
-        ? { ...(restaurant.alertThresholds as Record<string, unknown>) }
-        : {};
-    const current = readMarketingData(root);
-
-    const next: StoredMarketingData = {
-      campaigns: (body.campaigns as CampaignRecord[] | undefined) ?? current.campaigns,
-      automations: (body.automations as AutomationRule[] | undefined) ?? current.automations,
-      segments: (body.segments as SegmentRule[] | undefined) ?? current.segments,
-      templates: (body.templates as TemplateRecord[] | undefined) ?? current.templates,
-    };
-
-    root.marketingAutomation = next;
-
-    await prisma.restaurant.update({
-      where: { id: session.restaurantId },
-      data: { alertThresholds: root as object },
-    });
-
-    return NextResponse.json({ saved: true, ...next });
-  } catch (error) {
-    return handleApiError(error);
+export const POST = route(async (request) => {
+  const staff = await requireApiPermission("campaigns.manage", "campaigns.approve");
+  await requireLoyalty();
+  const body = input.parse(await request.json());
+  const approver = body.action === "run-now" || body.action === "retry-failed" || (body.action === "move" && APPROVER.includes(body.move));
+  if (!can(staff, approver ? "campaigns.approve" : "campaigns.manage")) throw new ForbiddenError(approver ? "Someone who may approve campaigns has to do this." : undefined);
+  switch (body.action) {
+    case "save": return saveCampaign(staff, body.id ?? null, body.data);
+    case "move": return moveCampaign(staff, body.id, body.move, body.note);
+    case "duplicate": return duplicateCampaign(staff, body.id);
+    case "retry-failed": return retryCampaignFailures(staff, body.id);
+    case "delete": return deleteCampaign(staff, body.id);
+    case "run-now": return runLoyaltyJobs(staff.restaurantId);
   }
-}
+});

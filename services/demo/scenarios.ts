@@ -11,6 +11,7 @@ import {
 } from "./events";
 import { CARE_SCENARIOS } from "./care-scenarios";
 import { FINANCE_SCENARIOS } from "./finance-scenarios";
+import { LOYALTY_SCENARIOS } from "./loyalty-scenarios";
 import { MARKETING_SCENARIOS } from "./marketing-scenarios";
 import { POS_SCENARIOS } from "./pos-scenarios";
 import { withLease } from "./lease";
@@ -203,6 +204,7 @@ export const SCENARIOS: Scenario[] = [
   ...POS_SCENARIOS,
   ...MARKETING_SCENARIOS,
   ...CARE_SCENARIOS,
+  ...LOYALTY_SCENARIOS,
 ];
 
 export async function runScenario(restaurantId: string, id: string) {

@@ -72,6 +72,28 @@ export interface World {
   serviceRecovery: P.ServiceRecoveryCreateManyInput[];
   complaintFollowUp: P.ComplaintFollowUpCreateManyInput[];
   paymentRefund: P.PaymentRefundCreateManyInput[];
+  loyaltyProgram: P.LoyaltyProgramCreateManyInput[];
+  membershipLevel: P.MembershipLevelCreateManyInput[];
+  membership: P.MembershipCreateManyInput[];
+  membershipEvent: P.MembershipEventCreateManyInput[];
+  loyaltyEntry: P.LoyaltyEntryCreateManyInput[];
+  loyaltyReward: P.LoyaltyRewardCreateManyInput[];
+  loyaltyOffer: P.LoyaltyOfferCreateManyInput[];
+  loyaltyPurchase: P.LoyaltyPurchaseCreateManyInput[];
+  voucher: P.VoucherCreateManyInput[];
+  orderBenefit: P.OrderBenefitCreateManyInput[];
+  stampCard: P.StampCardCreateManyInput[];
+  stampEvent: P.StampEventCreateManyInput[];
+  referral: P.ReferralCreateManyInput[];
+  marketingConsent: P.MarketingConsentCreateManyInput[];
+  marketingConsentEvent: P.MarketingConsentEventCreateManyInput[];
+  customerSegment: P.CustomerSegmentCreateManyInput[];
+  messageTemplate: P.MessageTemplateCreateManyInput[];
+  campaign: P.CampaignCreateManyInput[];
+  automation: P.AutomationCreateManyInput[];
+  automationRun: P.AutomationRunCreateManyInput[];
+  marketingMessage: P.MarketingMessageCreateManyInput[];
+  demoMessage: P.DemoMessageCreateManyInput[];
 }
 
 export type WorldKey = keyof World;
@@ -88,6 +110,8 @@ export const WORLD_KEYS: WorldKey[] = [
   "marketingSettings", "marketingDesign", "marketingUsage",
   "guestParticipant", "orderItemShare", "serviceRequestDetail", "paymentShare", "customerPreference", "reviewScreening",
   "complaint", "complaintEvent", "complaintAttachment", "serviceRecovery", "complaintFollowUp", "paymentRefund",
+  "loyaltyProgram", "membershipLevel", "membership", "membershipEvent", "loyaltyEntry", "loyaltyReward", "loyaltyOffer", "loyaltyPurchase", "voucher", "orderBenefit", "stampCard", "stampEvent", "referral",
+  "marketingConsent", "marketingConsentEvent", "customerSegment", "messageTemplate", "campaign", "automation", "automationRun", "marketingMessage", "demoMessage",
 ];
 
 export const emptyWorld = () => Object.fromEntries(WORLD_KEYS.map((key) => [key, []])) as unknown as World;

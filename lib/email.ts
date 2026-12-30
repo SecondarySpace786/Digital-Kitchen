@@ -33,6 +33,7 @@ export interface OrderConfirmationEmailParams {
   tableNumber?: string | null;
   items: EmailOrderItem[];
   subtotal: number;
+  discountAmount?: number;
   taxAmount: number;
   deliveryFee?: number;
   totalAmount: number;
@@ -74,7 +75,7 @@ function renderEmailShell(params: {
 }): string {
   const restaurantName = escapeHtml(params.restaurantName);
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(params.title)}</title></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${escapeHtml(params.title)}</title></head>
 <body style="margin:0;padding:0;background:#f5f1eb">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse"><tr><td align="center" bgcolor="#f5f1eb" style="padding:24px 12px;background:#f5f1eb">
 <!--[if mso]><table role="presentation" width="560" cellspacing="0" cellpadding="0" border="0"><tr><td><![endif]-->
@@ -116,6 +117,7 @@ export function renderOrderConfirmationEmail(
   if (params.tableNumber) detailRows.push(["Table", params.tableNumber]);
 
   const totalRows: Row[] = [["Subtotal", money(params.subtotal)]];
+  if (params.discountAmount) totalRows.push(["Discount", `-${money(params.discountAmount)}`]);
   if (params.taxAmount > 0) totalRows.push(["Tax", money(params.taxAmount)]);
   if (params.deliveryFee && params.deliveryFee > 0) {
     totalRows.push(["Delivery fee", money(params.deliveryFee)]);
@@ -220,6 +222,35 @@ export function renderReservationConfirmationEmail(
     }),
     text,
   };
+}
+
+export interface MarketingEmailParams {
+  restaurantName: string;
+  logoUrl?: string | null;
+  subject: string;
+  body: string;
+  imageUrl?: string | null;
+  cta?: { label: string; url: string } | null;
+  unsubscribeUrl: string;
+}
+
+const isUrdu = (text: string) => /[\u0600-\u06FF]/.test(text);
+
+/** A promotion. Unlike a receipt it always carries a way to stop them. */
+export function renderMarketingEmail(params: MarketingEmailParams): RenderedEmail {
+  const rtl = isUrdu(params.body);
+  const linkable = (url?: string | null) => (url && /^https?:\/\//i.test(url) ? escapeHtml(url) : null);
+  const image = linkable(params.imageUrl);
+  const cta = params.cta && linkable(params.cta.url);
+  const paragraphs = params.body.split(/\n{2,}/).map((part) => `<p style="margin:0 0 14px">${escapeHtml(part).replace(/\n/g, "<br>")}</p>`).join("");
+  const bodyHtml = [
+    image ? `<img src="${image}" alt="" width="520" style="display:block;width:100%;max-width:520px;height:auto;border-radius:12px;margin:0 0 18px">` : "",
+    `<div dir="${rtl ? "rtl" : "ltr"}" style="font:15px/24px ${FONT};color:#25211e;text-align:${rtl ? "right" : "left"}">${paragraphs}</div>`,
+    cta ? `<table role="presentation" align="center" cellspacing="0" cellpadding="0" border="0" style="margin:10px auto 0"><tr><td align="center" bgcolor="#26221f" style="border-radius:10px;background:#26221f"><a href="${cta}" style="display:inline-block;padding:12px 22px;font:bold 14px/18px ${FONT};color:#ffffff;text-decoration:none">${escapeHtml(params.cta!.label)}</a></td></tr></table>` : "",
+    `<div style="padding-top:22px;font:12px/19px ${FONT};color:#74665a;text-align:center">You get this because you agreed to offers from ${escapeHtml(params.restaurantName)}.<br><a href="${escapeHtml(params.unsubscribeUrl)}" style="color:#74665a;text-decoration:underline">Unsubscribe</a></div>`,
+  ].join("");
+  const text = [params.restaurantName, "", params.body, ...(params.cta ? ["", `${params.cta.label}: ${params.cta.url}`] : []), "", `You get this because you agreed to offers from ${params.restaurantName}.`, `Unsubscribe: ${params.unsubscribeUrl}`].join("\n");
+  return { subject: toSubject(params.subject), html: renderEmailShell({ restaurantName: params.restaurantName, title: params.subject, subtitle: "", bodyHtml }), text };
 }
 
 /** Never throws, so sending mail can never undo the action that triggered it. */

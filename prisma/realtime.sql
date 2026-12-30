@@ -39,7 +39,7 @@ BEGIN
 
     keys := keys || ARRAY[
       item->>'id', item->>'tableId', item->>'hostTableId', item->>'guestTableId',
-      item->>'orderId', item->>'deliveryId', item->>'riderId', item->>'userId',
+      item->>'orderId', item->>'deliveryId', item->>'riderId', item->>'userId', item->>'customerId',
       parent->>'id', parent->>'tableId', parent->>'orderId', parent->>'riderId'
     ];
   END LOOP;
@@ -78,7 +78,11 @@ BEGIN
     'MarketingDesign', 'MarketingUsage', 'MarketingSettings', 'NavigationPreference',
     'GuestParticipant', 'SharedCartItem', 'ServiceRequestDetail', 'CustomerPreference', 'CustomerRecognition',
     'ComplaintCategory', 'Complaint', 'ComplaintEvent', 'ServiceRecovery', 'ComplaintFollowUp',
-    'PaymentRefund', 'StaffAlert', 'ReviewScreening'
+    'PaymentRefund', 'StaffAlert', 'ReviewScreening',
+    'LoyaltyProgram', 'MembershipLevel', 'Membership', 'LoyaltyReward', 'LoyaltyOffer',
+    'Voucher', 'StampCard', 'StampEvent', 'Referral', 'MarketingConsent',
+    'CustomerSegment', 'MessageTemplate', 'Campaign', 'Automation', 'AutomationRun',
+    'MarketingMessage'
   ] LOOP
     -- A table added by a later update may not exist here yet.
     CONTINUE WHEN to_regclass(format('%I', table_name)) IS NULL;

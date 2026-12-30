@@ -88,7 +88,7 @@ const SERVICE: NavEntry[] = [
   { label: "Customers", href: "/dashboard/customers", section: "customers", icon: "customer", loader: "sequence", keywords: "crm guests visits customer analytics" },
   { label: "Guest Reviews", href: "/dashboard/reviews", section: "customers", icon: "review", loader: "twinkle", keywords: "ratings feedback" },
   { label: "Complaints", href: "/dashboard/customers/complaints", section: "customers", icon: "clipboard", loader: "pulse", keywords: "complaints recovery follow-up returning guest" },
-  { label: "Loyalty & Rewards", href: "/dashboard/customers?view=loyalty", section: "customers", icon: "gift", loader: "sequence", keywords: "points reward ready" },
+  { label: "Loyalty & Rewards", href: "/dashboard/loyalty", section: "customers", icon: "gift", loader: "sequence", keywords: "points rewards membership levels coupons stamp cards referrals happy hour members", ownTabs: true },
 ];
 
 const STOCK: NavEntry[] = [
@@ -140,7 +140,7 @@ const PROMOTION: NavEntry[] = [
   { label: "Marketing Studio", href: MARKETING, section: "marketing", icon: "sparkles", loader: "pulse", keywords: "ai post poster social media instagram gemini", tab: "Create Post" },
   { label: "My Designs", href: `${MARKETING}/designs`, parent: MARKETING, section: "marketing", icon: "boxes", loader: "sequence", keywords: "saved posters drafts" },
   { label: "Templates", href: `${MARKETING}/templates`, parent: MARKETING, section: "marketing", icon: "checklist", loader: "unfold", keywords: "poster templates styles" },
-  { label: "Campaigns", href: `${MARKETING}/campaigns`, section: "marketing", icon: "chart", loader: "breathe", keywords: "promotions offers ads" },
+  { label: "Campaigns", href: `${MARKETING}/campaigns`, section: "marketing", icon: "chart", loader: "breathe", keywords: "promotions offers automations customer segments email whatsapp message templates scheduled", ownTabs: true },
   { label: "Brand Kit", href: `${MARKETING}/brand-kit`, section: "marketing", icon: "sliders", loader: "pulse", keywords: "logo colors fonts brand" },
   { label: "Marketing Settings", href: `${MARKETING}/settings`, unless: SETTINGS_HREF, section: "marketing", icon: "cog", loader: "spin", keywords: "ai gemini provider" },
   { label: "AI Usage", href: `${MARKETING}/usage`, unless: SETTINGS_HREF, section: "marketing", icon: "columns", loader: "draw", keywords: "gemini tokens cost marketing analytics" },
@@ -171,6 +171,7 @@ const CONFIGURATION: NavEntry[] = [
   inSettings("General & Restaurant Profile", "general", "building", "restaurant name logo address hours wifi theme appearance motion plan subscription"),
   inSettings("Orders & Service", "orders", "clipboard", "booking rules waitlist table sessions qr waiting alerts public reviews"),
   inSettings("Customer Experience", "experience", "heart", "guest ordering group split language allergy games complaints service recovery returning customer escalation compensation"),
+  inSettings("Loyalty & Rewards", "loyalty", "gift", "points earning redeem expiry membership levels stacking birthday referral message limit", { rule: "/dashboard/loyalty" }),
   inSettings("Payments & Receipts", "payments", "card", "currency timezone tax service charge bank iban easypaisa jazzcash receipt footer printer"),
   inSettings("POS Settings", "pos", "bag", "point of sale discount limit receipt paper barcode"),
   inSettings("Inventory Settings", "inventory", "package", "stock deduct expiry warning", { rule: `${INVENTORY}/settings` }),

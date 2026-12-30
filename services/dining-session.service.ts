@@ -1,4 +1,5 @@
 import "server-only";
+import { syncOrderLoyalty } from "@/services/loyalty/order-loyalty.service";
 import { syncOrderStock } from "@/services/inventory/order-stock.service";
 import { randomInt } from "node:crypto";
 import type { Prisma, TableAccessMode } from "@prisma/client";
@@ -109,11 +110,12 @@ export async function settleOrder(tx: Tx, orderId: string) {
   });
   const paid = order.payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
   const next = statusAfterPayment(order.status, Number(order.totalAmount), paid);
-  if (next === order.status) return;
+  if (next === order.status) return syncOrderLoyalty(tx, orderId);
 
   await tx.order.update({ where: { id: orderId }, data: { status: next, completedAt: new Date() } });
   await syncOrderStock(tx, orderId);
   if (cxReadyNow()) await syncRecoveryOrder(tx, orderId, next);
+  await syncOrderLoyalty(tx, orderId);
   if (order.tableId) await releaseTableIfFinished(tx, order.tableId);
 }
 

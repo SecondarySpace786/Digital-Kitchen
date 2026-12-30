@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { OptionError, priceDish } from "@/lib/pos/pricing";
 import { cn, formatCurrency } from "@/lib/utils";
+import { NO_REWARDS } from "@/lib/validations/pos";
 import type { PosData } from "@/services/pos/catalog.service";
 import type { Dish } from "./Catalog";
 import type { Cart, Customer, Line } from "./cart";
@@ -198,7 +199,7 @@ export function CustomerModal({ data, cart, onClose, onChange, onCreate }: {
   }, [query]);
 
   const choose = (customer: Customer | null) => {
-    onChange({ customer, guestName: customer?.name ?? "", guestEmail: customer?.email ?? "", redeemReward: false,
+    onChange({ customer, guestName: customer?.name ?? "", guestEmail: customer?.email ?? "", ...NO_REWARDS, couponCode: cart.couponCode,
       ...(customer?.phone && !cart.deliveryPhone ? { deliveryPhone: customer.phone } : {}) });
     onClose();
   };
@@ -211,7 +212,7 @@ export function CustomerModal({ data, cart, onClose, onChange, onCreate }: {
         {selected ? (
           <div className="rounded-xl border border-amber-500 bg-white p-3">
             <p className="font-bold text-zinc-900">{selected.name} · {selected.loyaltyPoints} points</p>
-            {data.permissions.loyalty && (
+            {data.permissions.loyalty && !data.loyalty.offers && (
               <label className="mt-2 flex items-center gap-2 font-semibold text-zinc-700">
                 <input type="checkbox" checked={cart.redeemReward} disabled={selected.loyaltyPoints < data.loyalty.threshold} onChange={(e) => onChange({ redeemReward: e.target.checked })} />
                 Redeem {data.loyalty.threshold} points for {data.loyalty.percent}% off
@@ -227,7 +228,7 @@ export function CustomerModal({ data, cart, onClose, onChange, onCreate }: {
         )}
         {data.permissions.customers && (
           <>
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name, phone or email" aria-label="Search customers" className={field} />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={data.loyalty.offers ? "Search, or scan a member card" : "Search by name, phone or email"} aria-label="Search customers" className={field} />
             <ul className="max-h-48 divide-y divide-zinc-100 overflow-y-auto rounded-xl border border-zinc-200">
               {results.map((c) => (
                 <li key={c.id}>

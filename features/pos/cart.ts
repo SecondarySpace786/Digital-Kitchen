@@ -1,5 +1,5 @@
 import { OptionError, priceDish } from "@/lib/pos/pricing";
-import type { PosDraft } from "@/lib/validations/pos";
+import { NO_REWARDS, type PosDraft } from "@/lib/validations/pos";
 import type { PosData } from "@/services/pos/catalog.service";
 
 export type Line = PosDraft["items"][number];
@@ -13,8 +13,11 @@ export interface Cart extends Omit<PosDraft, "items" | "customerId"> {
 
 export const emptyCart = (orderType: Cart["orderType"]): Cart => ({
   orderType, tableId: null, customer: null, guestName: "", guestEmail: "", deliveryPhone: "", deliveryAddress: "",
-  discount: null, redeemReward: false, notes: "", lines: [], holdId: null,
+  discount: null, ...NO_REWARDS, notes: "", lines: [], holdId: null,
 });
+
+/** Carts saved in this browser before a field existed get its default. */
+export const restoreCart = (cart: Cart): Cart => ({ ...emptyCart(cart.orderType), ...cart });
 
 /** Lines with the same dish, options and note are one line; any difference keeps them apart. */
 export const lineKey = (line: Line) =>
@@ -60,5 +63,5 @@ export function toDraft({ lines, customer, ...cart }: Cart): PosDraft & { holdId
 export function fromDraft(draft: PosDraft, holdId: string, customer: Customer | null): Cart {
   const { items, ...rest } = draft;
   delete rest.customerId;
-  return { ...rest, lines: items, customer, holdId };
+  return restoreCart({ ...rest, lines: items, customer, holdId, identityChecked: false });
 }

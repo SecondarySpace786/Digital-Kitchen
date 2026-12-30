@@ -1,4 +1,5 @@
 import React, { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
 import { requirePageAccess } from "@/lib/tenant";
 import { listRestaurantCustomers } from "@/services/customer.service";
@@ -7,8 +8,9 @@ import { CustomersManager } from "@/features/customers/CustomersManager";
 import { CxInsightsBar } from "@/features/customers/CxInsightsBar";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
-async function CustomersContent() {
+async function CustomersContent({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const session = await requirePageAccess("/dashboard/customers");
+  if ((await searchParams).view === "loyalty") redirect("/dashboard/loyalty");
 
   let currency = "USD";
   let pageSize = 6;
@@ -59,12 +61,12 @@ async function CustomersContent() {
   );
 }
 
-export default function CustomersPage() {
+export default function CustomersPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   return (
     <Suspense
       fallback={<PageSkeleton stats={4} layout="cards" />}
     >
-      <CustomersContent />
+      <CustomersContent searchParams={searchParams} />
     </Suspense>
   );
 }

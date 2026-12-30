@@ -1,12 +1,14 @@
 "use client";
 
 import React from "react";
-import { ChefHat, CreditCard, Minus, PauseCircle, Percent, Plus, ShoppingBag, Trash2, User, UtensilsCrossed } from "lucide-react";
+import { ChefHat, CreditCard, Gift, Minus, PauseCircle, Percent, Plus, ShoppingBag, Trash2, User, UtensilsCrossed } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { lineTotal, type PosTotals } from "@/lib/pos/totals";
 import { CustomerCare } from "@/features/complaints/Attention";
+import { NEEDS_CUSTOMER } from "@/lib/loyalty/benefits";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { PosData } from "@/services/pos/catalog.service";
+import type { PosQuote } from "@/services/pos/rewards.service";
 import type { Cart, DescribedLine } from "./cart";
 import { choice, field } from "./styles";
 
@@ -15,12 +17,13 @@ interface CartPanelProps {
   cart: Cart;
   lines: DescribedLine[];
   totals: PosTotals;
+  offers: { quote: PosQuote | null; error: string; waiting: boolean; retry: () => void };
   busy: boolean;
   className?: string;
   onChange: (patch: Partial<Cart>) => void;
   onQuantity: (key: string, change: number) => void;
   onEdit: (line: DescribedLine) => void;
-  onOpen: (dialog: "tables" | "customer" | "discount") => void;
+  onOpen: (dialog: "tables" | "customer" | "discount" | "rewards") => void;
   onHold: () => void;
   onSend: () => void;
   onCheckout: () => void;
@@ -29,14 +32,16 @@ interface CartPanelProps {
 
 const ORDER_TYPES = [["DINE_IN", "Dine-in"], ["TAKEAWAY", "Takeaway"], ["DELIVERY", "Delivery"]] as const;
 
-export function CartPanel({ data, cart, lines, totals, busy, className, onChange, onQuantity, onEdit, onOpen, onHold, onSend, onCheckout, onClear }: CartPanelProps) {
+export function CartPanel({ data, cart, lines, totals, offers, busy, className, onChange, onQuantity, onEdit, onOpen, onHold, onSend, onCheckout, onClear }: CartPanelProps) {
   const money = (value: number) => formatCurrency(value, data.restaurant.currency);
   const table = data.tables.find((t) => t.id === cart.tableId);
   const due = table?.orders.reduce((sum, o) => sum + o.balance, 0) ?? 0;
-  const blocked = busy || !lines.length || lines.some((l) => l.problem);
+  const problems = offers.waiting ? [] : offers.quote?.problems ?? [];
+  const blocked = busy || !lines.length || lines.some((l) => l.problem) || offers.waiting || !!offers.error || problems.length > 0;
+  const chosen = cart.voucherIds.length + (cart.couponCode ? 1 : 0) + (cart.points ? 1 : 0);
   const rows: [string, number, string?][] = [
     [`Subtotal (${totals.itemCount} ${totals.itemCount === 1 ? "item" : "items"})`, totals.subtotal],
-    ["Loyalty reward", -totals.loyaltyDiscount, "text-emerald-700"],
+    ...(offers.quote ? offers.quote.benefits.filter((b) => b.amount > 0).map((b): [string, number, string] => [b.label, -b.amount, "text-emerald-700"]) : [["Loyalty reward", -totals.loyaltyDiscount, "text-emerald-700"] as [string, number, string]]),
     ["Discount", -totals.manualDiscount, "text-emerald-700"],
     [`${data.restaurant.taxLabel} (${data.restaurant.taxRate}%)`, totals.tax],
     ["Service charge", totals.serviceCharge],
@@ -109,6 +114,11 @@ export function CartPanel({ data, cart, lines, totals, busy, className, onChange
             </div>
           </li>
         ))}
+        {lines.length > 0 && offers.quote?.freeDishes.map((dish) => (
+          <li key={dish.name} className="flex justify-between gap-2 rounded-xl border border-dashed border-emerald-300 p-2.5 text-xs text-emerald-700">
+            <span className="min-w-0 font-bold break-words">{dish.quantity}x {dish.name}</span><span className="shrink-0 font-semibold">Free, added</span>
+          </li>
+        ))}
         {lines.length > 0 && (
           <li>
             <input value={cart.notes} onChange={(e) => onChange({ notes: e.target.value })} placeholder="Order note for the kitchen" aria-label="Order note" className={field} />
@@ -117,7 +127,16 @@ export function CartPanel({ data, cart, lines, totals, busy, className, onChange
       </ul>
 
       <div className="space-y-2 border-t border-zinc-200 p-3">
-        <dl className="space-y-0.5 text-[11px] text-zinc-500">
+        {(offers.error || problems.length > 0) && (
+          <div role="alert" className="space-y-1 text-[11px] font-semibold text-rose-600">
+            {offers.error && <p>{offers.error} <button type="button" onClick={offers.retry} className="underline cursor-pointer">Try again</button></p>}
+            {problems.map((p) => (
+              <p key={`${p.kind}${p.refId}`}>{p.message === NEEDS_CUSTOMER ? "Choose the customer first to use this coupon." : p.message} <button type="button" className="underline cursor-pointer" onClick={() => onChange(
+                p.kind === "COUPON" ? { couponCode: "" } : p.kind === "POINTS" ? { points: 0 } : { voucherIds: cart.voucherIds.filter((v) => v !== p.refId) })}>Remove</button></p>
+            ))}
+          </div>
+        )}
+        <dl aria-busy={offers.waiting} className="space-y-0.5 text-[11px] text-zinc-500">
           {rows.map(([label, value, tone]) =>
             value !== 0 || label.startsWith("Subtotal") ? (
               <div key={label} className={cn("flex justify-between gap-2", tone)}>
@@ -131,6 +150,11 @@ export function CartPanel({ data, cart, lines, totals, busy, className, onChange
             <dd key={totals.total} className="motion-overlay text-amber-700">{money(totals.total)}</dd>
           </div>
         </dl>
+        {data.loyalty.offers && (
+          <button type="button" onClick={() => onOpen("rewards")} className={cn(choice(chosen > 0), "flex w-full items-center justify-center gap-1.5")}>
+            <Gift className="h-3.5 w-3.5" />{chosen ? `Coupons and rewards (${chosen})` : "Coupon or reward"}
+          </button>
+        )}
         <div className="grid grid-cols-4 gap-1.5">
           <Button size="sm" variant="outline" disabled={!lines.length || !data.permissions.discount} onClick={() => onOpen("discount")} leftIcon={<Percent className="h-3 w-3" />}>Disc.</Button>
           <Button size="sm" variant="outline" disabled={blocked || !data.permissions.create} onClick={onHold} leftIcon={<PauseCircle className="h-3 w-3" />}>Hold</Button>

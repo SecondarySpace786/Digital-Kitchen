@@ -15,19 +15,22 @@ import { lineTotal, posTotals } from "@/lib/pos/totals";
 import { TOPICS } from "@/lib/realtime/topics";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { PosData, PosHistory } from "@/services/pos/catalog.service";
-import { addLine, describeLines, emptyCart, fromDraft, lineKey, toDraft, type Cart, type Customer, type DescribedLine, type Line } from "./cart";
+import { addLine, describeLines, emptyCart, fromDraft, lineKey, restoreCart, toDraft, type Cart, type Customer, type DescribedLine, type Line } from "./cart";
 import { CartPanel } from "./CartPanel";
 import { Catalog, type Dish } from "./Catalog";
 import { CheckoutModal, type Payment } from "./CheckoutModal";
 import { CustomerModal, CustomizeModal, DiscountModal, HoldsModal, TablesModal } from "./dialogs";
 import { HistoryModal } from "./HistoryModal";
+import { RewardsModal } from "./RewardsModal";
 import { SettingsModal } from "./SettingsModal";
+import { newRequestId } from "@/features/marketing/api";
 import { SlipModal } from "./SlipModal";
 import { DISPLAY_KEY, useInBrowser, useStored, writeStored } from "./storage";
 import { usePosActions } from "./usePosActions";
+import { useQuote } from "./useQuote";
 
 type Dialog =
-  | { name: "tables" | "customer" | "discount" | "holds" | "history" | "settings" | "shortcuts" | "cart" }
+  | { name: "tables" | "customer" | "discount" | "holds" | "history" | "settings" | "shortcuts" | "cart" | "rewards" }
   | { name: "customize"; dish: Dish; line?: Line }
   | { name: "checkout"; settle?: string[]; due?: number }
   | { name: "receipt"; slip: SlipData; duplicate: boolean };
@@ -47,7 +50,8 @@ function Terminal({ initialData }: { initialData: PosData }) {
   const [data, setData] = useState(initialData);
   const restaurantId = data.restaurant.id;
   const currency = data.restaurant.currency;
-  const [cart, setCart] = useStored<Cart>(`pos-cart:${restaurantId}`, emptyCart(initialData.settings.defaultOrderType));
+  const [savedCart, setCart] = useStored<Cart>(`pos-cart:${restaurantId}`, emptyCart(initialData.settings.defaultOrderType));
+  const cart = restoreCart(savedCart);
   const [favourites, setFavourites] = useStored<string[]>(`pos-favourites:${restaurantId}`, []);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [focused, setFocused] = useState(false);
@@ -75,13 +79,17 @@ function Terminal({ initialData }: { initialData: PosData }) {
   }, []);
 
   const lines = describeLines(cart.lines, data);
+  const offers = useQuote(cart, data.loyalty, lines.length > 0 && !lines.some((l) => l.problem));
+  const { quote } = offers;
+  const billed = [...lines, ...(quote?.freeDishes ?? [])];
   const totals = posTotals({
-    lines,
+    lines: billed,
+    ...(quote ? { benefitDiscount: quote.discount } : {}),
     discount: cart.discount,
     loyaltyPercent: cart.redeemReward ? data.loyalty.percent : 0,
     taxRate: data.restaurant.taxRate,
     serviceRate: cart.orderType === "TAKEAWAY" ? 0 : data.restaurant.serviceRate,
-    deliveryFee:
+    deliveryFee: quote ? quote.deliveryFee :
       cart.orderType === "DELIVERY" && !(data.restaurant.freeDeliveryOver !== null && lines.reduce((sum, l) => sum + lineTotal(l.unitPrice, l.quantity), 0) >= data.restaurant.freeDeliveryOver)
         ? data.restaurant.deliveryFee
         : 0,
@@ -92,7 +100,7 @@ function Terminal({ initialData }: { initialData: PosData }) {
     restaurant: data.restaurant.name,
     currency,
     taxLabel: data.restaurant.taxLabel,
-    items: lines.map((l) => ({ name: l.options ? `${l.name} (${l.options})` : l.name, quantity: l.quantity, total: lineTotal(l.unitPrice, l.quantity) })),
+    items: billed.map((l) => ({ name: "options" in l && l.options ? `${l.name} (${l.options})` : l.name, quantity: l.quantity, total: lineTotal(l.unitPrice, l.quantity) })),
     totals,
   });
   const [paid, setPaid] = useState<{ total: number; change: number } | null>(null);
@@ -134,6 +142,10 @@ function Terminal({ initialData }: { initialData: PosData }) {
 
   const ready = () => {
     if (!cart.lines.length || lines.some((l) => l.problem)) return false;
+    if (offers.waiting || offers.error || quote?.problems.length) {
+      toast({ variant: "info", title: offers.waiting ? "Checking offers. Try again in a moment." : "Check the offers on this order first" });
+      return false;
+    }
     if (cart.orderType === "DINE_IN" && !cart.tableId) {
       setDialog({ name: "tables" });
       toast({ variant: "info", title: "Select a table first" });
@@ -154,9 +166,12 @@ function Terminal({ initialData }: { initialData: PosData }) {
     setDialog({ name: "receipt", slip, duplicate });
   };
 
+  /** The discount on screen goes along, so a price that changed meanwhile is refused instead of charged. */
+  const sale = () => ({ ...toDraft(cart), ...(data.loyalty.offers ? { expectedDiscount: quote?.discount ?? 0 } : {}) });
+
   const sendToKitchen = async () => {
     if (!data.permissions.create || !ready()) return;
-    const outcome = await submit({ draft: toDraft(cart), holdId: cart.holdId }, "Sent to the kitchen");
+    const outcome = await submit({ draft: sale(), holdId: cart.holdId }, "Sent to the kitchen");
     if (outcome.ok) {
       clear();
       close();
@@ -174,7 +189,7 @@ function Terminal({ initialData }: { initialData: PosData }) {
     const outcome = await submit(
       settling
         ? { orderIds: settling, ...payment }
-        : { draft: { ...toDraft(cart), guestEmail: email }, holdId: cart.holdId, handOver, ...payment },
+        : { draft: { ...sale(), guestEmail: email }, holdId: cart.holdId, handOver, ...payment },
       "Payment recorded",
     );
     if (!outcome.ok) return;
@@ -254,7 +269,7 @@ function Terminal({ initialData }: { initialData: PosData }) {
 
   const panel = (className: string) => (
     <CartPanel
-      data={data} cart={cart} lines={lines} totals={totals} busy={busy} className={className}
+      data={data} cart={cart} lines={lines} totals={totals} offers={offers} busy={busy} className={className}
       onChange={patch} onQuantity={changeQuantity} onEdit={editLine} onOpen={(name) => setDialog({ name })}
       onHold={() => void hold()} onSend={() => void sendToKitchen()} onCheckout={checkout} onClear={clear}
     />
@@ -315,6 +330,13 @@ function Terminal({ initialData }: { initialData: PosData }) {
           onCreate={async (input) => {
             const outcome = await send<Customer>({ action: "create_customer", ...input }, "Customer added");
             return outcome.ok ? outcome.reply : null;
+          }} />
+      )}
+      {dialog?.name === "rewards" && (
+        <RewardsModal data={data} cart={cart} busy={busy} onClose={close} onChange={patch} onCustomer={() => setDialog({ name: "customer" })}
+          onClaim={async (rewardId) => {
+            const outcome = await send<{ id: string }>({ action: "claim_reward", customerId: cart.customer?.id, rewardId, requestId: newRequestId(), identityChecked: cart.identityChecked }, "Reward ready to use");
+            return outcome.ok ? outcome.reply.id : null;
           }} />
       )}
       {dialog?.name === "discount" && (

@@ -8,6 +8,7 @@ import { buildWorld } from "@/lib/demo/registry";
 import { prisma } from "@/lib/prisma";
 import { cxReady } from "@/services/cx/ready";
 import { syncLedger } from "@/services/finance/ledger.service";
+import { loyaltyReady } from "@/services/loyalty/ready";
 import { withLease } from "./lease";
 import { accountId, DEMO_ROLES, wipeWorkspace } from "./workspace.service";
 
@@ -63,7 +64,8 @@ export async function generateDemo(restaurantId: string, options: z.infer<typeof
     const counts = { ...DEMO_PRESETS[options.preset], ...options.counts };
     const days = options.days ?? RANGE_DAYS[options.range];
     progress("Building records", 0, 1);
-    const { world, modules: built } = buildWorld(
+    const [care, points] = await Promise.all([cxReady(), loyaltyReady()]);
+    const { world, modules } = buildWorld(
       {
         restaurantId,
         counts,
@@ -74,9 +76,9 @@ export async function generateDemo(restaurantId: string, options: z.infer<typeof
         taxRate: 5,
         serviceRate: 2.5,
       },
-      options.modules
+      options.modules,
+      [...(care ? [] : ["care"]), ...(points ? [] : ["loyalty", "campaigns"])]
     );
-    const modules = (await cxReady()) ? built : built.filter((m) => m.id !== "care");
     const owned = new Set(modules.flatMap((m) => m.owns));
     const keys = WORLD_KEYS.filter((key) => owned.has(key));
     const total = keys.reduce((sum, key) => sum + world[key].length, 0);

@@ -20,6 +20,7 @@ import {
   UserCheck,
   Users,
 } from "lucide-react";
+import Link from "next/link";
 import { useLiveData, useSyncedState } from "@/components/realtime/hooks";
 import { RefreshButton } from "@/components/realtime/RefreshButton";
 import { TOPICS } from "@/lib/realtime/topics";
@@ -69,10 +70,9 @@ export function CustomersManager({
   const [customers, setCustomers] = useState(initialCustomers);
   const [search, setSearch] = useState("");
   const params = useSearchParams();
-  const loyaltyView = params.get("view") === "loyalty";
   const [filter, setFilter] = useSyncedState<
     "ALL" | "REPEAT" | "REWARD_READY" | "INACTIVE"
-  >(loyaltyView ? "REWARD_READY" : "ALL");
+  >("ALL");
   const [inactiveDays, setInactiveDays] = useState(30);
   const [nowMs] = useState(() => Date.now());
   const [page, setPage] = useState(1);
@@ -489,6 +489,10 @@ export function CustomersManager({
                 </p>
               </div>
             </div>
+
+            <Link href={`/dashboard/loyalty?tab=members&member=${selectedCustomer.id}`} className="inline-flex min-h-9 items-center rounded-xl border border-zinc-300 px-3 font-semibold text-zinc-700 transition-colors hover:border-zinc-400 hover:text-zinc-900">
+              Points, level and rewards
+            </Link>
 
             <CustomerTimeline key={selectedCustomer.id} customerId={selectedCustomer.id} currency={currency} />
 

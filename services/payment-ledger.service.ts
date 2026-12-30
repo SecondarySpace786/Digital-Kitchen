@@ -1,6 +1,7 @@
 import "server-only";
 import type { PaymentMethod, Prisma } from "@prisma/client";
 import { balanceDue } from "@/lib/settlement";
+import { syncOrderLoyalty } from "@/services/loyalty/order-loyalty.service";
 
 /** Records money collected outside the Payments screen, such as cash on delivery, once. */
 export async function recordBalancePayment(
@@ -31,4 +32,5 @@ export async function recordBalancePayment(
       status: "SUCCEEDED",
     },
   });
+  await syncOrderLoyalty(tx, input.orderId);
 }

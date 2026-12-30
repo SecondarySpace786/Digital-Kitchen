@@ -67,7 +67,7 @@ async function fillUncovered(prisma: PrismaClient, restaurantId: string, at: Dat
         const parent = field.type === "Restaurant" ? { id: restaurantId } : field.type === spec.model ? null : await existing(field.type);
         if (parent) data[column] = parent[field.relationToFields![0]];
       } else if (field.isRequired && !field.hasDefaultValue && !field.isUpdatedAt && !field.isList && data[field.name] === undefined) {
-        const samples: Record<string, unknown> = { String: `${spec.model} ${field.name}`, Int: 1, Decimal: 1, Float: 1, Boolean: true, DateTime: at, Json: {} };
+        const samples: Record<string, unknown> = { String: `${spec.model} ${field.name} ${restaurantId.slice(-8)}`, Int: 1, Decimal: 1, Float: 1, Boolean: true, DateTime: at, Json: {} };
         data[field.name] = field.kind === "enum" ? enums.get(field.type) : samples[field.type];
       }
     }

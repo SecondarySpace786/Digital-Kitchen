@@ -1,3 +1,4 @@
+import { sumMoney } from "@/lib/finance/money";
 import { formatCurrency } from "@/lib/utils";
 
 export interface SlipData {
@@ -20,6 +21,7 @@ export interface SlipData {
   items: { name: string; options: string; notes: string | null; quantity: number; unitPrice: number; total: number }[];
   subtotal: number;
   discount: number;
+  discounts?: { label: string; amount: number }[];
   tax: number;
   serviceCharge: number;
   deliveryFee: number;
@@ -39,6 +41,13 @@ export const escapeHtml = (text: string) =>
 export const methodLabel = (method: string) =>
   ({ CASH: "Cash", CARD: "Card", JAZZCASH: "JazzCash", EASYPAISA: "Easypaisa", BANK_TRANSFER: "Bank transfer" })[method] ??
   method.replaceAll("_", " ");
+
+/** Every discount by name when the parts are known and add up, otherwise one line. */
+export function discountRows(slip: Pick<SlipData, "discount" | "discounts">) {
+  if (!slip.discount) return [];
+  const parts = slip.discounts ?? [];
+  return sumMoney(parts.map((d) => d.amount)) === slip.discount ? parts : [{ label: "Discount", amount: slip.discount }];
+}
 
 /** A self-contained page sized for a thermal roll. */
 export function slipHtml(slip: SlipData, width: PaperWidth, duplicate = false): string {
@@ -80,7 +89,7 @@ ${line(slip.date)}${line(slip.cashier && `Cashier: ${slip.cashier}`)}${line(slip
 <hr><table>${items}</table><hr>
 <table>
 ${row("Subtotal", money(slip.subtotal))}
-${optional("Discount", slip.discount, "-")}
+${discountRows(slip).map((d) => row(d.label, `-${money(d.amount)}`)).join("")}
 ${optional(slip.restaurant.taxLabel, slip.tax)}
 ${optional("Service charge", slip.serviceCharge)}
 ${optional("Delivery", slip.deliveryFee)}

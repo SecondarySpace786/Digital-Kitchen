@@ -34,6 +34,7 @@ test("every database model and column is backed up or deliberately excluded", ()
     "DiningSession.openedById",
     "GuestParticipant.guestKey",
     "Ingredient.reserved",
+    "MarketingMessage.leaseUntil",
     "MarketingSettings.checks",
     "MarketingSettings.simulation",
     "Order.guestKey",
@@ -193,7 +194,7 @@ test("a complete restore preview counts the records it will replace", () => {
     foreign: false,
     confirmPaymentDestinations: false,
     keepContactDetails: false,
-    occupied: { ids: {}, email: new Set(), qrCodeToken: new Set(), providerEventId: new Set(), receiptNumber: new Set(), riderCode: new Set() },
+    occupied: { ids: {}, email: new Set(), qrCodeToken: new Set(), providerEventId: new Set(), receiptNumber: new Set(), riderCode: new Set(), cardToken: new Set() },
     resolveImage: (url) => url,
     now: new Date("2026-05-10T12:00:00Z"),
   });

@@ -60,8 +60,14 @@ export const TOPICS = {
     "Ingredient", "IngredientBatch", "KitchenStation",
   ],
   favourites: ["NavigationPreference"],
-  loyalty: ["LoyaltyTransaction", "Customer"],
-  pos: [...ORDERS, ...MENU, "PosHeldOrder", "PosSettings", "CashSession"],
+  loyalty: ["LoyaltyTransaction", "Customer", "Membership", "Voucher", "StampEvent", "Referral", "LoyaltyOffer", "Campaign"],
+  loyaltySetup: ["LoyaltyProgram", "MembershipLevel", "LoyaltyReward", "LoyaltyOffer", "StampCard", "MenuItem", "MenuCategory", "ComboDeal"],
+  campaigns: ["Campaign", "MarketingMessage", "Automation", "AutomationRun", "CustomerSegment", "MessageTemplate", "MarketingConsent", "LoyaltyOffer"],
+  guestRewards: ["Order", "LoyaltyTransaction", "Membership", "Voucher", "StampEvent", "MarketingMessage", "LoyaltyReward", "StampCard", "MembershipLevel", "LoyaltyProgram", "LoyaltyOffer"],
+  /** Changes to one customer. Only that customer may hear about them. */
+  guestPrivate: ["LoyaltyTransaction", "Membership", "Voucher", "StampEvent", "MarketingMessage"],
+  guestOffers: ["LoyaltyReward", "StampCard", "MembershipLevel", "LoyaltyProgram", "LoyaltyOffer"],
+  pos: [...ORDERS, ...MENU, "PosHeldOrder", "PosSettings", "CashSession", "LoyaltyOffer"],
   finance: [
     "Order", "Payment", "StockMovement", "SupplierPayment", "PurchaseOrder", "Expense", "ExpensePayment",
     "JournalEntry", "CashSession", "Budget", "FinanceSettings", "PaymentRefund", "ServiceRecovery",

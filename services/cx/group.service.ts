@@ -18,6 +18,11 @@ const TX = { timeout: 15_000, maxWait: 10_000 };
 
 const byJoin = { orderBy: [{ joinedAt: "asc" as const }, { id: "asc" as const }] };
 
+const picked = (row: SharedCartItem) => {
+  const { menuItemId = null, comboDealId = null, variantId = null, modifierIds = [] } = row.selection as unknown as Selection;
+  return { menuItemId, comboDealId, variantId, modifierIds };
+};
+
 /** Prices one line, or says why it can no longer be ordered, without failing the whole cart. */
 async function describeLine(restaurantId: string, row: SharedCartItem) {
   const selection = row.selection as unknown as Selection;
@@ -43,7 +48,7 @@ export async function getGroup(slug: string, token: string, readCookie: CookieRe
   }
   const rows = await prisma.sharedCartItem.findMany({ where: { sessionId: session.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
   const cart = await Promise.all(rows.map(async (row) => ({
-    id: row.id, menuItemId: (row.selection as unknown as Selection).menuItemId ?? null, participantId: row.participantId, isShared: row.isShared, sharedWith: row.sharedWith as string[], quantity: row.quantity,
+    id: row.id, ...picked(row), participantId: row.participantId, isShared: row.isShared, sharedWith: row.sharedWith as string[], quantity: row.quantity,
     notes: (row.selection as unknown as Selection).notes ?? "", ...(await describeLine(restaurant.id, row)),
   })));
   return {
@@ -134,6 +139,7 @@ async function submit(slug: string, token: string, input: Extract<GroupAction, {
   });
   const order: GuestOrderInput = {
     requestId: input.requestId, guestName: me.name, notes: input.notes ?? "", redeemReward: false,
+    couponCode: input.couponCode, voucherIds: input.voucherIds, points: input.points, expectedDiscount: input.expectedDiscount,
     items: rows.map((row) => ({ ...(row.selection as unknown as Selection), quantity: row.quantity })),
   };
   // An empty cart can be a repeat of a submit that already went through.

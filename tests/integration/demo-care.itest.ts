@@ -26,7 +26,7 @@ test("generated records are connected", async () => {
 });
 
 const newest = <T>(find: Promise<T | null>) => find.then((row) => { assert.ok(row); return row; });
-const latestComplaint = () => newest(prisma.complaint.findFirst({ where: { restaurantId, reference: { not: { contains: "-D" } } }, orderBy: { createdAt: "desc" } }));
+const latestComplaint = () => newest(prisma.complaint.findFirst({ where: { restaurantId, reference: { not: { contains: "-D0" } } }, orderBy: { createdAt: "desc" } }));
 const latestScreening = () => newest(prisma.reviewScreening.findFirst({ where: { restaurantId }, orderBy: { createdAt: "desc" }, include: { review: true } }));
 const latestRecognition = (channel: string) => newest(prisma.customerRecognition.findFirst({ where: { restaurantId, channel }, orderBy: { createdAt: "desc" } }));
 const alertsFor = (contextId: string) => prisma.staffAlert.findMany({ where: { restaurantId, contextId } });

@@ -14,28 +14,56 @@ import { resolveEmail } from "@/lib/email-address";
 import { sumMoney } from "@/lib/finance/money";
 import { lineTotal } from "@/lib/pos/totals";
 import { cn } from "@/lib/utils";
-import { useGuest, type GuestDish } from "../guest-context";
+import { GuestApiError, useGuest, type GuestDish } from "../guest-context";
 import { DishStrip } from "../menu/DishCard";
 import { Empty, FIELD, Row, Stepper } from "../parts";
 import { Sheet } from "../Sheet";
 import type { Loyalty } from "../service/RewardsPanel";
+import { OfferPicker, OfferRows } from "@/features/rewards/OfferPicker";
+import { isOfferChange, useOfferQuote, type OfferChoiceState, type OfferQuote, type QuoteItem } from "@/features/rewards/useOffers";
+import type { Rewards } from "@/features/rewards/useRewards";
 import { useSendId, type Cart } from "../useCart";
 import type { GroupCartLine, GroupState } from "../useGroup";
 
-function Totals({ subtotal, discount = 0, dishIds }: { subtotal: number; discount?: number; dishIds: (string | undefined)[] }) {
-  const { t, money, data } = useGuest();
+/** Prices the cart with its offers and tells the guest when an offer changed before the order went out. */
+function useTableOffers(rewards: Rewards, offers: OfferChoiceState, items: QuoteItem[]) {
+  const { t, lang, slug } = useGuest();
+  const { toast } = useToast();
+  const state = useOfferQuote(slug, { t, lang }, { on: !!rewards.data, channel: "DINE_IN", items, choice: offers.choice, version: rewards.data });
+  return {
+    state,
+    fields: { ...offers.choice, ...(state.quote ? { expectedDiscount: state.quote.discount } : {}) },
+    /** Runs the sending step. An outdated price is shown again instead of as a failure. */
+    guard: async (send: () => Promise<void>) => {
+      try {
+        await send();
+      } catch (error) {
+        if (!(error instanceof GuestApiError) || !isOfferChange(error.details)) throw error;
+        toast({ variant: "warning", title: lang === "en" ? error.message : t("offersChanged") });
+        state.retry();
+        await rewards.refresh();
+      }
+    },
+  };
+}
+
+function Totals({ subtotal: dishes, discount: legacyDiscount = 0, dishIds, offer }: { subtotal: number; discount?: number; dishIds: (string | undefined)[]; offer?: OfferQuote }) {
+  const guest = useGuest();
+  const { t, money, data } = guest;
+  const subtotal = offer?.quote?.subtotal ?? dishes;
+  const discount = offer?.quote?.discount ?? legacyDiscount;
   const { taxRate, serviceChargeRate } = data.restaurant;
   const { taxAmount, serviceCharge, totalAmount } = billTotals(subtotal, discount, taxRate, serviceChargeRate);
   const longest = Math.max(0, ...data.items.filter((d) => dishIds.includes(d.id)).map((d) => d.prepTimeMinutes));
   return (
-    <div className="mt-4 space-y-1.5 rounded-xl bg-zinc-50 p-3">
+    <div aria-busy={offer?.waiting} className={cn("mt-4 space-y-1.5 rounded-xl bg-zinc-50 p-3 transition-opacity", offer?.waiting && "opacity-60")}>
       <Row label={t("subtotal")} value={money(subtotal)} />
-      {discount > 0 && <Row label={t("discount")} value={`-${money(discount)}`} className="text-emerald-700" />}
+      {offer?.quote ? <OfferRows words={guest} state={offer} /> : discount > 0 && <Row label={t("discount")} value={`-${money(discount)}`} className="text-emerald-700" />}
       {taxAmount > 0 && <Row label={t("tax", { n: taxRate })} value={money(taxAmount)} />}
       {serviceCharge > 0 && <Row label={t("serviceCharge", { n: serviceChargeRate })} value={money(serviceCharge)} />}
       <Row strong label={t("total")} value={money(totalAmount)} className="border-t border-zinc-200 pt-1.5" />
       {longest > 0 && <Row label={<span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" />{t("prepTime")}</span>} value={t("minutes", { n: longest })} />}
-      <p className="text-[11px] text-zinc-500">{t("priceFinal")}</p>
+      <p className="text-[11px] text-zinc-500">{offer?.waiting ? t("offersChecking") : t("priceFinal")}</p>
     </div>
   );
 }
@@ -62,12 +90,15 @@ interface Shared {
   setName: (name: string) => void;
   onClose: () => void;
   onOrdered: (orderNumber: string) => Promise<void>;
+  rewards: Rewards;
+  offers: OfferChoiceState;
   onOpen: (dish: GuestDish) => void;
   onAdd: (dish: GuestDish) => void;
 }
 
-export function CartSheet({ cart, loyalty, onEdit, name, setName, onClose, onOrdered, onOpen, onAdd }: Shared & { cart: Cart; loyalty: Loyalty | null; onEdit: (entry: CartEntry) => void }) {
-  const { t, money, api, attempt, data, diet } = useGuest();
+export function CartSheet({ cart, loyalty, rewards, offers, onEdit, name, setName, onClose, onOrdered, onOpen, onAdd }: Shared & { cart: Cart; loyalty: Loyalty | null; onEdit: (entry: CartEntry) => void }) {
+  const guest = useGuest();
+  const { t, money, api, attempt, data, diet } = guest;
   const { toast } = useToast();
   const send = useSendId("order");
   const [email, setEmail] = useState("");
@@ -79,6 +110,8 @@ export function CartSheet({ cart, loyalty, onEdit, name, setName, onClose, onOrd
   const signedIn = data.identity?.linked;
   const discount = redeem && loyalty?.canRedeem ? Math.round(cart.subtotal * loyalty.rewardDiscountPercent) / 100 : 0;
   const unavailable = cart.lines.filter((line) => !line.available).map((line) => line.name);
+  const { state, fields, guard } = useTableOffers(rewards, offers, unavailable.length ? [] : cart.entries);
+  const problems = !!state.quote?.problems.length;
   const allergy = formatAllergyKitchenNote(diet.allergens);
   const suggestions = data.cx.recommendationsEnabled ? buildDishRecommendations(data.items, cart.entries.flatMap((e) => e.menuItemId ?? []), { prefs: diet, maxPerGroup: 5 }).slice(0, 2) : [];
 
@@ -91,13 +124,14 @@ export function CartSheet({ cart, loyalty, onEdit, name, setName, onClose, onOrd
       guestName: name.trim(), guestEmail: signedIn ? "" : resolveEmail(email), guestPhone: signedIn ? "" : phone.trim(),
       notes: [allergy, notes.trim()].filter(Boolean).join(" · ").slice(0, 300), redeemReward: discount > 0,
     };
-    await attempt(async () => {
-      const { order } = await api<{ order: { orderNumber: string } }>("/orders", "POST", { ...body, requestId: send.idFor(body) });
+    await attempt(() => guard(async () => {
+      const { order } = await api<{ order: { orderNumber: string } }>("/orders", "POST", { ...body, ...fields, requestId: send.idFor(body) });
       send.clear();
       cart.clear();
+      offers.clear();
       toast({ variant: "success", title: t("orderPlaced", { n: order.orderNumber }), description: t("orderPlacedText") });
       await onOrdered(order.orderNumber);
-    });
+    }));
     setBusy(false);
   };
 
@@ -141,9 +175,10 @@ export function CartSheet({ cart, loyalty, onEdit, name, setName, onClose, onOrd
               <input type="checkbox" checked={redeem} onChange={(event) => setRedeem(event.target.checked)} className="h-4 w-4 accent-emerald-600" />
             </label>
           )}
-          <Totals subtotal={cart.subtotal} discount={discount} dishIds={cart.entries.map((e) => e.menuItemId)} />
+          {rewards.data && <div className="mt-3"><OfferPicker words={guest} rewards={rewards.data} choice={offers.choice} onChange={offers.setChoice} state={state} /></div>}
+          <Totals subtotal={cart.subtotal} discount={discount} dishIds={cart.entries.map((e) => e.menuItemId)} offer={state} />
           {unavailable.length > 0 && <p role="alert" className="mt-3 text-xs font-semibold text-rose-700">{t("someUnavailable", { names: unavailable.join(", ") })}</p>}
-          <Button type="submit" size="lg" className="mt-4 w-full" isLoading={busy} disabled={unavailable.length > 0}>{t("placeOrder")}</Button>
+          <Button type="submit" size="lg" className="mt-4 w-full" isLoading={busy} disabled={unavailable.length > 0 || state.waiting || problems}>{t("placeOrder")}</Button>
           <p className="mt-2 text-center text-[11px] text-zinc-500">{t("orderAsGuest")}</p>
         </form>
       )}
@@ -152,30 +187,39 @@ export function CartSheet({ cart, loyalty, onEdit, name, setName, onClose, onOrd
 }
 
 /** The table's shared cart. Each person changes their own lines; the organizer can send all of them. */
-export function GroupCartSheet({ state, onClose, onOrdered }: Pick<Shared, "onClose" | "onOrdered"> & { state: GroupState }) {
-  const { t, money, attempt, data, diet } = useGuest();
+export function GroupCartSheet({ state, rewards, offers, onClose, onOrdered }: Pick<Shared, "onClose" | "onOrdered" | "rewards" | "offers"> & { state: GroupState }) {
+  const guest = useGuest();
+  const { t, money, attempt, data, diet } = guest;
   const { toast } = useToast();
   const send = useSendId("group");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState("");
   const { group, act } = state;
+  const cart = group?.cart ?? [];
+  const mine = cart.filter((line) => line.participantId === group?.me?.id);
+  const sendable = (lines: GroupCartLine[]) => (lines.some((line) => line.problem) ? [] : lines);
+  // Everyone's items and only mine can earn different offers, so both are priced.
+  const forAll = useTableOffers(rewards, offers, group?.me?.isOrganizer ? sendable(cart) : []);
+  const forMine = useTableOffers(rewards, offers, sendable(mine));
   if (!group?.me) return null;
-  const { me, participants, cart } = group;
+  const { me, participants } = group;
+  const shown = me.isOrganizer ? forAll : forMine;
   const nameOf = (id: string) => (id === me.id ? t("you") : (participants.find((p) => p.id === id)?.name ?? "?"));
   const totalOf = (lines: GroupCartLine[]) => sumMoney(lines.map((line) => lineTotal(line.unitPrice, line.quantity)));
-  const mine = cart.filter((line) => line.participantId === me.id);
 
   const submit = async (scope: "MINE" | "ALL") => {
     setBusy(scope);
     const lines = scope === "MINE" ? mine : cart;
     const note = [formatAllergyKitchenNote(diet.allergens), notes.trim()].filter(Boolean).join(" · ").slice(0, 300);
-    await attempt(async () => {
+    const { guard, fields } = scope === "MINE" ? forMine : forAll;
+    await attempt(() => guard(async () => {
       const requestId = send.idFor([scope, note, lines.map((line) => [line.id, line.quantity])]);
-      const { result } = await act<{ result: { order: { orderNumber: string } } }>({ action: "submit", scope, requestId, notes: note });
+      const { result } = await act<{ result: { order: { orderNumber: string } } }>({ action: "submit", scope, requestId, notes: note, ...fields });
       send.clear();
+      offers.clear();
       toast({ variant: "success", title: t("orderPlaced", { n: result.order.orderNumber }), description: t("orderPlacedText") });
       await onOrdered(result.order.orderNumber);
-    });
+    }));
     setBusy("");
   };
   const change = (line: GroupCartLine, quantity: number) => void attempt(() => act({ action: "update", itemId: line.id, quantity }));
@@ -213,10 +257,11 @@ export function GroupCartSheet({ state, onClose, onOrdered }: Pick<Shared, "onCl
       {cart.length > 0 && (
         <>
           <input value={notes} maxLength={200} onChange={(event) => setNotes(event.target.value)} placeholder={t("orderNotes")} aria-label={t("orderNotes")} className={cn(FIELD, "mt-3")} />
-          <Totals subtotal={totalOf(cart)} dishIds={cart.map((line) => line.menuItemId ?? undefined)} />
+          {rewards.data && <div className="mt-3"><OfferPicker words={guest} rewards={rewards.data} choice={offers.choice} onChange={offers.setChoice} state={shown.state} /></div>}
+          <Totals subtotal={totalOf(me.isOrganizer ? cart : mine)} dishIds={cart.map((line) => line.menuItemId ?? undefined)} offer={shown.state} />
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            {me.isOrganizer && <Button size="lg" className="flex-1" isLoading={busy === "ALL"} disabled={!!busy} onClick={() => void submit("ALL")}>{t("sendAll")}</Button>}
-            <Button size="lg" className="flex-1" variant={me.isOrganizer ? "outline" : "primary"} isLoading={busy === "MINE"} disabled={!!busy || !mine.length} onClick={() => void submit("MINE")}>{t("sendMine")} · {money(totalOf(mine))}</Button>
+            {me.isOrganizer && <Button size="lg" className="flex-1" isLoading={busy === "ALL"} disabled={!!busy || forAll.state.waiting} onClick={() => void submit("ALL")}>{t("sendAll")}</Button>}
+            <Button size="lg" className="flex-1" variant={me.isOrganizer ? "outline" : "primary"} isLoading={busy === "MINE"} disabled={!!busy || !mine.length || forMine.state.waiting} onClick={() => void submit("MINE")}>{t("sendMine")} · {money(forMine.state.quote ? sumMoney([forMine.state.quote.subtotal, -forMine.state.quote.discount]) : totalOf(mine))}</Button>
           </div>
         </>
       )}

@@ -4,6 +4,9 @@ export const DEMO_EMAIL_DOMAIN = "@demo.tableos.invalid";
 /** Not an assignable number in any network, so a demo "Call" button reaches nobody. */
 export const demoPhone = (n: number) => `+92000${String(n).padStart(7, "0")}`;
 
+/** Demo automations have known ids, so points they gave can name the rule behind them. */
+export const demoRuleId = (restaurantId: string, name: string) => `${restaurantId}_rule_${name}`;
+
 export const PRESET_KEYS = ["small", "medium", "large"] as const;
 export type PresetKey = (typeof PRESET_KEYS)[number];
 

@@ -12,6 +12,7 @@ import {
   type ReceiptModel,
 } from "@/lib/receipt/template";
 import { createPdf, pdfResponse } from "@/lib/pdf";
+import { discountLines } from "@/services/loyalty/checkout.service";
 import { cxReady } from "@/services/cx/ready";
 import { resolveGuest, type CookieReader } from "@/services/guest.service";
 import { safeTimeZone } from "@/lib/timezone";
@@ -72,6 +73,7 @@ async function loadReceiptModel(receiptId: string): Promise<ReceiptModel> {
 
   const { restaurant, order, payment } = receipt;
   const orderTotal = Number(order.totalAmount);
+  const discounts = await discountLines([order.id]);
   const paidUpToThisReceipt = order.payments
     .filter((p) => p.createdAt <= payment.createdAt)
     .reduce((sum, p) => sum + Number(p.amount), 0);
@@ -119,7 +121,7 @@ async function loadReceiptModel(receiptId: string): Promise<ReceiptModel> {
     taxAmount: Number(order.taxAmount),
     serviceCharge: Number(order.serviceCharge),
     deliveryFee: Number(order.deliveryFee),
-    discountLabel: order.loyaltyTransactions.length ? "Loyalty discount" : "Discount",
+    discounts: discounts.length ? discounts : order.loyaltyTransactions.length ? [{ label: "Loyalty discount", amount: Number(order.discountAmount) }] : [],
     discountAmount: Number(order.discountAmount),
     orderTotal,
     billShare: Number(payment.amount),

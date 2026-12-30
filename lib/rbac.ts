@@ -35,6 +35,9 @@ export type PermissionKey =
   | "customers.view"
   | "customers.manage"
   | "customers.loyalty"
+  | "loyalty.manage"
+  | "campaigns.manage"
+  | "campaigns.approve"
   | "complaints.view"
   | "complaints.create"
   | "complaints.manage"
@@ -113,6 +116,9 @@ export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
   { key: "customers.view", label: "View Customers", category: "Customers", description: "View customer directory" },
   { key: "customers.manage", label: "Manage Customers", category: "Customers", description: "Edit profiles and send re-engagement messages" },
   { key: "customers.loyalty", label: "Manage Loyalty", category: "Customers", description: "Adjust loyalty points and rewards" },
+  { key: "loyalty.manage", label: "Set Up Loyalty", category: "Customers", description: "Edit levels, rewards, coupons, stamp cards and program rules" },
+  { key: "campaigns.manage", label: "Create Campaigns", category: "Customers", description: "Prepare campaigns, segments, templates and automations" },
+  { key: "campaigns.approve", label: "Approve Campaigns", category: "Customers", description: "Approve a campaign so it is sent, and switch automations on" },
   { key: "complaints.view", label: "View Complaints", category: "Customers", description: "See every complaint, internal notes and analytics" },
   { key: "complaints.create", label: "Record Complaints", category: "Customers", description: "Log a complaint and request a recovery" },
   { key: "complaints.manage", label: "Manage Complaints", category: "Customers", description: "Assign, investigate, answer and resolve complaints" },
@@ -183,6 +189,9 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionMap> = {
     "customers.view": true,
     "customers.manage": true,
     "customers.loyalty": true,
+    "loyalty.manage": true,
+    "campaigns.manage": true,
+    "campaigns.approve": true,
     "complaints.view": true,
     "complaints.create": true,
     "complaints.manage": true,

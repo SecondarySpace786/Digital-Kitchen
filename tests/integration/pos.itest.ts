@@ -5,14 +5,16 @@ import { after, before, describe, test } from "node:test";
 import { ACCOUNT } from "@/lib/finance/accounts";
 import { profitAndLoss, trialBalance } from "@/lib/finance/statements";
 import { prisma } from "@/lib/prisma";
-import type { PosDraft, SubmitInput } from "@/lib/validations/pos";
+import { NO_REWARDS, type PosDraft, type SubmitInput } from "@/lib/validations/pos";
 import { roleAccess } from "@/lib/viewer";
 import { drawerResource, recordTransaction } from "@/services/finance/money.service";
 import { balances, syncLedger } from "@/services/finance/ledger.service";
 import { updateOrderStatus } from "@/services/operations.service";
 import { getSlip } from "@/services/pos/catalog.service";
 import type { PosActor } from "@/services/pos/context";
+import { ensureOpen } from "@/services/loyalty/ledger.service";
 import { saveHold } from "@/services/pos/hold.service";
+import { claimAtTill, getWallet, quoteCart } from "@/services/pos/rewards.service";
 import { cancelOrder, refundPayment, submitSale } from "@/services/pos/sale.service";
 import { createWorkspace } from "./fixture";
 
@@ -39,7 +41,7 @@ const actorOf = (role: "OWNER" | "CASHIER" | "WAITER", userId: string, id: strin
 
 const draft = (items: PosDraft["items"], extra: Partial<PosDraft> = {}): PosDraft => ({
   orderType: "TAKEAWAY", guestName: "", guestEmail: "", deliveryPhone: "", deliveryAddress: "",
-  redeemReward: false, notes: "", items, ...extra,
+  ...NO_REWARDS, notes: "", items, ...extra,
 });
 const dish = (menuItemId: string, quantity = 1) => ({ menuItemId, quantity, modifierIds: [] });
 
@@ -176,12 +178,19 @@ describe("point of sale", () => {
 
   test("loyalty is earned once and taken back on cancellation", async () => {
     const customer = await prisma.customer.create({ data: { restaurantId, name: "Sana", loyaltyPoints: 50 } });
-    const { orderIds } = await submitSale(owner, sale({ draft: draft([dish(water)], { customerId: customer.id, redeemReward: true }) }));
+    await ensureOpen(restaurantId);
+    const reward = (await getWallet(owner, customer.id)).rewards.find((r) => r.points === 50)!;
+    const voucher = await claimAtTill(owner, { customerId: customer.id, rewardId: reward.id, requestId: randomUUID() });
+    const chosen = draft([dish(water)], { customerId: customer.id, voucherIds: [voucher.id], identityChecked: true });
+    assert.equal((await quoteCart(owner, chosen)).discount, 150);
+    const { orderIds } = await submitSale(owner, sale({ draft: { ...chosen, expectedDiscount: 150 } }));
     const points = async () => (await prisma.customer.findUniqueOrThrow({ where: { id: customer.id } })).loyaltyPoints;
-    assert.equal(await points(), 10);
+    assert.equal(await points(), 0);
     assert.equal(Number((await order(orderIds[0])).totalAmount), 850);
+    assert.deepEqual((await getSlip(owner, orderIds)).discounts, [{ label: "15% off your order", amount: 150 }]);
     await cancelOrder(owner, orderIds[0]);
-    assert.equal(await points(), 50);
+    assert.equal((await getWallet(owner, customer.id)).vouchers.length, 1, "the reward is ready to use again");
+    assert.equal(await points(), 0);
   });
 
   test("the last portions go to one cashier only", async () => {

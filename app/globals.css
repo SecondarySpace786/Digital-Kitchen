@@ -30,6 +30,8 @@
   --chart-primary: #d97706;
   --chart-secondary: #18181b;
   --chart-tertiary: #10b981;
+  --series-1: #d97706;
+  --series-2: #0369a1;
 }
 
 html{
@@ -162,6 +164,7 @@ html[data-theme="pearl-indigo"]:not(.dark) {
 }
 
 html.dark {
+  --series-2: #0284c7;
   --background: #09090b;
   --foreground: #f4f4f5;
   --surface: #141417;

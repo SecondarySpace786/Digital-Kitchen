@@ -7,6 +7,8 @@ export interface OutgoingEmail {
   text?: string;
   fromName?: string;
   logTag: string;
+  /** Lets mail apps offer their own unsubscribe button. */
+  unsubscribeUrl?: string;
 }
 
 export interface EmailSendResult {
@@ -23,6 +25,12 @@ export interface EmailProvider {
 
 export const sanitizeDisplayName = (name?: string) =>
   name?.replace(/["<>,\r\n\\]/g, "").trim() ?? "";
+
+/** Mail apps call this address themselves, so it must work without opening a page. */
+export const unsubscribeHeaders = (url?: string): Record<string, string> =>
+  url?.startsWith("https://")
+    ? { "List-Unsubscribe": `<${url.replace("/unsubscribe/", "/api/public/unsubscribe/")}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }
+    : {};
 
 export const maskEmails = (value: string) =>
   value.replace(/[^\s@()<>"']+@/g, "***@");

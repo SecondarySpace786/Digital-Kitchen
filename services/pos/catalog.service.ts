@@ -10,6 +10,9 @@ import { prisma } from "@/lib/prisma";
 import { orderScope, tableScope } from "@/lib/scope";
 import { balanceDue, CLOSED_ORDER_STATUSES } from "@/lib/settlement";
 import { LOYALTY_DISCOUNT_PERCENT, LOYALTY_REWARD_THRESHOLD } from "@/services/guest.service";
+import { discountLines } from "@/services/loyalty/checkout.service";
+import { cardIn } from "@/services/loyalty/members.service";
+import { loyaltyReady } from "@/services/loyalty/ready";
 import type { PosActor } from "./context";
 import { listHolds } from "./hold.service";
 import { getPosSettings } from "./settings.service";
@@ -97,6 +100,8 @@ export async function getPosData(actor: PosActor) {
     getPosSettings(restaurantId),
     prisma.cashSession.findFirst({ where: { restaurantId, closedAt: null }, select: { cashierName: true } }),
   ]);
+  const offers = await loyaltyReady();
+  const happyHours = offers ? await prisma.loyaltyOffer.count({ where: { restaurantId, kind: "HAPPY_HOUR", isActive: true, OR: [{ endsAt: null }, { endsAt: { gt: new Date() } }] } }) : 0;
   const { deliverySettings, taxRate, serviceChargeRate, receiptFooterNote, ...profile } = restaurant;
 
   return {
@@ -111,7 +116,7 @@ export async function getPosData(actor: PosActor) {
     },
     user: { name: actor.name },
     permissions: posPermissions(actor),
-    loyalty: { threshold: LOYALTY_REWARD_THRESHOLD, percent: LOYALTY_DISCOUNT_PERCENT },
+    loyalty: { threshold: LOYALTY_REWARD_THRESHOLD, percent: LOYALTY_DISCOUNT_PERCENT, offers, happyHour: happyHours > 0 },
     settings: posSettings.settings,
     ready: posSettings.ready,
     drawerCashier: drawer?.cashierName ?? null,
@@ -166,10 +171,11 @@ export async function getPosData(actor: PosActor) {
 
 export type PosData = Awaited<ReturnType<typeof getPosData>>;
 
-export function searchCustomers(actor: PosActor, query: string) {
+export async function searchCustomers(actor: PosActor, query: string) {
+  const card = query && (await loyaltyReady()) ? cardIn(query) : null;
   const match = { contains: query, mode: "insensitive" as const };
   return prisma.customer.findMany({
-    where: { restaurantId: actor.restaurantId, ...(query ? { OR: [{ name: match }, { phone: match }, { email: match }] } : {}) },
+    where: { restaurantId: actor.restaurantId, ...(card ? { membership: { cardToken: card } } : query ? { OR: [{ name: match }, { phone: match }, { email: match }] } : {}) },
     orderBy: { updatedAt: "desc" },
     take: 25,
     select: { id: true, name: true, phone: true, email: true, loyaltyPoints: true, totalVisits: true },
@@ -291,6 +297,7 @@ export async function getSlip(actor: PosActor, orderIds: string[]): Promise<Slip
     ),
     subtotal: sum((o) => o.subtotal),
     discount: sum((o) => o.discountAmount),
+    discounts: await discountLines(orders.map((o) => o.id)),
     tax: sum((o) => o.taxAmount),
     serviceCharge: sum((o) => o.serviceCharge),
     deliveryFee: sum((o) => o.deliveryFee),

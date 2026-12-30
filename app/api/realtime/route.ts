@@ -1,5 +1,6 @@
 import { connection, NextRequest } from "next/server";
 import { handleApiError } from "@/lib/errors";
+import { requestCookies } from "@/lib/guest-cookie";
 import { resolveAudience, type Audience } from "@/lib/realtime/audience";
 import { subscribeToChanges } from "@/lib/realtime/change-feed";
 
@@ -68,7 +69,7 @@ function eventStream(audience: Audience, signal: AbortSignal) {
 export async function GET(request: NextRequest) {
   await connection();
   try {
-    const audience = await resolveAudience(request.nextUrl.searchParams);
+    const audience = await resolveAudience(request.nextUrl.searchParams, requestCookies(request));
     return new Response(eventStream(audience, request.signal), {
       headers: {
         "Content-Type": "text/event-stream",

@@ -36,7 +36,7 @@ export function IdentityCard() {
   const quiet = "min-h-9 text-xs font-semibold text-zinc-600 underline underline-offset-2 disabled:opacity-50 cursor-pointer";
   return (
     <section className={CARD}>
-      <p className="flex items-start gap-2 break-all text-sm font-semibold text-emerald-800"><BadgeCheck className="mt-0.5 h-4 w-4 shrink-0" />{t("signedInAs", { email: identity.contact })}</p>
+      <p className="flex items-start gap-2 [overflow-wrap:anywhere] text-sm font-semibold text-emerald-800"><BadgeCheck className="mt-0.5 h-4 w-4 shrink-0" />{t("signedInAs", { email: identity.contact })}</p>
       <div className="mt-1 flex flex-wrap gap-x-4">
         <button type="button" disabled={busy} className={quiet} onClick={() => void forget(false)}>{t("forgetMe")}</button>
         <button type="button" disabled={busy} className={quiet} onClick={() => void forget(true)}>{t("forgetEverywhere")}</button>

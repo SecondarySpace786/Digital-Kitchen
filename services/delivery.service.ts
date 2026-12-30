@@ -1,4 +1,5 @@
 import "server-only";
+import { billTotals } from "@/lib/bill-totals";
 import { sumMoney } from "@/lib/finance/money";
 import { lineTotal } from "@/lib/pos/totals";
 import { linkCustomer } from "@/services/cx/customer-link.service";
@@ -8,6 +9,8 @@ import { syncOrderStock } from "@/services/inventory/order-stock.service";
 import { refreshAvailability } from "@/services/inventory/availability.service";
 import { randomBytes } from "node:crypto";
 import { canMoveDelivery } from "@/lib/settlement";
+import { holdBenefits, priceBenefits } from "@/services/loyalty/checkout.service";
+import { syncOrderLoyalty } from "@/services/loyalty/order-loyalty.service";
 import { recordBalancePayment } from "@/services/payment-ledger.service";
 import {
   DeliveryStatus,
@@ -479,14 +482,10 @@ export async function createDeliveryOrder(
       ? input.deliveryFee
       : Number(settings.defaultFee);
 
-  const { taxRate, serviceChargeRate } = await prisma.restaurant.findUniqueOrThrow({
+  const { taxRate, serviceChargeRate, timezone } = await prisma.restaurant.findUniqueOrThrow({
     where: { id: restaurantId },
-    select: { taxRate: true, serviceChargeRate: true },
+    select: { taxRate: true, serviceChargeRate: true, timezone: true },
   });
-  // Same charges as an online delivery order.
-  const taxAmount = Number(((subtotal * Number(taxRate)) / 100).toFixed(2));
-  const serviceCharge = Number(((subtotal * Number(serviceChargeRate)) / 100).toFixed(2));
-  const totalAmount = Number((subtotal + taxAmount + serviceCharge + computedFee).toFixed(2));
   const codeSuffix = Math.random().toString(36).slice(2, 8).toUpperCase();
   const orderNumber = `ORD-${codeSuffix}`;
   const deliveryCode = `DEL-${codeSuffix}`;
@@ -495,6 +494,10 @@ export async function createDeliveryOrder(
 
   const result = await prisma.$transaction(async (tx) => {
     const customerId = await linkCustomer(tx, restaurantId, { name: input.customerName, phone: input.customerPhone, email: input.customerEmail });
+    // Happy hours are for everyone. Personal rewards need a checked customer, which the till asks for.
+    const checkout = await priceBenefits(tx, { restaurantId, timezone, channel: "DELIVERY", customerId: null, lines: orderItemsData, deliveryFee: computedFee, choice: {} });
+    const { taxAmount, serviceCharge, totalAmount: billed } = billTotals(subtotal, checkout.discount, Number(taxRate), Number(serviceChargeRate));
+    const totalAmount = sumMoney([billed, computedFee]);
 
     const assignedRiderId = input.riderId?.trim() || null;
     if (assignedRiderId) {
@@ -527,6 +530,7 @@ export async function createDeliveryOrder(
         approvedById: validStaffId,
         approvedAt: now,
         subtotal,
+        discountAmount: checkout.discount,
         taxAmount,
         serviceCharge,
         totalAmount,
@@ -536,6 +540,8 @@ export async function createDeliveryOrder(
         },
       },
     });
+
+    await holdBenefits(tx, order, customerId, checkout);
 
     if (input.paymentStatus === "SUCCEEDED") {
       await tx.payment.create({
@@ -780,6 +786,7 @@ export async function updateDeliveryRecord(
         },
       });
       await syncOrderStock(tx, existing.orderId);
+      await syncOrderLoyalty(tx, existing.orderId);
     }
 
     await recordStaffActivitySafe(tx, {

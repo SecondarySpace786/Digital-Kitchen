@@ -1,4 +1,5 @@
 import type { PdfBlock } from "@/lib/pdf";
+import { discountRows } from "@/lib/pos/receipt";
 import { formatCurrency } from "@/lib/utils";
 
 export interface ReceiptItem {
@@ -34,7 +35,8 @@ export interface ReceiptModel {
   taxAmount: number;
   serviceCharge: number;
   deliveryFee: number;
-  discountLabel: string;
+  /** Each discount by name. They add up to `discountAmount`, or the list is empty. */
+  discounts: { label: string; amount: number }[];
   discountAmount: number;
   orderTotal: number;
   billShare: number;
@@ -101,7 +103,7 @@ function breakdownRows(model: ReceiptModel): Row[] {
   const money = (amount: number) => formatCurrency(amount, model.currency);
   const rows: Array<Row | false> = [
     ["Subtotal", money(model.subtotal)],
-    model.discountAmount > 0 && [model.discountLabel, `-${money(model.discountAmount)}`],
+    ...discountRows({ discount: model.discountAmount, discounts: model.discounts }).map((d) => [d.label, `-${money(d.amount)}`] as [string, string]),
     model.taxAmount > 0 && [model.taxLabel, money(model.taxAmount)],
     model.serviceCharge > 0 && ["Service charge", money(model.serviceCharge)],
     model.deliveryFee > 0 && ["Delivery fee", money(model.deliveryFee)],

@@ -4,6 +4,9 @@ import React from "react";
 import { Award, CheckCircle2, Gift, TrendingUp } from "lucide-react";
 import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
 import { Button } from "@/components/ui/Button";
+import { RewardsView } from "@/features/rewards/RewardsView";
+import type { OfferChoiceState } from "@/features/rewards/useOffers";
+import type { Rewards } from "@/features/rewards/useRewards";
 import { cn } from "@/lib/utils";
 import type { getGuestLoyaltyStatus } from "@/services/guest.service";
 import { useGuest } from "../guest-context";
@@ -12,7 +15,8 @@ import { IdentityCard } from "./IdentityCard";
 
 export type Loyalty = Awaited<ReturnType<typeof getGuestLoyaltyStatus>>;
 
-export function RewardsPanel({ loyalty, onUse }: { loyalty: Loyalty | null; onUse: () => void }) {
+/** Shown until the rewards tables exist. */
+function SimpleRewards({ loyalty, onUse }: { loyalty: Loyalty | null; onUse: () => void }) {
   const { t, data } = useGuest();
   const threshold = loyalty?.rewardThreshold ?? 50;
   const percent = loyalty?.rewardDiscountPercent ?? 15;
@@ -55,5 +59,16 @@ export function RewardsPanel({ loyalty, onUse }: { loyalty: Loyalty | null; onUs
         </section>
       )}
     </div>
+  );
+}
+
+export function RewardsPanel({ rewards, offers, loyalty, onUse }: { rewards: Rewards; offers: OfferChoiceState; loyalty: Loyalty | null; onUse: () => void }) {
+  const guest = useGuest();
+  if (rewards.off) return <SimpleRewards loyalty={loyalty} onUse={onUse} />;
+  return (
+    <RewardsView
+      rewards={rewards} words={guest} slug={guest.slug} chosen={offers.choice} identity={<IdentityCard />}
+      onUse={guest.data.cx.guestOrderingEnabled ? (use) => { offers.use(use); onUse(); } : undefined}
+    />
   );
 }

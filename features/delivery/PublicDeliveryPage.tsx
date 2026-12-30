@@ -1,7 +1,7 @@
 "use client";
 
 import { exitMotion } from "@/components/motion/exitMotion";
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SmartEmailInput } from "@/components/ui/SmartEmailInput";
 import { resolveEmail } from "@/lib/email-address";
 import Link from "next/link";
@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
+  Gift,
   HelpCircle,
   MapPin,
   Minus,
@@ -41,12 +42,21 @@ import {
   isRestaurantOpenNow,
 } from "@/lib/restaurant-hours";
 import { newRequestId } from "@/features/guest/parts";
+import { translator } from "@/lib/cx/i18n";
+import { useStored } from "@/features/guest/useStored";
+import { BottomSheet } from "@/components/ui/BottomSheet";
+import { OfferPicker, OfferRows } from "@/features/rewards/OfferPicker";
+import { HappyHourNote, RewardsView } from "@/features/rewards/RewardsView";
+import { isOfferChange, useOfferChoice, useOfferQuote } from "@/features/rewards/useOffers";
+import { isMember, useRewards } from "@/features/rewards/useRewards";
 import { IdentityPanel } from "@/features/identity/IdentityPanel";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { getPublicDeliveryMenu } from "@/services/public-delivery.service";
 
 type PublicDeliveryData = Awaited<ReturnType<typeof getPublicDeliveryMenu>>;
 type MenuItemRow = PublicDeliveryData["items"][number];
+
+const t = translator("en");
 
 interface CartLine {
   key: string;
@@ -71,6 +81,7 @@ interface OrderConfirmation {
   paymentMethod: string;
   estimatedMinutes: number;
   subtotal: number;
+  discountAmount: number;
   taxAmount: number;
   deliveryFee: number;
   totalAmount: number;
@@ -159,6 +170,20 @@ export function PublicDeliveryPage({
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
+
+  // Rewards and offers
+  const words = { t, lang: "en" as const, money: (amount: number) => formatCurrency(amount, currency) };
+  const [signIns, setSignIns] = useState(0);
+  const [rewardsOpen, setRewardsOpen] = useState(false);
+  const rewards = useRewards(restaurant.slug, String(signIns), words);
+  const offers = useOfferChoice(rewards);
+  const [invite, setInvite] = useStored<string>(`tableos_invite_${restaurant.slug}`, "");
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("ref")?.trim().toUpperCase();
+    if (code && /^[A-Z0-9-]{4,20}$/.test(code)) setInvite(code);
+  }, [setInvite]);
+  const invitation = rewards.data?.program.referral && !isMember(rewards.data.me) ? invite : "";
+  const identityPanel = <IdentityPanel slug={restaurant.slug} onChange={() => setSignIns((n) => n + 1)} />;
 
   // Customize Item Modal
   const [customizingItem, setCustomizingItem] = useState<MenuItemRow | null>(
@@ -342,12 +367,13 @@ export function PublicDeliveryPage({
     return baseFee;
   }, [cart.length, matchedAreaFee, deliverySettings, subtotal]);
 
-  const taxAmount = useMemo(
-    () => Number(((subtotal * restaurant.taxRate) / 100).toFixed(2)),
-    [subtotal, restaurant.taxRate]
-  );
-
-  const grandTotal = Number((subtotal + taxAmount + deliveryFee).toFixed(2));
+  const offerQuote = useOfferQuote(restaurant.slug, words, {
+    on: !!rewards.data, channel: "DELIVERY", items: cart, deliveryFee, choice: offers.choice, version: rewards.data,
+  });
+  const { quote } = offerQuote;
+  const plainTax = Number(((subtotal * restaurant.taxRate) / 100).toFixed(2));
+  const bill = quote ?? { subtotal, taxAmount: plainTax, deliveryFee, totalAmount: Number((subtotal + plainTax + deliveryFee).toFixed(2)) };
+  const grandTotal = bill.totalAmount;
   const totalCount = cart.reduce((s, c) => s + c.quantity, 0);
 
   const handlePlaceOrder = async (e: React.FormEvent) => {
@@ -398,6 +424,8 @@ export function PublicDeliveryPage({
           city: city.trim(),
           deliveryInstructions: deliveryInstructions.trim(),
           paymentMethod,
+          ...offers.choice,
+          ...(quote ? { expectedDiscount: quote.discount } : {}),
           requestId: (requestId.current ??= newRequestId()),
           items: cart.map((c) => ({
             menuItemId: c.menuItemId,
@@ -410,6 +438,12 @@ export function PublicDeliveryPage({
       });
       const payload = await res.json();
       if (!res.ok) {
+        if (isOfferChange(payload?.error?.details)) {
+          toast({ variant: "warning", title: "Please check the new total", description: payload.error.message });
+          offerQuote.retry();
+          await rewards.refresh();
+          return;
+        }
         toast({
           variant: "error",
           title: "Could not place order",
@@ -431,6 +465,7 @@ export function PublicDeliveryPage({
           const checkoutData = await checkoutRes.json();
           if (checkoutRes.ok && checkoutData?.checkoutUrl) {
             setCart([]);
+            offers.clear();
             setCartOpen(false);
             window.location.href = checkoutData.checkoutUrl as string;
             return;
@@ -454,6 +489,7 @@ export function PublicDeliveryPage({
 
       setConfirmation(payload as OrderConfirmation);
       setCart([]);
+      offers.clear();
       setCartOpen(false);
       toast({
         variant: "success",
@@ -530,6 +566,12 @@ export function PublicDeliveryPage({
               <span>Delivery Fee</span>
               <span>{formatCurrency(confirmation.deliveryFee, currency)}</span>
             </div>
+            {confirmation.discountAmount > 0 && (
+              <div className="flex justify-between py-2 text-emerald-700">
+                <span>Discount</span>
+                <span>-{formatCurrency(confirmation.discountAmount, currency)}</span>
+              </div>
+            )}
             {confirmation.taxAmount > 0 && (
               <div className="flex justify-between py-2 text-zinc-600">
                 <span>Tax</span>
@@ -627,6 +669,16 @@ export function PublicDeliveryPage({
                 <CalendarCheck className="h-3.5 w-3.5 text-amber-600" />
                 Book a Table
               </Link>
+              {!rewards.off && (
+                <button
+                  type="button"
+                  onClick={() => setRewardsOpen(true)}
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                >
+                  <Gift className="h-3.5 w-3.5" />
+                  Rewards{isMember(rewards.data?.me ?? null) ? ` (${rewards.data!.me!.points.toLocaleString()})` : ""}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setCartOpen(true)}
@@ -769,6 +821,14 @@ export function PublicDeliveryPage({
             </div>
           </form>
         </div>
+
+        {invitation && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
+            <p><b className="block text-sm">{t("rwInvitedTitle")}</b>{t("rwInvitedText", { p: rewards.data!.program.referral!.percent })}</p>
+            <Button size="sm" onClick={() => setRewardsOpen(true)}>{t("rwJoin")}</Button>
+          </div>
+        )}
+        <HappyHourNote data={rewards.data} words={words} channel="DELIVERY" />
 
         {/* Search & Categories */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
@@ -1177,16 +1237,19 @@ export function PublicDeliveryPage({
                     ))}
                   </div>
 
+                  {rewards.data && <OfferPicker words={words} rewards={rewards.data} choice={offers.choice} onChange={offers.setChoice} state={offerQuote} />}
+
                   {/* Totals Summary */}
-                  <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-3.5 space-y-1.5">
+                  <div aria-busy={offerQuote.waiting} className={cn("rounded-2xl border border-zinc-200 bg-zinc-50 p-3.5 space-y-1.5 transition-opacity", offerQuote.waiting && "opacity-60")}>
                     <div className="flex justify-between text-zinc-600">
                       <span>Subtotal</span>
-                      <span>{formatCurrency(subtotal, currency)}</span>
+                      <span>{formatCurrency(bill.subtotal, currency)}</span>
                     </div>
-                    {taxAmount > 0 && (
+                    <OfferRows words={words} state={offerQuote} />
+                    {bill.taxAmount > 0 && (
                       <div className="flex justify-between text-zinc-600">
                         <span>Tax ({restaurant.taxRate}%)</span>
-                        <span>{formatCurrency(taxAmount, currency)}</span>
+                        <span>{formatCurrency(bill.taxAmount, currency)}</span>
                       </div>
                     )}
                     <div className="flex justify-between text-zinc-600">
@@ -1203,7 +1266,7 @@ export function PublicDeliveryPage({
                     </div>
                   </div>
 
-                  <IdentityPanel slug={restaurant.slug} />
+                  {identityPanel}
 
                   {/* Checkout Form */}
                   <form
@@ -1373,7 +1436,7 @@ export function PublicDeliveryPage({
                       variant="secondary"
                       className="w-full"
                       isLoading={submitting}
-                      disabled={!deliverySettings.isEnabled}
+                      disabled={!deliverySettings.isEnabled || offerQuote.waiting || !!quote?.problems.length}
                     >
                       Place Delivery Order · {formatCurrency(grandTotal, currency)}
                     </Button>
@@ -1383,6 +1446,14 @@ export function PublicDeliveryPage({
             </div>
           </div>
         </div>
+      )}
+      {rewardsOpen && (
+        <BottomSheet title="Rewards" eyebrow={restaurant.name} onClose={() => setRewardsOpen(false)}>
+          <RewardsView
+            rewards={rewards} words={words} slug={restaurant.slug} invite={invite} chosen={offers.choice} identity={identityPanel}
+            onUse={(use) => { offers.use(use); setRewardsOpen(false); if (cart.length) setCartOpen(true); else toast({ variant: "success", title: "Added to your next order", description: "Pick your dishes and check out." }); }}
+          />
+        </BottomSheet>
       )}
       <BilingualGuideModal
         open={guideOpen}

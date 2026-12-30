@@ -2,6 +2,7 @@ import "server-only";
 import {
   maskEmails,
   sanitizeDisplayName,
+  unsubscribeHeaders,
   type EmailProvider,
 } from "@/lib/mail/types";
 
@@ -30,7 +31,7 @@ function toFailureReason(status: number, message: string): string {
 export const resendProvider: EmailProvider = {
   isConfigured: () => Boolean(apiKey()),
 
-  async send({ to, subject, html, text, fromName, logTag }) {
+  async send({ to, subject, html, text, fromName, logTag, unsubscribeUrl }) {
     try {
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
@@ -38,7 +39,7 @@ export const resendProvider: EmailProvider = {
           Authorization: `Bearer ${apiKey()}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ from: fromAddress(fromName), to: [to], subject, html, text }),
+        body: JSON.stringify({ from: fromAddress(fromName), to: [to], subject, html, text, headers: unsubscribeHeaders(unsubscribeUrl) }),
         signal: AbortSignal.timeout(10_000),
       });
 

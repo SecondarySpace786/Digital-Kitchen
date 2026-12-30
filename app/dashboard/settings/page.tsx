@@ -26,8 +26,10 @@ import { UsagePanel } from "@/features/marketing/UsagePanel";
 import { PosSettingsPanel } from "@/features/pos/PosSettingsPanel";
 import { IntegrationStatusCard } from "@/features/settings/IntegrationStatusCard";
 import { SettingsWorkspace, type SettingsPanel } from "@/features/settings/SettingsWorkspace";
+import { LoyaltySettingsPanel } from "@/features/settings/LoyaltySettingsPanel";
 import { WorkforceSettings } from "@/features/settings/WorkforceSettings";
-import { can, isOwner } from "@/lib/access";
+import { can, canVisit, isOwner } from "@/lib/access";
+import { loyaltyReady } from "@/services/loyalty/ready";
 import { isEmailConfigured } from "@/lib/email";
 import { prisma } from "@/lib/prisma";
 import { PERMISSION_DEFINITIONS } from "@/lib/rbac";
@@ -142,6 +144,7 @@ async function SettingsContent() {
     { id: "appearance", sections: ["general"], content: <div className="space-y-6"><AppearanceSettingsPanel /><MotionSettingsCard /></div> },
     { id: "tables", sections: ["orders"], content: <div className="space-y-6"><TableSessionSettings /></div> },
     { id: "experience", sections: ["experience"], content: <div className="space-y-6"><CustomerExperienceSettingsPanel /><ComplaintRecoverySettingsPanel /></div> },
+    ...(canVisit(session, "/dashboard/loyalty") && can(session, "loyalty.manage") ? [{ id: "loyalty", sections: ["loyalty"], content: (await loyaltyReady()) ? <LoyaltySettingsPanel mayEdit /> : <WorkspaceNoticeBanner title="One database step left" description="Loyalty needs new tables. Apply prisma/phase07.sql and reload this page." /> }] : []),
     { id: "pos", sections: ["pos"], content: <PosSettingsPanel /> },
     { id: "inventory", sections: ["inventory"], content: <InventoryScreen {...screen} /> },
     { id: "finance", sections: ["finance"], content: <FinanceScreen {...screen} /> },

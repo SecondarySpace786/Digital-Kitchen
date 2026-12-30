@@ -9,6 +9,7 @@ import { ForbiddenError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import type { TenantSession } from "@/types";
 import { cxReady } from "@/services/cx/ready";
+import { loyaltyReady } from "@/services/loyalty/ready";
 
 export const DEMO_ROLES: UserRole[] = ["OWNER", "MANAGER", "WAITER", "KITCHEN", "CASHIER", "RECEPTIONIST", "RIDER", "CLEANING", "ACCOUNTANT"];
 
@@ -146,6 +147,7 @@ export async function wipeWorkspace(tx: Prisma.TransactionClient, restaurantId: 
     await tx.customerRecognition.deleteMany({ where: { restaurantId } });
     await tx.staffAlert.deleteMany({ where: { restaurantId } });
   }
+  if (await loyaltyReady()) await tx.loyaltyJob.deleteMany({ where: { restaurantId } });
   await applyProfile(tx, restaurantId);
   await ensureAccounts(tx, restaurantId);
 }

@@ -14,6 +14,9 @@ import { CX_LANGUAGES, type CxLanguage, type TextKey } from "@/lib/cx/i18n";
 import { DEFAULT_CX_SETTINGS } from "@/lib/cx/settings";
 import { NO_FILTER, type MenuFilter } from "@/lib/cx/menu-filter";
 import type { RequestKind } from "@/lib/cx/service-requests";
+import { HappyHourNote } from "@/features/rewards/RewardsView";
+import { useOfferChoice } from "@/features/rewards/useOffers";
+import { useRewards } from "@/features/rewards/useRewards";
 import { sumMoney } from "@/lib/finance/money";
 import { lineTotal } from "@/lib/pos/totals";
 import { TOPICS } from "@/lib/realtime/topics";
@@ -79,11 +82,11 @@ function useOrderNews() {
   }, [data, t, toast]);
 }
 
-/** Points belong to a person, so they load only after the guest proved who they are. */
-function useLoyalty() {
+/** The simple points balance, for restaurants without the rewards tables. */
+function useLoyalty(on: boolean) {
   const { api, data } = useGuest();
   const [loyalty, setLoyalty] = useState<Loyalty | null>(null);
-  const contact = data.identity?.linked ? data.identity.contact : null;
+  const contact = on && data.identity?.linked ? data.identity.contact : null;
   const load = useCallback(async () => setLoyalty(contact ? await api<Loyalty>("/loyalty").catch(() => null) : null), [api, contact]);
   useLiveData(TOPICS.loyalty, load);
   useEffect(() => {
@@ -166,7 +169,9 @@ function GuestShell() {
   const { toast } = useToast();
   const cart = useCart();
   const groupState = useGroup();
-  const loyalty = useLoyalty();
+  const rewards = useRewards(slug, data.identity?.contact ?? "", { t, lang });
+  const offers = useOfferChoice(rewards);
+  const loyalty = useLoyalty(rewards.off);
   useOrderNews();
   const [tab, setTab] = useState<Tab>("menu");
   const [filter, setFilterState] = useState<MenuFilter>(NO_FILTER);
@@ -279,6 +284,7 @@ function GuestShell() {
                   <img src={data.restaurant.coverImageUrl} alt="" className="h-32 w-full rounded-2xl object-cover sm:h-44" />
                 )}
                 <p className="text-sm text-zinc-600">{data.cx.welcomeMessage === DEFAULT_CX_SETTINGS.welcomeMessage ? t("welcome") : data.cx.welcomeMessage} {t("orderAsGuest")}</p>
+                <HappyHourNote data={rewards.data} words={{ t, lang, money }} channel="DINE_IN" />
                 <VisitGate />
                 {!data.cx.guestOrderingEnabled && <p className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950">{t("orderingOff")}</p>}
                 {data.cx.guestOrderingEnabled && groupCard}
@@ -287,7 +293,7 @@ function GuestShell() {
           />
         )}
         {tab === "orders" && <OrdersTab onPay={() => setPanel("bill")} onBrowse={() => go("menu")} onReorder={(order) => void reorder(order)} above={<VisitGate />} />}
-        {tab === "rewards" && <RewardsPanel loyalty={loyalty} onUse={() => { go("menu"); setPanel("cart"); }} />}
+        {tab === "rewards" && <RewardsPanel rewards={rewards} offers={offers} loyalty={loyalty} onUse={() => { go("menu"); setPanel("cart"); }} />}
         {/* Stays in place while hidden, so a game carries on where it stopped. */}
         <div hidden={tab !== "games"}><GamesPanel /></div>
         {tab === "feedback" && <FeedbackPanel name={name} />}
@@ -324,8 +330,8 @@ function GuestShell() {
         />
       )}
       {panel === "cart" && (inGroup
-        ? <GroupCartSheet state={groupState} onClose={() => setPanel("")} onOrdered={ordered} />
-        : <CartSheet cart={cart} loyalty={loyalty} name={name} setName={setName} onClose={() => setPanel("")} onOrdered={ordered} onOpen={openDish} onAdd={addPlain} onEdit={(entry) => { const found = data.items.find((d) => d.id === entry.menuItemId); if (found) openDish(found, entry); }} />)}
+        ? <GroupCartSheet state={groupState} rewards={rewards} offers={offers} onClose={() => setPanel("")} onOrdered={ordered} />
+        : <CartSheet cart={cart} loyalty={loyalty} rewards={rewards} offers={offers} name={name} setName={setName} onClose={() => setPanel("")} onOrdered={ordered} onOpen={openDish} onAdd={addPlain} onEdit={(entry) => { const found = data.items.find((d) => d.id === entry.menuItemId); if (found) openDish(found, entry); }} />)}
       {panel === "bill" && <BillSheet onClose={() => setPanel("")} onPaid={refresh} />}
       {panel === "wifi" && <WifiSheet onClose={() => setPanel("")} />}
       <BilingualGuideModal open={panel === "guide"} onClose={() => setPanel("")} guide={GUEST_TABLE_APP_GUIDE} images={data.restaurant.guestGuideImages} />

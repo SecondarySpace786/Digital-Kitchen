@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { AppError } from "@/lib/errors";
 import { posTotals } from "@/lib/pos/totals";
 import { prisma } from "@/lib/prisma";
-import type { PosDraft } from "@/lib/validations/pos";
+import { NO_REWARDS, type PosDraft } from "@/lib/validations/pos";
 import { saveHold } from "@/services/pos/hold.service";
 import { refundPayment, submitSale } from "@/services/pos/sale.service";
 import type { DemoEnv } from "./events";
@@ -24,7 +24,7 @@ async function cart(env: DemoEnv): Promise<{ draft: PosDraft; total: number }> {
     total: posTotals({ lines, taxRate: Number(taxRate), serviceRate: 0 }).total,
     draft: {
       orderType: "TAKEAWAY", guestName: "Counter guest (demo)", guestEmail: "", deliveryPhone: "", deliveryAddress: "",
-      redeemReward: false, notes: "", items: dishes.map((d) => ({ menuItemId: d.id, modifierIds: [], quantity: 2 })),
+      ...NO_REWARDS, notes: "", items: dishes.map((d) => ({ menuItemId: d.id, modifierIds: [], quantity: 2 })),
     },
   };
 }

@@ -126,3 +126,49 @@ test("demo expenses and budgets use real accounts", () => {
   for (const expense of world.expense) assert.ok(codes.has(expense.categoryCode), `${expense.title} -> ${expense.categoryCode}`);
   for (const plan of world.recurringExpense) assert.ok(codes.has(plan.categoryCode), plan.title);
 });
+
+test("points, levels and vouchers follow from the orders", () => {
+  const entries = Map.groupBy(world.loyaltyEntry, (e) => e.customerId);
+  assert.equal(world.loyaltyEntry.length, world.loyaltyTransaction.length);
+  for (const customer of world.customer) {
+    const mine = entries.get(customer.id!) ?? [];
+    assert.equal(mine.reduce((s, e) => s + e.remaining!, 0), customer.loyaltyPoints, "unspent points");
+    let balance = 0;
+    for (const entry of mine) {
+      assert.equal(entry.balanceBefore, balance);
+      balance = entry.balanceAfter;
+    }
+    assert.equal(balance, customer.loyaltyPoints);
+  }
+  for (const order of world.order.filter((o) => Number(o.discountAmount) > 0)) {
+    assert.equal(sum(world.orderBenefit.filter((b) => b.orderId === order.id).map((b) => Number(b.amount))), Number(order.discountAmount));
+  }
+  assert.equal(new Set(world.loyaltyEntry.map((e) => e.key)).size, world.loyaltyEntry.length);
+  for (const voucher of world.voucher) assert.equal(voucher.status === "USED" || voucher.status === "HELD", !!voucher.orderId);
+});
+
+test("demo loyalty has something for every screen", () => {
+  const levels = new Set(world.membership.map((m) => m.levelId));
+  assert.ok(levels.size >= 4, `${levels.size} levels in use`);
+  const types = new Set(world.loyaltyEntry.map((e) => e.type));
+  for (const type of ["EARNED", "RESERVED", "RELEASED", "REDEEMED", "REVERSED", "REFERRAL_BONUS", "CAMPAIGN_BONUS", "ADJUSTMENT"]) assert.ok(types.has(type), `no ${type}`);
+  assert.ok(world.loyaltyEntry.some((e) => e.remaining! > 0 && e.expiresAt && Number(e.expiresAt) < now.getTime() + 14 * 86_400_000), "no expiring points");
+  assert.ok(world.referral.some((r) => r.status === "QUALIFIED") && world.referral.some((r) => r.status === "JOINED"));
+  assert.ok(world.voucher.some((v) => v.source === "STAMP") && world.voucher.some((v) => v.source === "RECOVERY"));
+  assert.ok(world.membership.some((m) => m.birthMonth) && world.marketingMessage.some((m) => m.status === "SENT") && world.demoMessage.length);
+  assert.equal(new Set(world.campaign.map((c) => c.status)).size, 6);
+  const allowed = new Set(world.marketingConsent.filter((c) => c.granted).map((c) => `${c.customerId}:${c.channel}`));
+  for (const m of world.marketingMessage.filter((m) => m.status === "SENT")) assert.ok(allowed.has(`${m.customerId}:${m.channel}`), "sent without permission");
+});
+
+test("points still work when loyalty is left out", () => {
+  const plain = buildWorld({ restaurantId: "demo1", counts: DEMO_PRESETS.small, days: 30, now, rng: new SeededRandom("unit"), accounts: [], taxRate: 5, serviceRate: 2.5 }, undefined, ["loyalty", "campaigns"]).world;
+  assert.ok(plain.loyaltyTransaction.length && !plain.loyaltyEntry.length && !plain.campaign.length);
+});
+
+test("small demos have no two rewards, offers or cards with one name", () => {
+  const small = build("small", "unit", 90);
+  for (const rows of [small.loyaltyReward, small.stampCard, small.membershipLevel, small.customerSegment, small.messageTemplate, small.automation]) {
+    assert.equal(new Set((rows as { name: string }[]).map((r) => r.name)).size, rows.length);
+  }
+});

@@ -3,6 +3,7 @@ import nodemailer from "nodemailer";
 import {
   maskEmails,
   sanitizeDisplayName,
+  unsubscribeHeaders,
   type EmailProvider,
 } from "@/lib/mail/types";
 
@@ -55,7 +56,7 @@ function toFailureReason({ code, responseCode, message = "" }: SmtpError): strin
 export const smtpProvider: EmailProvider = {
   isConfigured: () => readConfig() !== null,
 
-  async send({ to, subject, html, text, fromName, logTag }) {
+  async send({ to, subject, html, text, fromName, logTag, unsubscribeUrl }) {
     const transport = createSmtpTransport();
     if (!transport) return { sent: false, reason: "EMAIL_NOT_CONFIGURED" };
 
@@ -74,6 +75,7 @@ export const smtpProvider: EmailProvider = {
         subject,
         html,
         text,
+        headers: unsubscribeHeaders(unsubscribeUrl),
       });
       return { sent: true, messageId: info.messageId };
     } catch (error) {

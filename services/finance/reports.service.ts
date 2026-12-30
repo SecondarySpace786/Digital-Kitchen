@@ -10,6 +10,7 @@ import { recoveryAction } from "@/lib/cx/complaints";
 import { prisma } from "@/lib/prisma";
 import { action, optionalDate, periodOf, profileOf, type Actor, type Resource } from "./context";
 import { cxReady } from "@/services/cx/ready";
+import { DISCOUNT_GROUPS, discountParts, splitDiscounts } from "./promotions";
 import { balances, cashMoves, dailyTotals, ensureChart, inLedger, pendingPostings, settingsOf, syncLedger } from "./ledger.service";
 import { budgetRows, menuProfitability, payables, receivables } from "./analysis.service";
 
@@ -331,8 +332,18 @@ const REPORTS: Record<string, { title: string; build: (s: Scope) => Promise<Tabl
   discounts: {
     title: "Discounts",
     async build(s) {
-      const rows = await prisma.order.findMany({ where: { restaurantId: s.restaurantId, discountAmount: { gt: 0 }, createdAt: between(s) }, select: { orderNumber: true, createdAt: true, subtotal: true, discountAmount: true } });
-      return { columns: ["Date", "Bill", "Subtotal", "Discount"], rows: rows.map((o) => [day(o.createdAt), o.orderNumber, Number(o.subtotal), Number(o.discountAmount)]) };
+      const rows = await prisma.order.findMany({ where: { restaurantId: s.restaurantId, discountAmount: { gt: 0 }, createdAt: between(s) }, select: { id: true, orderNumber: true, createdAt: true, subtotal: true, discountAmount: true } });
+      const reasons = Map.groupBy(await discountParts(rows.map((o) => o.id)), (p) => p.orderId);
+      return { columns: ["Date", "Bill", "Reason", "Subtotal", "Discount"], rows: rows.map((o) => [day(o.createdAt), o.orderNumber, reasons.get(o.id)?.map((p) => p.label).join(", ") ?? "", Number(o.subtotal), Number(o.discountAmount)]) };
+    },
+  },
+  promotions: {
+    title: "Promotions and Loyalty",
+    async build(s) {
+      const orders = await prisma.order.findMany({ where: { restaurantId: s.restaurantId, status: { in: ["SERVED", "COMPLETED"] }, createdAt: between(s) }, select: { id: true } });
+      const used = Map.groupBy((await discountParts(orders.map((o) => o.id))).filter((p) => p.group === "promotion"), (p) => `${p.kind}\n${p.label}`);
+      const rows = [...used.values()].map((list): Cell[] => [list[0].kind, list[0].label, list.length, sumMoney(list.map((p) => p.amount)), sumMoney(list.map((p) => p.delivery))]);
+      return { columns: ["Kind", "Promotion", "Times used", "Discount", "Delivery fee waived"], rows: rows.sort((a, b) => Number(b[3]) - Number(a[3])) };
     },
   },
   wastage: {
@@ -351,8 +362,9 @@ const REPORTS: Record<string, { title: string; build: (s: Scope) => Promise<Tabl
   daily_closing: {
     title: "Daily Closing",
     async build(s) {
-      const [{ pnl, flow, within }, orders, sessions] = await Promise.all([
+      const [{ pnl, flow, within }, discounts, orders, sessions] = await Promise.all([
         statement(s),
+        splitDiscounts(s.restaurantId, between(s)),
         prisma.order.count({ where: { restaurantId: s.restaurantId, status: { in: ["SERVED", "COMPLETED"] }, createdAt: between(s) } }),
         prisma.cashSession.findMany({ where: { restaurantId: s.restaurantId, openedAt: between(s) }, orderBy: { openedAt: "asc" } }),
       ]);
@@ -361,6 +373,7 @@ const REPORTS: Record<string, { title: string; build: (s: Scope) => Promise<Tabl
       const closed = sessions.filter((x) => x.closedAt);
       return { columns: ["Line", "Value"], rows: [
         ["Opening cash", Number(sessions[0]?.openingFloat ?? 0)], ["Orders", orders], ["Gross sales", pnl.grossSales], ["Discounts", pnl.discounts],
+        ...Object.entries(DISCOUNT_GROUPS).flatMap(([key, label]): Cell[][] => (discounts[key as keyof typeof discounts] ? [[`Discounts: ${label}`, discounts[key as keyof typeof discounts]]] : [])),
         ["Refunds", pnl.salesReturns], ["Net collections", flow.inflow], ["Tax collected", credit(ACCOUNT.tax)], ["Tips collected", credit(ACCOUNT.tips)],
         ["Cash received", cash.debit], ["Digital received", sumMoney(within.filter((b) => b.isCash && b.code !== ACCOUNT.drawer && b.code !== ACCOUNT.cash).map((b) => b.debit))],
         ["Expenses", pnl.operatingExpenses], ["Expected closing cash", sumMoney(closed.map((x) => x.expected))],

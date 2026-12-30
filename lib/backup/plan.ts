@@ -23,6 +23,7 @@ export interface Occupied {
   providerEventId: Set<string>;
   receiptNumber: Set<string>;
   riderCode: Set<string>;
+  cardToken: Set<string>;
 }
 
 export interface PlanInput {
@@ -151,6 +152,7 @@ function followSource(row: Row, ids: Map<string, string>) {
 /** Pairs each backup record with its destination record and settles its destination id. */
 function matchRecords(input: PlanInput, ids: Map<string, string>, warnings: string[]) {
   const candidates: Candidate[] = [];
+  const moved = new Map<string, string>();
 
   for (const spec of ENTITIES) {
     const existing = input.current[spec.model] ?? [];
@@ -184,6 +186,9 @@ function matchRecords(input: PlanInput, ids: Map<string, string>, warnings: stri
       }
       if (orphaned) continue;
       if (spec.model === "JournalEntry") followSource(row, ids);
+      for (const field of spec.loose ?? []) {
+        if (typeof row[field] === "string") row[field] = row[field].split(":").map((part) => moved.get(part) ?? part).join(":");
+      }
 
       const free = (row: Row | undefined) => (row && !claimed.has(row) ? row : undefined);
       const derived = derivedId(input.restaurantId, spec.model, sourceId);
@@ -200,6 +205,7 @@ function matchRecords(input: PlanInput, ids: Map<string, string>, warnings: stri
       const taken = input.occupied.ids[spec.model]?.has(sourceId) || byId.has(sourceId);
       row.id = (match?.id as string) ?? (taken ? derived : sourceId);
       ids.set(`${spec.model}:${sourceId}`, row.id as string);
+      if (row.id !== sourceId) moved.set(sourceId, row.id as string);
       candidates.push({ spec, source, row, match, wanted: "none" });
     }
     if (lostLinks) warnings.push(`${spec.model}: ${lostLinks} optional link(s) could not be restored and were left empty.`);
@@ -281,7 +287,7 @@ export function planRestore(input: PlanInput): RestorePlan {
 
       if (!match) {
         if (wanted === "images") continue;
-        Object.assign(row, spec.restoreAs?.(row));
+        Object.assign(row, spec.restoreAs?.(row, input.replaced?.[spec.model]?.find((other) => other.id === row.id)));
         keepFinished(input, spec, row);
         prepareCreate(input, spec, row, usedValues, note, steps);
         if (uniqueField && row[uniqueField]) usedValues.add(row[uniqueField]);
@@ -362,6 +368,10 @@ function prepareCreate(
     row.qrCodeToken = randomBytes(12).toString("hex");
     note("Tables received new QR codes; reprint them");
   }
+  if (spec.model === "Membership" && input.occupied.cardToken.has(row.cardToken as string)) {
+    row.cardToken = randomBytes(16).toString("hex");
+    note("Membership cards received new QR codes; saved pictures of old cards no longer work");
+  }
   if (spec.model === "Payment" && input.occupied.providerEventId.has(row.providerEventId as string)) {
     row.providerEventId = null;
   }
@@ -426,6 +436,7 @@ function updateData(
   const locked = new Set(["id", "restaurantId", "createdAt", "updatedAt"]);
   if (spec.model === "User") ["email", "role", "isActive", "customRoleId", "permissionOverrides"].forEach((f) => locked.add(f));
   if (spec.model === "Table") locked.add("qrCodeToken");
+  if (spec.model === "Membership") ["number", "cardToken", "referralCode"].forEach((f) => locked.add(f));
   if (spec.model === "DeliveryRider") locked.add("riderCode");
   if (spec.model === "DigitalReceipt") locked.add("receiptNumber");
   if (spec.model === "Payment") locked.add("providerEventId");

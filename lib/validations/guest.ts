@@ -25,7 +25,17 @@ export const guestOrderItemSchema = z
     message: "Each order item must reference a dish or combo deal.",
   });
 
-export const guestOrderSchema = z.object({
+export const benefitChoiceSchema = z.object({
+  couponCode: z.string().trim().max(40).default(""),
+  voucherIds: z.array(z.string().min(1).max(64)).max(10).default([]),
+  points: z.number().int().min(0).max(10_000_000).default(0),
+  /** The discount the customer was shown. The order is refused if it no longer holds. */
+  expectedDiscount: z.number().min(0).optional(),
+});
+
+export const NO_BENEFITS = { couponCode: "", voucherIds: [] as string[], points: 0 };
+
+export const guestOrderSchema = benefitChoiceSchema.extend({
   items: z
     .array(guestOrderItemSchema)
     .min(1, "Add at least one item to place an order."),
@@ -102,7 +112,7 @@ export const groupActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("organizer"), participantId: id }),
   z.object({ action: z.literal("add"), item: guestOrderItemSchema, isShared: z.boolean().default(false), sharedWith: z.array(id).max(50).default([]) }),
   z.object({ action: z.literal("update"), itemId: id, quantity: z.number().int().min(0).max(50).optional(), notes: z.string().trim().max(250).optional(), isShared: z.boolean().optional(), sharedWith: z.array(id).max(50).optional() }),
-  z.object({ action: z.literal("submit"), scope: z.enum(["MINE", "ALL"]), requestId, notes: z.string().trim().max(300).optional() }),
+  z.object({ action: z.literal("submit"), scope: z.enum(["MINE", "ALL"]), requestId, notes: z.string().trim().max(300).optional(), ...benefitChoiceSchema.shape }),
 ]);
 
 export const splitQuoteSchema = z.object({

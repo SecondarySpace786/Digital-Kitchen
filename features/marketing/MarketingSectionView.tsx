@@ -79,10 +79,6 @@ export function MarketingSectionView({ section }: { section: string }) {
   if (section === "settings") return <GeminiSettingsPanel />;
 
   const meta: Record<string, { title: string; desc: string }> = {
-    campaigns: {
-      title: "Marketing Campaigns",
-      desc: "Group seasonal promotions, Eid/Ramadan deals, and weekend BBQ offers into reusable campaigns.",
-    },
     calendar: {
       title: "Content Calendar",
       desc: "Plan upcoming Instagram, Facebook, and WhatsApp Status posts around your peak dining hours.",

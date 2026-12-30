@@ -171,6 +171,29 @@ model DemoMessage {
 }
 
 model Restaurant {
+  loyaltyProgram         LoyaltyProgram?
+  membershipLevels       MembershipLevel[]
+  memberships            Membership[]
+  membershipEvents       MembershipEvent[]
+  loyaltyEntries         LoyaltyEntry[]
+  loyaltyRewards         LoyaltyReward[]
+  loyaltyPurchases       LoyaltyPurchase[]
+  loyaltyOffers          LoyaltyOffer[]
+  vouchers               Voucher[]
+  orderBenefits          OrderBenefit[]
+  stampCards             StampCard[]
+  stampEvents            StampEvent[]
+  referrals              Referral[]
+  marketingConsents      MarketingConsent[]
+  marketingConsentEvents MarketingConsentEvent[]
+  customerSegments       CustomerSegment[]
+  messageTemplates       MessageTemplate[]
+  campaigns              Campaign[]
+  automations            Automation[]
+  loyaltyEvents          LoyaltyEvent[]
+  automationRuns         AutomationRun[]
+  marketingMessages      MarketingMessage[]
+  loyaltyJobs            LoyaltyJob[]
   guestParticipants      GuestParticipant[]
   sharedCartItems        SharedCartItem[]
   orderItemShares        OrderItemShare[]
@@ -204,9 +227,9 @@ model Restaurant {
   financeSettings        FinanceSettings?
   demoWorkspace          DemoWorkspace?
   demoMessages           DemoMessage[]
-  id                     String                 @id @default(cuid())
+  id                     String                  @id @default(cuid())
   name                   String
-  slug                   String                 @unique
+  slug                   String                  @unique
   description            String?
   logoUrl                String?
   logoPublicId           String?
@@ -217,48 +240,48 @@ model Restaurant {
   phone                  String?
   email                  String?
   address                String?
-  currency               String                 @default("USD")
-  timezone               String                 @default("UTC")
-  openingTime            String?                @default("11:00")
-  closingTime            String?                @default("23:00")
-  openingDays            String?                @default("Mon - Sun")
+  currency               String                  @default("USD")
+  timezone               String                  @default("UTC")
+  openingTime            String?                 @default("11:00")
+  closingTime            String?                 @default("23:00")
+  openingDays            String?                 @default("Mon - Sun")
   wifiSsid               String?
   wifiPassword           String?
-  taxRate                Decimal                @default(0) @db.Decimal(5, 2)
-  serviceChargeRate      Decimal                @default(0) @db.Decimal(5, 2)
-  taxLabel               String?                @default("Tax")
+  taxRate                Decimal                 @default(0) @db.Decimal(5, 2)
+  serviceChargeRate      Decimal                 @default(0) @db.Decimal(5, 2)
+  taxLabel               String?                 @default("Tax")
   taxRegistrationNumber  String?
-  receiptFooterNote      String?                @default("Thank you for dining with us!")
-  showWifiOnBill         Boolean                @default(true)
-  reservationSlotMinutes Int                    @default(90)
-  onlineBookingEnabled   Boolean                @default(true)
-  waitlistEnabled        Boolean                @default(true)
-  maxBookingPartySize    Int                    @default(12)
+  receiptFooterNote      String?                 @default("Thank you for dining with us!")
+  showWifiOnBill         Boolean                 @default(true)
+  reservationSlotMinutes Int                     @default(90)
+  onlineBookingEnabled   Boolean                 @default(true)
+  waitlistEnabled        Boolean                 @default(true)
+  maxBookingPartySize    Int                     @default(12)
   whatsappAlertPhone     String?
-  alertNewOrder          Boolean                @default(true)
-  alertWaiterCall        Boolean                @default(true)
-  alertNewBooking        Boolean                @default(true)
-  soundAlertsEnabled     Boolean                @default(true)
-  acceptedPaymentMethods String[]               @default(["CARD", "APPLE_PAY", "GOOGLE_PAY", "EASYPAISA", "JAZZCASH", "BANK_TRANSFER", "CASH"])
+  alertNewOrder          Boolean                 @default(true)
+  alertWaiterCall        Boolean                 @default(true)
+  alertNewBooking        Boolean                 @default(true)
+  soundAlertsEnabled     Boolean                 @default(true)
+  acceptedPaymentMethods String[]                @default(["CARD", "APPLE_PAY", "GOOGLE_PAY", "EASYPAISA", "JAZZCASH", "BANK_TRANSFER", "CASH"])
   bankAccountTitle       String?
   bankIban               String?
   easypaisaNumber        String?
   jazzcashNumber         String?
-  aiAssistantEnabled     Boolean                @default(true)
-  aiMenuEnabled          Boolean                @default(true)
-  publicReviewsEnabled   Boolean                @default(true)
-  reviewsPerPage         Int                    @default(6)
-  subscriptionTier       SubscriptionTier       @default(STARTER)
-  subscriptionStatus     SubscriptionStatus     @default(TRIAL)
-  isActive               Boolean                @default(true)
-  pinDevicesOnly         Boolean                @default(false)
-  pinDeviceVersion       Int                    @default(0)
-  tableAccessMode        TableAccessMode        @default(OPEN)
-  idleLockMinutes        Int                    @default(0)
-  sharedTableOrders      Boolean                @default(false)
+  aiAssistantEnabled     Boolean                 @default(true)
+  aiMenuEnabled          Boolean                 @default(true)
+  publicReviewsEnabled   Boolean                 @default(true)
+  reviewsPerPage         Int                     @default(6)
+  subscriptionTier       SubscriptionTier        @default(STARTER)
+  subscriptionStatus     SubscriptionStatus      @default(TRIAL)
+  isActive               Boolean                 @default(true)
+  pinDevicesOnly         Boolean                 @default(false)
+  pinDeviceVersion       Int                     @default(0)
+  tableAccessMode        TableAccessMode         @default(OPEN)
+  idleLockMinutes        Int                     @default(0)
+  sharedTableOrders      Boolean                 @default(false)
   alertThresholds        Json?
-  createdAt              DateTime               @default(now())
-  updatedAt              DateTime               @updatedAt
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
 
   users               User[]
   tables              Table[]
@@ -674,12 +697,14 @@ model Order {
   delivery            Delivery?
 
   itemShares OrderItemShare[]
+  benefits   OrderBenefit[]
 
   @@unique([restaurantId, orderNumber])
   @@index([restaurantId, status])
   @@index([restaurantId, createdAt])
   @@index([tableId])
   @@index([diningSessionId])
+  @@index([customerId])
 }
 
 model OrderItem {
@@ -803,9 +828,22 @@ model Customer {
   loyaltyTransactions LoyaltyTransaction[]
   reviews             Review[]
 
-  preference CustomerPreference?
-  complaints Complaint[]
-  sessions   CustomerSession[]
+  preference       CustomerPreference?
+  complaints       Complaint[]
+  sessions         CustomerSession[]
+  membership       Membership?
+  membershipEvents MembershipEvent[]
+  loyaltyEntries   LoyaltyEntry[]
+  purchases        LoyaltyPurchase[]
+  vouchers         Voucher[]
+  stampEvents      StampEvent[]
+  referralsMade    Referral[]              @relation("ReferralsMade")
+  referredBy       Referral?               @relation("ReferredBy")
+  consents         MarketingConsent[]
+  consentEvents    MarketingConsentEvent[]
+  loyaltyEvents    LoyaltyEvent[]
+  automationRuns   AutomationRun[]
+  messages         MarketingMessage[]
 
   @@unique([restaurantId, email])
   @@index([restaurantId])
@@ -820,9 +858,10 @@ model LoyaltyTransaction {
   reason       String
   createdAt    DateTime @default(now())
 
-  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  order      Order?     @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  restaurant Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  customer   Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  order      Order?        @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  entry      LoyaltyEntry?
 
   @@index([restaurantId, customerId])
 }
@@ -2145,4 +2184,536 @@ model StaffAlert {
   @@unique([restaurantId, dedupeKey])
   @@index([restaurantId, endedAt, createdAt])
   @@index([complaintId])
+}
+
+/// Rules an owner sets once. Everything a customer holds lives in its own table.
+model LoyaltyProgram {
+  id           String    @id @default(cuid())
+  restaurantId String    @unique
+  settings     Json      @default("{}")
+  /// Set after every balance that existed before the ledger was recorded.
+  openedAt     DateTime?
+  updatedAt    DateTime  @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+}
+
+model MembershipLevel {
+  id              String   @id @default(cuid())
+  restaurantId    String
+  name            String
+  color           String   @default("#b45309")
+  icon            String   @default("medal")
+  rank            Int
+  minSpend        Decimal  @default(0) @db.Decimal(12, 2)
+  minOrders       Int      @default(0)
+  minPoints       Int      @default(0)
+  multiplier      Decimal  @default(1) @db.Decimal(4, 2)
+  discountPercent Decimal  @default(0) @db.Decimal(5, 2)
+  birthdayPoints  Int      @default(0)
+  benefits        Json     @default("[]")
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, name])
+  @@index([restaurantId, rank])
+}
+
+model Membership {
+  id               String    @id @default(cuid())
+  restaurantId     String
+  customerId       String    @unique
+  number           String
+  /// What the card's QR code carries. It finds the member for signed-in staff and opens nothing by itself.
+  cardToken        String    @unique
+  referralCode     String
+  status           String    @default("ACTIVE")
+  statusReason     String?
+  levelId          String?
+  levelSince       DateTime?
+  levelUntil       DateTime?
+  /// Chosen by staff, so it is not changed by the rules until it runs out.
+  levelLocked      Boolean   @default(false)
+  birthMonth       Int?
+  birthDay         Int?
+  anniversaryMonth Int?
+  anniversaryDay   Int?
+  source           String    @default("ORDER")
+  joinedAt         DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, number])
+  @@unique([restaurantId, referralCode])
+  @@index([restaurantId, levelId])
+  @@index([restaurantId, joinedAt])
+}
+
+model MembershipEvent {
+  id           String   @id @default(cuid())
+  restaurantId String
+  customerId   String
+  kind         String
+  fromLevel    String?
+  toLevel      String?
+  reason       String?
+  actorName    String   @default("System")
+  createdAt    DateTime @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, createdAt])
+  @@index([customerId, createdAt])
+}
+
+/// What a points movement was, next to the movement itself. Rows are never edited, only "remaining" runs down.
+model LoyaltyEntry {
+  id            String    @id @default(cuid())
+  restaurantId  String
+  customerId    String
+  transactionId String    @unique
+  type          String
+  /// The event that caused it, so the same event can never move points twice.
+  key           String
+  balanceBefore Int
+  balanceAfter  Int
+  /// Points of this entry that are still unspent.
+  remaining     Int       @default(0)
+  expiresAt     DateTime?
+  orderId       String?
+  sourceType    String?
+  sourceId      String?
+  actorId       String?
+  actorName     String    @default("System")
+  createdAt     DateTime  @default(now())
+
+  restaurant  Restaurant         @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  customer    Customer           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  transaction LoyaltyTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, key])
+  @@index([restaurantId, createdAt])
+  @@index([customerId, createdAt])
+  @@index([restaurantId, expiresAt])
+  @@index([orderId])
+}
+
+model LoyaltyReward {
+  id           String    @id @default(cuid())
+  restaurantId String
+  name         String
+  description  String?
+  imageUrl     String?
+  type         String
+  points       Int
+  /// Dish, option, percentage or amount, depending on the type.
+  config       Json      @default("{}")
+  minOrder     Decimal   @default(0) @db.Decimal(10, 2)
+  levelIds     Json      @default("[]")
+  channels     String[]  @default([])
+  startsAt     DateTime?
+  endsAt       DateTime?
+  quantity     Int?
+  claimed      Int       @default(0)
+  perCustomer  Int?
+  validDays    Int       @default(30)
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, name])
+}
+
+/// Coupons have a code. Happy hours have none and apply by themselves.
+model LoyaltyOffer {
+  id             String    @id @default(cuid())
+  restaurantId   String
+  kind           String    @default("COUPON")
+  code           String?
+  name           String
+  description    String?
+  type           String
+  config         Json      @default("{}")
+  minOrder       Decimal   @default(0) @db.Decimal(10, 2)
+  firstOrderOnly Boolean   @default(false)
+  birthdayOnly   Boolean   @default(false)
+  levelIds       Json      @default("[]")
+  /// Empty means anyone. Otherwise only these customers may use it.
+  customerIds    Json      @default("[]")
+  channels       String[]  @default([])
+  startsAt       DateTime?
+  endsAt         DateTime?
+  /// { days: [0-6], from: "HH:mm", to: "HH:mm" } in the restaurant's own time.
+  window         Json?
+  usageLimit     Int?
+  perCustomer    Int?
+  isActive       Boolean   @default(true)
+  createdByName  String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, code])
+  @@index([restaurantId, kind, isActive])
+}
+
+/// What one customer spent on one finished order. Levels, stamps and segments count from here.
+model LoyaltyPurchase {
+  id           String   @id @default(cuid())
+  restaurantId String
+  customerId   String
+  orderId      String
+  channel      String
+  amount       Decimal  @db.Decimal(12, 2)
+  /// Points this order stands at now, after any refund.
+  points       Int      @default(0)
+  /// False once the order was cancelled or fully refunded.
+  counts       Boolean  @default(true)
+  completedAt  DateTime
+  updatedAt    DateTime @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, customerId])
+  @@index([restaurantId, completedAt])
+  @@index([customerId, completedAt])
+}
+
+/// Something one customer owns and can use on one order.
+model Voucher {
+  id           String    @id @default(cuid())
+  restaurantId String
+  customerId   String
+  /// Why it was given. One reason gives one voucher.
+  key          String
+  source       String
+  sourceId     String?
+  name         String
+  type         String
+  config       Json      @default("{}")
+  points       Int       @default(0)
+  minOrder     Decimal   @default(0) @db.Decimal(10, 2)
+  channels     String[]  @default([])
+  status       String    @default("ACTIVE")
+  orderId      String?
+  issuedByName String    @default("System")
+  expiresAt    DateTime?
+  usedAt       DateTime?
+  createdAt    DateTime  @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, key])
+  @@index([customerId, status])
+  @@index([restaurantId, status, expiresAt])
+  @@index([orderId])
+}
+
+/// One line of an order's discount: what gave it, and how much.
+model OrderBenefit {
+  id           String   @id @default(cuid())
+  restaurantId String
+  orderId      String
+  customerId   String?
+  kind         String
+  refId        String   @default("")
+  label        String
+  /// Taken off the food. Waived delivery is kept apart because it was never charged.
+  amount       Decimal  @db.Decimal(10, 2)
+  delivery     Decimal  @default(0) @db.Decimal(10, 2)
+  status       String   @default("HELD")
+  createdAt    DateTime @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  order      Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, kind, refId])
+  @@index([restaurantId, kind, refId, status])
+  @@index([restaurantId, createdAt])
+}
+
+model StampCard {
+  id           String    @id @default(cuid())
+  restaurantId String
+  name         String
+  description  String?
+  /// QUANTITY counts dishes, VISIT counts orders.
+  mode         String    @default("QUANTITY")
+  target       Int
+  productIds   Json      @default("[]")
+  categoryIds  Json      @default("[]")
+  minOrder     Decimal   @default(0) @db.Decimal(10, 2)
+  reward       Json
+  /// Days a customer has to fill one card.
+  validDays    Int?
+  rewardDays   Int       @default(30)
+  repeatable   Boolean   @default(true)
+  startsAt     DateTime?
+  endsAt       DateTime?
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  restaurant Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  events     StampEvent[]
+
+  @@unique([restaurantId, name])
+}
+
+model StampEvent {
+  id           String   @id @default(cuid())
+  restaurantId String
+  cardId       String
+  customerId   String
+  orderId      String
+  stamps       Int
+  createdAt    DateTime @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  card       StampCard  @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([cardId, customerId, orderId])
+  @@index([restaurantId])
+  @@index([customerId])
+}
+
+model Referral {
+  id           String    @id @default(cuid())
+  restaurantId String
+  referrerId   String
+  refereeId    String    @unique
+  status       String    @default("JOINED")
+  orderId      String?
+  qualifiedAt  DateTime?
+  createdAt    DateTime  @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  referrer   Customer   @relation("ReferralsMade", fields: [referrerId], references: [id], onDelete: Cascade)
+  referee    Customer   @relation("ReferredBy", fields: [refereeId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, createdAt])
+  @@index([referrerId])
+}
+
+/// No row means the customer never agreed.
+model MarketingConsent {
+  id           String   @id @default(cuid())
+  restaurantId String
+  customerId   String
+  channel      String
+  granted      Boolean
+  source       String
+  changedAt    DateTime @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, channel])
+  @@index([restaurantId, channel, granted])
+}
+
+model MarketingConsentEvent {
+  id           String   @id @default(cuid())
+  restaurantId String
+  customerId   String
+  channel      String
+  granted      Boolean
+  source       String
+  createdAt    DateTime @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId, createdAt])
+  @@index([restaurantId])
+}
+
+model CustomerSegment {
+  id            String   @id @default(cuid())
+  restaurantId  String
+  name          String
+  description   String?
+  rules         Json
+  createdByName String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, name])
+}
+
+model MessageTemplate {
+  id           String   @id @default(cuid())
+  restaurantId String
+  name         String
+  kind         String
+  language     String   @default("en")
+  subject      String
+  body         String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, name])
+}
+
+model Campaign {
+  id             String    @id @default(cuid())
+  restaurantId   String
+  name           String
+  type           String    @default("PROMOTION")
+  description    String?
+  objective      String?
+  audience       Json
+  channels       String[]
+  content        Json
+  offerId        String?
+  designId       String?
+  status         String    @default("DRAFT")
+  statusNote     String?
+  scheduledAt    DateTime?
+  /// "WEEKLY" or "MONTHLY". Empty sends once.
+  repeat         String?
+  round          Int       @default(0)
+  createdById    String?
+  createdByName  String
+  approvedByName String?
+  approvedAt     DateTime?
+  startedAt      DateTime?
+  finishedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, status, scheduledAt])
+}
+
+model Automation {
+  id            String   @id @default(cuid())
+  restaurantId  String
+  name          String
+  trigger       String
+  /// Days or amount the trigger needs, such as 15 days without an order.
+  value         Int?
+  conditions    Json     @default("{}")
+  actions       Json
+  /// "ONCE" per customer, or "EVERY" time it happens.
+  repeat        String   @default("ONCE")
+  isActive      Boolean  @default(false)
+  createdByName String?
+  /// Only events after this moment count, so switching it on never works through old history.
+  activeSince   DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  restaurant Restaurant      @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  runs       AutomationRun[]
+
+  @@unique([restaurantId, name])
+}
+
+/// Something that happened to a customer and that automations may answer.
+model LoyaltyEvent {
+  id           String    @id @default(cuid())
+  restaurantId String
+  customerId   String
+  type         String
+  key          String
+  orderId      String?
+  data         Json      @default("{}")
+  attempts     Int       @default(0)
+  processedAt  DateTime?
+  error        String?
+  createdAt    DateTime  @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, key])
+  @@index([restaurantId, processedAt, createdAt])
+}
+
+model AutomationRun {
+  id           String   @id @default(cuid())
+  restaurantId String
+  automationId String
+  customerId   String
+  key          String
+  status       String
+  detail       String?
+  createdAt    DateTime @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  automation Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([automationId, key])
+  @@index([restaurantId, createdAt])
+}
+
+/// One message to one customer. It is written before it is sent, and its key stops a second copy.
+model MarketingMessage {
+  id           String    @id @default(cuid())
+  restaurantId String
+  customerId   String
+  key          String
+  channel      String
+  /// MARKETING, BIRTHDAY or REWARDS: the permission it needs.
+  purpose      String
+  subject      String
+  body         String
+  ctaLabel     String?
+  ctaUrl       String?
+  imageUrl     String?
+  offerId      String?
+  campaignId   String?
+  automationId String?
+  status       String    @default("QUEUED")
+  statusNote   String?
+  attempts     Int       @default(0)
+  dueAt        DateTime  @default(now())
+  leaseUntil   DateTime?
+  sentAt       DateTime?
+  readAt       DateTime?
+  createdAt    DateTime  @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, key])
+  @@index([restaurantId, status, dueAt])
+  @@index([campaignId, status])
+  @@index([customerId, sentAt])
+}
+
+/// The lease and last result of each background job, one row per restaurant and job.
+model LoyaltyJob {
+  id           String    @id @default(cuid())
+  restaurantId String
+  name         String
+  leaseUntil   DateTime?
+  lastRunAt    DateTime?
+  lastStatus   String?
+  lastResult   Json?
+  runs         Int       @default(0)
+  failures     Int       @default(0)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, name])
 }

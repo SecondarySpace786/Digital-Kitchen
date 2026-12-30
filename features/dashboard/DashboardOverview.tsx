@@ -147,7 +147,7 @@ export function DashboardOverview({ data: initialData }: DashboardOverviewProps)
           <div class="sub">DAILY CLOSING Z-REPORT<br />${new Date().toLocaleDateString()}</div>
           <div class="row"><span>Orders Today</span><strong>${analytics.zReport.ordersToday}</strong></div>
           <div class="row"><span>Gross Sales</span><strong>${formatCurrency(analytics.zReport.grossSales, restaurant.currency)}</strong></div>
-          <div class="row"><span>Loyalty Discounts</span><strong>-${formatCurrency(analytics.zReport.discountsToday, restaurant.currency)}</strong></div>
+          <div class="row"><span>Discounts</span><strong>-${formatCurrency(analytics.zReport.discountsToday, restaurant.currency)}</strong></div>
           <div class="row"><span>Tips Collected</span><strong>${formatCurrency(analytics.zReport.tipsToday, restaurant.currency)}</strong></div>
           <div class="row total"><span>Net Collected</span><span>${formatCurrency(analytics.zReport.netCollected, restaurant.currency)}</span></div>
           <div class="sec">Payment Breakdown</div>
@@ -194,7 +194,7 @@ export function DashboardOverview({ data: initialData }: DashboardOverviewProps)
             </strong>
           </div>
           <div className="flex justify-between text-emerald-700">
-            <span>Loyalty Discounts</span>
+            <span>Discounts</span>
             <strong>
               -
               <AnimatedCounter value={formatCurrency(analytics.zReport.discountsToday, restaurant.currency)} />

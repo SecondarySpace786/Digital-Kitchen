@@ -1,3 +1,5 @@
+import { REWARD_TEXTS } from "./reward-texts";
+
 export type CxLanguage = "en" | "ur" | "roman";
 
 export const CX_LANGUAGES: { code: CxLanguage; label: string; short: string; dir: "ltr" | "rtl" }[] = [
@@ -12,6 +14,7 @@ type Entry = readonly [en: string, roman: string, ur: string];
 
 /** Every sentence a guest can see. Words in {braces} are filled in when shown. */
 const TEXT = {
+  ...REWARD_TEXTS,
   table: ["Table {n}", "Table {n}", "میز {n}"],
   open: ["Open", "Khula hai", "کھلا ہے"],
   closed: ["Closed", "Band hai", "بند ہے"],

@@ -14,6 +14,7 @@ import { updateOrderStatus } from "@/services/operations.service";
 import { recognize } from "@/services/cx/recognition.service";
 import { cxReady } from "@/services/cx/ready";
 import { emailReceiptAfterPayment } from "@/services/receipt.service";
+import { syncOrderLoyalty } from "@/services/loyalty/order-loyalty.service";
 import { assertCan, staffId, type PosActor } from "./context";
 import { createOrder, reverseLoyalty } from "./order.service";
 import { getPosSettings, setupNeeded } from "./settings.service";
@@ -263,6 +264,7 @@ export async function refundPayment(actor: PosActor, paymentId: string, reason: 
       await reverseLoyalty(tx, payment.orderId);
       await tx.delivery.updateMany({ where: { orderId: payment.orderId }, data: { paymentStatus: "REFUNDED" } });
     }
+    await syncOrderLoyalty(tx, payment.orderId);
     await recordStaffActivitySafe(tx, {
       restaurantId: actor.restaurantId,
       userId: actor.userId,

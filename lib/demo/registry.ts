@@ -1,6 +1,8 @@
 import { createContext, type DemoAccount, type GeneratorContext, type GeneratorInput, type World, type WorldKey } from "./context";
+import { campaigns } from "./generators/campaigns";
 import { care } from "./generators/care";
 import { finance } from "./generators/finance";
+import { loyalty } from "./generators/loyalty";
 import { marketing } from "./generators/marketing";
 import { menu } from "./generators/menu";
 import { pos } from "./generators/pos";
@@ -39,6 +41,8 @@ export const DEMO_MODULES: DemoModule[] = [
   { id: "pos", label: "Point of Sale", dependsOn: ["menu"], generate: pos, owns: ["posSettings", "posHeldOrder"] },
   { id: "marketing", label: "Marketing Studio", dependsOn: ["menu"], generate: marketing, owns: ["marketingSettings", "marketingDesign", "marketingUsage"] },
   { id: "care", label: "Complaints, group orders and customer care", dependsOn: ["orders", "delivery", "reviews"], generate: care, owns: ["guestParticipant", "orderItemShare", "serviceRequestDetail", "paymentShare", "customerPreference", "reviewScreening", "complaint", "complaintEvent", "complaintAttachment", "serviceRecovery", "complaintFollowUp", "paymentRefund"] },
+  { id: "loyalty", label: "Loyalty members, points and coupons", dependsOn: ["orders"], generate: loyalty, owns: ["loyaltyProgram", "membershipLevel", "membership", "membershipEvent", "loyaltyEntry", "loyaltyReward", "loyaltyOffer", "loyaltyPurchase", "voucher", "orderBenefit", "stampCard", "stampEvent", "referral"] },
+  { id: "campaigns", label: "Campaigns, segments and automations", dependsOn: ["loyalty", "marketing"], generate: campaigns, owns: ["marketingConsent", "marketingConsentEvent", "customerSegment", "messageTemplate", "campaign", "automation", "automationRun", "marketingMessage", "demoMessage"] },
 ];
 
 /** The chosen modules plus everything they need, in generation order. */
@@ -48,9 +52,10 @@ export function resolveModules(chosen: string[] | undefined, modules = DEMO_MODU
   return modules.filter((m) => wanted.has(m.id));
 }
 
-export function buildWorld(input: GeneratorInput, chosen?: string[]): { world: World; modules: DemoModule[] } {
+/** `unavailable` modules are left out before anything is built, because later ones may build on them. */
+export function buildWorld(input: GeneratorInput, chosen?: string[], unavailable: string[] = []): { world: World; modules: DemoModule[] } {
   const ctx = createContext(input);
-  const modules = resolveModules(chosen);
+  const modules = resolveModules(chosen).filter((m) => !unavailable.includes(m.id));
   for (const item of modules) item.generate(ctx);
   return { world: ctx.world, modules };
 }

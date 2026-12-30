@@ -32,7 +32,7 @@ const model: ReceiptModel = {
   taxAmount: 24.99,
   serviceCharge: 49.98,
   deliveryFee: 0,
-  discountLabel: "Loyalty discount",
+  discounts: [{ label: "Loyalty discount", amount: 441 }],
   discountAmount: 441,
   orderTotal: 2573.97,
   billShare: 2573.97,

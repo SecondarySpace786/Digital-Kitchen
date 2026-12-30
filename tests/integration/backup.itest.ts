@@ -102,6 +102,7 @@ async function assertSameBusiness(source: BackupData, target: BackupData, target
     Table: ["restaurantId", "qrCodeToken"],
     Payment: ["restaurantId", "providerEventId"],
     DigitalReceipt: ["restaurantId", "receiptNumber"],
+    Membership: ["restaurantId", "cardToken"],
     DeliveryRider: ["restaurantId", "riderCode", "photoUrl"],
     MenuItem: ["restaurantId", "imageUrl"],
     MenuCategory: ["restaurantId", "imageUrl"],

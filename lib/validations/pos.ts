@@ -27,6 +27,12 @@ export const draftSchema = z.object({
   deliveryAddress: text(250).default(""),
   discount: z.object({ type: z.enum(["PERCENT", "FIXED"]), value: money, reason: text(120).default("") }).nullish(),
   redeemReward: z.boolean().default(false),
+  couponCode: text(40).default(""),
+  voucherIds: z.array(id).max(10).default([]),
+  points: z.number().int().min(0).max(10_000_000).default(0),
+  /** The cashier checked that this is the customer. A member card alone proves nothing. */
+  identityChecked: z.boolean().default(false),
+  expectedDiscount: money.optional(),
   notes: text(300).default(""),
   items: z.array(itemSchema).min(1, "The cart is empty.").max(100),
 });
@@ -61,8 +67,13 @@ export const posActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("cancel_order"), orderId: id }),
   z.object({ action: z.literal("refund"), paymentId: id, reason: text(200).min(3, "Give a reason for the refund.") }),
   z.object({ action: z.literal("create_customer"), name: text(100).min(2), phone: text(40).min(5), email: z.union([z.email(), z.literal("")]).default("") }),
+  z.object({ action: z.literal("quote"), draft: draftSchema }),
+  z.object({ action: z.literal("claim_reward"), customerId: id, rewardId: id, requestId: z.uuid(), identityChecked: z.literal(true, "Check that this is the customer first.") }),
   z.object({ action: z.literal("save_settings"), settings: settingsSchema }),
 ]);
+
+/** A cart that uses no coupon, reward or points. */
+export const NO_REWARDS = { redeemReward: false, couponCode: "", voucherIds: [] as string[], points: 0, identityChecked: false };
 
 export type PosAction = z.infer<typeof posActionSchema>;
 export type PosDraft = z.infer<typeof draftSchema>;

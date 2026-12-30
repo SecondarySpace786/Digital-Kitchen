@@ -10,6 +10,8 @@ export interface TotalsInput {
   lines: { unitPrice: number; quantity: number }[];
   discount?: Discount | null;
   loyaltyPercent?: number;
+  /** Offers, coupons and rewards already worked out by the server. */
+  benefitDiscount?: number;
   taxRate: number;
   serviceRate: number;
   deliveryFee?: number;
@@ -23,7 +25,7 @@ export const lineTotal = (unitPrice: number, quantity: number) => fromMinor(toMi
 /** `total` is the bill and is what gets booked as a sale. `payable` adds the tip, which is owed to staff. */
 export function posTotals(input: TotalsInput) {
   const subtotal = sumMoney(input.lines.map((l) => lineTotal(l.unitPrice, l.quantity)));
-  const loyaltyDiscount = percentOf(subtotal, input.loyaltyPercent ?? 0);
+  const loyaltyDiscount = Math.min(subtotal, input.benefitDiscount ?? percentOf(subtotal, input.loyaltyPercent ?? 0));
   const discountable = sumMoney([subtotal, -loyaltyDiscount]);
   const asked = !input.discount
     ? 0

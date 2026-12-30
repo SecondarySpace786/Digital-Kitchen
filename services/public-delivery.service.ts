@@ -7,7 +7,9 @@ import { linkCustomer } from "@/services/cx/customer-link.service";
 import { provenIdentity, readGuestIdentity } from "@/services/cx/identity.service";
 import type { CookieReader } from "@/services/guest.service";
 import { recognize } from "@/services/cx/recognition.service";
-import { priceItems } from "@/services/pricing.service";
+import { assertChosen, holdBenefits, priceBenefits, priceCart } from "@/services/loyalty/checkout.service";
+import { benefitChoiceSchema } from "@/lib/validations/guest";
+import { billTotals } from "@/lib/bill-totals";
 import { isValidPhoneNumber, parsePhoneNumber } from "libphonenumber-js";
 import { z } from "zod";
 import { AppError, NotFoundError } from "@/lib/errors";
@@ -168,7 +170,7 @@ export async function getPublicDeliveryMenu(slug: string) {
   };
 }
 
-export const createPublicDeliveryOrderSchema = z.object({
+export const createPublicDeliveryOrderSchema = benefitChoiceSchema.extend({
   customerName: z.string().trim().min(2, "Full name is required.").max(80),
   customerPhone: z
     .string()
@@ -218,6 +220,7 @@ export async function createPublicDeliveryOrder(
       name: true,
       currency: true,
       taxRate: true,
+      timezone: true,
       whatsappAlertPhone: true,
       alertNewOrder: true,
       deliverySettings: true,
@@ -256,10 +259,14 @@ export async function createPublicDeliveryOrder(
   if (earlier) return summarize(earlier);
 
   const verified = await readGuestIdentity(restaurant.id, readCookie);
-  const lines = await priceItems(prisma, restaurant.id, input.items);
-  const subtotal = sumMoney(lines.map((line) => lineTotal(line.unitPrice, line.quantity)));
+  const customerProven = verified?.customerId ?? null;
+  const { lines } = await priceCart(prisma, restaurant.id, customerProven, input.voucherIds, input.items);
+  const priceOf = (list: typeof lines) => sumMoney(list.map((line) => lineTotal(line.unitPrice, line.quantity)));
+  const subtotal = priceOf(lines);
+  // Free dishes come after the chosen ones and must not help to reach a minimum.
+  const chosen = priceOf(lines.slice(0, input.items.length));
   const minOrder = Number(ds?.minOrderAmount ?? 0);
-  if (minOrder > 0 && subtotal < minOrder) {
+  if (minOrder > 0 && chosen < minOrder) {
     throw new AppError(
       `Minimum order amount for delivery is ${restaurant.currency} ${minOrder.toFixed(
         2
@@ -278,12 +285,8 @@ export async function createPublicDeliveryOrder(
   const freeThreshold = ds?.freeDeliveryThreshold
     ? Number(ds.freeDeliveryThreshold)
     : null;
-  const deliveryFee =
-    freeThreshold !== null && subtotal >= freeThreshold ? 0 : baseFee;
-
-  const taxRate = Number(restaurant.taxRate ?? 0);
-  const taxAmount = Number(((subtotal * taxRate) / 100).toFixed(2));
-  const totalAmount = Number((subtotal + taxAmount + deliveryFee).toFixed(2));
+  const standardFee =
+    freeThreshold !== null && chosen >= freeThreshold ? 0 : baseFee;
 
   const fullAddress = [
     input.houseNumber,
@@ -303,6 +306,13 @@ export async function createPublicDeliveryOrder(
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${orderNumber}))`;
     const repeated = await placedBefore(tx);
     if (repeated) return { ...repeated, repeated: true };
+    const checkout = await priceBenefits(tx, {
+      restaurantId: restaurant.id, timezone: restaurant.timezone, channel: "DELIVERY", customerId: customerProven, lines, deliveryFee: standardFee, choice: input,
+    }, { lock: true });
+    assertChosen(checkout, input.expectedDiscount);
+    const { deliveryFee, discount } = checkout;
+    const { taxAmount, totalAmount: billed } = billTotals(subtotal, discount, Number(restaurant.taxRate ?? 0), 0);
+    const totalAmount = sumMoney([billed, deliveryFee]);
     const customerId = verified?.customerId ?? await linkCustomer(tx, restaurant.id, { name: input.customerName, phone: input.customerPhone, email: input.customerEmail });
 
     const order = await tx.order.create({
@@ -319,6 +329,7 @@ export async function createPublicDeliveryOrder(
         guestEmail: input.customerEmail || null,
         status: "PENDING_APPROVAL",
         subtotal,
+        discountAmount: discount,
         taxAmount,
         totalAmount,
         notes: input.deliveryInstructions || null,
@@ -339,7 +350,7 @@ export async function createPublicDeliveryOrder(
         customerName: input.customerName,
         customerPhone: input.customerPhone,
         deliveryAddress: fullAddress,
-        orderAmount: subtotal + taxAmount,
+        orderAmount: billed,
         deliveryFee,
         paymentMethod: input.paymentMethod as PaymentMethod,
         paymentStatus: "PENDING",
@@ -356,9 +367,11 @@ export async function createPublicDeliveryOrder(
       },
     });
 
+    await holdBenefits(tx, order, customerProven, checkout);
     return { order, delivery, repeated: false };
-  });
+  }, { timeout: 15_000, maxWait: 10_000 });
   if (created.repeated) return summarize(created);
+  const [taxAmount, deliveryFee, totalAmount, discountAmount] = [created.order.taxAmount, created.order.deliveryFee, created.order.totalAmount, created.order.discountAmount].map(Number);
 
   await recognize(
     restaurant.id,
@@ -397,6 +410,7 @@ export async function createPublicDeliveryOrder(
         totalPrice: Number(i.unitPrice) * i.quantity,
       })),
       subtotal,
+      discountAmount,
       taxAmount,
       deliveryFee,
       totalAmount,
@@ -420,6 +434,7 @@ function summarize({ order, delivery }: { order: Prisma.OrderGetPayload<{ includ
     paymentMethod: delivery.paymentMethod,
     estimatedMinutes: delivery.estimatedMinutes,
     subtotal: Number(order.subtotal),
+    discountAmount: Number(order.discountAmount),
     taxAmount: Number(order.taxAmount),
     deliveryFee: Number(order.deliveryFee),
     totalAmount: Number(order.totalAmount),
@@ -465,6 +480,7 @@ export async function getPublicDeliveryTracking(orderIdOrCode: string) {
           orderNumber: true,
           status: true,
           subtotal: true,
+          discountAmount: true,
           taxAmount: true,
           totalAmount: true,
           createdAt: true,
@@ -516,6 +532,7 @@ export async function getPublicDeliveryTracking(orderIdOrCode: string) {
       paymentMethod: delivery.paymentMethod,
       paymentStatus: delivery.paymentStatus,
       subtotal: Number(delivery.order.subtotal),
+      discountAmount: Number(delivery.order.discountAmount),
       taxAmount: Number(delivery.order.taxAmount),
       deliveryFee: Number(delivery.deliveryFee),
       totalAmount: Number(delivery.order.totalAmount),

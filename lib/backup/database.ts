@@ -89,6 +89,7 @@ export async function findOccupied(
   for (const spec of await presentEntities(tx)) ids[spec.model] = await taken(spec.model, "id", values(spec.model, "id"));
   return {
     ids,
+    cardToken: ids.Membership ? await taken("Membership", "cardToken", values("Membership", "cardToken")) : new Set(),
     email: await taken("User", "email", values("User", "email").map((v) => String(v).toLowerCase())),
     qrCodeToken: await taken("Table", "qrCodeToken", values("Table", "qrCodeToken")),
     providerEventId: await taken("Payment", "providerEventId", values("Payment", "providerEventId")),

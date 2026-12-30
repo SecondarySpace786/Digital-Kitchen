@@ -58,7 +58,7 @@ describe("active page and breadcrumbs", () => {
   it("separates destinations that share a path by their query", () => {
     assert.equal(findActiveNavHref("/dashboard/kitchen", owner)?.label, "Kitchen Display");
     assert.equal(findActiveNavHref("/dashboard/kitchen?tab=stations", owner)?.label, "Kitchen Stations");
-    assert.equal(findActiveNavHref("/dashboard/customers?view=loyalty", owner)?.label, "Loyalty & Rewards");
+    assert.equal(findActiveNavHref("/dashboard/loyalty?tab=coupons", owner)?.label, "Loyalty & Rewards");
     assert.equal(findActiveNavHref("/dashboard?view=z-report", owner)?.label, "Daily Z-Report");
     assert.equal(findActiveNavHref("/dashboard?error=forbidden", owner)?.label, "Overview");
     assert.equal(findActiveNavHref("/dashboard/marketing?templateId=eid", owner)?.label, "Marketing Studio");
