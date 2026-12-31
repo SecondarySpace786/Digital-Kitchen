@@ -148,6 +148,7 @@ const PROMOTION: NavEntry[] = [
 
 const salesReport = (report: string) => `${FINANCE}/reports?report=${report}`;
 const REPORTS: NavEntry[] = [
+  { label: "Business Intelligence", href: "/dashboard/analytics", section: "reports", icon: "chart", loader: "sequence", keywords: "bi executive dashboard health score forecasting menu engineering break-even simulator targets anomalies", ownTabs: true },
   { label: "Sales Reports", href: salesReport("daily_sales"), section: "reports", icon: "chart", loader: "sequence", keywords: "daily revenue report", tab: "Daily" },
   { label: "Weekly Sales", href: salesReport("weekly_sales"), parent: salesReport("daily_sales"), section: "reports", icon: "chart", keywords: "sales report", tab: "Weekly" },
   { label: "Monthly Sales", href: salesReport("monthly_sales"), parent: salesReport("daily_sales"), section: "reports", icon: "chart", keywords: "sales report", tab: "Monthly" },
