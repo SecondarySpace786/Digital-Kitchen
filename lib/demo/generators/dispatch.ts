@@ -156,7 +156,7 @@ export function dispatch(ctx: GeneratorContext) {
 /** One settlement a week for each rider; this week is still open. */
 function settlements(ctx: GeneratorContext) {
   const { world, restaurantId, now } = ctx;
-  const weeks = Math.min(12, Math.floor(ctx.days / 7));
+  const weeks = Math.min(52, Math.floor(ctx.days / 7));
   const manager = staffOf(ctx, "MANAGER")[0];
   const owner = staffOf(ctx, "OWNER")[0];
   let number = 0;

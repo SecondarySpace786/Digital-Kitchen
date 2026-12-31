@@ -7,19 +7,30 @@ export function safeTimeZone(timeZone: string): string {
   }
 }
 
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+/** Kept per time zone, because making a formatter costs far more than using it. */
+function formatterFor(timeZone: string) {
+  let formatter = formatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone: safeTimeZone(timeZone),
+      hourCycle: "h23",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+      second: "numeric",
+    });
+    formatters.set(timeZone, formatter);
+  }
+  return formatter;
+}
+
 export function getZonedParts(date: Date, timeZone: string) {
-  const formatter = new Intl.DateTimeFormat("en-US", {
-    timeZone: safeTimeZone(timeZone),
-    hourCycle: "h23",
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-    hour: "numeric",
-    minute: "numeric",
-    second: "numeric",
-  });
   const parts = Object.fromEntries(
-    formatter.formatToParts(date).map((part) => [part.type, Number(part.value)])
+    formatterFor(timeZone).formatToParts(date).map((part) => [part.type, Number(part.value)])
   );
   return {
     year: parts.year,

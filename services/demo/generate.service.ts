@@ -1,11 +1,12 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { COUNT_LIMITS, DEMO_PRESETS, PRESET_KEYS, RANGE_DAYS, type DemoCounts } from "@/lib/demo/config";
+import { COUNT_LIMITS, countsFor, PRESET_KEYS, RANGE_DAYS, type DemoCounts } from "@/lib/demo/config";
 import { WORLD_KEYS, type World } from "@/lib/demo/context";
 import { SeededRandom } from "@/lib/demo/prng";
 import { buildWorld } from "@/lib/demo/registry";
 import { prisma } from "@/lib/prisma";
+import { analyticsReady } from "@/services/analytics/ready";
 import { cxReady } from "@/services/cx/ready";
 import { deliveryReady } from "@/services/delivery/ready";
 import { syncLedger } from "@/services/finance/ledger.service";
@@ -62,10 +63,10 @@ export async function generateDemo(restaurantId: string, options: z.infer<typeof
   return withLease(restaurantId, async () => {
     const started = Date.now();
     const now = new Date();
-    const counts = { ...DEMO_PRESETS[options.preset], ...options.counts };
     const days = options.days ?? RANGE_DAYS[options.range];
+    const counts = { ...countsFor(options.preset, days), ...options.counts };
     progress("Building records", 0, 1);
-    const [care, points, trips] = await Promise.all([cxReady(), loyaltyReady(), deliveryReady()]);
+    const [care, points, trips, analytics] = await Promise.all([cxReady(), loyaltyReady(), deliveryReady(), analyticsReady()]);
     const { world, modules } = buildWorld(
       {
         restaurantId,
@@ -78,7 +79,7 @@ export async function generateDemo(restaurantId: string, options: z.infer<typeof
         serviceRate: 2.5,
       },
       options.modules,
-      [...(care ? [] : ["care"]), ...(points ? [] : ["loyalty", "campaigns"]), ...(trips ? [] : ["dispatch"])]
+      [...(care ? [] : ["care"]), ...(points ? [] : ["loyalty", "campaigns"]), ...(trips ? [] : ["dispatch"]), ...(analytics ? [] : ["analytics"])]
     );
     const owned = new Set(modules.flatMap((m) => m.owns));
     const keys = WORLD_KEYS.filter((key) => owned.has(key));

@@ -3,6 +3,7 @@ import { campaigns } from "./generators/campaigns";
 import { care } from "./generators/care";
 import { dispatch } from "./generators/dispatch";
 import { finance } from "./generators/finance";
+import { insights } from "./generators/insights";
 import { loyalty } from "./generators/loyalty";
 import { marketing } from "./generators/marketing";
 import { menu } from "./generators/menu";
@@ -45,6 +46,7 @@ export const DEMO_MODULES: DemoModule[] = [
   { id: "care", label: "Complaints, group orders and customer care", dependsOn: ["orders", "delivery", "reviews"], generate: care, owns: ["guestParticipant", "orderItemShare", "serviceRequestDetail", "paymentShare", "customerPreference", "reviewScreening", "complaint", "complaintEvent", "complaintAttachment", "serviceRecovery", "complaintFollowUp", "paymentRefund"] },
   { id: "loyalty", label: "Loyalty members, points and coupons", dependsOn: ["orders"], generate: loyalty, owns: ["loyaltyProgram", "membershipLevel", "membership", "membershipEvent", "loyaltyEntry", "loyaltyReward", "loyaltyOffer", "loyaltyPurchase", "voucher", "orderBenefit", "stampCard", "stampEvent", "referral"] },
   { id: "campaigns", label: "Campaigns, segments and automations", dependsOn: ["loyalty", "marketing"], generate: campaigns, owns: ["marketingConsent", "marketingConsentEvent", "customerSegment", "messageTemplate", "campaign", "automation", "automationRun", "marketingMessage", "demoMessage"] },
+  { id: "analytics", label: "Business goals, saved reports and schedules", dependsOn: ["orders"], generate: insights, owns: ["savedReport", "businessTarget", "savedScenario", "reportSchedule"] },
 ];
 
 /** The chosen modules plus everything they need, in generation order. */

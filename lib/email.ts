@@ -172,6 +172,17 @@ export function renderOrderConfirmationEmail(
   };
 }
 
+/** A scheduled business report. The full report is attached; the message shows the main figures. */
+export function renderReportEmail(params: { restaurantName: string; name: string; dates: string; sections: string[]; figures: Row[]; link: string }): RenderedEmail {
+  const intro = `Your report is attached as a PDF. It contains: ${params.sections.join(", ")}.`;
+  const outro = "You receive this because someone at your restaurant added you to this scheduled report. It can be changed under Custom Reports, Scheduled Reports.";
+  return {
+    subject: toSubject(`${params.name}, ${params.dates}: ${params.restaurantName}`),
+    html: renderEmailShell({ restaurantName: params.restaurantName, title: params.name, subtitle: params.dates, bodyHtml: paragraph(escapeHtml(intro)) + (params.figures.length ? labelValueTable(params.figures) : "") + paragraph(escapeHtml(outro)) }),
+    text: [`${params.restaurantName}: ${params.name}`, params.dates, "", intro, "", ...textLines(params.figures), "", ...(params.link.startsWith("http") ? [params.link, ""] : []), outro].join("\n"),
+  };
+}
+
 /** The food left the restaurant, or it arrived. */
 export function renderDeliveryEmail(params: { restaurantName: string; customerName: string; orderNumber: string; delivered: boolean; trackingUrl: string | null }): RenderedEmail {
   const title = params.delivered ? "Your order was delivered" : "Your order is on the way";

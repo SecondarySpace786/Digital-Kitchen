@@ -83,6 +83,9 @@ export async function payables(restaurantId: string) {
 
 export type DishClass = "Loss making" | "High sales, high profit" | "High sales, low profit" | "Low sales, high profit" | "Low sales, low profit" | "Missing cost";
 
+/** The same day the books use: when it was served, else completed, else last changed. */
+const soldIn = (during: { gte: Date; lt: Date }) => ({ OR: [{ servedAt: during }, { servedAt: null, completedAt: during }, { servedAt: null, completedAt: null, updatedAt: during }] });
+
 /**
  * Cost here is an estimate at today's ingredient prices. What the period really
  * cost is the COGS in the profit and loss, taken from actual stock movements.
@@ -91,7 +94,7 @@ export async function menuProfitability(restaurantId: string, start: Date, end: 
   const [{ items, recipes }, sold] = await Promise.all([
     recipeSummaries(restaurantId),
     prisma.orderItem.findMany({
-      where: { order: { restaurantId, status: { in: ["SERVED", "COMPLETED"] }, createdAt: { gte: start, lt: end } }, menuItemId: { not: null } },
+      where: { order: { restaurantId, status: { in: ["SERVED", "COMPLETED"] }, ...soldIn({ gte: start, lt: end }) }, menuItemId: { not: null } },
       select: { menuItemId: true, quantity: true, unitPrice: true, selectedVariant: true },
     }),
   ]);

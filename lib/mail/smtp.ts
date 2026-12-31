@@ -56,7 +56,7 @@ function toFailureReason({ code, responseCode, message = "" }: SmtpError): strin
 export const smtpProvider: EmailProvider = {
   isConfigured: () => readConfig() !== null,
 
-  async send({ to, subject, html, text, fromName, logTag, unsubscribeUrl }) {
+  async send({ to, subject, html, text, fromName, logTag, unsubscribeUrl, attachments }) {
     const transport = createSmtpTransport();
     if (!transport) return { sent: false, reason: "EMAIL_NOT_CONFIGURED" };
 
@@ -76,6 +76,7 @@ export const smtpProvider: EmailProvider = {
         html,
         text,
         headers: unsubscribeHeaders(unsubscribeUrl),
+        attachments: attachments?.map((a) => ({ filename: a.name, contentType: a.type, content: Buffer.from(a.content) })),
       });
       return { sent: true, messageId: info.messageId };
     } catch (error) {

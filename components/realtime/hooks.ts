@@ -30,8 +30,9 @@ function createLoadQueue(initial: () => unknown) {
 /**
  * Calls `load` whenever one of `topics` changes, and after any reconnection.
  * Returns a `refresh` that shares the same queue, for buttons and after saves.
+ * `loadsItself`: the caller loads once it is listening, so an open connection needs no second load.
  */
-export function useLiveData(topics: Topic[], load: () => unknown) {
+export function useLiveData(topics: Topic[], load: () => unknown, { loadsItself = false } = {}) {
   const connection = useContext(RealtimeContext);
   const [queue] = useState(() => createLoadQueue(load));
   // `load` closes over current props and state, so the queue always gets the latest one.
@@ -53,12 +54,12 @@ export function useLiveData(topics: Topic[], load: () => unknown) {
       if (signal.type === "resync" || watched.split(",").includes(signal.topic)) reload();
     });
     // A screen opened on an existing stream may have missed changes.
-    if (connection.getStatus() === "connected") reload();
+    if (!loadsItself && connection.getStatus() === "connected") reload();
     return () => {
       clearTimeout(timer);
       unsubscribe();
     };
-  }, [connection, watched, refresh]);
+  }, [connection, watched, refresh, loadsItself]);
 
   return refresh;
 }

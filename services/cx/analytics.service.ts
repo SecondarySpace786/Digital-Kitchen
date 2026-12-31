@@ -69,7 +69,7 @@ export async function complaintAnalytics(restaurantId: string, range: { from: Da
   const eligible: Prisma.OrderWhereInput = { restaurantId, createdAt: between, status: { not: "CANCELLED" }, NOT: { orderNumber: { startsWith: "FREE-" } } };
   const [rows, orders, items, stations] = await Promise.all([
     prisma.complaint.findMany({
-      where: { restaurantId, createdAt: between },
+      where: { restaurantId, createdAt: between, onHold: false },
       select: { category: true, categoryGroup: true, status: true, createdAt: true, resolvedAt: true, satisfaction: true, customerId: true, orderId: true, deliveryId: true, zone: true, menuItemId: true, dishName: true, stationId: true },
     }),
     prisma.order.findMany({ where: eligible, select: { id: true, createdAt: true, orderType: true, customerId: true, table: { select: { zone: true } } } }),

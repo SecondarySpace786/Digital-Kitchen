@@ -47,6 +47,13 @@ export const TOPICS = {
   complaints: ["Complaint", "ComplaintEvent", "ComplaintFollowUp", "ServiceRecovery", "CustomerRecognition", "ComplaintCategory", "ReviewScreening"],
   attention: ["CustomerRecognition", "Complaint", "ServiceRecovery", "ComplaintFollowUp", "Order", "Table", "TableBooking"],
   settings: ["Restaurant"],
+  /** Records that change a figure. The ledger is left out: it is written from these and would only load everything twice. */
+  analytics: ["Order", "Payment", "PaymentRefund", "Expense", "StockMovement", "Delivery", "DeliveryJob", "LoyaltyTransaction", "Complaint", "ServiceRecovery", "Review", "StaffShift", "MenuItem", "Recipe", "AnalyticsSettings"],
+  businessAlerts: ["BusinessAlert"],
+  targets: ["BusinessTarget", "Order", "Expense", "StockMovement", "Review"],
+  savedReports: ["SavedReport"],
+  scenarios: ["SavedScenario"],
+  reportSchedules: ["ReportSchedule", "ReportRun", "SavedReport"],
   audit: ["StaffActivityLog"],
   delivery: [...DELIVERY, "MenuItem"],
   /** Only the map listens to positions, so other screens stay quiet while riders move. */

@@ -28,6 +28,12 @@ export const DEMO_PRESETS: Record<PresetKey, DemoCounts> = {
   large: { tables: 100, menuItems: 250, staff: 80, customers: 1000, orders: 10_000, reservations: 250, reviews: 500, ingredients: 200, suppliers: 25 },
 };
 
+/** Presets describe about a quarter. A longer history gets more orders, so every month stays busy enough to compare. */
+export const countsFor = (preset: PresetKey, days: number): DemoCounts => {
+  const counts = DEMO_PRESETS[preset];
+  return { ...counts, orders: Math.min(COUNT_LIMITS.orders[1], Math.round(counts.orders * Math.max(1, days / 90))) };
+};
+
 export const COUNT_LIMITS: Record<keyof DemoCounts, [number, number]> = {
   tables: [6, 150], menuItems: [15, 300], staff: [8, 100], customers: [10, 2000], orders: [20, 10_000],
   reservations: [20, 500], reviews: [0, 1000], ingredients: [45, 250], suppliers: [3, 30],

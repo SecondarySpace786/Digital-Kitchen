@@ -103,6 +103,10 @@ export interface World {
   automationRun: P.AutomationRunCreateManyInput[];
   marketingMessage: P.MarketingMessageCreateManyInput[];
   demoMessage: P.DemoMessageCreateManyInput[];
+  savedReport: P.SavedReportCreateManyInput[];
+  businessTarget: P.BusinessTargetCreateManyInput[];
+  savedScenario: P.SavedScenarioCreateManyInput[];
+  reportSchedule: P.ReportScheduleCreateManyInput[];
 }
 
 export type WorldKey = keyof World;
@@ -122,6 +126,7 @@ export const WORLD_KEYS: WorldKey[] = [
   "complaint", "complaintEvent", "complaintAttachment", "serviceRecovery", "complaintFollowUp", "paymentRefund",
   "loyaltyProgram", "membershipLevel", "membership", "membershipEvent", "loyaltyEntry", "loyaltyReward", "loyaltyOffer", "loyaltyPurchase", "voucher", "orderBenefit", "stampCard", "stampEvent", "referral",
   "marketingConsent", "marketingConsentEvent", "customerSegment", "messageTemplate", "campaign", "automation", "automationRun", "marketingMessage", "demoMessage",
+  "savedReport", "businessTarget", "savedScenario", "reportSchedule",
 ];
 
 export const emptyWorld = () => Object.fromEntries(WORLD_KEYS.map((key) => [key, []])) as unknown as World;

@@ -10,6 +10,7 @@ import { consumeStock, levelsOf, lockIngredients } from "@/services/inventory/st
 import {
   approveOrder, callWaiter, demoEnv, guestArrives, leaveReview, makeReservation, newDelivery, takePayment, type DemoEnv,
 } from "./events";
+import { analyticsScenarios } from "./analytics-scenarios";
 import { CARE_SCENARIOS } from "./care-scenarios";
 import { DELIVERY_SCENARIOS, everyRiderOffline } from "./delivery-scenarios";
 import { FINANCE_SCENARIOS } from "./finance-scenarios";
@@ -213,6 +214,7 @@ export const SCENARIOS: Scenario[] = [
   ...CARE_SCENARIOS,
   ...LOYALTY_SCENARIOS,
 ];
+SCENARIOS.push(...analyticsScenarios({ drain, scenario: (id) => SCENARIOS.find((s) => s.id === id)!.run }));
 
 export async function runScenario(restaurantId: string, id: string) {
   const scenario = SCENARIOS.find((s) => s.id === id);

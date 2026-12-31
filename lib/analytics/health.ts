@@ -1,227 +1,44 @@
-/**
- * Phase 09 — Transparent Business Health Score, Targets & Non-Accusatory Anomaly Detection
- */
+import { clamp } from "./sums";
 
-import { round2 } from "@/lib/analytics/metrics";
+/** A figure scores 0 at `bad` and 100 at `good`, and in proportion between them. */
+export interface Scale { bad: number; good: number }
 
-export interface HealthDimensionInput {
-  key: string;
-  label: string;
-  weight: number;
-  /** Score from 0..100, or null when insufficient data / module disabled. */
-  score: number | null;
-  detail: string;
-}
+export const HEALTH_PARTS = {
+  sales: { label: "Sales", weight: 20, measure: "Change of net sales against the period before", unit: "%", scale: { bad: -30, good: 10 } },
+  profit: { label: "Profitability", weight: 25, measure: "Operating profit as a share of net sales", unit: "%", scale: { bad: -5, good: 20 } },
+  guests: { label: "Guest satisfaction", weight: 15, measure: "Average guest rating", unit: "/5", scale: { bad: 2.5, good: 4.6 } },
+  stock: { label: "Inventory", weight: 15, measure: "Wastage as a share of ingredients used", unit: "%", scale: { bad: 12, good: 2 } },
+  team: { label: "Team", weight: 10, measure: "Approved wages as a share of net sales", unit: "%", scale: { bad: 45, good: 25 } },
+  kitchen: { label: "Kitchen", weight: 10, measure: "Orders ready within the time promised by the dish", unit: "%", scale: { bad: 40, good: 90 } },
+  delivery: { label: "Delivery", weight: 5, measure: "Deliveries that arrived in time", unit: "%", scale: { bad: 50, good: 95 } },
+} as const;
+export type HealthKey = keyof typeof HEALTH_PARTS;
+export const HEALTH_KEYS = Object.keys(HEALTH_PARTS) as HealthKey[];
 
-export interface BusinessHealthResult {
-  overallScore: number | null;
-  provisional: boolean;
-  dataCoveragePercent: number;
-  dimensions: Array<HealthDimensionInput & { effectiveWeight: number }>;
-  strongest: string[];
-  needsAttention: string[];
-}
+export interface HealthInput { value: number | null; /** False when the restaurant does not use this part at all. */ applies: boolean; note?: string }
+export type HealthRules = Record<HealthKey, { weight: number } & Scale>;
+export const HEALTH_RULES = Object.fromEntries(HEALTH_KEYS.map((k) => [k, { weight: HEALTH_PARTS[k].weight, ...HEALTH_PARTS[k].scale }])) as HealthRules;
 
-export function calculateBusinessHealth(
-  inputs: readonly HealthDimensionInput[]
-): BusinessHealthResult {
-  const totalConfiguredWeight = inputs.reduce((s, d) => s + Math.max(0, d.weight), 0);
-  const available = inputs.filter((d) => d.score !== null && Number.isFinite(d.score));
-  const activeWeight = available.reduce((s, d) => s + Math.max(0, d.weight), 0);
+export const scoreOf = (value: number, { bad, good }: Scale) => (good === bad ? 0 : Math.round(clamp(((value - bad) / (good - bad)) * 100, 0, 100)));
 
-  if (activeWeight <= 0) {
-    return {
-      overallScore: null,
-      provisional: true,
-      dataCoveragePercent: 0,
-      dimensions: inputs.map((d) => ({ ...d, effectiveWeight: 0 })),
-      strongest: [],
-      needsAttention: [],
-    };
-  }
+/** Below this share of the weights, a score would say more about missing data than about the business. */
+export const MIN_COVERAGE = 50;
 
-  const dimensions = inputs.map((d) => ({
-    ...d,
-    score: d.score !== null ? Math.min(100, Math.max(0, round2(d.score))) : null,
-    effectiveWeight:
-      d.score !== null ? round2((Math.max(0, d.weight) / activeWeight) * 100) : 0,
-  }));
-
-  const overallScore = round2(
-    dimensions.reduce(
-      (s, d) => s + (d.score !== null ? (d.score * d.effectiveWeight) / 100 : 0),
-      0
-    )
-  );
-  const dataCoveragePercent =
-    totalConfiguredWeight > 0 ? round2((activeWeight / totalConfiguredWeight) * 100) : 0;
-
-  const ranked = dimensions
-    .filter((d): d is typeof d & { score: number } => d.score !== null)
-    .sort((a, b) => b.score - a.score);
-
+export function healthScore(inputs: Record<HealthKey, HealthInput>, rules: HealthRules = HEALTH_RULES) {
+  const parts = HEALTH_KEYS.map((key) => {
+    const { value, applies, note } = inputs[key];
+    const rule = rules[key];
+    return { key, label: HEALTH_PARTS[key].label, measure: HEALTH_PARTS[key].measure, unit: HEALTH_PARTS[key].unit, weight: rule.weight, bad: rule.bad, good: rule.good, value, applies: applies && rule.weight > 0, note: note ?? null, score: applies && value !== null ? scoreOf(value, rule) : null };
+  });
+  const applicable = parts.filter((p) => p.applies);
+  const known = applicable.filter((p) => p.score !== null);
+  const weightOf = (list: typeof parts) => list.reduce((sum, p) => sum + p.weight, 0);
+  const coverage = weightOf(applicable) ? Math.round((weightOf(known) / weightOf(applicable)) * 100) : 0;
+  const enough = coverage >= MIN_COVERAGE;
+  const score = enough ? Math.round(known.reduce((sum, p) => sum + p.score! * p.weight, 0) / weightOf(known)) : null;
   return {
-    overallScore,
-    provisional: dataCoveragePercent < 100,
-    dataCoveragePercent,
-    dimensions,
-    strongest: ranked.filter((d) => d.score >= 75).map((d) => d.label),
-    needsAttention: ranked.filter((d) => d.score < 60).map((d) => d.label),
+    score, coverage, state: !enough ? ("NOT_ENOUGH" as const) : coverage < 100 ? ("PROVISIONAL" as const) : ("COMPLETE" as const),
+    parts: parts.map((p) => ({ ...p, share: p.applies && p.score !== null && weightOf(known) ? Math.round((p.weight / weightOf(known)) * 1000) / 10 : 0 })),
   };
 }
-
-export type TargetDirection = "HIGHER_IS_BETTER" | "LOWER_IS_BETTER";
-export type TargetStatus = "ON_TRACK" | "BEHIND" | "AT_RISK" | "ACHIEVED" | "EXCEEDED";
-
-export interface BusinessTarget {
-  id: string;
-  name: string;
-  metric: "NET_SALES" | "ORDER_COUNT" | "AOV" | "FOOD_COST_PERCENT";
-  targetValue: number;
-  direction: TargetDirection;
-  startDate: string;
-  endDate: string;
-}
-
-export function evaluateTarget(
-  target: BusinessTarget,
-  actualValue: number,
-  remainingDays = 0
-): {
-  actualValue: number;
-  progressPercent: number;
-  remainingAmount: number;
-  requiredDailyAverage: number | null;
-  status: TargetStatus;
-} {
-  const goal = Math.max(0.01, target.targetValue);
-  const actual = round2(Math.max(0, actualValue));
-
-  if (target.direction === "LOWER_IS_BETTER") {
-    const status: TargetStatus =
-      actual <= goal ? "ACHIEVED" : actual <= goal * 1.1 ? "BEHIND" : "AT_RISK";
-    return {
-      actualValue: actual,
-      progressPercent: actual === 0 ? 100 : Math.min(100, round2((goal / actual) * 100)),
-      remainingAmount: round2(Math.max(0, actual - goal)),
-      requiredDailyAverage: null,
-      status,
-    };
-  }
-
-  const progressPercent = round2((actual / goal) * 100);
-  const remainingAmount = round2(Math.max(0, goal - actual));
-  const requiredDailyAverage =
-    remainingDays > 0 && remainingAmount > 0
-      ? round2(remainingAmount / remainingDays)
-      : null;
-
-  let status: TargetStatus = "ON_TRACK";
-  if (progressPercent > 100) status = "EXCEEDED";
-  else if (progressPercent >= 100) status = "ACHIEVED";
-  else if (progressPercent >= 70) status = "ON_TRACK";
-  else if (progressPercent >= 40) status = "BEHIND";
-  else status = "AT_RISK";
-
-  return {
-    actualValue: actual,
-    progressPercent: Math.min(200, progressPercent),
-    remainingAmount,
-    requiredDailyAverage,
-    status,
-  };
-}
-
-export interface AnomalyAlert {
-  id: string;
-  title: string;
-  severity: "INFO" | "WARNING" | "CRITICAL";
-  currentValue: number;
-  expectedValue: number;
-  explanation: string;
-  suggestedAction: string;
-}
-
-export function detectOperationalAnomalies(input: {
-  refundRatePercent: number;
-  discountRatePercent: number;
-  cancellationRatePercent: number;
-  salesChangePercent: number | null;
-  pendingComplaints: number;
-  thresholds?: {
-    maxRefundRate?: number;
-    maxDiscountRate?: number;
-    maxCancellationRate?: number;
-    minSalesChange?: number;
-  };
-}): AnomalyAlert[] {
-  const alerts: AnomalyAlert[] = [];
-  const t = {
-    maxRefundRate: input.thresholds?.maxRefundRate ?? 5,
-    maxDiscountRate: input.thresholds?.maxDiscountRate ?? 20,
-    maxCancellationRate: input.thresholds?.maxCancellationRate ?? 10,
-    minSalesChange: input.thresholds?.minSalesChange ?? -20,
-  };
-
-  if (input.refundRatePercent > t.maxRefundRate) {
-    alerts.push({
-      id: "anom_refund_rate",
-      title: "Elevated Refund Activity",
-      severity: input.refundRatePercent > t.maxRefundRate * 2 ? "CRITICAL" : "WARNING",
-      currentValue: round2(input.refundRatePercent),
-      expectedValue: t.maxRefundRate,
-      explanation: `Refund rate (${round2(input.refundRatePercent)}%) is above your configured ${t.maxRefundRate}% review threshold.`,
-      suggestedAction: "Review refunded orders and linked complaint reasons for investigation.",
-    });
-  }
-
-  if (input.discountRatePercent > t.maxDiscountRate) {
-    alerts.push({
-      id: "anom_discount_rate",
-      title: "High Discount Share",
-      severity: "WARNING",
-      currentValue: round2(input.discountRatePercent),
-      expectedValue: t.maxDiscountRate,
-      explanation: `Discounts represent ${round2(input.discountRatePercent)}% of gross sales (threshold: ${t.maxDiscountRate}%).`,
-      suggestedAction: "Check active promotions, coupons, and manual discount approvals.",
-    });
-  }
-
-  if (input.cancellationRatePercent > t.maxCancellationRate) {
-    alerts.push({
-      id: "anom_cancel_rate",
-      title: "Order Cancellations Above Threshold",
-      severity: "WARNING",
-      currentValue: round2(input.cancellationRatePercent),
-      expectedValue: t.maxCancellationRate,
-      explanation: `${round2(input.cancellationRatePercent)}% of orders were cancelled in this period.`,
-      suggestedAction: "Inspect stockouts, prep delays, or peak-hour kitchen bottlenecks.",
-    });
-  }
-
-  if (input.salesChangePercent !== null && input.salesChangePercent <= t.minSalesChange) {
-    alerts.push({
-      id: "anom_sales_drop",
-      title: "Significant Sales Decline",
-      severity: "WARNING",
-      currentValue: round2(input.salesChangePercent),
-      expectedValue: t.minSalesChange,
-      explanation: `Net sales decreased by ${Math.abs(round2(input.salesChangePercent))}% compared with the previous equivalent period.`,
-      suggestedAction: "Compare operating hours, delivery availability, and weekday rush traffic.",
-    });
-  }
-
-  if (input.pendingComplaints >= 5) {
-    alerts.push({
-      id: "anom_complaints",
-      title: "Open Complaint Backlog",
-      severity: input.pendingComplaints >= 10 ? "CRITICAL" : "INFO",
-      currentValue: input.pendingComplaints,
-      expectedValue: 5,
-      explanation: `${input.pendingComplaints} open complaints are awaiting resolution or follow-up.`,
-      suggestedAction: "Open Customers & CRM → Complaints to prioritize overdue cases.",
-    });
-  }
-
-  return alerts;
-}
+export type HealthScore = ReturnType<typeof healthScore>;

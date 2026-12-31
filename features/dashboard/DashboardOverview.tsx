@@ -145,11 +145,13 @@ export function DashboardOverview({ data: initialData }: DashboardOverviewProps)
         <body>
           <h1>${restaurant.name}</h1>
           <div class="sub">DAILY CLOSING Z-REPORT<br />${new Date().toLocaleDateString()}</div>
-          <div class="row"><span>Orders Today</span><strong>${analytics.zReport.ordersToday}</strong></div>
-          <div class="row"><span>Gross Sales</span><strong>${formatCurrency(analytics.zReport.grossSales, restaurant.currency)}</strong></div>
+          <div class="row"><span>Orders Completed</span><strong>${analytics.zReport.ordersToday}</strong></div>
+          <div class="row"><span>Gross Sales (without tax)</span><strong>${formatCurrency(analytics.zReport.grossSales, restaurant.currency)}</strong></div>
           <div class="row"><span>Discounts</span><strong>-${formatCurrency(analytics.zReport.discountsToday, restaurant.currency)}</strong></div>
+          <div class="row"><span>Refunds</span><strong>-${formatCurrency(analytics.zReport.refundsToday, restaurant.currency)}</strong></div>
+          <div class="row total"><span>Net Sales</span><span>${formatCurrency(analytics.zReport.netSales, restaurant.currency)}</span></div>
           <div class="row"><span>Tips Collected</span><strong>${formatCurrency(analytics.zReport.tipsToday, restaurant.currency)}</strong></div>
-          <div class="row total"><span>Net Collected</span><span>${formatCurrency(analytics.zReport.netCollected, restaurant.currency)}</span></div>
+          <div class="row total"><span>Money Received Today</span><span>${formatCurrency(analytics.zReport.netCollected, restaurant.currency)}</span></div>
           <div class="sec">Payment Breakdown</div>
           ${methodRows || `<div class="row"><span>No payments recorded today</span><span>-</span></div>`}
           <script>window.onload = () => { window.print(); }</script>
@@ -182,13 +184,13 @@ export function DashboardOverview({ data: initialData }: DashboardOverviewProps)
 
         <div className="space-y-2 rounded-xl border border-zinc-100 bg-zinc-50/80 p-3.5 text-xs">
           <div className="flex justify-between text-zinc-600">
-            <span>Orders Today</span>
+            <span>Orders Completed</span>
             <strong className="text-zinc-900">
               <AnimatedCounter value={analytics.zReport.ordersToday} />
             </strong>
           </div>
           <div className="flex justify-between text-zinc-600">
-            <span>Gross Sales</span>
+            <span>Gross Sales (without tax)</span>
             <strong className="text-zinc-900">
               <AnimatedCounter value={formatCurrency(analytics.zReport.grossSales, restaurant.currency)} />
             </strong>
@@ -200,6 +202,18 @@ export function DashboardOverview({ data: initialData }: DashboardOverviewProps)
               <AnimatedCounter value={formatCurrency(analytics.zReport.discountsToday, restaurant.currency)} />
             </strong>
           </div>
+          <div className="flex justify-between text-emerald-700">
+            <span>Refunds</span>
+            <strong>
+              -<AnimatedCounter value={formatCurrency(analytics.zReport.refundsToday, restaurant.currency)} />
+            </strong>
+          </div>
+          <div className="flex justify-between border-t border-zinc-200 pt-2 font-bold text-zinc-900">
+            <span>Net Sales</span>
+            <strong className="text-zinc-900">
+              <AnimatedCounter value={formatCurrency(analytics.zReport.netSales, restaurant.currency)} />
+            </strong>
+          </div>
           <div className="flex justify-between text-zinc-600">
             <span>Tips Collected</span>
             <strong className="text-zinc-900">
@@ -207,7 +221,7 @@ export function DashboardOverview({ data: initialData }: DashboardOverviewProps)
             </strong>
           </div>
           <div className="flex justify-between border-t border-zinc-200 pt-2 text-sm font-bold text-zinc-900">
-            <span>Net Collected</span>
+            <span>Money Received Today</span>
             <span className="text-emerald-700">
               <AnimatedCounter value={formatCurrency(analytics.zReport.netCollected, restaurant.currency)} />
             </span>

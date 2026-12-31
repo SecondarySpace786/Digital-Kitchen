@@ -136,7 +136,7 @@ export function Header({
 
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-zinc-200/80 bg-white/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-zinc-200/80 bg-white/90 px-4 backdrop-blur-md min-[375px]:gap-3 sm:px-6 lg:px-8">
         <button
           type="button"
           onClick={onOpenMobileSidebar}
@@ -148,7 +148,7 @@ export function Header({
 
         <Breadcrumbs fallback={title} />
 
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1 min-[375px]:gap-1.5 sm:gap-2">
           <GlobalHeaderSearch />
 
           <ShiftStatusBadge clockInAt={shift.clockInAt} />

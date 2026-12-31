@@ -220,7 +220,7 @@ export async function moveDelivery(env: DemoEnv): Promise<DemoEvent | null> {
 
 export async function leaveReview(env: DemoEnv, rating = between(3, 5), comment = "Great food, will come again."): Promise<DemoEvent | null> {
   const order = await prisma.order.findFirst({
-    where: { restaurantId: env.restaurantId, status: "COMPLETED", tableId: { not: null }, reviews: { none: {} } },
+    where: { restaurantId: env.restaurantId, status: "COMPLETED", tableId: { not: null }, diningSessionId: { not: null }, reviews: { none: {} } },
     orderBy: { completedAt: "desc" },
     include: { table: true },
   });

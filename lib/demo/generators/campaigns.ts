@@ -103,6 +103,12 @@ export function campaigns(ctx: GeneratorContext) {
   };
   const members = world.membership.map((m) => customers.get(m.customerId)!);
   const before = (days: number) => members.filter((c) => (c.createdAt as Date) <= ago(days));
+  // A campaign every six weeks before that, so results can be compared over the year.
+  const EARLIER = [["Monsoon specials", "PROMOTION"], ["Lunch at your desk", "PROMOTION"], ["Family dinner offer", "PROMOTION"], ["Try our grill", "NEW_DISH"]];
+  for (let daysAgo = 58, i = 0; daysAgo < ctx.days - 20; daysAgo += 42, i++) {
+    const [name, type] = EARLIER[i % EARLIER.length];
+    send(`${name} ${i + 1}`, daysAgo, food15, "FOOD15", { subject: name, body: "Hi {{name}},\n\nUse code {{coupon}} at {{restaurant}} and save 15% on your food.", ctaLabel: "Order now" }, type, before(daysAgo).slice(0, 80));
+  }
   send("Weekend food offer", 16, food15, "FOOD15", { subject: "15% off this weekend", body: "Hi {{name}},\n\nUse code {{coupon}} at {{restaurant}} and save 15% on your food.", ctaLabel: "Order now" }, "PROMOTION", before(16).slice(0, 150));
   send("We miss you", 6, comeBack, "COMEBACK20", { subject: "Come back for 20% off", body: "Hi {{name}},\n\nIt has been a while. Code {{coupon}} takes 20% off your next order at {{restaurant}}.", ctaLabel: "Order now" }, "WIN_BACK", before(20).filter((_, i) => i % 4 === 0).slice(0, 60));
 

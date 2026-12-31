@@ -1,6 +1,8 @@
 import type { UserRole } from "@prisma/client";
-import { canVisit, isOwner, type AccessSubject } from "@/lib/access";
+import { can, canVisit, isOwner, type AccessSubject } from "@/lib/access";
+import { ANALYTICS, hrefOf, PAGE_KEYS, tabsFor, type PageKey } from "@/lib/analytics/pages";
 import { trailOf, topLevelItems, type MatchableNavItem } from "@/lib/nav-match";
+import type { PermissionKey } from "@/lib/rbac";
 
 /**
  * Every destination of the dashboard: sidebar links, page tabs and settings
@@ -47,6 +49,8 @@ export interface NavEntry extends MatchableNavItem {
   roles?: UserRole[];
   /** Page whose access rule applies, when it is not this one's own path. */
   rule?: string;
+  /** A tab with its own rule, narrower than its page. */
+  any?: PermissionKey[];
   /** Left out for people who can open this other page, where the same screen lives. */
   unless?: string;
   /** Animation of the icon on the page loader; see app/motion.css. */
@@ -104,6 +108,7 @@ const STOCK: NavEntry[] = [
   { label: "Purchase Orders", href: `${INVENTORY}/purchases`, parent: `${INVENTORY}/suppliers`, section: "inventory", icon: "clipboardCheck", loader: "draw", keywords: "po supplier orders receive" },
   { label: "Waste & Expiry", href: `${INVENTORY}/wastage`, section: "inventory", icon: "recycle", loader: "spin", keywords: "food wastage spoiled", tab: "Food Wastage" },
   { label: "Expiry Management", href: `${INVENTORY}/expiry`, parent: `${INVENTORY}/wastage`, section: "inventory", icon: "alarm", loader: "rewind", keywords: "expired expiring stock batches" },
+  { label: "Inventory Reports", href: `${INVENTORY}/reports`, parent: `${INVENTORY}/movements`, section: "inventory", icon: "package", loader: "unfold", keywords: "stock valuation consumption report", tab: "Reports" },
 ];
 
 const MONEY: NavEntry[] = [
@@ -146,21 +151,40 @@ const PROMOTION: NavEntry[] = [
   { label: "AI Usage", href: `${MARKETING}/usage`, unless: SETTINGS_HREF, section: "marketing", icon: "columns", loader: "draw", keywords: "gemini tokens cost marketing analytics" },
 ];
 
-const salesReport = (report: string) => `${FINANCE}/reports?report=${report}`;
-const REPORTS: NavEntry[] = [
-  { label: "Business Intelligence", href: "/dashboard/analytics", section: "reports", icon: "chart", loader: "sequence", keywords: "bi executive dashboard health score forecasting menu engineering break-even simulator targets anomalies", ownTabs: true },
-  { label: "Sales Reports", href: salesReport("daily_sales"), section: "reports", icon: "chart", loader: "sequence", keywords: "daily revenue report", tab: "Daily" },
-  { label: "Weekly Sales", href: salesReport("weekly_sales"), parent: salesReport("daily_sales"), section: "reports", icon: "chart", keywords: "sales report", tab: "Weekly" },
-  { label: "Monthly Sales", href: salesReport("monthly_sales"), parent: salesReport("daily_sales"), section: "reports", icon: "chart", keywords: "sales report", tab: "Monthly" },
-  { label: "Annual Sales", href: salesReport("annual"), parent: salesReport("daily_sales"), section: "reports", icon: "chart", keywords: "yearly sales report", tab: "Annual" },
-  { label: "Profit & Loss", href: `${FINANCE}/profit-loss`, section: "reports", icon: "columns", loader: "sequence", keywords: "pnl income statement balance sheet report" },
-  { label: "Menu Profitability", href: `${FINANCE}/menu-profit`, parent: `${FINANCE}/profit-loss`, section: "reports", icon: "utensils", loader: "sequence", keywords: "dish margin report" },
-  { label: "Budgets", href: `${FINANCE}/budgets`, parent: `${FINANCE}/profit-loss`, section: "reports", icon: "coins", loader: "sequence", keywords: "budget performance" },
-  { label: "All Financial Reports", href: `${FINANCE}/reports`, parent: `${FINANCE}/profit-loss`, section: "reports", icon: "chart", loader: "sequence", keywords: "tax cash flow trial balance discounts refunds report", tab: "All Reports" },
-  { label: "Ledger", href: `${FINANCE}/ledger`, parent: `${FINANCE}/profit-loss`, section: "reports", icon: "receipt", loader: "sequence", keywords: "general ledger journal" },
-  { label: "Inventory Reports", href: `${INVENTORY}/reports`, section: "reports", icon: "package", loader: "unfold", keywords: "stock valuation consumption report" },
-  { label: "Workforce Reports", href: salesReport("salary"), section: "reports", icon: "users", loader: "sequence", keywords: "salary cost payroll report" },
-  { label: "Daily Z-Report", href: "/dashboard?view=z-report", section: "reports", icon: "receipt", loader: "draw", keywords: "daily closing end of day report" },
+const PAGE_LOOK: Record<PageKey, Pick<NavEntry, "icon" | "loader" | "keywords">> = {
+  overview: { icon: "chart", loader: "sequence", keywords: "business intelligence bi executive dashboard kpi reports" },
+  sales: { icon: "receipt", loader: "draw", keywords: "sales reports revenue channels" },
+  profit: { icon: "columns", loader: "sequence", keywords: "pnl income margin" },
+  menu: { icon: "utensils", loader: "steam", keywords: "dish margin best sellers" },
+  operations: { icon: "package", loader: "unfold", keywords: "stock kitchen staff delivery tables reports" },
+  customers: { icon: "customer", loader: "sequence", keywords: "customer analytics marketing results" },
+  reports: { icon: "clipboardCheck", loader: "unfold", keywords: "export schedule excel pdf report" },
+};
+const TAB_KEYWORDS: Record<string, string> = {
+  "overview.health": "score", "overview.insights": "alerts anomalies unusual", "overview.targets": "goals", "overview.forecast": "prediction kitchen preparation planner", "sales.peak": "heatmap busy hours", "sales.zreport": "end of day closing", "profit.simulator": "what if", "menu.engineering": "stars dogs plowhorses puzzles", "menu.simulator": "what if ingredient price",
+};
+
+/** One sidebar link per analytics page. Its tabs are listed below it for search, favourites and breadcrumbs. */
+const REPORTS: NavEntry[] = PAGE_KEYS.flatMap((page) => {
+  const root: NavEntry = { label: ANALYTICS[page].label, href: ANALYTICS[page].path, section: "reports", ownTabs: true, ...PAGE_LOOK[page] };
+  return [root, ...tabsFor(page).slice(1).map(([key, tab]): NavEntry => ({ label: tab.label, href: hrefOf(page, key), parent: root.href, section: "reports", icon: root.icon, any: tab.any, keywords: TAB_KEYWORDS[`${page}.${key}`] }))];
+}).concat({ label: "Today's Z-Report", href: "/dashboard?view=z-report", parent: ANALYTICS.sales.path, section: "reports", icon: "receipt", loader: "draw", keywords: "daily closing end of day report till" });
+
+const STATEMENTS = `${FINANCE}/profit-loss`;
+const statement = (label: string, href: string, tab: string, keywords: string, icon = "chart"): NavEntry => ({ label, href, parent: STATEMENTS, section: "finance", icon, tab, keywords });
+const financeReport = (report: string) => `${FINANCE}/reports?report=${report}`;
+/** The books: official statements and the reports made from the ledger. */
+const BOOKS: NavEntry[] = [
+  { label: "Financial Statements", href: STATEMENTS, section: "finance", icon: "columns", loader: "sequence", keywords: "pnl income statement balance sheet report profit loss", tab: "Statements" },
+  statement("Menu Profitability", `${FINANCE}/menu-profit`, "Menu Profit", "dish margin report", "utensils"),
+  statement("Budgets", `${FINANCE}/budgets`, "Budgets", "budget performance", "coins"),
+  statement("Ledger", `${FINANCE}/ledger`, "Ledger", "general ledger journal", "receipt"),
+  statement("Daily Sales Report", financeReport("daily_sales"), "Daily Sales", "daily revenue report"),
+  statement("Weekly Sales Report", financeReport("weekly_sales"), "Weekly Sales", "sales report"),
+  statement("Monthly Sales Report", financeReport("monthly_sales"), "Monthly Sales", "sales report"),
+  statement("Annual Sales Report", financeReport("annual"), "Annual Sales", "yearly sales report"),
+  statement("Workforce Cost Report", financeReport("salary"), "Workforce", "salary cost payroll report", "users"),
+  statement("All Financial Reports", `${FINANCE}/reports`, "All Reports", "tax cash flow trial balance discounts refunds report"),
 ];
 
 const inSettings = (label: string, section: string, icon: string, keywords: string, extra: Partial<NavEntry> = {}): NavEntry => ({
@@ -195,7 +219,7 @@ const HELP: NavEntry[] = [
 ];
 
 export const RESTAURANT_NAV: NavEntry[] = [
-  ...SERVICE, ...STOCK, ...MONEY, ...PEOPLE, ...PROMOTION, ...REPORTS, ...CONFIGURATION, ...HELP,
+  ...SERVICE, ...STOCK, ...MONEY, ...BOOKS, ...PEOPLE, ...PROMOTION, ...REPORTS, ...CONFIGURATION, ...HELP,
 ];
 
 export const ADMIN_NAV: NavEntry[] = [
@@ -206,6 +230,7 @@ export const ADMIN_NAV: NavEntry[] = [
 function isAllowed(viewer: AccessSubject, item: NavEntry): boolean {
   if (item.home && item.home !== viewer.role) return false;
   if (item.roles && !item.roles.includes(viewer.role) && !(isOwner(viewer.role) && item.roles.includes("OWNER"))) return false;
+  if (item.any && !can(viewer, ...item.any)) return false;
   if (item.unless && canVisit(viewer, item.unless)) return false;
   return canVisit(viewer, item.href) && (!item.rule || canVisit(viewer, item.rule));
 }

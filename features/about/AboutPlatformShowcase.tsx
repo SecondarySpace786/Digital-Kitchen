@@ -70,8 +70,8 @@ const CORE_MODULES = [
   },
   {
     icon: BarChart3,
-    title: "7-Day Analytics & Daily Z-Report",
-    desc: "Revenue charts, peak rush hours, top best-selling dishes, and printable end-of-day closing Z-Report.",
+    title: "Business Analytics & Daily Z-Report",
+    desc: "Sales, profit, menu and customer reports, forecasts, simulators, saved and scheduled reports, and the printable daily Z-Report.",
   },
   {
     icon: Database,
@@ -101,7 +101,7 @@ const PACKAGES = [
       "Dual AI Assistants (Guest AI Menu + Staff AI)",
       "Loyalty CRM, Split Bills & Email/WhatsApp Receipts",
       "Table Games, Online Booking & Live Waitlist",
-      "7-Day Analytics, Daily Z-Report & JSON Backup",
+      "Business Analytics, Daily Z-Report & JSON Backup",
     ],
   },
   {

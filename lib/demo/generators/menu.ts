@@ -8,6 +8,7 @@ export interface DishRef {
   price: number;
   category: string;
   stationId: string | null;
+  prepMinutes: number;
   variants: { id: string; name: string; priceDelta: number }[];
   modifiers: { id: string; groupName: string; name: string; priceDelta: number }[];
 }
@@ -59,7 +60,7 @@ export function menu(ctx: GeneratorContext) {
       sortOrder: i,
     });
 
-    const dish: DishRef = { id, name, price, category: seed.category, stationId, variants: [], modifiers: [] };
+    const dish: DishRef = { id, name, price, category: seed.category, stationId, prepMinutes: seed.prepMinutes, variants: [], modifiers: [] };
     if (["Burgers", "Pizza", "Chinese", "Cold Drinks", "Rice"].includes(seed.category)) {
       for (const [index, [label, share]] of ([["Regular", 0], ["Large", 0.3]] as const).entries()) {
         const variant = { id: ctx.id("variant"), name: label, priceDelta: money(Math.round((price * share) / 10) * 10) };

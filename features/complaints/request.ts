@@ -38,7 +38,7 @@ export function useFetched<T>(url: string | null, topics: Topic[]) {
       setState((current) => ({ url, data: current.url === url ? current.data : null, error: messageOf(error) }));
     }
   }, [url]);
-  const refresh = useLiveData(topics, load);
+  const refresh = useLiveData(topics, load, { loadsItself: true });
   useEffect(() => {
     void Promise.resolve().then(load);
   }, [load]);

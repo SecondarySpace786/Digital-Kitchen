@@ -74,12 +74,19 @@ export function receipt(payment: PaymentSource): Posting {
 export interface RefundSource extends PaymentSource {
   orderTotal: Amount;
   orderTax: Amount;
+  /** False when the food was never served, so there is no sale to take back. */
+  sold?: boolean;
 }
 
-/** A refund returns money and reverses the matching share of sales and tax. */
+/** A refund returns money and reverses the matching share of sales and tax. Money paid in advance is simply given back. */
 export function refund(payment: RefundSource): Posting {
   const amount = toMinor(payment.amount);
   const tip = toMinor(payment.tipAmount);
+  if (payment.sold === false) {
+    return posting("REFUND", payment.id, payment.date, `Refund for ${payment.orderNumber}`, lines(
+      [ACCOUNT.receivable, fromMinor(amount)], [ACCOUNT.tips, fromMinor(tip)], [METHOD_ACCOUNT[payment.method], -fromMinor(amount + tip)],
+    ));
+  }
   const total = toMinor(payment.orderTotal);
   const tax = total ? Math.round((amount * toMinor(payment.orderTax)) / total) : 0;
   return posting("REFUND", payment.id, payment.date, `Refund for ${payment.orderNumber}`, lines(
@@ -136,6 +143,13 @@ const STOCK_COUNTERPART: Partial<Record<StockMovementType, string>> = {
   CORRECTION: ACCOUNT.stockAdjustments,
   PREPARATION: ACCOUNT.stockAdjustments,
 };
+
+export const stockAccount = (type: string) => STOCK_COUNTERPART[type as StockMovementType]!;
+
+/** The food was served, the money went back and then the order was cancelled: the refund must not lower sales a second time. */
+export const cancelledRefund = (entry: { id: string; date: Date; returns: Amount; tax: Amount }): Posting =>
+  posting("REFUND_CANCELLED", entry.id, entry.date, "Refund of a cancelled order is not a sales return",
+    lines([ACCOUNT.receivable, fromMinor(toMinor(entry.returns) + toMinor(entry.tax))], [ACCOUNT.salesReturns, -Number(entry.returns)], [ACCOUNT.tax, -Number(entry.tax)]));
 
 /** Reservations and transfers move no value, so they are not posted. */
 export const POSTABLE_MOVEMENTS = Object.keys(STOCK_COUNTERPART) as StockMovementType[];

@@ -8,7 +8,7 @@ import type { Scenario } from "./scenarios";
 const DAY = 86_400_000;
 const EXPENSES = "/dashboard/finance/expenses";
 
-async function addExpense(env: DemoEnv, code: string, title: string, payee: string, amount: number, dueInDays: number, approved: boolean) {
+export async function addExpense(env: DemoEnv, code: string, title: string, payee: string, amount: number, dueInDays: number, approved: boolean) {
   const now = new Date();
   await prisma.expense.create({
     data: {

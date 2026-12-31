@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { COUNT_LIMITS, DEMO_PRESETS, PRESET_KEYS, RANGE_DAYS, type DemoCounts, type PresetKey } from "@/lib/demo/config";
+import { COUNT_LIMITS, countsFor, PRESET_KEYS, RANGE_DAYS, type DemoCounts, type PresetKey } from "@/lib/demo/config";
 
 export const fieldClass = "h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 text-xs text-zinc-900 focus:outline-none focus:ring-2 focus:ring-amber-500/40";
 export const labelClass = "space-y-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500";
@@ -31,7 +31,8 @@ export function GeneratorCard({ modules, disabled, onGenerate }: Props) {
   const [custom, setCustom] = useState<Partial<DemoCounts>>({});
   const [skipped, setSkipped] = useState<string[]>([]);
   const chosen = modules.map((m) => m.id).filter((id) => !skipped.includes(id));
-  const counts = { ...DEMO_PRESETS[preset], ...custom };
+  const span = range === "custom" ? days : RANGE_DAYS[range as keyof typeof RANGE_DAYS];
+  const counts = { ...countsFor(preset, span), ...custom };
 
   return (
     <div className="space-y-4">
@@ -40,7 +41,7 @@ export function GeneratorCard({ modules, disabled, onGenerate }: Props) {
           Size
           <select className={fieldClass} value={preset} onChange={(e) => { setPreset(e.target.value as PresetKey); setCustom({}); }}>
             {PRESET_KEYS.map((key) => (
-              <option key={key} value={key}>{`${key[0].toUpperCase()}${key.slice(1)} (${DEMO_PRESETS[key].orders.toLocaleString()} orders)`}</option>
+              <option key={key} value={key}>{`${key[0].toUpperCase()}${key.slice(1)} (${countsFor(key, span).orders.toLocaleString()} orders)`}</option>
             ))}
           </select>
         </label>

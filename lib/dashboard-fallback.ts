@@ -50,6 +50,8 @@ export function createEmptyDashboardOverview(): DashboardOverviewData {
         ordersToday: 0,
         grossSales: 0,
         discountsToday: 0,
+        refundsToday: 0,
+        netSales: 0,
         tipsToday: 0,
         netCollected: 0,
         byMethod: [],

@@ -9,6 +9,7 @@ export interface OutgoingEmail {
   logTag: string;
   /** Lets mail apps offer their own unsubscribe button. */
   unsubscribeUrl?: string;
+  attachments?: { name: string; type: string; content: Uint8Array }[];
 }
 
 export interface EmailSendResult {

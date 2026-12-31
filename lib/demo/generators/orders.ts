@@ -67,7 +67,9 @@ function orderTimes(ctx: GeneratorContext, count: number): Date[] {
     const weekday = ctx.at(daysAgo, 12).getUTCDay();
     const weekend = weekday === 0 || weekday === 6 ? 1.45 : weekday === 5 ? 1.3 : 1;
     const season = 1 + 0.2 * Math.sin((daysAgo / 365) * 2 * Math.PI);
-    return { value: daysAgo, weight: weekend * season * rng.float(0.8, 1.2, 3) };
+    // The business slowly grows towards today.
+    const growth = 1 - 0.35 * (daysAgo / Math.max(ctx.days, 365));
+    return { value: daysAgo, weight: weekend * season * growth * rng.float(0.8, 1.2, 3) };
   });
   const hours = HOURS.map(([value, weight]) => ({ value, weight }));
   return Array.from({ length: count }, () => ctx.at(rng.weightedPick(days), rng.weightedPick(hours), rng.int(0, 59))).sort(
@@ -133,6 +135,7 @@ export function orders(ctx: GeneratorContext) {
         const dish = dishes[Math.floor(dishes.length * rng.next() ** 1.4)];
         const variant = dish.variants.length && rng.chance(0.3) ? dish.variants[1] : dish.variants[0];
         const modifier = dish.modifiers.length && rng.chance(0.2) ? rng.pick(dish.modifiers) : null;
+        const minutes = dish.prepMinutes * rng.float(0.6, 1.25, 2);
         const unitPrice = money(dish.price + (variant?.priceDelta ?? 0) + (modifier?.priceDelta ?? 0));
         line.menuItemId = dish.id;
         line.variantName = variant?.name ?? null;
@@ -142,6 +145,7 @@ export function orders(ctx: GeneratorContext) {
           ...base,
           menuItemId: dish.id,
           kitchenStationId: dish.stationId,
+          ...(["READY", "SERVED"].includes(kitchen) ? { startedAt: after(createdAt, 5, now), readyAt: after(createdAt, 5 + minutes, now) } : {}),
           nameSnapshot: dish.name,
           unitPrice,
           selectedVariant: variant ? { ...variant } : undefined,

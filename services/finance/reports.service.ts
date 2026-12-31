@@ -9,6 +9,8 @@ import { balanceSheet, cashFlow, natural, profitAndLoss, trialBalance } from "@/
 import { recoveryAction } from "@/lib/cx/complaints";
 import { prisma } from "@/lib/prisma";
 import { action, optionalDate, periodOf, profileOf, type Actor, type Resource } from "./context";
+import { CHANNELS } from "@/lib/analytics/channels";
+import { salesRows } from "@/services/analytics/facts.service";
 import { cxReady } from "@/services/cx/ready";
 import { deliveryReady } from "@/services/delivery/ready";
 import { DISCOUNT_GROUPS, discountParts, splitDiscounts } from "./promotions";
@@ -67,7 +69,7 @@ export async function financeOverview(actor: Actor, query: URLSearchParams) {
       prisma.cashSession.findMany({ where: { restaurantId, approvedBy: null, closedAt: { not: null } }, select: { expected: true, counted: true } }),
       prisma.stockMovement.count({ where: { restaurantId, type: "CONSUMPTION", cost: 0, createdAt: { gte: period.start, lt: period.end } } }),
       prisma.payment.groupBy({ by: ["method"], where: { restaurantId, status: "SUCCEEDED", createdAt: { gte: period.start, lt: period.end } }, _sum: { amount: true } }),
-      prisma.order.groupBy({ by: ["orderType"], where: { restaurantId, status: { in: ["SERVED", "COMPLETED"] }, createdAt: { gte: period.start, lt: period.end } }, _sum: { totalAmount: true } }),
+      salesRows(restaurantId, period, profile.timezone),
       prisma.supplierPayment.findMany({ where: { restaurantId, kind: "PAYMENT", paidAt: { gte: period.start, lt: period.end } }, select: { amount: true, supplier: { select: { name: true } } } }),
     ]);
 
@@ -110,7 +112,7 @@ export async function financeOverview(actor: Actor, query: URLSearchParams) {
     charts: {
       expenses: pnl.expenseRows.map((r) => point(r.name, r.amount)).sort((a, b) => b.value - a.value),
       methods: collected.map((c) => point(c.method.replaceAll("_", " "), Number(c._sum.amount ?? 0))),
-      orderTypes: byType.map((c) => point(c.orderType.replaceAll("_", " "), Number(c._sum.totalAmount ?? 0))),
+      orderTypes: [...Map.groupBy(byType, (r) => r.channel)].map(([channel, rows]) => point(CHANNELS[channel], sumMoney(rows.map((r) => r.net)))),
       suppliers: [...suppliers].map(([label, value]) => point(label, value)).sort((a, b) => b.value - a.value).slice(0, 8),
       bestDishes: ranked.slice(0, 5).map((d) => point(d.name, d.totalProfit!)),
       worstDishes: ranked.slice(-5).reverse().map((d) => point(d.name, d.totalProfit!)),
@@ -156,20 +158,11 @@ interface Scope { restaurantId: string; start: Date; end: Date; timezone: string
 const between = (s: Scope) => ({ gte: s.start, lt: s.end });
 
 async function salesTable(s: Scope, group: (day: string) => string): Promise<Table> {
-  const orders = await prisma.order.findMany({
-    where: { restaurantId: s.restaurantId, status: { in: ["SERVED", "COMPLETED"] }, createdAt: between(s) },
-    select: { createdAt: true, subtotal: true, discountAmount: true, taxAmount: true, totalAmount: true },
-  });
-  const groups = new Map<string, typeof orders>();
-  for (const o of orders) {
-    const key = group(localDay(o.createdAt, s.timezone));
-    groups.set(key, [...(groups.get(key) ?? []), o]);
-  }
+  const groups = Map.groupBy(await salesRows(s.restaurantId, s, s.timezone), (row) => group(row.day));
   return {
-    columns: ["Period", "Orders", "Subtotal", "Discounts", "Tax", "Total"],
+    columns: ["Period", "Orders", "Gross sales", "Discounts", "Refunds", "Net sales", "Tax"],
     rows: [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([key, list]) => [
-      key, list.length, sumMoney(list.map((o) => o.subtotal)), sumMoney(list.map((o) => o.discountAmount)),
-      sumMoney(list.map((o) => o.taxAmount)), sumMoney(list.map((o) => o.totalAmount)),
+      key, list.reduce((n, r) => n + r.orders, 0), ...(["gross", "discount", "refund", "net", "tax"] as const).map((k) => sumMoney(list.map((r) => r[k]))),
     ]),
   };
 }

@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { NotFoundError } from "@/lib/errors";
 import { getZonedParts, startOfZonedDay } from "@/lib/timezone";
 import { getLiveOperationsSnapshot } from "@/services/dashboard-live.service";
+import { salesRows } from "@/services/analytics/facts.service";
+import { sumMoney } from "@/lib/finance/money";
 import type { DashboardOverviewData } from "@/types";
 
 /**
@@ -115,13 +117,7 @@ export async function getRestaurantDashboardOverview(
       select: {
         id: true,
         status: true,
-        totalAmount: true,
-        discountAmount: true,
         createdAt: true,
-        payments: {
-          where: { status: "SUCCEEDED" },
-          select: { id: true, totalPaid: true },
-        },
         items: {
           select: {
             nameSnapshot: true,
@@ -169,9 +165,9 @@ export async function getRestaurantDashboardOverview(
 
   const dishMap = new Map<string, { quantity: number; revenue: number }>();
   const hourCounts = new Map<number, number>();
-  let ordersToday = 0;
-  let grossSales = 0;
-  let discountsToday = 0;
+  // The same figures as the analytics and finance pages: only served orders, without tax.
+  const soldToday = await salesRows(restaurantId, { start: startOfDay, end: startOfZonedDay(new Date(), timeZone, 1) }, timeZone);
+  const today = (key: "gross" | "discount" | "refund" | "net") => sumMoney(soldToday.map((row) => row[key]));
 
   for (const ord of ordersLast7Days) {
     const bucket = dayMap.get(dayKey(ord.createdAt));
@@ -181,12 +177,7 @@ export async function getRestaurantDashboardOverview(
     const hr = getZonedParts(ord.createdAt, timeZone).hour;
     hourCounts.set(hr, (hourCounts.get(hr) ?? 0) + 1);
 
-    if (ord.createdAt >= startOfDay) {
-      ordersToday += 1;
-      grossSales += Number(ord.totalAmount);
-      discountsToday += Number(ord.discountAmount ?? 0);
-    }
-
+    if (ord.status !== "SERVED" && ord.status !== "COMPLETED") continue;
     for (const item of ord.items) {
       const prev = dishMap.get(item.nameSnapshot) ?? {
         quantity: 0,
@@ -278,9 +269,11 @@ export async function getRestaurantDashboardOverview(
       topDishes,
       peakHourLabel,
       zReport: {
-        ordersToday,
-        grossSales: Number(grossSales.toFixed(2)),
-        discountsToday: Number(discountsToday.toFixed(2)),
+        ordersToday: soldToday.reduce((sum, row) => sum + row.orders, 0),
+        grossSales: today("gross"),
+        discountsToday: today("discount"),
+        refundsToday: today("refund"),
+        netSales: today("net"),
         tipsToday: Number(tipsToday.toFixed(2)),
         netCollected: Number(netCollected.toFixed(2)),
         byMethod: Array.from(methodMap.entries()).map(([method, stats]) => ({

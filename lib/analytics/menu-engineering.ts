@@ -1,115 +1,71 @@
-/**
- * Phase 09 — Smart Menu Engineering (Kasavana & Smith 4-Quadrant Classifier)
- */
+import { percent, roundMoney } from "@/lib/finance/money";
+import { total } from "./sums";
 
-import { round2 } from "@/lib/analytics/metrics";
+export const QUADRANTS = {
+  STAR: { label: "Star", meaning: "Sells well and earns well", advice: "Keep the quality steady and give it a good place on the menu." },
+  PLOWHORSE: { label: "Plowhorse", meaning: "Sells well but earns little", advice: "Look at the portion, the ingredient cost or a small price rise." },
+  PUZZLE: { label: "Puzzle", meaning: "Earns well but sells little", advice: "Show it better: a photo, a combo or a waiter's suggestion." },
+  DOG: { label: "Dog", meaning: "Sells little and earns little", advice: "Review the recipe or the price before deciding whether to keep it." },
+} as const;
+export type Quadrant = keyof typeof QUADRANTS;
 
-export type MenuQuadrant =
-  | "STAR"
-  | "PLOWHORSE"
-  | "PUZZLE"
-  | "DOG"
-  | "INSUFFICIENT_DATA";
+export const UNCLASSIFIED = {
+  NO_COST: "The recipe or an ingredient price is missing",
+  NEW: "Too new to judge",
+  UNAVAILABLE: "Not on sale now",
+  FEW_SALES: "Too few sales in this group to judge",
+} as const;
+export type Unclassified = keyof typeof UNCLASSIFIED;
 
-export interface DishPerfInput {
+export interface MenuDish {
   id: string;
-  name: string;
-  categoryName: string;
-  quantitySold: number;
-  sellingPrice: number;
-  unitCost: number | null;
+  group: string;
+  quantity: number;
+  /** Price really received per portion, after discounts and refunds. Falls back to the menu price when nothing was sold. */
+  price: number;
+  /** Ingredients and packaging for one portion. Null when it is not known. */
+  cost: number | null;
+  daysOnMenu: number;
+  available: boolean;
 }
 
-export interface MenuEngineeringItem {
-  id: string;
-  name: string;
-  categoryName: string;
-  quantitySold: number;
-  sellingPrice: number;
-  unitCost: number | null;
-  revenue: number;
-  contributionPerUnit: number | null;
-  totalContribution: number | null;
-  marginPercent: number | null;
-  salesMixPercent: number;
-  quadrant: MenuQuadrant;
-  suggestedAction: string;
+export interface MenuRules {
+  /** Popular means at least this share of an even split. 70% is the usual choice. */
+  popularity: number;
+  /** Portions a group must sell before its dishes are compared. */
+  minGroupSales: number;
+  newDays: number;
+  byCategory: boolean;
 }
+export const MENU_RULES: MenuRules = { popularity: 70, minGroupSales: 30, newDays: 14, byCategory: false };
 
-export const QUADRANT_ACTION: Record<MenuQuadrant, string> = {
-  STAR: "Maintain quality, recipe consistency, and prominent menu placement.",
-  PLOWHORSE: "High demand, lower margin — review portion size, cost, or gentle price lift.",
-  PUZZLE: "High margin, lower demand — boost visibility, combos, or staff recommendation.",
-  DOG: "Low demand & low margin — review recipe, positioning, or consider retiring.",
-  INSUFFICIENT_DATA: "Add recipe cost data or wait for more sales before classifying.",
-};
+export interface Thresholds { group: string; share: number; contribution: number; dishes: number; quantity: number }
 
-export function classifyMenuEngineering(
-  dishes: readonly DishPerfInput[],
-  options?: { minSalesForClassification?: number }
-): {
-  items: MenuEngineeringItem[];
-  avgPopularityShare: number;
-  weightedAvgContribution: number | null;
-} {
-  const minSales = options?.minSalesForClassification ?? 3;
-  const totalQty = dishes.reduce((s, d) => s + Math.max(0, d.quantitySold), 0);
+/** Sorts dishes into the four groups of menu engineering, by popularity and by what one portion earns. */
+export function engineerMenu<T extends MenuDish>(dishes: readonly T[], rules: MenuRules = MENU_RULES) {
+  const groupOf = (dish: MenuDish) => (rules.byCategory ? dish.group : "Whole menu");
+  const thresholds = new Map<string, Thresholds>();
+  const compared = (dish: MenuDish) => dish.cost !== null && dish.available && (dish.daysOnMenu >= rules.newDays);
+  for (const [group, all] of Map.groupBy(dishes, groupOf)) {
+    const list = all.filter(compared);
+    const quantity = total(list.map((d) => d.quantity));
+    thresholds.set(group, {
+      group, dishes: list.length, quantity,
+      share: list.length ? roundMoney((100 / list.length) * (rules.popularity / 100)) : 0,
+      contribution: quantity ? roundMoney(total(list.map((d) => (d.price - d.cost!) * d.quantity)) / quantity) : 0,
+    });
+  }
 
-  const eligibleWithCost = dishes.filter(
-    (d) => d.unitCost !== null && d.quantitySold >= minSales
-  );
-  const eligibleQty = eligibleWithCost.reduce((s, d) => s + d.quantitySold, 0);
-  const totalEligibleContribution = eligibleWithCost.reduce(
-    (s, d) => s + (d.sellingPrice - (d.unitCost ?? 0)) * d.quantitySold,
-    0
-  );
-
-  // Kasavana & Smith popularity benchmark: 70% of equal share across menu items
-  const avgPopularityShare =
-    dishes.length > 0 ? round2((100 / dishes.length) * 0.7) : 0;
-  const weightedAvgContribution =
-    eligibleQty > 0 ? round2(totalEligibleContribution / eligibleQty) : null;
-
-  const items: MenuEngineeringItem[] = dishes.map((d) => {
-    const qty = Math.max(0, d.quantitySold);
-    const revenue = round2(qty * Math.max(0, d.sellingPrice));
-    const mix = totalQty > 0 ? round2((qty / totalQty) * 100) : 0;
-    const hasCost = d.unitCost !== null && Number.isFinite(d.unitCost);
-    const cpu = hasCost ? round2(d.sellingPrice - d.unitCost!) : null;
-    const totalContribution = cpu !== null ? round2(cpu * qty) : null;
-    const marginPercent =
-      cpu !== null && d.sellingPrice > 0 ? round2((cpu / d.sellingPrice) * 100) : null;
-
-    let quadrant: MenuQuadrant = "INSUFFICIENT_DATA";
-    if (hasCost && qty >= minSales && weightedAvgContribution !== null) {
-      const highPop = mix >= avgPopularityShare;
-      const highProfit = cpu! >= weightedAvgContribution;
-      if (highPop && highProfit) quadrant = "STAR";
-      else if (highPop && !highProfit) quadrant = "PLOWHORSE";
-      else if (!highPop && highProfit) quadrant = "PUZZLE";
-      else quadrant = "DOG";
-    }
-
-    return {
-      id: d.id,
-      name: d.name,
-      categoryName: d.categoryName,
-      quantitySold: qty,
-      sellingPrice: round2(d.sellingPrice),
-      unitCost: hasCost ? round2(d.unitCost!) : null,
-      revenue,
-      contributionPerUnit: cpu,
-      totalContribution,
-      marginPercent,
-      salesMixPercent: mix,
-      quadrant,
-      suggestedAction: QUADRANT_ACTION[quadrant],
-    };
+  const rows = dishes.map((dish) => {
+    const limit = thresholds.get(groupOf(dish))!;
+    const contribution = dish.cost === null ? null : roundMoney(dish.price - dish.cost);
+    const share = compared(dish) ? percent(dish.quantity, limit.quantity) ?? 0 : null;
+    const reason: Unclassified | null =
+      dish.cost === null ? "NO_COST" : !dish.available ? "UNAVAILABLE" : dish.daysOnMenu < rules.newDays ? "NEW" : limit.quantity < rules.minGroupSales || limit.dishes < 2 ? "FEW_SALES" : null;
+    const popular = share !== null && share >= limit.share;
+    const rich = contribution !== null && contribution >= limit.contribution;
+    const quadrant: Quadrant | null = reason ? null : popular ? (rich ? "STAR" : "PLOWHORSE") : rich ? "PUZZLE" : "DOG";
+    return { ...dish, contribution, totalContribution: contribution === null ? null : roundMoney(contribution * dish.quantity), margin: contribution === null ? null : percent(contribution, dish.price), share, quadrant, reason };
   });
-
-  return {
-    items: items.sort((a, b) => b.revenue - a.revenue),
-    avgPopularityShare,
-    weightedAvgContribution,
-  };
+  return { rows, thresholds: [...thresholds.values()] };
 }

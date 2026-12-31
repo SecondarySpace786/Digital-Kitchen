@@ -171,6 +171,14 @@ model DemoMessage {
 }
 
 model Restaurant {
+  analyticsSettings      AnalyticsSettings?
+  savedReports           SavedReport[]
+  businessTargets        BusinessTarget[]
+  savedScenarios         SavedScenario[]
+  businessAlerts         BusinessAlert[]
+  reportSchedules        ReportSchedule[]
+  reportRuns             ReportRun[]
+  reportExports          ReportExport[]
   loyaltyProgram         LoyaltyProgram?
   membershipLevels       MembershipLevel[]
   memberships            Membership[]
@@ -3173,4 +3181,151 @@ model CustomerAddress {
 
   @@index([customerId])
   @@index([restaurantId])
+}
+
+// ---------------------------------------------------------------------------
+// Business intelligence (prisma/phase09.sql)
+// ---------------------------------------------------------------------------
+
+model AnalyticsSettings {
+  id           String     @id @default(cuid())
+  restaurantId String     @unique
+  settings     Json       @default("{}")
+  updatedAt    DateTime   @updatedAt
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+}
+
+model SavedReport {
+  id            String     @id @default(cuid())
+  restaurantId  String
+  name          String
+  definition    Json
+  shared        Boolean    @default(false)
+  createdById   String?
+  createdByName String     @default("")
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  restaurant    Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, updatedAt])
+}
+
+model BusinessTarget {
+  id            String     @id @default(cuid())
+  restaurantId  String
+  name          String
+  metric        String
+  value         Decimal    @db.Decimal(14, 2)
+  startDay      String
+  endDay        String
+  createdByName String     @default("")
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  restaurant    Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, endDay])
+}
+
+model SavedScenario {
+  id            String     @id @default(cuid())
+  restaurantId  String
+  kind          String
+  name          String
+  input         Json
+  createdById   String?
+  createdByName String     @default("")
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  restaurant    Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, kind, updatedAt])
+}
+
+model BusinessAlert {
+  id           String     @id @default(cuid())
+  restaurantId String
+  rule         String
+  dedupeKey    String
+  severity     String
+  title        String
+  explanation  String
+  advice       String
+  unit         String     @default("NUMBER")
+  current      Decimal    @db.Decimal(14, 2)
+  comparison   Decimal?   @db.Decimal(14, 2)
+  day          String
+  evidence     Json       @default("[]")
+  status       String     @default("OPEN")
+  note         String?
+  history      Json       @default("[]")
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, dedupeKey])
+  @@index([restaurantId, status, createdAt])
+}
+
+model ReportSchedule {
+  id            String      @id @default(cuid())
+  restaurantId  String
+  name          String
+  frequency     String
+  hour          Int         @default(8)
+  weekday       Int         @default(1)
+  monthDay      Int         @default(1)
+  sections      String[]    @default([])
+  channels      String[]    @default([])
+  recipientIds  String[]    @default([])
+  active        Boolean     @default(true)
+  pausedReason  String?
+  nextRunAt     DateTime?
+  createdById   String?
+  createdByName String      @default("")
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  restaurant    Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  runs          ReportRun[]
+
+  @@index([restaurantId, createdAt])
+  @@index([active, nextRunAt])
+}
+
+model ReportRun {
+  id           String         @id @default(cuid())
+  restaurantId String
+  scheduleId   String
+  periodKey    String
+  periodFrom   String
+  periodTo     String
+  status       String         @default("PENDING")
+  attempts     Int            @default(0)
+  results      Json           @default("[]")
+  error        String?
+  leaseUntil   DateTime?
+  nextTryAt    DateTime?
+  finishedAt   DateTime?
+  createdAt    DateTime       @default(now())
+  restaurant   Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  schedule     ReportSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  @@unique([scheduleId, periodKey])
+  @@index([restaurantId, createdAt])
+  @@index([status, nextTryAt])
+}
+
+model ReportExport {
+  id           String     @id @default(cuid())
+  restaurantId String
+  report       String
+  format       String
+  periodFrom   String
+  periodTo     String
+  rows         Int        @default(0)
+  userId       String?
+  userName     String     @default("")
+  createdAt    DateTime   @default(now())
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, createdAt])
 }

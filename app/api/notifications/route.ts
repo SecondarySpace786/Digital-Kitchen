@@ -4,6 +4,7 @@ import { handleApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { kindOfType, REAL_REQUEST, REQUEST_KIND_META, type RequestKind } from "@/lib/cx/service-requests";
 import { listAlerts } from "@/services/cx/alert.service";
+import { runReportsSoon } from "@/services/analytics/schedules.service";
 import { runLoyaltySoon } from "@/services/campaigns/scheduler.service";
 import { runEscalationsSoon } from "@/services/cx/escalation.service";
 import { cxReady } from "@/services/cx/ready";
@@ -48,6 +49,7 @@ export async function GET() {
     // Keeps deadlines moving on plans whose scheduler only runs daily.
     if (cxTables) await runEscalationsSoon(session.restaurantId);
     runLoyaltySoon(session.restaurantId);
+    runReportsSoon(session.restaurantId);
     const alerts = cxTables ? await listAlerts(session) : [];
     const approvals = can(session, "finance.approve") ? await pendingExpenses(session.restaurantId) : [];
 

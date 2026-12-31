@@ -85,7 +85,8 @@ BEGIN
     'MarketingMessage',
     'DeliveryConfig', 'DeliveryZone', 'DeliveryJob', 'DeliveryAssignment',
     'DeliveryEvent', 'RiderProfile', 'RiderLocation', 'RiderSettlement',
-    'RiderCash', 'RiderEarning'
+    'RiderCash', 'RiderEarning',
+    'AnalyticsSettings', 'SavedReport', 'BusinessTarget', 'SavedScenario', 'BusinessAlert', 'ReportSchedule', 'ReportRun'
   ] LOOP
     -- A table added by a later update may not exist here yet.
     CONTINUE WHEN to_regclass(format('%I', table_name)) IS NULL;

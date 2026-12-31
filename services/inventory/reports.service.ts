@@ -3,7 +3,7 @@ import { NotFoundError } from "@/lib/errors";
 import { expiryStatus, suggestReorder } from "@/lib/inventory/rules";
 import { formatQuantity, round } from "@/lib/inventory/units";
 import { prisma } from "@/lib/prisma";
-import { getZonedParts, startOfZonedDay } from "@/lib/timezone";
+import { getZonedParts, safeTimeZone, startOfZonedDay } from "@/lib/timezone";
 import { dishServings } from "./availability.service";
 import { ingredientRows } from "./catalog.service";
 import { seesCosts, type Actor, type Resource } from "./context";
@@ -57,12 +57,16 @@ export async function inventoryOverview(actor: Actor) {
   const timeZone = await timeZoneOf(restaurantId);
   const today = startOfZonedDay(new Date(), timeZone);
   const since = new Date(today.getTime() - 180 * DAY);
-  const [rows, settings, movements, wastage, purchases, servingsList, reorder, awaiting, suppliers] = await Promise.all([
+  const [rows, settings, days, mostUsed, wastage, purchases, servingsList, reorder, awaiting, suppliers] = await Promise.all([
     ingredientRows(restaurantId, costs),
     getSettings(prisma, restaurantId),
-    prisma.stockMovement.findMany({
-      where: { restaurantId, createdAt: { gte: since }, type: { in: ["CONSUMPTION", "PURCHASE"] } },
-      select: { type: true, cost: true, quantity: true, createdAt: true, ingredientId: true },
+    prisma.$queryRaw<{ day: string; type: string; cost: number }[]>`
+      SELECT to_char((s."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${safeTimeZone(timeZone)}, 'YYYY-MM-DD') AS day, s.type::text AS type, SUM(s.cost)::float8 AS cost
+      FROM "StockMovement" s WHERE s."restaurantId" = ${restaurantId} AND s."createdAt" >= ${since} AND s.type IN ('CONSUMPTION', 'PURCHASE') GROUP BY 1, 2`,
+    prisma.stockMovement.groupBy({
+      by: ["ingredientId"],
+      where: { restaurantId, type: "CONSUMPTION", createdAt: { gte: new Date(today.getTime() - 6 * DAY) } },
+      _sum: { cost: true },
     }),
     prisma.wastage.findMany({ where: { restaurantId, createdAt: { gte: since } }, include: { ingredient: true }, orderBy: { createdAt: "desc" } }),
     prisma.purchaseOrder.findMany({ where: { restaurantId }, include: { supplier: true }, orderBy: { orderDate: "desc" }, take: 6 }),
@@ -78,15 +82,11 @@ export async function inventoryOverview(actor: Actor) {
     const p = getZonedParts(date, timeZone);
     return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
   };
-  const consumption = movements.filter((m) => m.type === "CONSUMPTION");
-  const received = movements.filter((m) => m.type === "PURCHASE");
-  const byDay = (list: { cost: unknown; createdAt: Date }[], key: string) => sum(list.filter((m) => dayKey(m.createdAt) === key), (m) => Number(m.cost));
+  const consumption = days.filter((d) => d.type === "CONSUMPTION");
+  const received = days.filter((d) => d.type === "PURCHASE");
+  const byDay = (list: typeof days, key: string) => list.find((d) => d.day === key)?.cost ?? 0;
   const week = [...Array(7)].map((_, i) => dayKey(new Date(today.getTime() - (6 - i) * DAY + DAY / 2)));
   const months = [...new Set([...Array(180)].map((_, i) => dayKey(new Date(since.getTime() + (i + 1) * DAY)).slice(0, 7)))].slice(-6);
-  const used = new Map<string, number>();
-  for (const m of consumption.filter((m) => m.createdAt.getTime() >= today.getTime() - 6 * DAY)) {
-    used.set(m.ingredientId, (used.get(m.ingredientId) ?? 0) + Number(m.cost));
-  }
   const names = new Map(rows.map((r) => [r.id, r]));
   const expiring = active.filter((r) => r.expiry !== "FRESH");
   const low = active.filter((r) => r.status === "Low Stock");
@@ -117,11 +117,11 @@ export async function inventoryOverview(actor: Actor) {
       ? {
           consumption: week.map((d) => ({ label: d.slice(5), value: round(byDay(consumption, d), 2), other: round(byDay(received, d), 2) })),
           wastage: week.map((d) => ({ label: d.slice(5), value: round(sum(wastage.filter((w) => dayKey(w.createdAt) === d), (w) => Number(w.cost)), 2) })),
-          monthly: months.map((month) => ({ label: month, value: round(sum(received.filter((m) => dayKey(m.createdAt).startsWith(month)), (m) => Number(m.cost)), 2) })),
+          monthly: months.map((month) => ({ label: month, value: round(sum(received.filter((m) => m.day.startsWith(month)), (m) => m.cost), 2) })),
           byCategory: [...new Set(active.map((r) => r.category))].map((category) => ({
             label: category, value: round(sum(active.filter((r) => r.category === category), (r) => r.value ?? 0), 2),
           })).sort((a, b) => b.value - a.value).slice(0, 8),
-          mostUsed: [...used].map(([ingredient, value]) => ({ label: names.get(ingredient)?.name ?? "", value: round(value, 2) }))
+          mostUsed: mostUsed.map((m) => ({ label: names.get(m.ingredientId)?.name ?? "", value: round(Number(m._sum.cost), 2) }))
             .sort((a, b) => b.value - a.value).slice(0, 8),
         }
       : null,

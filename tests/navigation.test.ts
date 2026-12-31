@@ -52,14 +52,16 @@ describe("active page and breadcrumbs", () => {
     assert.equal(trailAt("/dashboard/workforce/schedule"), "Team & Workforce / Attendance & Shifts / Duty Schedule");
     assert.equal(trailAt("/dashboard/marketing/templates"), "Marketing / Marketing Studio / Templates");
     assert.equal(trailAt("/dashboard/settings?section=marketing&view=gemini"), "Settings / Marketing & AI / Gemini Integration");
-    assert.equal(trailAt("/dashboard/finance/profit-loss"), "Reports & Analytics / Profit & Loss");
+    assert.equal(trailAt("/dashboard/finance/profit-loss"), "Finance & Accounting / Financial Statements");
+    assert.equal(trailAt("/dashboard/analytics/profit?tab=breakeven&period=last_month"), "Reports & Analytics / Profit & Loss / Break-even Calculator");
+    assert.equal(trailAt("/dashboard/analytics?period=today"), "Reports & Analytics / Business Overview");
   });
 
   it("separates destinations that share a path by their query", () => {
     assert.equal(findActiveNavHref("/dashboard/kitchen", owner)?.label, "Kitchen Display");
     assert.equal(findActiveNavHref("/dashboard/kitchen?tab=stations", owner)?.label, "Kitchen Stations");
     assert.equal(findActiveNavHref("/dashboard/loyalty?tab=coupons", owner)?.label, "Loyalty & Rewards");
-    assert.equal(findActiveNavHref("/dashboard?view=z-report", owner)?.label, "Daily Z-Report");
+    assert.equal(findActiveNavHref("/dashboard?view=z-report", owner)?.label, "Today's Z-Report");
     assert.equal(findActiveNavHref("/dashboard?error=forbidden", owner)?.label, "Overview");
     assert.equal(findActiveNavHref("/dashboard/marketing?templateId=eid", owner)?.label, "Marketing Studio");
   });
@@ -85,7 +87,8 @@ describe("navigation list", () => {
     assert.deepEqual(inGroup("menu"), ["Menu & Combos", "Tables & QR", "Kitchen Stations"]);
     assert.deepEqual(inGroup("customers"), ["Customers", "Guest Reviews", "Complaints", "Loyalty & Rewards"]);
     assert.deepEqual(inGroup("inventory"), ["Inventory Overview", "Ingredients", "Recipes & Costing", "Stock Management", "Suppliers & Purchases", "Waste & Expiry"]);
-    assert.deepEqual(inGroup("finance"), ["Financial Overview", "Expenses", "Cash & Banking", "Money Owed"]);
+    assert.deepEqual(inGroup("finance"), ["Financial Overview", "Expenses", "Cash & Banking", "Money Owed", "Financial Statements"]);
+    assert.deepEqual(inGroup("reports"), ["Business Overview", "Sales & Orders", "Profit & Loss", "Menu Intelligence", "Operations", "Customers & Marketing", "Custom Reports"]);
     assert.deepEqual(inGroup("workforce"), ["Workforce Overview", "Team & Roles", "Attendance & Shifts", "Payroll", "Leave Management", "Tasks & Announcements", "HR Documents"]);
     assert.deepEqual(inGroup("marketing"), ["Marketing Studio", "Campaigns", "Brand Kit"]);
     assert.deepEqual(inGroup("settings"), ["Settings"]);
@@ -94,7 +97,7 @@ describe("navigation list", () => {
 
   it("joins related pages as tabs", () => {
     const tabs = (href: string) => tabsOf(owner.find((i) => i.href === href)!, owner).map((t) => t.tab ?? t.label);
-    assert.deepEqual(tabs("/dashboard/inventory/adjustments"), ["Stock Movements", "Stock Adjustments", "Stocktaking"]);
+    assert.deepEqual(tabs("/dashboard/inventory/adjustments"), ["Stock Movements", "Stock Adjustments", "Stocktaking", "Reports"]);
     assert.deepEqual(tabs("/dashboard/workforce/attendance"), ["Attendance", "Duty Schedule", "Shift History"]);
     assert.deepEqual(tabs("/dashboard/marketing"), ["Create Post", "My Designs", "Templates"]);
     assert.deepEqual(tabs("/dashboard/pos"), []);
@@ -123,6 +126,12 @@ describe("permissions", () => {
       const roots = topLevelItems(items);
       for (const item of items) assert.ok(roots.includes(trailOf(item, items)[0]), `${role} ${item.href}`);
     }
+  });
+
+  it("shows an analytics tab only to those who may open it", () => {
+    const reports = (role: UserRole) => visibleNav(as(role)).filter((i) => i.section === "reports").map((i) => i.label);
+    assert.ok(reports("ACCOUNTANT").includes("Break-even Calculator"));
+    for (const role of ["WAITER", "KITCHEN", "RIDER", "CLEANING"] as UserRole[]) assert.ok(!reports(role).some((label) => ["Business Overview", "Profit & Loss", "Menu Engineering", "Payment Analysis"].includes(label)), role);
   });
 
   it("keeps Security reachable without access to Settings", () => {

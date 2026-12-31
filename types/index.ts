@@ -117,6 +117,8 @@ export interface DashboardOverviewData {
       ordersToday: number;
       grossSales: number;
       discountsToday: number;
+      refundsToday: number;
+      netSales: number;
       tipsToday: number;
       netCollected: number;
       byMethod: Array<{ method: string; total: number; count: number }>;

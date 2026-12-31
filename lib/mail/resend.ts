@@ -31,7 +31,7 @@ function toFailureReason(status: number, message: string): string {
 export const resendProvider: EmailProvider = {
   isConfigured: () => Boolean(apiKey()),
 
-  async send({ to, subject, html, text, fromName, logTag, unsubscribeUrl }) {
+  async send({ to, subject, html, text, fromName, logTag, unsubscribeUrl, attachments }) {
     try {
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
@@ -39,8 +39,8 @@ export const resendProvider: EmailProvider = {
           Authorization: `Bearer ${apiKey()}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ from: fromAddress(fromName), to: [to], subject, html, text, headers: unsubscribeHeaders(unsubscribeUrl) }),
-        signal: AbortSignal.timeout(10_000),
+        body: JSON.stringify({ from: fromAddress(fromName), to: [to], subject, html, text, headers: unsubscribeHeaders(unsubscribeUrl), attachments: attachments?.map((a) => ({ filename: a.name, content: Buffer.from(a.content).toString("base64"), content_type: a.type })) }),
+        signal: AbortSignal.timeout(attachments?.length ? 30_000 : 10_000),
       });
 
       const body = (await res.json().catch(() => ({}))) as {

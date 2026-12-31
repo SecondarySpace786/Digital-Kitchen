@@ -65,9 +65,9 @@ export function staff(ctx: GeneratorContext) {
   }
   ctx.shared.staff = people;
 
-  // A fortnight of attendance; a missing day is an absence, a late clock-in is a late arrival.
+  // Attendance for up to a year; a missing day is an absence, a late clock-in is a late arrival.
   for (const person of people) {
-    for (let day = Math.min(14, ctx.days) - 1; day >= 0; day--) {
+    for (let day = Math.min(365, ctx.days) - 1; day >= 0; day--) {
       if (rng.chance(0.12)) continue;
       const late = rng.chance(0.15);
       const clockInAt = ctx.at(day, 11, late ? rng.int(20, 55) : rng.int(0, 8));

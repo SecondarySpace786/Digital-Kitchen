@@ -1,10 +1,10 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
-import { CHART_OF_ACCOUNTS } from "@/lib/finance/accounts";
+import { ACCOUNT, CHART_OF_ACCOUNTS } from "@/lib/finance/accounts";
 import { roundMoney } from "@/lib/finance/money";
 import {
-  expenseBill, expensePayment, POSTABLE_MOVEMENTS, receipt, refund, reverse, sale, stockMovement, supplierOpening,
+  cancelledRefund, expenseBill, expensePayment, POSTABLE_MOVEMENTS, receipt, refund, reverse, sale, stockMovement, supplierOpening,
   supplierPayment, type Line, type Posting, lateDiscount, partRefund, riderCash, riderEarning, riderPayout } from "@/lib/finance/posting";
 import { cxReady, cxReadyNow } from "@/services/cx/ready";
 import { deliveryReadyIn } from "@/services/delivery/ready";
@@ -51,6 +51,21 @@ async function riderPostings(db: Db, find: (type: string, table: string, extra: 
   };
 }
 
+/** Whether the food had been served when the money went back. */
+const soldBy = (order: { status: string; servedAt: Date | null; completedAt: Date | null; updatedAt: Date }, at: Date) =>
+  (order.status === "SERVED" || order.status === "COMPLETED") && (order.servedAt ?? order.completedAt ?? order.updatedAt) <= at;
+
+/** Refunds booked as sales returns whose order was cancelled later, which already took the whole sale out. */
+const cancelledRefunds = (db: Db, restaurantId: string) => db.$queryRaw<{ id: string; date: Date; returns: Prisma.Decimal; tax: Prisma.Decimal }[]>`
+  SELECT j.id, o."updatedAt" AS date, SUM(l.debit - l.credit) FILTER (WHERE a.code = ${ACCOUNT.salesReturns}) AS returns, COALESCE(SUM(l.debit - l.credit) FILTER (WHERE a.code = ${ACCOUNT.tax}), 0) AS tax
+  FROM "JournalEntry" j JOIN "JournalLine" l ON l."entryId" = j.id JOIN "FinanceAccount" a ON a.id = l."accountId"
+  LEFT JOIN "Payment" p ON j."sourceType" = 'REFUND' AND p.id = j."sourceId"
+  ${cxReadyNow() ? Prisma.sql`LEFT JOIN "PaymentRefund" f ON j."sourceType" = 'PAYMENT_REFUND' AND f.id = j."sourceId"` : Prisma.sql`CROSS JOIN (SELECT NULL::text AS "orderId") f`}
+  JOIN "Order" o ON o.id = COALESCE(p."orderId", f."orderId") AND o.status::text = 'CANCELLED'
+  WHERE j."restaurantId" = ${restaurantId} AND j."sourceType" IN ('REFUND', 'PAYMENT_REFUND')
+    AND NOT EXISTS (SELECT 1 FROM "JournalEntry" x WHERE x."restaurantId" = ${restaurantId} AND x."sourceKey" = 'REFUND_CANCELLED:' || j.id)
+  GROUP BY j.id, o."updatedAt" HAVING SUM(l.debit - l.credit) FILTER (WHERE a.code = ${ACCOUNT.salesReturns}) > 0`;
+
 /** Turns every business record not yet in the books into a balanced posting. */
 export async function pendingPostings(db: Db, restaurantId: string, since: Date): Promise<Posting[]> {
   const own = Prisma.sql`s."restaurantId" = ${restaurantId}`;
@@ -58,7 +73,7 @@ export async function pendingPostings(db: Db, restaurantId: string, since: Date)
     unposted(db, restaurantId, type, table, Prisma.sql`${own} AND ${extra}`);
   const served = Prisma.sql`s.status::text IN ('SERVED', 'COMPLETED') AND COALESCE(s."servedAt", s."completedAt", s."updatedAt") >= ${since}`;
   const paid = Prisma.sql`s.status::text IN ('SUCCEEDED', 'REFUNDED') AND s."createdAt" >= ${since}`;
-  const order = { select: { orderNumber: true, totalAmount: true, taxAmount: true } } as const;
+  const order = { select: { orderNumber: true, totalAmount: true, taxAmount: true, status: true, servedAt: true, completedAt: true, updatedAt: true } } as const;
 
   const orders = await db.order.findMany({ where: await find("ORDER", "Order", served) });
   const payments = await db.payment.findMany({ where: await find("PAYMENT", "Payment", paid), include: { order } });
@@ -98,10 +113,11 @@ export async function pendingPostings(db: Db, restaurantId: string, since: Date)
 
   return [
     ...riders.postings,
+    ...(await cancelledRefunds(db, restaurantId)).map(cancelledRefund),
     ...orders.map((o) => sale({ ...o, date: o.servedAt ?? o.completedAt ?? o.updatedAt })),
     ...payments.map((p) => receipt({ ...p, date: p.createdAt, orderNumber: p.order.orderNumber, withRider: riders.held.has(p.id) })),
-    ...refunds.map((p) => refund({ ...p, date: p.updatedAt, orderNumber: p.order.orderNumber, orderTotal: p.order.totalAmount, orderTax: p.order.taxAmount })),
-    ...partRefunds.map(({ payment, ...r }) => partRefund({ ...r, date: r.createdAt, method: payment.method, orderNumber: payment.order.orderNumber, orderTotal: payment.order.totalAmount, orderTax: payment.order.taxAmount })),
+    ...refunds.map((p) => refund({ ...p, date: p.updatedAt, orderNumber: p.order.orderNumber, orderTotal: p.order.totalAmount, orderTax: p.order.taxAmount, sold: soldBy(p.order, p.updatedAt) })),
+    ...partRefunds.map(({ payment, ...r }) => partRefund({ ...r, date: r.createdAt, method: payment.method, orderNumber: payment.order.orderNumber, orderTotal: payment.order.totalAmount, orderTax: payment.order.taxAmount, sold: soldBy(payment.order, r.createdAt) })),
     ...lateDiscounts.map((r) => lateDiscount({
       ...(r.adjustment as { discount: number; tax: number; service: number; total: number }),
       id: r.id, date: r.completedAt!, orderNumber: discounted.find((o) => o.id === r.orderId)?.orderNumber ?? "",
@@ -215,7 +231,7 @@ export async function balances(restaurantId: string, range: { start?: Date; end?
 }
 
 /** Per local day and account, for trend charts. */
-export async function dailyTotals(restaurantId: string, start: Date, end: Date, timeZone: string) {
+export async function dailyTotals(restaurantId: string, start: Date, end: Date, timeZone: string, byHandOnly = false) {
   const rows = await prisma.$queryRaw<{ day: string; code: string; type: Balance["type"]; debit: Prisma.Decimal; credit: Prisma.Decimal }[]>`
     SELECT to_char((e.date AT TIME ZONE 'UTC') AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS day,
            a.code, a.type::text AS type, SUM(l.debit) AS debit, SUM(l.credit) AS credit
@@ -223,6 +239,7 @@ export async function dailyTotals(restaurantId: string, start: Date, end: Date, 
     JOIN "JournalEntry" e ON e.id = l."entryId"
     JOIN "FinanceAccount" a ON a.id = l."accountId"
     WHERE e."restaurantId" = ${restaurantId} AND e.date >= ${start} AND e.date < ${end}
+      ${byHandOnly ? Prisma.sql`AND (e."sourceType" IN ('MANUAL', 'DRAWER', 'DRAWER_COUNT') OR (e."sourceType" = 'REVERSAL' AND EXISTS (SELECT 1 FROM "JournalEntry" m WHERE m."sourceType" IN ('MANUAL', 'DRAWER', 'DRAWER_COUNT') AND e."sourceKey" = 'REVERSAL:' || m.id)))` : Prisma.empty}
     GROUP BY 1, 2, 3 ORDER BY 1`;
   return rows.map((r) => ({ ...r, debit: Number(r.debit), credit: Number(r.credit) }));
 }

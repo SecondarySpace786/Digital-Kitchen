@@ -136,6 +136,12 @@ type Purchase = {
 };
 type PurchaseData = { rows: Purchase[]; suppliers: { id: string; name: string }[]; ingredients: { id: string; name: string; purchaseUnit: string }[]; locations: { id: string; name: string }[] };
 
+/** Lines handed over by the kitchen planner as "ingredient:amount:unit". Prices stay empty: they come from the supplier. */
+function wanted(items: string | undefined, lists: PurchaseData): Values[] {
+  const lines = (items ?? "").split(",").flatMap((part) => { const [ingredientId, amount, unit] = part.split(":"); return Number(amount) > 0 && lists.ingredients.some((i) => i.id === ingredientId) ? [{ ingredientId, quantity: Number(amount), unit }] : []; });
+  return lines.length ? lines : [{}];
+}
+
 export function Purchases({ can, currency, params }: ScreenProps) {
   const { data, error, refresh, run } = useResource<PurchaseData>("purchases");
   const [form, setForm] = useState<FormSpec | null>(null);
@@ -147,7 +153,7 @@ export function Purchases({ can, currency, params }: ScreenProps) {
     title: row ? `Edit ${row.number}` : "New purchase",
     initial: row
       ? { ...row, orderDate: day(row.orderDate), expectedAt: row.expectedAt ? day(row.expectedAt) : "", items: row.items.map(({ ingredientId, quantity, unit, unitPrice }) => ({ ingredientId, quantity, unit, unitPrice })) }
-      : { items: [{}], discount: 0, tax: 0, transport: 0, otherCharges: 0 },
+      : { items: wanted(params.items, lists), discount: 0, tax: 0, transport: 0, otherCharges: 0 },
     onSubmit: (values) => run("save", { ...values, id: row?.id ?? null }, values.receiveNow ? "Purchase recorded and stock received" : "Draft saved"),
     summary: (values) => {
       const sum = ((values.items as Values[]) ?? []).reduce((s, l) => s + Number(l.quantity ?? 0) * Number(l.unitPrice ?? 0), 0);

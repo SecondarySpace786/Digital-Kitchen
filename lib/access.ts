@@ -1,4 +1,5 @@
 import type { OrderStatus, TableStatus, UserRole } from "@prisma/client";
+import { ANALYTICS, PAGE_KEYS, pagePermissions } from "@/lib/analytics/pages";
 import type { DataVisibilityScope, PermissionKey, PermissionMap } from "@/lib/rbac";
 
 export interface AccessSubject {
@@ -37,7 +38,7 @@ export const PAGE_RULES: Record<string, PageRule> = {
   "/dashboard/customers/complaints": { any: ["complaints.view", "complaints.create"] },
   "/dashboard/loyalty": { any: ["customers.view"] },
   "/dashboard/reviews": { any: ["reports.view"] },
-  "/dashboard/analytics": { any: ["reports.view"] },
+  ...Object.fromEntries(PAGE_KEYS.map((page) => [ANALYTICS[page].path, { any: pagePermissions(page) }])),
   "/dashboard/menu": { any: ["menu.manage"] },
   "/dashboard/tables": { any: ["tables.manage", "orders.serve"] },
   "/dashboard/staff": { any: ["staff.view"] },

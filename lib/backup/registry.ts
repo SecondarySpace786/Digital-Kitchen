@@ -23,6 +23,7 @@ export const MODULES = [
   { id: "finance", label: "Finance & Accounting" },
   { id: "pos", label: "Point of Sale" },
   { id: "marketing", label: "Marketing Studio" },
+  { id: "analytics", label: "Business Analytics" },
   { id: "images", label: "Images" },
 ] as const;
 
@@ -404,6 +405,19 @@ export const ENTITIES: EntitySpec[] = [
     imageFields: ["imageUrl"], omit: ["leaseUntil"],
     // Five attempts is the limit, so a message from a backup can never be sent again.
     restoreAs: (row) => (row.status === "SENT" || row.status === "SUPPRESSED" ? {} : { status: "CANCELLED", statusNote: "Not sent: a backup was restored", attempts: 5 }) },
+  { model: "AnalyticsSettings", module: "analytics", scope: tenant, naturalKey: () => "settings" },
+  { model: "SavedReport", module: "analytics", scope: tenant, refs: { createdById: "User" }, naturalKey: keyOf("name", "createdAt") },
+  { model: "BusinessTarget", module: "analytics", scope: tenant, naturalKey: keyOf("name", "metric", "startDay", "endDay") },
+  { model: "SavedScenario", module: "analytics", scope: tenant, refs: { createdById: "User" }, naturalKey: keyOf("kind", "name", "createdAt") },
+  { model: "BusinessAlert", module: "analytics", scope: tenant, loose: ["dedupeKey"], naturalKey: keyOf("dedupeKey"), terminal: ["RESOLVED", "DISMISSED"] },
+  // A restored schedule waits until someone here chooses who receives it.
+  { model: "ReportSchedule", module: "analytics", scope: tenant, refs: { createdById: "User" }, naturalKey: keyOf("name", "createdAt"),
+    restoreAs: (_, replaced) => (replaced
+      ? { active: replaced.active, recipientIds: replaced.recipientIds, nextRunAt: replaced.nextRunAt }
+      : { active: false, recipientIds: [], nextRunAt: null, pausedReason: "Restored from a backup. Choose who gets it, then switch it on." }) },
+  { model: "ReportRun", module: "analytics", scope: tenant, refs: { scheduleId: "ReportSchedule" }, naturalKey: keyOf("scheduleId", "periodKey"), omit: ["leaseUntil", "nextTryAt", "results"],
+    restoreAs: (row) => (["PENDING", "RETRY", "RUNNING"].includes(String(row.status)) ? { status: "SKIPPED", error: "Not sent: a backup was restored" } : {}) },
+  { model: "ReportExport", module: "analytics", scope: tenant, refs: { userId: "User" }, naturalKey: keyOf("report", "format", "createdAt") },
 ];
 
 export const entity = (model: ModelName) => ENTITIES.find((spec) => spec.model === model)!;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { interpolateStat } from "@/lib/motion/number";
 import { TIMING } from "@/lib/motion/timing";
 import { motionOn } from "./motionStore";
@@ -42,6 +42,17 @@ export function AnimatedCounter({ value, className }: { value: string | number; 
       });
     show(interpolateStat(from, text, 0));
     return isUpdate ? count() : afterLoader(() => whenVisible(node.parentElement!, count));
+  }, [text]);
+
+  // A figure that has not been scrolled to yet still waits at zero. Paper must show the real one.
+  useEffect(() => {
+    const finish = () => {
+      const node = ref.current?.firstChild;
+      if (node) node.nodeValue = shown.current = text;
+      introduced.current = true;
+    };
+    window.addEventListener("beforeprint", finish);
+    return () => window.removeEventListener("beforeprint", finish);
   }, [text]);
 
   return (

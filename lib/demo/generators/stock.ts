@@ -83,8 +83,8 @@ export function stock(ctx: GeneratorContext) {
   }
 
   const start = now.getTime() - (ctx.days + 1) * DAY;
-  // Each supplier visits on a fixed cycle; a longer history does not mean more paperwork.
-  const cycleDays = Math.max(1, Math.round(ctx.days / 7));
+  // Suppliers visit at least once a month, so prices can be followed over time.
+  const cycleDays = Math.min(30, Math.max(1, Math.round(ctx.days / 7)));
   const reasons = ["Expired Ingredients", "Damaged Products", "Incorrect Preparation", "Spillage", "Overproduction", "Storage Damage"];
   const deliveries: Delivery[] = [];
   const levels = new Map<string, { minimum: number; opening: number }>();
@@ -94,9 +94,11 @@ export function stock(ctx: GeneratorContext) {
 
   ingredients.forEach((ingredient) => {
     const used = usesOf.get(ingredient.id)!;
-    if (used.length && rng.chance(0.4)) {
-      const quantity = round(Math.max(1, used[0].quantity * rng.int(1, 3)));
-      const at = new Date(start + rng.next() * (now.getTime() - start));
+    const portion = used[0]?.quantity ?? 0;
+    for (let from = start; portion && from < now.getTime(); from += 30 * DAY) {
+      if (!rng.chance(0.4)) continue;
+      const quantity = round(Math.max(1, portion * rng.int(1, 3)));
+      const at = new Date(from + rng.next() * Math.min(30 * DAY, now.getTime() - from));
       used.push({ at, type: "WASTAGE", ingredientId: ingredient.id, quantity, reason: rng.pick(reasons) });
     }
     const total = used.reduce((sum, u) => sum + u.quantity, 0);

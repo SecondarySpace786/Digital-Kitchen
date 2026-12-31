@@ -3,15 +3,18 @@
 import React, { useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
 import { exitMotion } from "@/components/motion/exitMotion";
+import { cn } from "@/lib/utils";
 
 const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select, textarea, [tabindex="0"]';
 
 export interface SheetProps {
   title: React.ReactNode; eyebrow?: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode;
+  /** For tables and other wide content. */
+  wide?: boolean;
 }
 
 /** A dialog that rises from the bottom on phones and sits centred on larger screens. */
-export function BottomSheet({ title, eyebrow, onClose, children, footer, closeLabel = "Close", dir }: SheetProps & { closeLabel?: string; dir?: "ltr" | "rtl" }) {
+export function BottomSheet({ title, eyebrow, onClose, children, footer, closeLabel = "Close", dir, wide }: SheetProps & { closeLabel?: string; dir?: "ltr" | "rtl" }) {
   const titleId = useId();
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
@@ -54,7 +57,7 @@ export function BottomSheet({ title, eyebrow, onClose, children, footer, closeLa
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl outline-none sm:rounded-3xl"
+        className={cn("flex max-h-[92dvh] w-full flex-col rounded-t-3xl bg-white shadow-2xl outline-none sm:rounded-3xl", wide ? "max-w-4xl" : "max-w-lg")}
       >
         <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-5">
           <div className="min-w-0">

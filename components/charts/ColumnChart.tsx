@@ -13,7 +13,7 @@ const HEIGHT = 150;
 export function niceMax(value: number) {
   if (value <= 4) return 4;
   const step = 10 ** Math.floor(Math.log10(value));
-  return [1, 2, 2.5, 5, 10].map((n) => n * step).find((n) => n >= value)!;
+  return [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map((n) => n * step).find((n) => n >= value)!;
 }
 
 const short = (value: number) => (value >= 1_000_000 ? `${Math.round(value / 100_000) / 10}m` : value >= 1000 ? `${Math.round(value / 100) / 10}k` : String(value));
