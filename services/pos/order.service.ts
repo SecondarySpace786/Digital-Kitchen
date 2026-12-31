@@ -9,6 +9,8 @@ import { LOYALTY_DISCOUNT_PERCENT, LOYALTY_REWARD_THRESHOLD } from "@/services/g
 import { assertChosen, holdBenefits, priceBenefits, priceCart, staffBenefit } from "@/services/loyalty/checkout.service";
 import { loyaltyReadyIn } from "@/services/loyalty/ready";
 import { syncOrderStock } from "@/services/inventory/order-stock.service";
+import { attachPlan, planDelivery, type DeliveryPlan } from "@/services/delivery/order.service";
+import type { Ground } from "@/services/delivery/quote.service";
 import { assertCan, isSupervisor, type PosActor } from "./context";
 
 type Tx = Prisma.TransactionClient;
@@ -24,7 +26,12 @@ function assertDiscountAllowed(actor: PosActor, settings: PosSettingsInput, subt
   }
 }
 
-export async function deliveryCharge(tx: Tx, restaurantId: string, subtotal: number) {
+/** Uses zones and distance once they are set up, and the single flat fee before that. */
+export async function deliveryCharge(tx: Tx, restaurantId: string, subtotal: number, draft: PosDraft, staffName = "Staff", ground?: Ground | null): Promise<{ fee: number; minutes: number; plan: DeliveryPlan | null }> {
+  const plan = await planDelivery(restaurantId, {
+    place: { area: draft.deliveryArea ?? "", landmark: "", point: draft.deliveryPoint ?? null, scheduledFor: null }, subtotal, payment: "CASH", staff: { name: staffName, change: draft.deliveryFeeChange },
+  }, { ground });
+  if (plan) return { fee: plan.fee, minutes: plan.minutes, plan };
   const settings = await tx.deliverySettings.findUnique({ where: { restaurantId } });
   const minimum = Number(settings?.minOrderAmount ?? 0);
   if (subtotal < minimum) throw new AppError(`Delivery needs an order of at least ${minimum}.`, 400, "MIN_ORDER_NOT_MET");
@@ -32,6 +39,7 @@ export async function deliveryCharge(tx: Tx, restaurantId: string, subtotal: num
   return {
     fee: free !== null && subtotal >= free ? 0 : Number(settings?.defaultFee ?? 0),
     minutes: settings?.estimatedMinutes ?? 35,
+    plan: null,
   };
 }
 
@@ -55,7 +63,7 @@ export async function createOrder(
   tx: Tx,
   actor: PosActor,
   draft: PosDraft,
-  context: { orderNumber: string; actorId: string | null; settings: PosSettingsInput; handOver: boolean },
+  context: { orderNumber: string; actorId: string | null; settings: PosSettingsInput; handOver: boolean; ground: Ground | null },
 ) {
   assertCan(actor, "orders.create");
   const restaurantId = actor.restaurantId;
@@ -94,7 +102,7 @@ export async function createOrder(
     throw new AppError("Delivery needs a phone number and an address.", 400);
   }
   const subtotal = posTotals({ lines, taxRate: 0, serviceRate: 0 }).subtotal;
-  const delivery = isDelivery ? await deliveryCharge(tx, restaurantId, subtotal) : null;
+  const delivery = isDelivery ? await deliveryCharge(tx, restaurantId, subtotal, draft, actor.name ?? "Staff", context.ground) : null;
   const checkout = await priceBenefits(tx, {
     restaurantId, timezone: restaurant.timezone, channel: draft.orderType, customerId: customer?.id ?? null, lines, deliveryFee: delivery?.fee ?? 0, choice: draft,
   }, { lock: true });
@@ -105,7 +113,7 @@ export async function createOrder(
     discount: draft.discount,
     loyaltyPercent: draft.redeemReward ? LOYALTY_DISCOUNT_PERCENT : 0,
     taxRate: Number(restaurant.taxRate),
-    serviceRate: draft.orderType === "TAKEAWAY" ? 0 : Number(restaurant.serviceChargeRate),
+    serviceRate: draft.orderType !== "DINE_IN" ? 0 : Number(restaurant.serviceChargeRate),
     deliveryFee: checkout.deliveryFee,
   });
   if (totals.manualDiscount > 0) {
@@ -151,7 +159,7 @@ export async function createOrder(
 
   if (delivery) {
     const code = `DEL-${context.orderNumber.slice(4)}`;
-    await tx.delivery.create({
+    const created = await tx.delivery.create({
       data: {
         restaurantId,
         orderId: order.id,
@@ -159,7 +167,7 @@ export async function createOrder(
         customerName: guestName,
         customerPhone: draft.deliveryPhone,
         deliveryAddress: draft.deliveryAddress,
-        orderAmount: totals.subtotal,
+        orderAmount: totals.total - totals.deliveryFee,
         deliveryFee: totals.deliveryFee,
         paymentMethod: "CASH",
         paymentStatus: "PENDING",
@@ -169,6 +177,9 @@ export async function createOrder(
         statusHistory: { create: { status: "PENDING", note: "Created at the counter", changedBy: context.actorId } },
       },
     });
+    if (delivery.plan) {
+      await attachPlan(tx, created, delivery.plan, { address: { area: draft.deliveryArea, instructions: draft.notes || undefined }, charged: totals.deliveryFee }, { id: context.actorId, name: actor.name ?? "Staff" });
+    }
   }
 
   if (usesLedger) {

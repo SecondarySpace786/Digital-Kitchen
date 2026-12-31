@@ -1,5 +1,6 @@
 import { connection, NextRequest, NextResponse } from "next/server";
-import { handleApiError } from "@/lib/errors";
+import { ForbiddenError, handleApiError } from "@/lib/errors";
+import { deliveryReady } from "@/services/delivery/ready";
 import {
   getRiderPortalData,
   riderPortalChatSchema,
@@ -8,12 +9,18 @@ import {
   updateDeliveryStatusByRider,
 } from "@/services/rider-portal.service";
 
+/** A link alone must not open customers' addresses, so riders sign in instead. */
+async function assertOldPortal() {
+  if (await deliveryReady()) throw new ForbiddenError("Please sign in with your staff account to see your deliveries.");
+}
+
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ riderCode: string }> }
 ) {
   await connection();
   try {
+    await assertOldPortal();
     const { riderCode } = await params;
     const data = await getRiderPortalData(riderCode);
     return NextResponse.json(data);
@@ -28,6 +35,7 @@ export async function PATCH(
 ) {
   await connection();
   try {
+    await assertOldPortal();
     const { riderCode } = await params;
     const body = await request.json();
     const parsed = riderStatusUpdateSchema.parse(body);
@@ -44,6 +52,7 @@ export async function POST(
 ) {
   await connection();
   try {
+    await assertOldPortal();
     const { riderCode } = await params;
     const body = await request.json();
     const parsed = riderPortalChatSchema.parse(body);

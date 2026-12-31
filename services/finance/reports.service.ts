@@ -10,6 +10,7 @@ import { recoveryAction } from "@/lib/cx/complaints";
 import { prisma } from "@/lib/prisma";
 import { action, optionalDate, periodOf, profileOf, type Actor, type Resource } from "./context";
 import { cxReady } from "@/services/cx/ready";
+import { deliveryReady } from "@/services/delivery/ready";
 import { DISCOUNT_GROUPS, discountParts, splitDiscounts } from "./promotions";
 import { balances, cashMoves, dailyTotals, ensureChart, inLedger, pendingPostings, settingsOf, syncLedger } from "./ledger.service";
 import { budgetRows, menuProfitability, payables, receivables } from "./analysis.service";
@@ -101,7 +102,7 @@ export async function financeOverview(actor: Actor, query: URLSearchParams) {
       receivables: sumMoney(owed.map((r) => r.remaining)),
       tax: at(ACCOUNT.tax),
       tips: at(ACCOUNT.tips),
-      outstandingBills: sumMoney([at(ACCOUNT.bills), at(ACCOUNT.salariesPayable)]),
+      outstandingBills: sumMoney([at(ACCOUNT.bills), at(ACCOUNT.salariesPayable), at(ACCOUNT.riderPayable)]),
     },
     trend: trendOf(trend),
     flow,
@@ -284,6 +285,22 @@ const REPORTS: Record<string, { title: string; build: (s: Scope) => Promise<Tabl
     async build(s) {
       const rows = await prisma.expense.findMany({ where: { restaurantId: s.restaurantId, status: "APPROVED", categoryCode: { in: [ACCOUNT.salaries, ACCOUNT.bonuses] }, date: between(s) }, orderBy: { date: "asc" } });
       return { columns: ["Date", "Employee / title", "Department", "Amount", "Paid"], rows: rows.map((e) => [day(e.date), e.payee ?? e.title, e.department ?? "", Number(e.amount), Number(e.paidAmount)]) };
+    },
+  },
+  rider_cash: {
+    title: "Rider Cash and Settlements",
+    async build(s) {
+      const [cash, settlements] = (await deliveryReady())
+        ? await Promise.all([
+            prisma.riderCash.findMany({ where: { restaurantId: s.restaurantId, createdAt: between(s) }, orderBy: { createdAt: "asc" }, include: { rider: { select: { name: true } } } }),
+            prisma.riderSettlement.findMany({ where: { restaurantId: s.restaurantId, approvedAt: between(s), earningsPaid: { gt: 0 } }, orderBy: { approvedAt: "asc" }, include: { rider: { select: { name: true } } } }),
+          ])
+        : [[], []];
+      const rows = [
+        ...cash.map((c) => ({ at: c.createdAt, rider: c.rider.name, what: c.kind, amount: Number(c.amount), note: c.note ?? "" })),
+        ...settlements.map((x) => ({ at: x.approvedAt!, rider: x.rider.name, what: "EARNINGS PAID", amount: Number(x.earningsPaid), note: x.number })),
+      ].sort((a, b) => a.at.getTime() - b.at.getTime());
+      return { columns: ["Date", "Rider", "What", "Amount", "Note"], rows: rows.map((r) => [day(r.at), r.rider, r.what.toLowerCase().replaceAll("_", " "), r.amount, r.note]) };
     },
   },
   drawer: {

@@ -57,9 +57,9 @@ export async function quoteCart(actor: PosActor, draft: PosDraft) {
   const { lines } = await priceCart(prisma, restaurantId, customerId, draft.voucherIds, draft.items);
   const { subtotal } = posTotals({ lines, taxRate: 0, serviceRate: 0 });
   // A delivery below the minimum still shows its price; placing it explains the minimum.
-  const fee = draft.orderType === "DELIVERY" ? await deliveryCharge(prisma, restaurantId, subtotal).then((d) => d.fee, (error) => { if (error instanceof AppError) return 0; throw error; }) : 0;
+  const { fee, problem } = draft.orderType === "DELIVERY" ? await deliveryCharge(prisma, restaurantId, subtotal, draft).then((d) => ({ fee: d.fee, problem: "" }), (error) => { if (error instanceof AppError) return { fee: 0, problem: error.message }; throw error; }) : { fee: 0, problem: "" };
   const result = await priceBenefits(prisma, { restaurantId, timezone: restaurant.timezone, channel: draft.orderType, customerId, lines, deliveryFee: fee, choice: draft });
   const dish = (extra: (typeof lines)[number]) => ({ name: extra.nameSnapshot, quantity: extra.quantity, unitPrice: extra.unitPrice });
-  return { benefits: result.benefits, discount: result.discount, deliveryFee: result.deliveryFee, problems: result.problems, freeDishes: lines.slice(draft.items.length).map(dish) };
+  return { benefits: result.benefits, discount: result.discount, deliveryFee: result.deliveryFee, deliveryProblem: problem, problems: result.problems, freeDishes: lines.slice(draft.items.length).map(dish) };
 }
 export type PosQuote = Awaited<ReturnType<typeof quoteCart>>;

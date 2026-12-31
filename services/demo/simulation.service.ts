@@ -3,6 +3,8 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { SIM_LIMITS, SIM_SPEEDS } from "@/lib/demo/config";
 import { prisma } from "@/lib/prisma";
+import { deliveryReady } from "@/services/delivery/ready";
+import { moveRiders } from "./deliveries";
 import { demoEnv, randomEvent, type DemoEvent } from "./events";
 import { claimLease, releaseLease, withLease } from "./lease";
 
@@ -10,6 +12,7 @@ export const simulationSchema = z.object({
   speed: z.enum(["slow", "normal", "busy", "rush", "custom"]).default("normal"),
   intervalMs: z.number().int().min(SIM_LIMITS.minIntervalMs).max(SIM_LIMITS.maxIntervalMs).optional(),
   maxEvents: z.number().int().min(1).max(SIM_LIMITS.maxEvents).default(100),
+  deliveriesOnly: z.boolean().default(false),
   minutes: z.number().int().min(1).max(SIM_LIMITS.maxMinutes).default(15),
 });
 
@@ -24,6 +27,10 @@ export async function appendLog(restaurantId: string, events: DemoEvent[]) {
 
 export async function startSimulation(restaurantId: string, options: z.infer<typeof simulationSchema>) {
   const intervalMs = options.speed === "custom" ? (options.intervalMs ?? SIM_SPEEDS.normal) : SIM_SPEEDS[options.speed];
+  if (await deliveryReady()) {
+    const { deliveriesOnly } = options;
+    await prisma.demoRides.upsert({ where: { restaurantId }, create: { restaurantId, deliveriesOnly }, update: { deliveriesOnly } });
+  }
   await prisma.demoWorkspace.update({
     where: { restaurantId },
     data: {
@@ -71,7 +78,11 @@ export async function tickSimulation(restaurantId: string) {
   if (!claimed) return { ran: false, status: "RUNNING" };
 
   try {
-    const event = await randomEvent(await demoEnv(restaurantId));
+    const env = await demoEnv(restaurantId);
+    const trips = await deliveryReady();
+    const only = trips && !!(await prisma.demoRides.findUnique({ where: { restaurantId } }))?.deliveriesOnly;
+    if (trips) await moveRiders(env);
+    const event = await randomEvent(env, only);
     if (event) {
       await prisma.demoWorkspace.update({ where: { restaurantId }, data: { simEvents: { increment: 1 } } });
       await appendLog(restaurantId, [event]);

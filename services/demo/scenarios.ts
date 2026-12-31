@@ -4,12 +4,14 @@ import { AppError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { transferVisit } from "@/services/dining-session.service";
 import { updateOrderStatus } from "@/services/operations.service";
+import { deliveryReady } from "@/services/delivery/ready";
 import { updateTableStatus } from "@/services/table.service";
 import { consumeStock, levelsOf, lockIngredients } from "@/services/inventory/stock.service";
 import {
   approveOrder, callWaiter, demoEnv, guestArrives, leaveReview, makeReservation, newDelivery, takePayment, type DemoEnv,
 } from "./events";
 import { CARE_SCENARIOS } from "./care-scenarios";
+import { DELIVERY_SCENARIOS, everyRiderOffline } from "./delivery-scenarios";
 import { FINANCE_SCENARIOS } from "./finance-scenarios";
 import { LOYALTY_SCENARIOS } from "./loyalty-scenarios";
 import { MARKETING_SCENARIOS } from "./marketing-scenarios";
@@ -159,9 +161,13 @@ export const SCENARIOS: Scenario[] = [
       await newDelivery(env);
       const delivery = await prisma.delivery.findFirstOrThrow({ where: { restaurantId: env.restaurantId }, orderBy: { createdAt: "desc" } });
       await prisma.delivery.update({ where: { id: delivery.id }, data: { estimatedDeliveryAt: new Date(Date.now() - 25 * 60_000), createdAt: new Date(Date.now() - 60 * 60_000) } });
+      if (await deliveryReady()) {
+        const late = new Date(Date.now() - 25 * 60_000);
+        await prisma.deliveryJob.updateMany({ where: { deliveryId: delivery.id }, data: { promisedTo: late, etaTo: late } });
+      }
     },
   },
-  { id: "no-rider", label: "Rider unavailable", expect: "Every rider is offline.", href: "/dashboard/delivery", run: (env) => prisma.deliveryRider.updateMany({ where: { restaurantId: env.restaurantId }, data: { availability: "OFFLINE" } }) },
+  { id: "no-rider", label: "Rider unavailable", expect: "Every rider is offline.", href: "/dashboard/delivery?tab=riders", run: async (env) => (await deliveryReady()) ? everyRiderOffline(env) : prisma.deliveryRider.updateMany({ where: { restaurantId: env.restaurantId }, data: { availability: "OFFLINE" } }) },
   { id: "complaint", label: "Customer complaint", expect: "A two-star review with a complaint.", href: "/dashboard/reviews", run: (env) => leaveReview(env, 2, "Order was late and the food was cold.") },
   { id: "one-star", label: "One-star review", expect: "A new one-star review.", href: "/dashboard/reviews", run: (env) => leaveReview(env, 1, "Very disappointed with today's visit.") },
   { id: "low-stock", label: "Low inventory", expect: "Several ingredients fall below minimum.", href: "/dashboard/inventory", run: (env) => drain(env, 6, 0.5) },
@@ -200,6 +206,7 @@ export const SCENARIOS: Scenario[] = [
   } },
   { id: "excess-wastage", label: "Excessive wastage", expect: "Costly stock is thrown away.", href: "/dashboard/inventory/wastage", run: (env) => drain(env, 5, 1.5, "WASTAGE") },
   { id: "loss-day", label: "Business loss day", expect: "Heavy wastage of costly stock.", href: "/dashboard/inventory", run: (env) => drain(env, 8, 1, "WASTAGE") },
+  ...DELIVERY_SCENARIOS,
   ...FINANCE_SCENARIOS,
   ...POS_SCENARIOS,
   ...MARKETING_SCENARIOS,

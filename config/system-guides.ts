@@ -99,18 +99,22 @@ export const FULL_SYSTEM_GUIDE: GuideDefinition = {
       titleEn: "E. Delivery Management, Riders & Online Ordering (/dashboard/delivery & /delivery/[slug])",
       titleRo: "E. Delivery Management, Riders aur Online Ordering (/dashboard/delivery & /delivery/[slug])",
       summaryEn:
-        "End-to-end delivery suite: staff dispatch dashboard, rider profiles & performance analytics, plus a public customer ordering & live tracking portal.",
+        "One Delivery page with tabs for orders, live map, riders, zones, settlements, history and analytics, plus online ordering and live tracking for customers.",
       summaryRo:
-        "Mukammal delivery system: staff dispatch dashboard, riders management aur customers ke liye online food ordering + live tracking page.",
+        "Ek hi Delivery page par orders, live map, riders, zones, settlements, history aur analytics ke tabs, aur customers ke liye online ordering aur live tracking.",
       pointsEn: [
         "Public /delivery/[slug] storefront with categories, cart, variations, add-ons, and Cash on Delivery.",
         "Live customer tracking at /delivery/track/[orderId] with 8-step timeline & assigned rider details.",
-        "Configurable default fee, area-based charges, minimum order, and free delivery threshold.",
+        "Zones on a map or by area name decide the fee, the minimum order and the hours. The server always works out the fee.",
+        "Riders sign in with their staff account and work at My Deliveries. Their location is shared only while they work and agree to it.",
+        "Cash a rider collects stays on their account until a settlement is recorded. Their pay is counted apart from it.",
       ],
       pointsRo: [
         "Customers ke liye /delivery/[slug] page jahan menu, cart, add-ons aur Cash on Delivery available hai.",
         "/delivery/track/[orderId] par 8-step live tracking timeline aur rider ki details.",
-        "Delivery fee, area-wise charges, minimum order aur free delivery threshold Settings se control karein.",
+        "Map par ya area ke naam se banaye gaye zones fee, minimum order aur hours tay karte hain. Fee hamesha server calculate karta hai.",
+        "Riders apne staff account se sign in karke My Deliveries par kaam karte hain. Location sirf kaam ke dauran aur unki ijazat se share hoti hai.",
+        "Rider ka jama kiya hua cash settlement tak uske account par rehta hai. Uski kamai alag ginti hai.",
       ],
     },
     {
@@ -318,16 +322,16 @@ export const PUBLIC_DELIVERY_TRACK_GUIDE: GuideDefinition = {
       titleEn: "Real-Time Kitchen & Rider Updates",
       titleRo: "Kitchen aur Rider ke Live Updates",
       summaryEn:
-        "This page automatically refreshes every 5 seconds so you always see the latest step without reloading.",
+        "This page updates by itself, so you always see the latest step without reloading.",
       summaryRo:
-        "Yeh page har 5 second baad khud refresh hota hai taake aap ko bina reload kiye naya status milta rahe.",
+        "Yeh page khud update hota hai taake aap ko bina reload kiye naya status milta rahe.",
       pointsEn: [
         "8 steps: Order Placed → Confirmed → Preparing → Ready for Pickup → Rider Assigned → Picked Up → On the Way → Delivered.",
-        "Once a rider is assigned, their name, vehicle type, and direct call button appear on this page.",
+        "Once a rider is assigned, their name and vehicle appear here. The map shows them only while your order is their next stop.",
       ],
       pointsRo: [
         "8 steps: Order Placed → Confirmed → Preparing → Ready for Pickup → Rider Assigned → Picked Up → On the Way → Delivered.",
-        "Rider assign hote hi unka naam, vehicle aur direct call button yahan show ho jata hai.",
+        "Rider assign hote hi unka naam aur vehicle yahan show hota hai. Map par rider tab dikhta hai jab aap ka order unka agla stop ho.",
       ],
     },
   ],

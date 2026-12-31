@@ -105,6 +105,11 @@ const textLines = (rows: Row[]) => rows.map(([label, value]) => `${label}: ${val
 
 const toSubject = (value: string) => value.replace(/[\r\n]+/g, " ");
 
+const renderTrackButton = (trackingUrl?: string | null) =>
+  trackingUrl
+    ? `<table role="presentation" align="center" cellspacing="0" cellpadding="0" border="0" style="margin:18px auto 0"><tr><td align="center" bgcolor="#26221f" style="border-radius:10px;background:#26221f"><a href="${escapeHtml(trackingUrl)}" style="display:inline-block;padding:12px 22px;font:bold 14px/18px ${FONT};color:#ffffff;text-decoration:none">Track Your Order</a></td></tr></table>`
+    : "";
+
 export function renderOrderConfirmationEmail(
   params: OrderConfirmationEmailParams
 ): RenderedEmail {
@@ -127,9 +132,7 @@ export function renderOrderConfirmationEmail(
     ["Total amount", money(params.totalAmount)]
   );
 
-  const trackButton = params.trackingUrl
-    ? `<table role="presentation" align="center" cellspacing="0" cellpadding="0" border="0" style="margin:18px auto 0"><tr><td align="center" bgcolor="#26221f" style="border-radius:10px;background:#26221f"><a href="${escapeHtml(params.trackingUrl)}" style="display:inline-block;padding:12px 22px;font:bold 14px/18px ${FONT};color:#ffffff;text-decoration:none">Track Your Order</a></td></tr></table>`
-    : "";
+  const trackButton = renderTrackButton(params.trackingUrl);
 
   const bodyHtml = [
     paragraph(`Hi <strong>${escapeHtml(params.customerName)}</strong>, ${intro}`),
@@ -166,6 +169,21 @@ export function renderOrderConfirmationEmail(
       bodyHtml,
     }),
     text,
+  };
+}
+
+/** The food left the restaurant, or it arrived. */
+export function renderDeliveryEmail(params: { restaurantName: string; customerName: string; orderNumber: string; delivered: boolean; trackingUrl: string | null }): RenderedEmail {
+  const title = params.delivered ? "Your order was delivered" : "Your order is on the way";
+  const body = params.delivered ? "your order has been delivered. Enjoy your meal!" : "your order has left the restaurant. You can follow it on the tracking page.";
+  const subtitle = `Order #${params.orderNumber}`;
+  return {
+    subject: toSubject(`${title} #${params.orderNumber} — ${params.restaurantName}`),
+    html: renderEmailShell({
+      restaurantName: params.restaurantName, title, subtitle,
+      bodyHtml: paragraph(`Hi <strong>${escapeHtml(params.customerName)}</strong>, ${body}`) + renderTrackButton(params.trackingUrl),
+    }),
+    text: [`${params.restaurantName}: ${title}`, subtitle, "", `Hi ${params.customerName}, ${body}`, ...(params.trackingUrl ? ["", `Track your order: ${params.trackingUrl}`] : [])].join("\n"),
   };
 }
 

@@ -3,6 +3,9 @@ import React, { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getPublicDeliveryTracking } from "@/services/public-delivery.service";
+import { TrackingPage } from "@/features/delivery/public/TrackingPage";
+import { deliveryReady } from "@/services/delivery/ready";
+import { getTracking } from "@/services/delivery/tracking.service";
 import { PublicDeliveryTrackPage } from "@/features/delivery/PublicDeliveryTrackPage";
 
 async function TrackingContent({
@@ -12,6 +15,12 @@ async function TrackingContent({
 }) {
   await connection();
   const { orderId } = await params;
+
+  if (await deliveryReady()) {
+    const first = await getTracking(orderId).catch(() => null);
+    if (!first) notFound();
+    return <RealtimeProvider url={`/api/realtime?${new URLSearchParams({ order: first.orderId })}`} closeWhenHidden><TrackingPage first={first} /></RealtimeProvider>;
+  }
 
   let data: Awaited<ReturnType<typeof getPublicDeliveryTracking>>;
   try {

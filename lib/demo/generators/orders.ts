@@ -100,6 +100,8 @@ export function orders(ctx: GeneratorContext) {
       { value: "TAKEAWAY" as const, weight: 20 },
       { value: "DELIVERY" as const, weight: 18 },
     ]);
+    // Some deliveries are always under way, so the live map has riders on it.
+    if (active && (index - past.length) % 3 === 1) orderType = "DELIVERY";
     if (orderType === "DINE_IN" && active && !freeTables.length) orderType = "TAKEAWAY";
 
     // A few loyal customers order far more often than the rest.

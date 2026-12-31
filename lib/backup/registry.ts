@@ -46,7 +46,7 @@ export interface EntitySpec {
   omit?: string[];
   /** Applied to records a restore adds, for state that must not come back to life. */
   restoreAs?: (row: Row, replaced?: Row) => Row;
-  /** Text columns holding ids of earlier entities, alone or between colons. */
+  /** Text or list columns holding ids of earlier entities, alone or between colons. */
   loose?: string[];
   imageFields?: string[];
 }
@@ -63,6 +63,10 @@ function keyOf(...fields: string[]) {
       .join("|");
   };
 }
+
+/** A trip that has ended since the backup stays ended. */
+const keepClosed = ({ id, restaurantId, deliveryId, zoneId }: Row, replaced?: Row): Row =>
+  (replaced?.closedAt ? { ...replaced, id, restaurantId, deliveryId, zoneId } : {});
 
 /** Ordered so that every parent is restored before its children. */
 export const ENTITIES: EntitySpec[] = [
@@ -270,6 +274,20 @@ export const ENTITIES: EntitySpec[] = [
     refs: { deliveryId: "Delivery" },
     naturalKey: keyOf("deliveryId", "createdAt", "message"),
   },
+  { model: "DeliveryConfig", module: "delivery", scope: tenant, naturalKey: () => "settings" },
+  { model: "DeliveryZone", module: "delivery", scope: tenant, naturalKey: keyOf("name", "kind") },
+  { model: "RiderProfile", module: "delivery", scope: tenant, refs: { riderId: "DeliveryRider", userId: "User" }, loose: ["zoneIds"], naturalKey: keyOf("riderId"),
+    // Nobody starts work, and no phone starts sharing, because a file was restored.
+    restoreAs: () => ({ status: "OFFLINE", sharingSince: null }) },
+  { model: "DeliveryJob", module: "delivery", scope: tenant, refs: { deliveryId: "Delivery", zoneId: "DeliveryZone" }, naturalKey: keyOf("deliveryId"), restoreAs: keepClosed },
+  { model: "DeliveryAssignment", module: "delivery", scope: tenant, refs: { deliveryId: "Delivery", riderId: "DeliveryRider", assignedById: "User" }, naturalKey: keyOf("deliveryId", "riderId", "createdAt"),
+    terminal: ["REJECTED", "EXPIRED", "REPLACED", "CANCELLED", "DONE"] },
+  { model: "DeliveryEvent", module: "delivery", scope: tenant, refs: { deliveryId: "Delivery", riderId: "DeliveryRider", actorId: "User" }, naturalKey: keyOf("deliveryId", "createdAt", "kind") },
+  { model: "DeliveryProof", module: "delivery", scope: tenant, refs: { deliveryId: "Delivery" }, naturalKey: keyOf("deliveryId", "createdAt", "kind") },
+  { model: "RiderSettlement", module: "delivery", scope: tenant, refs: { riderId: "DeliveryRider", createdById: "User", approvedById: "User" }, loose: ["requestKey"], naturalKey: keyOf("requestKey"), terminal: ["COMPLETED", "CANCELLED"] },
+  { model: "RiderCash", module: "delivery", scope: tenant, refs: { riderId: "DeliveryRider", deliveryId: "Delivery", orderId: "Order", paymentId: "Payment", settlementId: "RiderSettlement", actorId: "User" }, loose: ["key"], naturalKey: keyOf("key") },
+  { model: "RiderEarning", module: "delivery", scope: tenant, refs: { riderId: "DeliveryRider", deliveryId: "Delivery", settlementId: "RiderSettlement", actorId: "User" }, loose: ["key"], naturalKey: keyOf("key"), terminal: ["SETTLED", "PAYROLL", "VOID"] },
+  { model: "CustomerAddress", module: "customers", scope: tenant, refs: { customerId: "Customer" }, naturalKey: keyOf("customerId", "houseNumber", "street", "area") },
   { model: "CustomerPreference", module: "customers", scope: tenant, refs: { customerId: "Customer" }, naturalKey: keyOf("customerId") },
   { model: "ReviewScreening", module: "reviews", scope: tenant, refs: { reviewId: "Review", sessionId: "DiningSession" }, naturalKey: keyOf("reviewId"),
     omit: ["guestKey", "lockedUntil", "attempts"],
@@ -393,11 +411,13 @@ export const entity = (model: ModelName) => ENTITIES.find((spec) => spec.model =
 /**
  * Sign-in history and sidebar favourites belong to the account, never to a restaurant backup.
  * Carts, customer sign-ins, codes, recognitions and staff alerts only make sense while they are live.
+ * So do rider positions, trails and delivery codes.
  */
 export const EXCLUDED_MODELS: ModelName[] = [
   "DemoWorkspace",
   "DemoMessage","LoginSession","NavigationPreference",
-  "SharedCartItem", "ContactVerification", "CustomerSession", "CustomerRecognition", "StaffAlert", "LoyaltyJob"];
+  "SharedCartItem", "ContactVerification", "CustomerSession", "CustomerRecognition", "StaffAlert", "LoyaltyJob",
+  "DemoRides", "RiderLocation", "DeliveryTrackPoint", "DeliveryCode"];
 
 /** Settings travel in settings.json, everything else in database.json. */
 export const SETTINGS_MODELS: ModelName[] = ["Restaurant", "DeliverySettings"];

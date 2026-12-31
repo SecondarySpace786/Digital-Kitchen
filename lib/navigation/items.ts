@@ -75,7 +75,7 @@ const SERVICE: NavEntry[] = [
 
   { label: "Live Floor Map", href: "/dashboard/floor-map", section: "service", icon: "map", loader: "unfold", keywords: "tables layout occupancy" },
   { label: "Kitchen Display", href: "/dashboard/kitchen", section: "service", icon: "chef", loader: "steam", keywords: "kds tickets prep cooking", ownTabs: true },
-  { label: "Delivery", href: "/dashboard/delivery", section: "service", icon: "truck", loader: "drive", keywords: "riders dispatch" },
+  { label: "Delivery", href: "/dashboard/delivery", section: "service", icon: "truck", loader: "drive", keywords: "riders dispatch live map zones settlements delivery orders history analytics cash on delivery tracking", ownTabs: true },
   { label: "Payments", href: "/dashboard/payments", section: "service", icon: "card", loader: "pulse", keywords: "receipts bills cash split" },
   { label: "Bookings & Waitlist", href: "/dashboard/bookings", section: "service", icon: "calendar", loader: "sequence", keywords: "reservations queue" },
 
@@ -170,6 +170,7 @@ const CONFIGURATION: NavEntry[] = [
   { label: "Settings", href: SETTINGS_HREF, section: "settings", icon: "cog", loader: "spin", keywords: "workspace preferences", ownTabs: true },
   inSettings("General & Restaurant Profile", "general", "building", "restaurant name logo address hours wifi theme appearance motion plan subscription"),
   inSettings("Orders & Service", "orders", "clipboard", "booking rules waitlist table sessions qr waiting alerts public reviews"),
+  inSettings("Delivery", "delivery", "truck", "delivery fee hours map pickup riders gps cash on delivery code proof scheduled", { rule: "/dashboard/delivery" }),
   inSettings("Customer Experience", "experience", "heart", "guest ordering group split language allergy games complaints service recovery returning customer escalation compensation"),
   inSettings("Loyalty & Rewards", "loyalty", "gift", "points earning redeem expiry membership levels stacking birthday referral message limit", { rule: "/dashboard/loyalty" }),
   inSettings("Payments & Receipts", "payments", "card", "currency timezone tax service charge bank iban easypaisa jazzcash receipt footer printer"),

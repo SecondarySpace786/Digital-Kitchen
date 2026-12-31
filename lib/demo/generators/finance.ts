@@ -102,7 +102,7 @@ export function finance(ctx: GeneratorContext) {
   const cashiers = staffOf(ctx, "CASHIER", "MANAGER", "OWNER");
   const cashOn = new Map<number, number>();
   for (const payment of world.payment) {
-    if (payment.method !== "CASH" || payment.status !== "SUCCEEDED") continue;
+    if (payment.method !== "CASH" || payment.status !== "SUCCEEDED" || payment.provider === "RIDER_COD") continue;
     const ago = Math.floor((now.getTime() - new Date(payment.createdAt!).getTime()) / DAY);
     cashOn.set(ago, money((cashOn.get(ago) ?? 0) + Number(payment.totalPaid)));
   }

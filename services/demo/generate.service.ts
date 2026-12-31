@@ -7,6 +7,7 @@ import { SeededRandom } from "@/lib/demo/prng";
 import { buildWorld } from "@/lib/demo/registry";
 import { prisma } from "@/lib/prisma";
 import { cxReady } from "@/services/cx/ready";
+import { deliveryReady } from "@/services/delivery/ready";
 import { syncLedger } from "@/services/finance/ledger.service";
 import { loyaltyReady } from "@/services/loyalty/ready";
 import { withLease } from "./lease";
@@ -64,7 +65,7 @@ export async function generateDemo(restaurantId: string, options: z.infer<typeof
     const counts = { ...DEMO_PRESETS[options.preset], ...options.counts };
     const days = options.days ?? RANGE_DAYS[options.range];
     progress("Building records", 0, 1);
-    const [care, points] = await Promise.all([cxReady(), loyaltyReady()]);
+    const [care, points, trips] = await Promise.all([cxReady(), loyaltyReady(), deliveryReady()]);
     const { world, modules } = buildWorld(
       {
         restaurantId,
@@ -77,7 +78,7 @@ export async function generateDemo(restaurantId: string, options: z.infer<typeof
         serviceRate: 2.5,
       },
       options.modules,
-      [...(care ? [] : ["care"]), ...(points ? [] : ["loyalty", "campaigns"])]
+      [...(care ? [] : ["care"]), ...(points ? [] : ["loyalty", "campaigns"]), ...(trips ? [] : ["dispatch"])]
     );
     const owned = new Set(modules.flatMap((m) => m.owns));
     const keys = WORLD_KEYS.filter((key) => owned.has(key));

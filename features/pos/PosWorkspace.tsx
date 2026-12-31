@@ -65,6 +65,13 @@ function Terminal({ initialData }: { initialData: PosData }) {
     if (!res.ok) throw new Error("Could not refresh");
     setData(await res.json());
   }, []);
+  useEffect(() => {
+    // Links such as "New delivery order" open the till with the order type already chosen.
+    const type = new URLSearchParams(window.location.search).get("type");
+    if (type !== "DELIVERY") return;
+    window.history.replaceState(null, "", window.location.pathname);
+    void Promise.resolve().then(() => setCart((current) => ({ ...current, orderType: type })));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const refresh = useLiveData(TOPICS.pos, load);
   const { busy, unconfirmed, send, submit } = usePosActions(restaurantId, () => refresh().catch(() => {}));
 
@@ -79,7 +86,7 @@ function Terminal({ initialData }: { initialData: PosData }) {
   }, []);
 
   const lines = describeLines(cart.lines, data);
-  const offers = useQuote(cart, data.loyalty, lines.length > 0 && !lines.some((l) => l.problem));
+  const offers = useQuote(cart, data, lines.length > 0 && !lines.some((l) => l.problem));
   const { quote } = offers;
   const billed = [...lines, ...(quote?.freeDishes ?? [])];
   const totals = posTotals({
@@ -88,7 +95,7 @@ function Terminal({ initialData }: { initialData: PosData }) {
     discount: cart.discount,
     loyaltyPercent: cart.redeemReward ? data.loyalty.percent : 0,
     taxRate: data.restaurant.taxRate,
-    serviceRate: cart.orderType === "TAKEAWAY" ? 0 : data.restaurant.serviceRate,
+    serviceRate: cart.orderType !== "DINE_IN" ? 0 : data.restaurant.serviceRate,
     deliveryFee: quote ? quote.deliveryFee :
       cart.orderType === "DELIVERY" && !(data.restaurant.freeDeliveryOver !== null && lines.reduce((sum, l) => sum + lineTotal(l.unitPrice, l.quantity), 0) >= data.restaurant.freeDeliveryOver)
         ? data.restaurant.deliveryFee
@@ -153,6 +160,10 @@ function Terminal({ initialData }: { initialData: PosData }) {
     }
     if (cart.orderType === "DELIVERY" && !(cart.deliveryPhone && cart.deliveryAddress)) {
       toast({ variant: "info", title: "Add the delivery phone and address" });
+      return false;
+    }
+    if (cart.orderType === "DELIVERY" && (quote?.deliveryProblem || (cart.deliveryFeeChange && cart.deliveryFeeChange.reason.trim().length < 3))) {
+      toast({ variant: "info", title: quote?.deliveryProblem || "Say why the delivery fee is different" });
       return false;
     }
     return true;

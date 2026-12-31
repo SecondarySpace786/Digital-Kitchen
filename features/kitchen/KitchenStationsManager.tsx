@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useDueTickets } from "./useDueTickets";
 import { useLiveData, useLiveRouterRefresh, useSyncedState } from "@/components/realtime/hooks";
 import { useUrlParam } from "@/components/navigation/useUrlParam";
 import { RefreshButton } from "@/components/realtime/RefreshButton";
@@ -68,6 +69,7 @@ export function KitchenStationsManager({
   const [activeTab, setActiveTab] = useUrlParam("tab", "kds", ["kds", "stations"]);
   const [stations, setStations] = useSyncedState(initialStations);
   const [orders, setOrders] = useState<LiveOrderRow[]>(initialOrders);
+  const due = useDueTickets(orders);
   const [kdsFilter, setKdsFilter] = useState<
     "ACTIVE" | "APPROVED" | "PREPARING" | "READY"
   >("ACTIVE");
@@ -138,14 +140,14 @@ export function KitchenStationsManager({
     }
   };
 
-  const kitchenTickets = orders.filter((o) => {
+  const kitchenTickets = due.filter((o) => {
     if (kdsFilter === "APPROVED") return o.status === "APPROVED";
     if (kdsFilter === "PREPARING") return o.status === "PREPARING";
     if (kdsFilter === "READY") return o.status === "READY";
     return ["APPROVED", "PREPARING", "READY"].includes(o.status);
   });
 
-  const activeKitchenCount = orders.filter((o) =>
+  const activeKitchenCount = due.filter((o) =>
     ["APPROVED", "PREPARING"].includes(o.status)
   ).length;
 
@@ -344,7 +346,7 @@ export function KitchenStationsManager({
                 const count =
                   f.id === "ACTIVE"
                     ? activeKitchenCount
-                    : orders.filter((o) => o.status === f.id).length;
+                    : due.filter((o) => o.status === f.id).length;
                 return (
                   <button
                     key={f.id}

@@ -7,6 +7,7 @@ import { addDays, startOfDay } from "@/lib/finance/period";
 import { ageing, budgetUse, suggestedPrice } from "@/lib/finance/planning";
 import { natural } from "@/lib/finance/statements";
 import { prisma } from "@/lib/prisma";
+import { deliveryReady } from "@/services/delivery/ready";
 import { supplierBalances } from "@/services/inventory/purchasing.service";
 import { recipeSummaries } from "@/services/inventory/recipe.service";
 import { action, id, periodOf, positive, profileOf, text, type Actor, type Resource } from "./context";
@@ -23,15 +24,40 @@ export async function receivables(restaurantId: string) {
     LEFT JOIN "Customer" c ON c.id = o."customerId"
     WHERE o."restaurantId" = ${restaurantId} AND o.status::text IN ('SERVED', 'COMPLETED')
     ORDER BY at`;
-  return orders
-    .map((o) => ({ ...o, remaining: sumMoney([o.total, -o.paid]), ...ageing(o.at) }))
-    .filter((o) => toMinor(o.remaining) > 0);
+  const bills = orders.map((o) => ({ ...o, remaining: sumMoney([o.total, -o.paid]), ...ageing(o.at) }));
+  return [...bills, ...(await riderCashOwed(restaurantId))].filter((o) => toMinor(o.remaining) > 0);
+}
+
+/** Cash riders collected and have not handed in. */
+async function riderCashOwed(restaurantId: string) {
+  if (!(await deliveryReady())) return [];
+  const riders = await prisma.deliveryRider.findMany({ where: { restaurantId, cash: { some: {} } }, select: { id: true, name: true, phone: true, cash: { select: { amount: true, createdAt: true }, orderBy: { createdAt: "asc" } } } });
+  return riders.map((r) => {
+    const total = sumMoney(r.cash.filter((c) => Number(c.amount) > 0).map((c) => c.amount));
+    const paid = -sumMoney(r.cash.filter((c) => Number(c.amount) < 0).map((c) => c.amount)) || 0;
+    // Money handed in settles the oldest collections first.
+    let covered = toMinor(paid);
+    const oldest = r.cash.filter((c) => Number(c.amount) > 0).find((c) => (covered -= toMinor(c.amount)) < 0);
+    const at = oldest?.createdAt ?? r.cash.at(-1)!.createdAt;
+    return { id: `rider:${r.id}`, orderNumber: "Rider cash", name: r.name, phone: r.phone, total, paid, at, remaining: sumMoney([total, -paid]), ...ageing(at) };
+  });
+}
+
+/** Pay riders have earned and not received. */
+async function riderPayOwed(restaurantId: string) {
+  if (!(await deliveryReady())) return [];
+  const riders = await prisma.deliveryRider.findMany({ where: { restaurantId, earnings: { some: { status: "PENDING" } } }, select: { id: true, name: true, earnings: { where: { status: "PENDING" }, select: { kind: true, amount: true } } } });
+  return riders.map((r) => {
+    const amount = sumMoney(r.earnings.map((e) => (e.kind === "DEDUCTION" ? -Number(e.amount) : Number(e.amount))));
+    return { id: `rider:${r.id}`, kind: "Rider", name: r.name, reference: "Delivery earnings", amount, paid: 0, remaining: amount, overdue: 0, dueDate: null, ...ageing(null) };
+  }).filter((r) => r.remaining > 0);
 }
 
 export async function payables(restaurantId: string) {
-  const [suppliers, bills] = await Promise.all([
+  const [suppliers, bills, riderPay] = await Promise.all([
     supplierBalances(restaurantId),
     prisma.expense.findMany({ where: { restaurantId, status: "APPROVED" }, orderBy: { dueDate: "asc" } }),
+    riderPayOwed(restaurantId),
   ]);
   return [
     ...suppliers.filter((s) => s.outstanding > 0).map((s) => {
@@ -51,6 +77,7 @@ export async function payables(restaurantId: string) {
           paid: Number(e.paidAmount), remaining, overdue: e.dueDate && e.dueDate < new Date() ? remaining : 0, dueDate: e.dueDate, ...ageing(e.dueDate),
         };
       }),
+    ...riderPay,
   ];
 }
 

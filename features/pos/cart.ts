@@ -12,7 +12,7 @@ export interface Cart extends Omit<PosDraft, "items" | "customerId"> {
 }
 
 export const emptyCart = (orderType: Cart["orderType"]): Cart => ({
-  orderType, tableId: null, customer: null, guestName: "", guestEmail: "", deliveryPhone: "", deliveryAddress: "",
+  orderType, tableId: null, customer: null, guestName: "", guestEmail: "", deliveryPhone: "", deliveryAddress: "", deliveryArea: "", deliveryPoint: null, deliveryFeeChange: null,
   discount: null, ...NO_REWARDS, notes: "", lines: [], holdId: null,
 });
 
@@ -57,6 +57,7 @@ export type DescribedLine = ReturnType<typeof describeLines>[number];
 export function toDraft({ lines, customer, ...cart }: Cart): PosDraft & { holdId?: never } {
   const draft = { ...cart, holdId: undefined };
   delete draft.holdId;
+  if (draft.orderType !== "DELIVERY") draft.deliveryFeeChange = null;
   return { ...draft, customerId: customer?.id ?? null, items: lines };
 }
 

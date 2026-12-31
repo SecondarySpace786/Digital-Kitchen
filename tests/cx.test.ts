@@ -108,6 +108,7 @@ describe("languages", () => {
   it("writes only Urdu from right to left", () => {
     assert.deepEqual([directionOf("en"), directionOf("ur"), directionOf("roman")], ["ltr", "rtl", "ltr"]);
     assert.notEqual(translator("ur")(allText()[0][0] as never), "");
+    assert.equal(translator("ur"), translator("ur"), "a new function each time would reload the page data endlessly");
   });
 });
 

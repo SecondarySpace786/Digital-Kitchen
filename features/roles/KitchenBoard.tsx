@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Maximize2, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import type { listRestaurantOrders } from "@/services/operations.service";
+import { useDueTickets } from "@/features/kitchen/useDueTickets";
 import { AttentionBadge } from "@/features/complaints/Attention";
 import { PageHeader, Section, TaskCard, useStaffAction } from "./workspace";
 
@@ -37,8 +38,9 @@ function useNewTicketSound(tickets: Ticket[], enabled: boolean) {
   }, [tickets, enabled]);
 }
 
-export function KitchenBoard({ tickets }: { tickets: Ticket[] }) {
-  const { run, busyKey, refresh } = useStaffAction(["Order", "OrderItem"]);
+export function KitchenBoard({ tickets: all }: { tickets: Ticket[] }) {
+  const tickets = useDueTickets(all);
+  const { run, busyKey, refresh } = useStaffAction(["Order", "OrderItem", "DeliveryJob"]);
   const [sound, setSound] = useState(false);
   const board = useRef<HTMLDivElement>(null);
   useNewTicketSound(tickets, sound);

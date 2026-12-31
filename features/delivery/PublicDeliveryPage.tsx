@@ -42,7 +42,6 @@ import {
   isRestaurantOpenNow,
 } from "@/lib/restaurant-hours";
 import { newRequestId } from "@/features/guest/parts";
-import { translator } from "@/lib/cx/i18n";
 import { useStored } from "@/features/guest/useStored";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { OfferPicker, OfferRows } from "@/features/rewards/OfferPicker";
@@ -51,12 +50,19 @@ import { isOfferChange, useOfferChoice, useOfferQuote } from "@/features/rewards
 import { isMember, useRewards } from "@/features/rewards/useRewards";
 import { IdentityPanel } from "@/features/identity/IdentityPanel";
 import { cn, formatCurrency } from "@/lib/utils";
+import { translator } from "@/lib/cx/i18n";
+import { useFetched } from "@/features/complaints/request";
+import type { currentIdentity } from "@/services/cx/public-identity.service";
 import type { getPublicDeliveryMenu } from "@/services/public-delivery.service";
+
+import { CheckoutForm } from "./public/CheckoutForm";
+import { FindOrder } from "./public/FindOrder";
+import { LanguagePicker, useGuestLanguage } from "./public/language";
 
 type PublicDeliveryData = Awaited<ReturnType<typeof getPublicDeliveryMenu>>;
 type MenuItemRow = PublicDeliveryData["items"][number];
 
-const t = translator("en");
+const EMPTY_CART: CartLine[] = [];
 
 interface CartLine {
   key: string;
@@ -99,6 +105,11 @@ export function PublicDeliveryPage({
   const [liveData, setLiveData] = useState<PublicDeliveryData>(initialData);
   const { restaurant, deliverySettings, categories, items } = liveData;
   const currency = restaurant.currency;
+  const { live } = deliverySettings;
+  const guestLanguage = useGuestLanguage(restaurant.slug);
+  // The old checkout has English texts only.
+  const language = live ? guestLanguage : { ...guestLanguage, lang: "en" as const, t: translator("en"), dir: "ltr" as const };
+  const { t, lang, dir } = language;
 
   const [refreshing, setRefreshing] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -168,11 +179,19 @@ export function PublicDeliveryPage({
 
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [search, setSearch] = useState("");
-  const [cart, setCart] = useState<CartLine[]>([]);
+  const [storedCart, setCart] = useStored<CartLine[]>(`tableos_delivery_cart_${initialData.restaurant.slug}`, EMPTY_CART);
+  // Dishes that left the menu since the last visit cannot be ordered any more, and prices follow the menu.
+  const cart = useMemo(() => storedCart.flatMap((line) => {
+    const item = items.find((i) => i.id === line.menuItemId);
+    const variant = item?.variants.find((v) => v.id === line.variantId);
+    const mods = item?.modifiers.filter((m) => line.modifierIds.includes(m.id)) ?? [];
+    if (!item || (line.variantId && !variant) || mods.length !== line.modifierIds.length) return [];
+    return [{ ...line, unitPrice: item.basePrice + (variant?.priceDelta ?? 0) + mods.reduce((sum, m) => sum + m.priceDelta, 0) }];
+  }), [storedCart, items]);
   const [cartOpen, setCartOpen] = useState(false);
 
   // Rewards and offers
-  const words = { t, lang: "en" as const, money: (amount: number) => formatCurrency(amount, currency) };
+  const words = { t, lang, money: (amount: number) => formatCurrency(amount, currency) };
   const [signIns, setSignIns] = useState(0);
   const [rewardsOpen, setRewardsOpen] = useState(false);
   const rewards = useRewards(restaurant.slug, String(signIns), words);
@@ -183,7 +202,9 @@ export function PublicDeliveryPage({
     if (code && /^[A-Z0-9-]{4,20}$/.test(code)) setInvite(code);
   }, [setInvite]);
   const invitation = rewards.data?.program.referral && !isMember(rewards.data.me) ? invite : "";
-  const identityPanel = <IdentityPanel slug={restaurant.slug} onChange={() => setSignIns((n) => n + 1)} />;
+  const { data: known } = useFetched<Awaited<ReturnType<typeof currentIdentity>>>(live ? `/api/public/r/${restaurant.slug}/identity?v=${signIns}` : null, []);
+  const identity = known?.identity;
+  const identityPanel = <IdentityPanel slug={restaurant.slug} t={t} onChange={() => setSignIns((n) => n + 1)} />;
 
   // Customize Item Modal
   const [customizingItem, setCustomizingItem] = useState<MenuItemRow | null>(
@@ -368,7 +389,7 @@ export function PublicDeliveryPage({
   }, [cart.length, matchedAreaFee, deliverySettings, subtotal]);
 
   const offerQuote = useOfferQuote(restaurant.slug, words, {
-    on: !!rewards.data, channel: "DELIVERY", items: cart, deliveryFee, choice: offers.choice, version: rewards.data,
+    on: !live && !!rewards.data, channel: "DELIVERY", items: cart, deliveryFee, choice: offers.choice, version: rewards.data,
   });
   const { quote } = offerQuote;
   const plainTax = Number(((subtotal * restaurant.taxRate) / 100).toFixed(2));
@@ -606,7 +627,7 @@ export function PublicDeliveryPage({
   }
 
   return (
-    <div className="min-h-screen bg-[#f8f7f4] pb-28 text-zinc-900">
+    <div dir={dir} lang={lang === "ur" ? "ur" : "en"} className="min-h-screen bg-[#f8f7f4] pb-28 text-zinc-900">
       <div className="mx-auto max-w-5xl px-4 py-6 space-y-6">
         {/* Restaurant Header */}
         <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs">
@@ -626,7 +647,7 @@ export function PublicDeliveryPage({
               )}
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
-                  Online Food Delivery
+                  {t("dvOnlineFood")}
                 </p>
                 <h1 className="text-2xl font-extrabold tracking-tight text-zinc-900">
                   {restaurant.name}
@@ -640,6 +661,7 @@ export function PublicDeliveryPage({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {live && <LanguagePicker language={language} />}
               <button
                 type="button"
                 onClick={() => setGuideOpen(true)}
@@ -647,7 +669,7 @@ export function PublicDeliveryPage({
                 title="Page Guide (English / Roman Urdu)"
               >
                 <HelpCircle className="h-3.5 w-3.5 text-amber-600" />
-                Guide
+                {t("guide")}
               </button>
               <Button
                 size="sm"
@@ -660,14 +682,14 @@ export function PublicDeliveryPage({
                   />
                 }
               >
-                {refreshing ? "Refreshing..." : "Refresh"}
+                {t("refresh")}
               </Button>
               <Link
                 href={`/book/${restaurant.slug}`}
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-xs font-semibold text-zinc-700 hover:bg-zinc-100"
               >
                 <CalendarCheck className="h-3.5 w-3.5 text-amber-600" />
-                Book a Table
+                {t("dvBookTable")}
               </Link>
               {!rewards.off && (
                 <button
@@ -733,7 +755,7 @@ export function PublicDeliveryPage({
                       : "bg-rose-100 text-rose-700"
                   )}
                 >
-                  {openNow ? "Open Now" : "Closed"}
+                  {openNow ? t("dvOpenNow") : t("closed")}
                 </span>
               )}
             </div>
@@ -750,22 +772,21 @@ export function PublicDeliveryPage({
               )}
             >
               {deliverySettings.isEnabled
-                ? "Delivery Available"
-                : "Delivery Paused"}
+                ? t("dvAvailable")
+                : t("dvPaused")}
             </span>
             <span className="font-semibold text-amber-950">
-              Est. {deliverySettings.estimatedMinutes} mins
+              {t("dvAboutMinutes", { n: deliverySettings.estimatedMinutes })}
             </span>
             <span>·</span>
             <span className="text-amber-900">
-              Fee: {formatCurrency(deliverySettings.defaultFee, currency)}
+              {live?.zoned ? t("dvFeeByAddress") : t("dvFeeIs", { amount: formatCurrency(deliverySettings.defaultFee, currency) })}
             </span>
             {deliverySettings.minOrderAmount > 0 && (
               <>
                 <span>·</span>
                 <span className="text-amber-900">
-                  Min Order:{" "}
-                  {formatCurrency(deliverySettings.minOrderAmount, currency)}
+                  {t("dvMinOrder", { amount: formatCurrency(deliverySettings.minOrderAmount, currency) })}
                 </span>
               </>
             )}
@@ -773,18 +794,14 @@ export function PublicDeliveryPage({
               <>
                 <span>·</span>
                 <span className="font-semibold text-emerald-700">
-                  Free delivery over{" "}
-                  {formatCurrency(
-                    deliverySettings.freeDeliveryThreshold,
-                    currency
-                  )}
+                  {t("dvFreeOver", { amount: formatCurrency(deliverySettings.freeDeliveryThreshold, currency) })}
                 </span>
               </>
             )}
           </div>
 
           {/* Track Your Order Search Bar */}
-          <form
+          {live ? <FindOrder slug={restaurant.slug} language={language} /> : <form
             onSubmit={handleTrackLookup}
             className="mt-4 flex flex-col gap-2 rounded-2xl border border-zinc-200 bg-zinc-50/70 p-3.5 sm:flex-row sm:items-center"
           >
@@ -819,7 +836,7 @@ export function PublicDeliveryPage({
                 Track Order
               </Button>
             </div>
-          </form>
+          </form>}
         </div>
 
         {invitation && (
@@ -843,7 +860,7 @@ export function PublicDeliveryPage({
                   : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
               )}
             >
-              All ({items.length})
+              {t("all")} ({items.length})
             </button>
             {categories.map((cat) => (
               <button
@@ -868,7 +885,7 @@ export function PublicDeliveryPage({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search dishes..."
+              placeholder={t("dvSearchDishes")}
               className="h-9 w-full rounded-xl border border-zinc-200 bg-zinc-50 pl-8 pr-3 text-xs outline-none focus:border-amber-500"
             />
           </div>
@@ -879,7 +896,7 @@ export function PublicDeliveryPage({
           <div className="space-y-3">
             <h2 className="flex items-center gap-1.5 text-sm font-bold text-zinc-900">
               <Sparkles className="h-4 w-4 text-amber-600" />
-              Featured Dishes
+              {t("dvFeatured")}
             </h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {featuredItems.slice(0, 3).map((item) => (
@@ -920,7 +937,7 @@ export function PublicDeliveryPage({
                     onClick={() => quickAddItem(item)}
                     leftIcon={<Plus className="h-3.5 w-3.5" />}
                   >
-                    Add to Cart
+                    {t("dvAddToCart")}
                   </Button>
                 </div>
               ))}
@@ -932,7 +949,7 @@ export function PublicDeliveryPage({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filteredItems.length === 0 ? (
             <div className="col-span-full rounded-2xl border border-dashed border-zinc-300 bg-white p-10 text-center text-xs text-zinc-500">
-              No dishes match your search.
+              {t("dvNoDishes")}
             </div>
           ) : (
             filteredItems.map((item) => (
@@ -1004,7 +1021,7 @@ export function PublicDeliveryPage({
               {totalCount} {totalCount === 1 ? "item" : "items"} in cart
             </span>
             <span className="text-sm font-extrabold text-amber-400">
-              Checkout · {formatCurrency(grandTotal, currency)}
+              Checkout · {formatCurrency(live ? subtotal : grandTotal, currency)}
             </span>
           </button>
         </div>
@@ -1029,7 +1046,7 @@ export function PublicDeliveryPage({
 
             {customizingItem.variants.length > 0 && (
               <div className="space-y-1.5">
-                <p className="font-bold text-zinc-700">Select Variation</p>
+                <p className="font-bold text-zinc-700">{t("dvChooseSize")}</p>
                 <div className="grid grid-cols-2 gap-2">
                   {customizingItem.variants.map((v) => (
                     <button
@@ -1091,7 +1108,7 @@ export function PublicDeliveryPage({
               type="text"
               value={itemNotes}
               onChange={(e) => setItemNotes(e.target.value)}
-              placeholder="Special instructions (optional)..."
+              placeholder={t("instructions")}
               className="h-9 w-full rounded-xl border border-zinc-200 px-3 outline-none focus:border-amber-500"
             />
 
@@ -1118,7 +1135,7 @@ export function PublicDeliveryPage({
                 className="flex-1"
                 onClick={confirmCustomItem}
               >
-                Add to Cart
+                {t("dvAddToCart")}
               </Button>
             </div>
           </div>
@@ -1138,7 +1155,7 @@ export function PublicDeliveryPage({
             <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
               <h2 className="flex items-center gap-2 text-base font-bold text-zinc-900">
                 <ShoppingBag className="h-4 w-4 text-amber-600" />
-                Your Delivery Cart &amp; Checkout
+                {t("dvCartTitle")}
               </h2>
               <button
                 type="button"
@@ -1237,6 +1254,13 @@ export function PublicDeliveryPage({
                     ))}
                   </div>
 
+                  {live ? (
+                    <CheckoutForm
+                      language={language} menu={liveData} live={live} rewards={rewards} offers={offers} verified={!!identity} knownName={identity?.name ?? ""} identity={identityPanel}
+                      cart={cart.map(({ menuItemId, quantity, variantId, modifierIds, notes }) => ({ menuItemId, quantity, variantId, modifierIds, notes }))}
+                      onPlaced={({ trackingPath }) => { setCart([]); offers.clear(); setCartOpen(false); router.push(trackingPath); }}
+                    />
+                  ) : (<>
                   {rewards.data && <OfferPicker words={words} rewards={rewards.data} choice={offers.choice} onChange={offers.setChoice} state={offerQuote} />}
 
                   {/* Totals Summary */}
@@ -1278,18 +1302,6 @@ export function PublicDeliveryPage({
                       <p className="font-bold text-zinc-900">
                         Delivery Address &amp; Contact
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setHouseNumber("House 25");
-                          setStreet("Street 4");
-                          setArea("Model Town");
-                          setCity("Gujrat, Punjab, Pakistan");
-                        }}
-                        className="text-[11px] font-semibold text-amber-700 hover:underline cursor-pointer"
-                      >
-                        Fill Demo Address
-                      </button>
                     </div>
 
                     <input
@@ -1441,6 +1453,7 @@ export function PublicDeliveryPage({
                       Place Delivery Order · {formatCurrency(grandTotal, currency)}
                     </Button>
                   </form>
+                  </>)}
                 </>
               )}
             </div>

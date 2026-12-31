@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import type { CreateEmployeeInput, UpdateEmployeeInput } from "@/lib/validations/employee";
 import { assertNotOwnPassword, credentialData, sendInvitation } from "@/services/credential.service";
 import { assertMayManage, type Actor } from "@/lib/staff-guard";
+import { deliveryReady } from "@/services/delivery/ready";
 
 const memberSelect = {
   id: true,
@@ -128,6 +129,23 @@ async function linkRider(
   return riderCode;
 }
 
+/** Keeps the rider record in step with this account. */
+async function followRider(restaurantId: string, userId: string, reactivate = false) {
+  if (!(await deliveryReady())) return;
+  const { syncRiderAccount } = await import("@/services/delivery/riders.service");
+  await syncRiderAccount(restaurantId, userId);
+  if (reactivate) await prisma.deliveryRider.updateMany({ where: { restaurantId, profile: { userId } }, data: { isActive: true } });
+}
+
+/** Gives a leaving rider's waiting orders back, and refuses while food is on the road. */
+async function releaseRiderOf(actor: Actor, userId: string) {
+  if (!(await deliveryReady())) return;
+  const rider = await prisma.riderProfile.findUnique({ where: { userId }, select: { riderId: true } });
+  if (!rider) return;
+  const { releaseRider } = await import("@/services/delivery/rider-status.service");
+  await releaseRider(actor.restaurantId, rider.riderId, { id: actor.userId, name: actor.name });
+}
+
 /** Makes `tableIds` exactly the tables this waiter is responsible for. */
 async function setWaiterTables(
   tx: Prisma.TransactionClient,
@@ -237,6 +255,7 @@ export async function createStaffMember(actor: Actor, input: CreateEmployeeInput
     })
   );
 
+  await followRider(restaurantId, id);
   const invitation =
     pending || input.sendInvite ? await sendInvitation(actor, id).catch(() => ({ sent: false })) : null;
   return { member: await findMember(restaurantId, id), invitation };
@@ -277,6 +296,8 @@ export async function updateStaffMember(actor: Actor, targetUserId: string, inpu
       : input.riderCode === null ? null : profile.riderCode;
 
   const optional = (value: string | undefined) => (value === undefined ? undefined : value || null);
+
+  if (target.role === "RIDER" && role !== "RIDER") await releaseRiderOf(actor, targetUserId);
 
   await prisma.$transaction(async (tx) => {
     await tx.user.update({
@@ -324,6 +345,7 @@ export async function updateStaffMember(actor: Actor, targetUserId: string, inpu
 
   // IDs created before they were automatic are filled in on the first edit.
   await ensureEmployeeCode(restaurantId, target);
+  if (role === "RIDER" || target.role === "RIDER") await followRider(restaurantId, targetUserId);
   return findMember(restaurantId, targetUserId);
 }
 
@@ -341,6 +363,8 @@ export async function setStaffActive(actor: Actor, targetUserId: string, isActiv
     }
   }
 
+  if (!isActive && target.role === "RIDER") await releaseRiderOf(actor, targetUserId);
+
   await prisma.$transaction(async (tx) => {
     await tx.user.update({
       where: { id: targetUserId },
@@ -357,6 +381,7 @@ export async function setStaffActive(actor: Actor, targetUserId: string, isActiv
     });
   });
   if (isActive) await ensureEmployeeCode(restaurantId, target);
+  if (isActive && target.role === "RIDER") await followRider(restaurantId, targetUserId, true);
   return findMember(restaurantId, targetUserId);
 }
 

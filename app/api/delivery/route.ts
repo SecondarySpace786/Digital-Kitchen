@@ -71,7 +71,8 @@ export async function POST(request: NextRequest) {
     const delivery = await createDeliveryOrder(
       session.restaurantId,
       session.userId,
-      parsed
+      parsed,
+      session.name
     );
     return NextResponse.json({ delivery }, { status: 201 });
   } catch (error) {

@@ -2,6 +2,7 @@ import "server-only";
 import { REAL_REQUEST } from "@/lib/cx/service-requests";
 import type { Prisma } from "@prisma/client";
 import { can } from "@/lib/access";
+import { RIDER_CASH } from "@/services/delivery/cash.service";
 import { prisma } from "@/lib/prisma";
 import { orderScope, tableScope } from "@/lib/scope";
 import { startOfZonedDay, safeTimeZone } from "@/lib/timezone";
@@ -162,7 +163,7 @@ export async function getCashierDashboardData(restaurantId: string) {
     }),
     prisma.payment.findMany({
       where: { restaurantId, status: "SUCCEEDED", createdAt: { gte: venue.today } },
-      select: { method: true, totalPaid: true, tipAmount: true },
+      select: { method: true, totalPaid: true, tipAmount: true, provider: true },
     }),
   ]);
 
@@ -185,7 +186,8 @@ export async function getCashierDashboardData(restaurantId: string) {
   return {
     currency: venue.currency,
     stats: {
-      cash: total(payments.filter((p) => p.method === "CASH")),
+      // Cash at a rider's door is not in the drawer until the rider hands it in.
+      cash: total(payments.filter((p) => p.method === "CASH" && p.provider !== RIDER_CASH)),
       digital: total(payments.filter((p) => p.method !== "CASH")),
       tips: payments.reduce((sum, p) => sum + Number(p.tipAmount), 0),
     },

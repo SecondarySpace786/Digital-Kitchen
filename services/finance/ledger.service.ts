@@ -5,8 +5,9 @@ import { CHART_OF_ACCOUNTS } from "@/lib/finance/accounts";
 import { roundMoney } from "@/lib/finance/money";
 import {
   expenseBill, expensePayment, POSTABLE_MOVEMENTS, receipt, refund, reverse, sale, stockMovement, supplierOpening,
-  supplierPayment, type Line, type Posting, lateDiscount, partRefund } from "@/lib/finance/posting";
+  supplierPayment, type Line, type Posting, lateDiscount, partRefund, riderCash, riderEarning, riderPayout } from "@/lib/finance/posting";
 import { cxReady, cxReadyNow } from "@/services/cx/ready";
+import { deliveryReadyIn } from "@/services/delivery/ready";
 import type { Balance, CashMove } from "@/lib/finance/statements";
 import { ConflictError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
@@ -30,6 +31,24 @@ async function unposted(db: Db, restaurantId: string, sourceType: string, table:
       SELECT 1 FROM "JournalEntry" j WHERE j."restaurantId" = ${restaurantId} AND j."sourceKey" = ${`${sourceType}:`} || s.id
     )`;
   return { id: { in: rows.map((r) => r.id) } };
+}
+
+/** Cash riders hold and the pay they earn. Earnings paid through salaries are booked with the payroll instead. */
+async function riderPostings(db: Db, find: (type: string, table: string, extra: Prisma.Sql) => Promise<{ id: { in: string[] } }>, paymentIds: string[], since: Date) {
+  if (!(await deliveryReadyIn(db))) return { held: new Set<string>(), postings: [] as Posting[] };
+  const rider = { select: { name: true } } as const;
+  const held = await db.riderCash.findMany({ where: { paymentId: { in: paymentIds } }, select: { paymentId: true } });
+  const cash = await db.riderCash.findMany({ where: await find("RIDER_CASH", "RiderCash", Prisma.sql`s.kind <> 'COLLECTED' AND s."createdAt" >= ${since}`), include: { rider } });
+  const earned = await db.riderEarning.findMany({ where: await find("RIDER_EARNING", "RiderEarning", Prisma.sql`s.status IN ('PENDING', 'SETTLED') AND s.amount <> 0 AND s."createdAt" >= ${since}`), include: { rider } });
+  const paid = await db.riderSettlement.findMany({ where: await find("RIDER_PAYOUT", "RiderSettlement", Prisma.sql`s."approvedAt" >= ${since} AND s."earningsPaid" > 0`), include: { rider } });
+  return {
+    held: new Set(held.map((h) => h.paymentId!)),
+    postings: [
+      ...cash.flatMap((c) => riderCash({ ...c, date: c.createdAt, rider: c.rider.name }) ?? []),
+      ...earned.map((e) => riderEarning({ ...e, date: e.createdAt, rider: e.rider.name })),
+      ...paid.map((s) => riderPayout({ ...s, date: s.approvedAt!, paid: s.earningsPaid, rider: s.rider.name })),
+    ],
+  };
 }
 
 /** Turns every business record not yet in the books into a balanced posting. */
@@ -75,9 +94,12 @@ export async function pendingPostings(db: Db, restaurantId: string, since: Date)
     : [];
   const discounted = await db.order.findMany({ where: { id: { in: lateDiscounts.flatMap((r) => r.orderId ?? []) } }, select: { id: true, orderNumber: true } });
 
+  const riders = await riderPostings(db, find, payments.map((p) => p.id), since);
+
   return [
+    ...riders.postings,
     ...orders.map((o) => sale({ ...o, date: o.servedAt ?? o.completedAt ?? o.updatedAt })),
-    ...payments.map((p) => receipt({ ...p, date: p.createdAt, orderNumber: p.order.orderNumber })),
+    ...payments.map((p) => receipt({ ...p, date: p.createdAt, orderNumber: p.order.orderNumber, withRider: riders.held.has(p.id) })),
     ...refunds.map((p) => refund({ ...p, date: p.updatedAt, orderNumber: p.order.orderNumber, orderTotal: p.order.totalAmount, orderTax: p.order.taxAmount })),
     ...partRefunds.map(({ payment, ...r }) => partRefund({ ...r, date: r.createdAt, method: payment.method, orderNumber: payment.order.orderNumber, orderTotal: payment.order.totalAmount, orderTax: payment.order.taxAmount })),
     ...lateDiscounts.map((r) => lateDiscount({

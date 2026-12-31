@@ -7,10 +7,12 @@ import type { PosData } from "@/services/pos/catalog.service";
 import { toDraft, type Cart } from "./cart";
 
 /** Keeps the server's price for the cart. `waiting` is true until it matches exactly what is on screen. */
-export function useQuote(cart: Cart, loyalty: PosData["loyalty"], sellable: boolean) {
-  const needed = sellable && loyalty.offers && (loyalty.happyHour || !!cart.customer || !!cart.couponCode);
-  const { orderType, customerId, couponCode, voucherIds, points, items } = toDraft(cart);
-  const key = needed ? JSON.stringify({ orderType, customerId, couponCode, voucherIds, points, items }) : "";
+export function useQuote(cart: Cart, { loyalty, delivery }: Pick<PosData, "loyalty" | "delivery">, sellable: boolean) {
+  const going = cart.orderType === "DELIVERY" && !!delivery;
+  const needed = sellable && (going || (loyalty.offers && (loyalty.happyHour || !!cart.customer || !!cart.couponCode)));
+  const { orderType, customerId, couponCode, voucherIds, points, items, deliveryArea, deliveryPoint, deliveryFeeChange } = toDraft(cart);
+  const place = going ? { deliveryArea, deliveryPoint, deliveryFeeChange: deliveryFeeChange && deliveryFeeChange.reason.trim().length > 2 ? deliveryFeeChange : null } : {};
+  const key = needed ? JSON.stringify({ orderType, customerId, couponCode, voucherIds, points, items, ...place }) : "";
   const [state, setState] = useState<{ key: string; quote: PosQuote | null; error: string }>({ key: "", quote: null, error: "" });
 
   const load = useCallback(async (isCurrent: () => boolean) => {

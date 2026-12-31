@@ -19,6 +19,10 @@ import { describeOptions } from "@/lib/order-options";
 import { canSetOrderStatus } from "@/lib/access";
 import { cookStationIds, orderScope, stationItemScope, tableScope } from "@/lib/scope";
 import type { TenantSession } from "@/types";
+import { assertOrderMove, followOrder } from "@/services/delivery/lifecycle.service";
+import { heldOrders } from "@/services/delivery/kitchen-gate";
+import { deliveryReady } from "@/services/delivery/ready";
+import { deliverySoon } from "@/services/delivery/soon";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { PIN_DEV_USER_ID } from "@/lib/auth-mode";
 import {
@@ -80,7 +84,8 @@ export async function listRestaurantOrders(restaurantId: string, viewer?: Tenant
   } satisfies Prisma.OrderFindManyArgs;
 
   // Every open order is listed; only finished history is limited.
-  const [open, recent] = await Promise.all([
+  const [held, open, recent] = await Promise.all([
+    heldOrders(restaurantId),
     prisma.order.findMany({ ...query, where: { ...where, status: { notIn: CLOSED_ORDER_STATUSES } } }),
     prisma.order.findMany({ ...query, where, take: 50 }),
   ]);
@@ -100,6 +105,8 @@ export async function listRestaurantOrders(restaurantId: string, viewer?: Tenant
     totalAmount: Number(order.totalAmount),
     notes: order.notes,
     createdAt: order.createdAt.toISOString(),
+    /** Scheduled for later: the kitchen starts it at this time. */
+    heldUntil: held.get(order.id) ?? null,
     table: order.table ?? {
       id: "delivery",
       number: order.orderType === "TAKEAWAY" ? "TAKEAWAY" : "DELIVERY",
@@ -123,7 +130,8 @@ export async function listRestaurantOrders(restaurantId: string, viewer?: Tenant
 export async function updateOrderStatus(
   viewer: TenantSession & { restaurantId: string },
   orderId: string,
-  nextStatus: OrderStatus
+  nextStatus: OrderStatus,
+  reason?: string
 ) {
   if (!canSetOrderStatus(viewer, nextStatus)) {
     throw new ForbiddenError(`Your role cannot mark orders as ${nextStatus.toLowerCase()}.`);
@@ -156,6 +164,9 @@ export async function updateOrderStatus(
       `An order that is ${existing.status.toLowerCase().replaceAll("_", " ")} cannot be moved to ${nextStatus.toLowerCase().replaceAll("_", " ")}.`
     );
   }
+
+  const deliveryTables = existing.orderType === "DELIVERY" && (await deliveryReady());
+  if (deliveryTables) await assertOrderMove(restaurantId, orderId, nextStatus);
 
   const now = new Date();
   const validStaffId = await resolveStaffUserId(prisma, userId);
@@ -215,7 +226,8 @@ export async function updateOrderStatus(
       await releaseTableIfFinished(tx, existing.tableId);
     }
 
-    if (existing.orderType === "DELIVERY") {
+    if (deliveryTables) await followOrder(tx, restaurantId, orderId, existing.status, { id: validStaffId, name: viewer.name }, reason);
+    else if (existing.orderType === "DELIVERY") {
       const deliveryRecord = await tx.delivery.findUnique({
         where: { orderId },
         select: { id: true, status: true, riderId: true },
@@ -288,6 +300,7 @@ export async function updateOrderStatus(
   }, { timeout: 15000, maxWait: 10000 });
 
   await refreshAvailability(restaurantId);
+  if (deliveryTables) deliverySoon(restaurantId);
 
   if (nextStatus === "CANCELLED") {
     const rest = await prisma.restaurant.findUnique({

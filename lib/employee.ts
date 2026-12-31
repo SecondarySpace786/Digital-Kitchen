@@ -43,6 +43,9 @@ export const EMPLOYEE_DOCUMENT_CATEGORIES = {
   EDUCATIONAL_CERTIFICATE: "Educational Certificate",
   TRAINING_CERTIFICATE: "Training Certificate",
   EMPLOYMENT_CONTRACT: "Employment Contract",
+  IDENTITY_DOCUMENT: "Identity Document",
+  DRIVING_LICENCE: "Driving Licence",
+  VEHICLE_REGISTRATION: "Vehicle Registration",
   OTHER: "Other Documents",
 } as const;
 

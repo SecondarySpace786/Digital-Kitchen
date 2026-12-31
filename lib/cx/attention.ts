@@ -62,6 +62,8 @@ const BY_CATEGORY: Record<string, Guidance> = {
   "Food temperature": { KITCHEN: "Check the food is properly hot before it leaves the pass.", DELIVERY: "Pack hot food last, in insulated packaging." },
   "Allergy-related concern": { KITCHEN: "Confirm allergy instructions with the waiter before cooking.", FLOOR: "Ask about allergies and confirm them with the kitchen." },
   "Incorrect customization": { KITCHEN: "Read the customization notes twice before plating.", FLOOR: "Repeat the order back, including customizations." },
+  "Missing item": { KITCHEN: "Pack every sauce, side and chosen add-on with its dish.", FLOOR: "Check every item, sauce and add-on against the order before serving.", DELIVERY: "Tick off every item, sauce and chosen add-on before sealing the bag." },
+  "Missing delivery items": { KITCHEN: "Pack every sauce, side and chosen add-on with its dish.", DELIVERY: "Tick off every item, sauce and chosen add-on before sealing the bag." },
   "Damaged packaging": { DELIVERY: "Use strong, sealed packaging and check it before dispatch.", KITCHEN: "Pack each dish separately and seal it." },
 };
 

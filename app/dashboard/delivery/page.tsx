@@ -3,12 +3,19 @@ import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
 import { requirePageAccess } from "@/lib/tenant";
 import { getDeliveryWorkspaceData } from "@/services/delivery.service";
 import { DeliveryManager } from "@/features/delivery/DeliveryManager";
-import { DeliveryOpsPanel } from "@/features/delivery/DeliveryOpsPanel";
+import { DeliveryHub } from "@/features/delivery/hub/DeliveryHub";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
+import { can, canVisit } from "@/lib/access";
+import { SETTINGS_HREF } from "@/lib/navigation/items";
+import { deliveryReady } from "@/services/delivery/ready";
 
 async function DeliveryContent() {
   const session = await requirePageAccess("/dashboard/delivery");
   const canManage = session.role === "OWNER" || session.role === "MANAGER";
+  if (session.restaurantId && (await deliveryReady())) {
+    const approve = can(session, "delivery.approve");
+    return <DeliveryHub rights={{ manage: can(session, "delivery.manage"), approve, settle: can(session, "delivery.settle"), configure: approve && canVisit(session, SETTINGS_HREF), create: canVisit(session, "/dashboard/pos"), complaints: canVisit(session, "/dashboard/customers/complaints") }} />;
+  }
 
   let data: Awaited<ReturnType<typeof getDeliveryWorkspaceData>> | null = null;
   let dbFailed = false;
@@ -71,10 +78,10 @@ async function DeliveryContent() {
   }
 
   return (
-    <>
+    <div className="space-y-5">
+      <WorkspaceNoticeBanner title="One database step left" description="The new delivery page needs new tables. Apply prisma/phase08.sql and prisma/realtime.sql, then reload. Until then you can work as before." />
       <DeliveryManager initialData={data} canManage={canManage} />
-      <DeliveryOpsPanel />
-    </>
+    </div>
   );
 }
 

@@ -30,7 +30,7 @@ export function ComplaintsWorkspace({ currency, today, mayView, mayManage }: { c
   const params = useSearchParams();
   const [days, setDays] = useState(30);
   const [filters, setFilters] = useState<Record<string, string>>({});
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(params.get("new") === "1");
   const basics = useFetched<Listing>("/api/cx/complaints?size=1", TOPICS.complaints);
   const range = rangeFor(today, days);
 
@@ -83,7 +83,7 @@ export function ComplaintsWorkspace({ currency, today, mayView, mayManage }: { c
         {tab === "analytics" && <AnalyticsTab range={range} />}
       </div>
 
-      {adding && basics.data && <RegisterComplaint categories={basics.data.categories} staff={basics.data.staff} mayManage={mayManage} onClose={() => setAdding(false)} onSaved={basics.refresh} onOpen={(id) => { setAdding(false); show(id); }} />}
+      {adding && basics.data && <RegisterComplaint categories={basics.data.categories} staff={basics.data.staff} mayManage={mayManage} firstOrder={params.get("order")} onClose={() => { setAdding(false); if (params.get("new")) go({ new: null, order: null }); }} onSaved={basics.refresh} onOpen={(id) => { setAdding(false); go({ open: id, new: null, order: null }); }} />}
       {open && <ComplaintDetail key={open} id={open} currency={currency} staff={basics.data?.staff ?? []} categories={basics.data?.categories ?? []} limit={basics.data?.settings.limit ?? 0} onClose={() => go({ open: null })} />}
     </div>
   );

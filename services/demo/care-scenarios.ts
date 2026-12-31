@@ -19,6 +19,8 @@ import { payGuestSplit, quoteGuestSplit } from "@/services/cx/split.service";
 import { joinGuestVisit, placeGuestOrder, submitGuestReview, type CookieReader } from "@/services/guest.service";
 import { updateOrderStatus } from "@/services/operations.service";
 import { updateTableStatus } from "@/services/table.service";
+import { deliveryReady } from "@/services/delivery/ready";
+import { DEMO_PLACES, endOf } from "@/lib/demo/rides";
 import { createPublicDeliveryOrder, createPublicDeliveryOrderSchema } from "@/services/public-delivery.service";
 import { callWaiter, dishes, type DemoEnv } from "./events";
 import type { Scenario } from "./scenarios";
@@ -122,7 +124,7 @@ async function orderDelivery(env: DemoEnv, customer: { id: string; name: string;
   await phone.signIn(env, customer);
   const items = (await someItems(env, 2)).map((item) => ({ ...item, quantity: 2 }));
   await createPublicDeliveryOrder(env.slug, createPublicDeliveryOrderSchema.parse({
-    customerName: customer.name, customerPhone: customer.phone, houseNumber: "5", street: "Example Street", area: "Demo Colony", city: "Gujrat", requestId: randomUUID(), items,
+    customerName: customer.name, customerPhone: customer.phone, houseNumber: "5", street: "Example Street", area: "Demo Colony", city: "Gujrat", ...((await deliveryReady()) ? { point: endOf(DEMO_PLACES[2]) } : {}), requestId: randomUUID(), items,
   }), phone.read);
 }
 

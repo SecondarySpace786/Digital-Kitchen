@@ -57,6 +57,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       // Signing out of a demo session also forgets the way back to the real one.
       (await cookies()).delete(DEMO_RETURN_COOKIE);
       const token = "token" in message ? message.token : null;
+      if (token?.id && token.role === "RIDER") {
+        const { signedOut } = await import("@/services/delivery/rider-status.service");
+        await signedOut(token.id as string).catch(() => console.error("[RIDER_SIGN_OUT_ERROR]"));
+      }
       if (token?.id && token.loginId) {
         await endLogins(token.id as string, { id: token.loginId as string });
       }

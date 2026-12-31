@@ -32,6 +32,7 @@ import {
 import { cn, formatCurrency } from "@/lib/utils";
 
 export interface LiveOrderRow {
+  heldUntil?: string | null;
   id: string;
   orderNumber: string;
   status: string;

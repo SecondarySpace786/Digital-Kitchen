@@ -1,184 +1,159 @@
-/**
- * Phase 08 — Distance-Based Delivery Zone & Fee Calculation Engine
- */
+import { fromMinor, toMinor } from "@/lib/finance/money";
+import { areaKm2, insidePolygon, straightKm, type Pair, type Point } from "./geo";
+import { describeHours, isOpenAt, type DeliverySettingsData, type Hours } from "./settings";
 
-export interface DeliveryZoneConfig {
+export interface FeeRule {
+  baseFee: number;
+  includedKm: number;
+  perKm: number;
+  minFee: number | null;
+  maxFee: number | null;
+  freeAbove: number | null;
+}
+
+export interface Zone extends FeeRule {
   id: string;
   name: string;
-  description?: string;
+  kind: "RADIUS" | "POLYGON" | "AREA";
   isActive: boolean;
   priority: number;
-  minKm: number;
-  maxKm: number;
-  minOrderAmount: number;
-  baseCharge: number;
-  includedKm: number;
-  extraPerKm: number;
-  freeDeliveryThreshold?: number | null;
-  codAllowed: boolean;
-  estimatedMinutesMin: number;
-  estimatedMinutesMax: number;
+  center: Point | null;
+  radiusKm: number | null;
+  polygon: Pair[];
+  localities: string[];
+  minOrder: number;
+  maxKm: number | null;
+  paymentMethods: string[];
+  hours: Hours | null;
+  minMinutes: number | null;
+  maxMinutes: number | null;
 }
 
-export const DEFAULT_DELIVERY_ZONES: DeliveryZoneConfig[] = [
-  {
-    id: "zone_a",
-    name: "Zone A (0–3 km)",
-    description: "Immediate neighborhood",
-    isActive: true,
-    priority: 1,
-    minKm: 0,
-    maxKm: 3,
-    minOrderAmount: 500,
-    baseCharge: 100,
-    includedKm: 2,
-    extraPerKm: 30,
-    freeDeliveryThreshold: 3000,
-    codAllowed: true,
-    estimatedMinutesMin: 20,
-    estimatedMinutesMax: 30,
-  },
-  {
-    id: "zone_b",
-    name: "Zone B (3–6 km)",
-    description: "Extended city zone",
-    isActive: true,
-    priority: 2,
-    minKm: 3,
-    maxKm: 6,
-    minOrderAmount: 800,
-    baseCharge: 150,
-    includedKm: 3,
-    extraPerKm: 30,
-    freeDeliveryThreshold: 5000,
-    codAllowed: true,
-    estimatedMinutesMin: 30,
-    estimatedMinutesMax: 45,
-  },
-  {
-    id: "zone_c",
-    name: "Zone C (6–10 km)",
-    description: "Outer delivery zone",
-    isActive: true,
-    priority: 3,
-    minKm: 6,
-    maxKm: 10,
-    minOrderAmount: 1200,
-    baseCharge: 220,
-    includedKm: 6,
-    extraPerKm: 35,
-    freeDeliveryThreshold: null,
-    codAllowed: true,
-    estimatedMinutesMin: 40,
-    estimatedMinutesMax: 60,
-  },
-];
-
-function round2(n: number): number {
-  return Math.round((n + Number.EPSILON) * 100) / 100;
+/** The fee before free-delivery offers. An unknown distance charges the base fee only. */
+export function distanceFee(rule: FeeRule, km: number | null, roundTo = 1): number {
+  const extraKm = Math.max(0, (km ?? 0) - rule.includedKm);
+  const raw = Math.round(toMinor(rule.baseFee) + extraKm * toMinor(rule.perKm));
+  const step = roundTo * 100;
+  const rounded = Math.ceil((raw - 1) / step) * step;
+  const limited = Math.min(Math.max(rounded, toMinor(rule.minFee ?? 0)), rule.maxFee === null ? Infinity : toMinor(rule.maxFee));
+  return fromMinor(limited);
 }
 
-/** Straight-line Haversine distance in kilometers (always labeled as estimated). */
-export function haversineDistanceKm(
-  lat1: number,
-  lng1: number,
-  lat2: number,
-  lng2: number
-): number {
-  const R = 6371;
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLng = toRad(lng2 - lng1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-  return round2(2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+const plain = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ");
+/** Straight-line tolerance of one metre, so a pin on the edge counts as inside. */
+const EDGE_KM = 0.001;
+
+export interface Place {
+  point: Point | null;
+  area: string;
 }
 
-export interface DeliveryFeeQuote {
-  eligible: boolean;
-  reason?: string;
-  zone: DeliveryZoneConfig | null;
-  distanceKm: number;
-  distanceMethod: "ESTIMATED_STRAIGHT_LINE" | "CONFIGURED_ZONE";
-  baseCharge: number;
-  distanceSurcharge: number;
+function covers(zone: Zone, place: Place, pickup: Point | null): boolean {
+  if (zone.kind === "AREA") return zone.localities.some((name) => plain(name) === plain(place.area));
+  if (!place.point) return false;
+  if (zone.kind === "POLYGON") return insidePolygon(place.point, zone.polygon);
+  const center = zone.center ?? pickup;
+  return !!center && zone.radiusKm !== null && straightKm(center, place.point) <= zone.radiusKm + EDGE_KM;
+}
+
+const sizeOf = (zone: Zone) => (zone.kind === "AREA" ? 0 : zone.kind === "POLYGON" ? areaKm2(zone.polygon) : Math.PI * (zone.radiusKm ?? 0) ** 2);
+
+/** Where zones overlap the higher priority wins, then the smaller zone, then the name, so the answer never changes by itself. */
+export function findZone(zones: Zone[], place: Place, pickup: Point | null): Zone | null {
+  return zones
+    .filter((zone) => zone.isActive && covers(zone, place, pickup))
+    .sort((a, b) => b.priority - a.priority || sizeOf(a) - sizeOf(b) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id))[0] ?? null;
+}
+
+export type ProblemCode = "DISABLED" | "PIN_NEEDED" | "OUTSIDE" | "TOO_FAR" | "CLOSED" | "MIN_ORDER" | "PAYMENT" | "COD_LIMIT";
+
+export interface Quote {
+  ok: boolean;
+  problems: { code: ProblemCode; message: string }[];
+  zone: { id: string; name: string } | null;
+  /** The fee before anything made it free. */
   originalFee: number;
-  discountApplied: number;
-  finalFee: number;
-  etaText: string;
+  fee: number;
+  freeReason: string | null;
+  distanceKm: number | null;
+  distanceSource: "ROAD" | "ESTIMATED" | null;
+  minOrder: number;
+  methods: string[];
+  minutes: { min: number; max: number } | null;
 }
 
-export function calculateDeliveryFee(params: {
-  distanceKm: number;
-  orderSubtotal: number;
-  zones?: readonly DeliveryZoneConfig[];
-  membershipFreeDelivery?: boolean;
-  promoFreeDelivery?: boolean;
-  distanceMethod?: "ESTIMATED_STRAIGHT_LINE" | "CONFIGURED_ZONE";
-}): DeliveryFeeQuote {
-  const zones = (params.zones ?? DEFAULT_DELIVERY_ZONES)
-    .filter((z) => z.isActive)
-    .sort((a, b) => a.priority - b.priority);
+export interface QuoteInput {
+  place: Place;
+  subtotal: number;
+  /** When the food should arrive, in the restaurant's own time. */
+  at: { day: number; minute: number };
+  distance: { km: number; source: "ROAD" | "ESTIMATED" } | null;
+  payment?: string | null;
+  /** What the customer pays in total, for cash limits. */
+  total?: number;
+}
 
-  const dist = Math.max(0, round2(params.distanceKm));
-  const zone = zones.find((z) => dist >= z.minKm && dist <= z.maxKm) ?? null;
+export interface QuoteRules {
+  enabled: boolean;
+  pickup: Point | null;
+  zones: Zone[];
+  standard: FeeRule & { minOrder: number; methods: string[]; areaFees: { area: string; fee: number }[] };
+  settings: DeliverySettingsData;
+  money: (value: number) => string;
+}
 
-  if (!zone) {
-    return {
-      eligible: false,
-      reason: `Address (${dist} km) is outside our active delivery zones.`,
-      zone: null,
-      distanceKm: dist,
-      distanceMethod: params.distanceMethod ?? "ESTIMATED_STRAIGHT_LINE",
-      baseCharge: 0,
-      distanceSurcharge: 0,
-      originalFee: 0,
-      discountApplied: 0,
-      finalFee: 0,
-      etaText: "Unavailable",
-    };
+export function quoteDelivery(input: QuoteInput, rules: QuoteRules): Quote {
+  const { settings, standard, money } = rules;
+  const problems: Quote["problems"] = [];
+  const refuse = (code: ProblemCode, message: string) => problems.push({ code, message });
+
+  const active = rules.zones.filter((z) => z.isActive);
+  const zone = findZone(active, input.place, rules.pickup);
+  const useZones = active.length > 0;
+
+  if (!rules.enabled) refuse("DISABLED", "Delivery is paused at the moment.");
+  if (!input.place.point && (settings.requirePin || (useZones && !zone && active.some((z) => z.kind !== "AREA")))) {
+    refuse("PIN_NEEDED", "Mark your place on the map so we can check that we deliver there.");
+  } else if (useZones && !zone && settings.outsideZones === "REFUSE") {
+    refuse("OUTSIDE", "Sorry, this address is outside our delivery area.");
   }
 
-  if (params.orderSubtotal < zone.minOrderAmount) {
-    return {
-      eligible: false,
-      reason: `Minimum order of ${zone.minOrderAmount} required for ${zone.name}.`,
-      zone,
-      distanceKm: dist,
-      distanceMethod: params.distanceMethod ?? "ESTIMATED_STRAIGHT_LINE",
-      baseCharge: zone.baseCharge,
-      distanceSurcharge: 0,
-      originalFee: zone.baseCharge,
-      discountApplied: 0,
-      finalFee: zone.baseCharge,
-      etaText: `${zone.estimatedMinutesMin}–${zone.estimatedMinutesMax} min`,
-    };
+  const km = input.distance?.km ?? null;
+  const maxKm = [zone?.maxKm, settings.maxKm].filter((v): v is number => !!v).sort((a, b) => a - b)[0] ?? null;
+  if (km !== null && maxKm !== null && km > maxKm) refuse("TOO_FAR", `This address is about ${km.toFixed(1)} km away. We deliver up to ${maxKm} km.`);
+
+  const hours = zone?.hours ?? settings.hours;
+  if (!isOpenAt(hours, input.at)) refuse("CLOSED", `We do not deliver at that time. Delivery hours: ${describeHours(hours)}.`);
+
+  const minOrder = Math.max(zone?.minOrder ?? 0, standard.minOrder);
+  if (input.subtotal < minOrder) refuse("MIN_ORDER", `The smallest order for delivery here is ${money(minOrder)}.`);
+
+  const areaFee = standard.areaFees.find((a) => plain(a.area) === plain(input.place.area));
+  const rule: FeeRule = zone ?? (areaFee ? { ...standard, baseFee: areaFee.fee } : standard);
+  const originalFee = distanceFee(rule, km, settings.pricing.roundTo);
+  const freeAbove = zone ? zone.freeAbove : standard.freeAbove;
+  const free = freeAbove !== null && freeAbove > 0 && input.subtotal >= freeAbove;
+
+  let methods = standard.methods.filter((m) => !zone?.paymentMethods.length || zone.paymentMethods.includes(m));
+  if (!settings.cod.enabled) methods = methods.filter((m) => m !== "CASH");
+  if (input.payment && !methods.includes(input.payment)) {
+    refuse("PAYMENT", input.payment === "CASH" ? "Cash on delivery is not available for this address." : "This payment method is not available for this address.");
+  } else if (input.payment === "CASH" && input.total !== undefined) {
+    if (input.total < settings.cod.min) refuse("COD_LIMIT", `Cash on delivery starts at ${money(settings.cod.min)}.`);
+    if (settings.cod.max && input.total > settings.cod.max) refuse("COD_LIMIT", `Cash on delivery is available up to ${money(settings.cod.max)}. Please pay online.`);
   }
-
-  const extraKm = Math.max(0, dist - zone.includedKm);
-  const distanceSurcharge = round2(extraKm * zone.extraPerKm);
-  const originalFee = round2(zone.baseCharge + distanceSurcharge);
-
-  const meetsFreeThreshold =
-    zone.freeDeliveryThreshold != null && params.orderSubtotal >= zone.freeDeliveryThreshold;
-  const isFree = Boolean(
-    params.membershipFreeDelivery || params.promoFreeDelivery || meetsFreeThreshold
-  );
-
-  const discountApplied = isFree ? originalFee : 0;
-  const finalFee = round2(originalFee - discountApplied);
 
   return {
-    eligible: true,
-    zone,
-    distanceKm: dist,
-    distanceMethod: params.distanceMethod ?? "ESTIMATED_STRAIGHT_LINE",
-    baseCharge: zone.baseCharge,
-    distanceSurcharge,
+    ok: problems.length === 0,
+    problems,
+    zone: zone && { id: zone.id, name: zone.name },
     originalFee,
-    discountApplied,
-    finalFee,
-    etaText: `${zone.estimatedMinutesMin}–${zone.estimatedMinutesMax} min`,
+    fee: free ? 0 : originalFee,
+    freeReason: free && originalFee > 0 ? `Free delivery from ${money(freeAbove)}` : null,
+    distanceKm: km,
+    distanceSource: input.distance?.source ?? null,
+    minOrder,
+    methods,
+    minutes: zone?.minMinutes && zone.maxMinutes ? { min: zone.minMinutes, max: zone.maxMinutes } : null,
   };
 }

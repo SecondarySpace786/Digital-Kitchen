@@ -92,6 +92,7 @@ const UNIQUE_FIELD: Partial<Record<ModelName, string>> = {
   Customer: "email",
   DeliveryRider: "riderCode",
   Delivery: "deliveryCode",
+  RiderSettlement: "number",
 };
 
 export const derivedId = (restaurantId: string, model: ModelName, sourceId: string) =>
@@ -138,6 +139,7 @@ const SOURCE_MODEL: Record<string, ModelName> = {
   ORDER: "Order", PAYMENT: "Payment", REFUND: "Payment", STOCK: "StockMovement", SUPPLIER_PAYMENT: "SupplierPayment",
   SUPPLIER_OPENING: "Supplier", EXPENSE: "Expense", EXPENSE_PAYMENT: "ExpensePayment", DRAWER: "CashSession", REVERSAL: "JournalEntry",
   PAYMENT_REFUND: "PaymentRefund", RECOVERY_DISCOUNT: "ServiceRecovery",
+  RIDER_CASH: "RiderCash", RIDER_EARNING: "RiderEarning", RIDER_PAYOUT: "RiderSettlement",
 };
 
 /** Points a journal entry at its source's new id, so a restore can never post it twice. */
@@ -187,7 +189,9 @@ function matchRecords(input: PlanInput, ids: Map<string, string>, warnings: stri
       if (orphaned) continue;
       if (spec.model === "JournalEntry") followSource(row, ids);
       for (const field of spec.loose ?? []) {
-        if (typeof row[field] === "string") row[field] = row[field].split(":").map((part) => moved.get(part) ?? part).join(":");
+        const value = row[field];
+        if (typeof value === "string") row[field] = value.split(":").map((part) => moved.get(part) ?? part).join(":");
+        else if (Array.isArray(value)) row[field] = value.map((id) => moved.get(id) ?? id);
       }
 
       const free = (row: Row | undefined) => (row && !claimed.has(row) ? row : undefined);

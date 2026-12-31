@@ -23,6 +23,7 @@ export function SimulationCard({ simulation, disabled, onAction, onStepped }: Pr
   const [seconds, setSeconds] = useState(10);
   const [maxEvents, setMaxEvents] = useState(100);
   const [minutes, setMinutes] = useState(15);
+  const [deliveriesOnly, setDeliveriesOnly] = useState(false);
   const running = simulation.status === "RUNNING";
 
   useSimulationDriver(running, Math.min(simulation.intervalMs, 2000), onStepped);
@@ -57,11 +58,16 @@ export function SimulationCard({ simulation, disabled, onAction, onStepped }: Pr
         </label>
       </div>
 
+      <label className="flex items-center gap-2 text-xs font-semibold text-zinc-700">
+        <input type="checkbox" className="h-4 w-4 accent-amber-600" checked={deliveriesOnly} onChange={(e) => setDeliveriesOnly(e.target.checked)} />
+        Deliveries only. Riders move along made-up routes on the live map and on the customer&apos;s page.
+      </label>
+
       <div className="flex flex-wrap items-center gap-2">
         {simulation.status === "PAUSED" ? (
           <Button size="sm" variant="secondary" disabled={disabled} leftIcon={<Play className="h-3.5 w-3.5" />} onClick={() => onAction({ action: "resume" })}>Resume</Button>
         ) : (
-          <Button size="sm" variant="secondary" disabled={disabled || running} leftIcon={<Play className="h-3.5 w-3.5" />} onClick={() => onAction({ action: "start", speed, intervalMs: seconds * 1000, maxEvents, minutes })}>Start</Button>
+          <Button size="sm" variant="secondary" disabled={disabled || running} leftIcon={<Play className="h-3.5 w-3.5" />} onClick={() => onAction({ action: "start", speed, intervalMs: seconds * 1000, maxEvents, minutes, deliveriesOnly })}>Start</Button>
         )}
         <Button size="sm" variant="outline" disabled={disabled || !running} leftIcon={<Pause className="h-3.5 w-3.5" />} onClick={() => onAction({ action: "pause" })}>Pause</Button>
         <Button size="sm" variant="outline" disabled={disabled || simulation.status === "STOPPED"} leftIcon={<Square className="h-3.5 w-3.5" />} onClick={() => onAction({ action: "stop" })}>Stop</Button>

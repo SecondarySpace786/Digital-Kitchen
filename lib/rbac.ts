@@ -46,6 +46,8 @@ export type PermissionKey =
   | "reservations.manage"
   | "delivery.view"
   | "delivery.manage"
+  | "delivery.approve"
+  | "delivery.settle"
   | "delivery.rider_only"
   | "menu.view"
   | "menu.manage"
@@ -127,6 +129,8 @@ export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
   { key: "reservations.manage", label: "Manage Reservations", category: "Operations", description: "Create, confirm, seat, or cancel bookings" },
   { key: "delivery.view", label: "View Deliveries", category: "Operations", description: "View delivery queue and rider status" },
   { key: "delivery.manage", label: "Dispatch Deliveries", category: "Operations", description: "Assign riders and manage delivery settings" },
+  { key: "delivery.approve", label: "Decide Delivery Exceptions", category: "Operations", description: "Approve redeliveries, close failed deliveries, confirm without a code and manage riders" },
+  { key: "delivery.settle", label: "Rider Settlements", category: "Operations", description: "Receive rider cash and pay rider earnings" },
   { key: "delivery.rider_only", label: "Rider Portal", category: "Operations", description: "Access assigned deliveries only" },
   { key: "menu.view", label: "View Menu", category: "Operations", description: "Browse dishes, combos, and availability" },
   { key: "menu.manage", label: "Manage Menu", category: "Administration", description: "Create/edit categories, dishes, and combos" },
@@ -200,6 +204,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionMap> = {
     "reservations.manage": true,
     "delivery.view": true,
     "delivery.manage": true,
+    "delivery.approve": true,
+    "delivery.settle": true,
     "menu.view": true,
     "menu.manage": true,
     "staff.view": true,
@@ -255,6 +261,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionMap> = {
     "customers.loyalty": true,
     "delivery.view": true,
     "delivery.manage": true,
+    "delivery.settle": true,
     "ai.use": true,
     "finance.drawer": true,
   },
@@ -284,6 +291,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionMap> = {
     "finance.post": true,
     "finance.reports": true,
     "finance.drawer": true,
+    "delivery.settle": true,
     "inventory.view": true,
     "inventory.costs": true,
     "inventory.reports": true,

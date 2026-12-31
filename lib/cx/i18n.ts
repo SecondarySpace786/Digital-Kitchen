@@ -1,3 +1,4 @@
+import { DELIVERY_TEXTS } from "./delivery-texts";
 import { REWARD_TEXTS } from "./reward-texts";
 
 export type CxLanguage = "en" | "ur" | "roman";
@@ -15,6 +16,7 @@ type Entry = readonly [en: string, roman: string, ur: string];
 /** Every sentence a guest can see. Words in {braces} are filled in when shown. */
 const TEXT = {
   ...REWARD_TEXTS,
+  ...DELIVERY_TEXTS,
   table: ["Table {n}", "Table {n}", "میز {n}"],
   open: ["Open", "Khula hai", "کھلا ہے"],
   closed: ["Closed", "Band hai", "بند ہے"],
@@ -411,7 +413,12 @@ const COLUMN: Record<CxLanguage, 0 | 1 | 2> = { en: 0, roman: 1, ur: 2 };
 
 export const hasText = (key: string): key is TextKey => Object.hasOwn(TEXT, key);
 
-export const translator = (lang: CxLanguage): Translate => (key, values) =>
+const translate = (lang: CxLanguage): Translate => (key, values) =>
   TEXT[key][COLUMN[lang]].replace(/\{(\w+)\}/g, (_, name: string) => String(values?.[name] ?? ""));
+
+const TRANSLATORS: Record<CxLanguage, Translate> = { en: translate("en"), roman: translate("roman"), ur: translate("ur") };
+
+/** Always the same function for a language, so screens that depend on it do not load again on every render. */
+export const translator = (lang: CxLanguage): Translate => TRANSLATORS[lang];
 
 export const allText = (): [string, Entry][] => Object.entries(TEXT);

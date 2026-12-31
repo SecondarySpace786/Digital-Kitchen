@@ -15,6 +15,8 @@ import { screenReviewSafely } from "@/services/cx/review-complaint.service";
 import { recordTablePayment, updateOrderStatus, updateServiceRequestStatus } from "@/services/operations.service";
 import { dishServings } from "@/services/inventory/availability.service";
 import { updateTableStatus } from "@/services/table.service";
+import { deliveryReady } from "@/services/delivery/ready";
+import { moveTrips, placeDelivery } from "./deliveries";
 import { accountId } from "./workspace.service";
 
 export interface DemoEnv {
@@ -183,6 +185,10 @@ export async function seatBooking(env: DemoEnv): Promise<DemoEvent | null> {
 export async function newDelivery(env: DemoEnv): Promise<DemoEvent | null> {
   const items = await basket(env, 3);
   if (!items.length) return null;
+  if (await deliveryReady()) {
+    await placeDelivery(env, `${pick(NAMES)} (demo)`, items.map((i) => ({ ...i, quantity: i.quantity + 1 })));
+    return { text: "New delivery order received", href: "/dashboard/delivery?tab=orders" };
+  }
   const input = createDeliveryOrderSchema.parse({
     customerName: `${pick(NAMES)} (demo)`,
     customerPhone: demoPhone(between(1000, 9999)),
@@ -196,6 +202,7 @@ export async function newDelivery(env: DemoEnv): Promise<DemoEvent | null> {
 const NEXT_STEP = { PENDING: "PREPARING", PREPARING: "READY_FOR_PICKUP", READY_FOR_PICKUP: "ASSIGNED", ASSIGNED: "PICKED_UP", PICKED_UP: "ON_THE_WAY", ON_THE_WAY: "DELIVERED" } as const;
 
 export async function moveDelivery(env: DemoEnv): Promise<DemoEvent | null> {
+  if (await deliveryReady()) return moveTrips(env);
   const delivery = await prisma.delivery.findFirst({
     where: { restaurantId: env.restaurantId, status: { in: Object.keys(NEXT_STEP) as (keyof typeof NEXT_STEP)[] } },
     orderBy: { updatedAt: "asc" },
@@ -241,9 +248,11 @@ const STEPS: [number, (env: DemoEnv) => Promise<DemoEvent | null>][] = [
   [2, (env) => leaveReview(env)],
 ];
 
+const DELIVERY_STEPS: typeof STEPS = [[2, newDelivery], [8, moveDelivery]];
+
 /** Performs one meaningful event, moving to another kind when one is not possible right now. */
-export async function randomEvent(env: DemoEnv): Promise<DemoEvent | null> {
-  const remaining = [...STEPS];
+export async function randomEvent(env: DemoEnv, deliveriesOnly = false): Promise<DemoEvent | null> {
+  const remaining = deliveriesOnly ? [...DELIVERY_STEPS] : [...STEPS];
   while (remaining.length) {
     let roll = Math.random() * remaining.reduce((sum, [weight]) => sum + weight, 0);
     const index = remaining.findIndex(([weight]) => (roll -= weight) <= 0);

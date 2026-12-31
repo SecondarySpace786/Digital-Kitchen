@@ -5,6 +5,7 @@ import { recordStaffActivitySafe } from "@/lib/activity";
 import { AppError, handleApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { requireTenantApiSession } from "@/lib/tenant";
+import { assertShiftMayEnd, shiftEnded, shiftStarted } from "@/services/delivery/rider-status.service";
 
 const shiftActionSchema = z.object({
   action: z.enum(["CLOCK_IN", "CLOCK_OUT"]),
@@ -182,6 +183,7 @@ export async function POST(request: NextRequest) {
         return shift;
       });
 
+      await shiftStarted(session.userId);
       return NextResponse.json({
         shift: {
           id: created.id,
@@ -197,6 +199,7 @@ export async function POST(request: NextRequest) {
       throw new AppError("You are not currently clocked in.", 400, "VALIDATION_ERROR");
     }
 
+    await assertShiftMayEnd(session.userId);
     const now = new Date();
     const totalMinutes = Math.max(
       1,
@@ -224,6 +227,7 @@ export async function POST(request: NextRequest) {
       return shift;
     });
 
+    await shiftEnded(session.userId);
     return NextResponse.json({
       shift: {
         id: updated.id,

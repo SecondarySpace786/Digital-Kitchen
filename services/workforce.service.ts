@@ -10,6 +10,7 @@ import {
   DEFAULT_ROLE_BASE_SALARY_PKR,
 } from "@/lib/workforce-calc";
 import { PIN_DEV_USER_ID } from "@/lib/auth-mode";
+import { riderPayroll } from "@/services/delivery/payroll.service";
 
 export async function getWorkforceDashboardData(restaurantId: string) {
   const startOfDay = new Date();
@@ -77,14 +78,17 @@ export async function getWorkforceDashboardData(restaurantId: string) {
     if (s.clockInAt >= startOfDay) presentTodaySet.add(s.userId);
   }
 
+  const riderPay = await riderPayroll(restaurantId, thirtyDaysAgo);
   const employees = users.map((u) => {
     const profile = parseWorkProfile(u.workProfile);
     const clockInAt = activeShiftByUser.get(u.id) ?? null;
     const totalMinutes30d = totalMinutesByUser.get(u.id) ?? 0;
     const overtimeMinutes30d = overtimeMinutesByUser.get(u.id) ?? 0;
-    const basicSalary = DEFAULT_ROLE_BASE_SALARY_PKR[u.role] ?? 40000;
+    const rider = riderPay.get(u.id);
+    const basicSalary = rider ? rider.salary : (DEFAULT_ROLE_BASE_SALARY_PKR[u.role] ?? 40000);
     const payroll = calculateEmployeePayroll({
       basicSalary,
+      bonus: rider?.earnings,
       overtimeHours: Number((overtimeMinutes30d / 60).toFixed(2)),
     });
 

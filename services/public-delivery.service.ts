@@ -17,6 +17,12 @@ import { prisma } from "@/lib/prisma";
 import { sendOrderConfirmationEmail } from "@/lib/email";
 import { isOnlinePaymentConfigured } from "@/lib/payments";
 import { sendWhatsAppAlert } from "@/lib/whatsapp";
+import { deliveryAreas, readRules } from "@/services/delivery/config.service";
+import { CUSTOMER } from "@/services/delivery/job.service";
+import { mapConfig } from "@/services/delivery/maps.service";
+import { assertPayment, attachPlan, placeInput, planDelivery } from "@/services/delivery/order.service";
+import { deliveryReady } from "@/services/delivery/ready";
+import { deliverySoon } from "@/services/delivery/soon";
 
 export interface AreaFeeOption {
   area: string;
@@ -109,6 +115,7 @@ export async function getPublicDeliveryMenu(slug: string) {
   const ds = restaurant.deliverySettings;
   const areaFees = parseAreaFees(ds?.areaFees);
   const onlinePaymentConfigured = isOnlinePaymentConfigured();
+  const rules = (await deliveryReady()) ? await readRules(restaurant.id) : null;
 
   return {
     restaurant: {
@@ -137,6 +144,13 @@ export async function getPublicDeliveryMenu(slug: string) {
       availableHours: ds?.availableHours ?? "11:00 AM - 11:00 PM",
       areaFees,
       onlinePaymentConfigured,
+      /** Set once zones, maps and delivery times are available. */
+      live: rules && {
+        map: mapConfig(), pickup: rules.pickup, hours: rules.settings.hours, requirePin: rules.settings.requirePin, addressSearch: rules.settings.addressSearch,
+        scheduling: rules.settings.schedule.enabled, guestCheckout: rules.settings.customer.guestCheckout, cash: rules.settings.cod.enabled && rules.standard.methods.includes("CASH"),
+        areas: deliveryAreas(rules),
+        zoned: rules.zones.some((z) => z.isActive),
+      },
     },
     categories,
     items: items.map((item) => ({
@@ -170,7 +184,7 @@ export async function getPublicDeliveryMenu(slug: string) {
   };
 }
 
-export const createPublicDeliveryOrderSchema = benefitChoiceSchema.extend({
+export const createPublicDeliveryOrderSchema = benefitChoiceSchema.extend(placeInput.shape).extend({
   customerName: z.string().trim().min(2, "Full name is required.").max(80),
   customerPhone: z
     .string()
@@ -195,6 +209,8 @@ export const createPublicDeliveryOrderSchema = benefitChoiceSchema.extend({
   deliveryInstructions: z.string().trim().max(300).optional().or(z.literal("")),
   paymentMethod: z.enum(["CASH", "CARD"]).default("CASH"),
   requestId: z.string().trim().min(16).max(64).optional(),
+  /** What the customer saw, so a price that changed meanwhile is shown again instead of charged. */
+  expectedTotal: z.number().min(0).max(100_000_000).optional(),
   items: z
     .array(
       z.object({
@@ -260,13 +276,18 @@ export async function createPublicDeliveryOrder(
 
   const verified = await readGuestIdentity(restaurant.id, readCookie);
   const customerProven = verified?.customerId ?? null;
+  const live = await deliveryReady();
+  if (live && !verified && !(await readRules(restaurant.id)).settings.customer.guestCheckout) {
+    throw new AppError("Please confirm your phone number or email first. This restaurant takes orders from signed-in customers only.", 401, "SIGN_IN_NEEDED");
+  }
   const { lines } = await priceCart(prisma, restaurant.id, customerProven, input.voucherIds, input.items);
   const priceOf = (list: typeof lines) => sumMoney(list.map((line) => lineTotal(line.unitPrice, line.quantity)));
   const subtotal = priceOf(lines);
   // Free dishes come after the chosen ones and must not help to reach a minimum.
   const chosen = priceOf(lines.slice(0, input.items.length));
   const minOrder = Number(ds?.minOrderAmount ?? 0);
-  if (minOrder > 0 && chosen < minOrder) {
+  const plan = await planDelivery(restaurant.id, { place: input, subtotal: chosen, payment: input.paymentMethod });
+  if (!plan && minOrder > 0 && chosen < minOrder) {
     throw new AppError(
       `Minimum order amount for delivery is ${restaurant.currency} ${minOrder.toFixed(
         2
@@ -286,20 +307,21 @@ export async function createPublicDeliveryOrder(
     ? Number(ds.freeDeliveryThreshold)
     : null;
   const standardFee =
-    freeThreshold !== null && chosen >= freeThreshold ? 0 : baseFee;
+    plan ? plan.fee : freeThreshold !== null && chosen >= freeThreshold ? 0 : baseFee;
 
   const fullAddress = [
     input.houseNumber,
     input.street,
     input.area,
     input.city,
+    input.landmark && `near ${input.landmark}`,
   ]
-    .map((s) => s.trim())
+    .map((s) => (s ?? "").trim())
     .filter(Boolean)
     .join(", ");
 
   const deliveryCode = `DEL-${orderNumber.slice(4)}`;
-  const estimatedMinutes = ds?.estimatedMinutes ?? 35;
+  const estimatedMinutes = plan?.minutes ?? ds?.estimatedMinutes ?? 35;
   const now = new Date();
 
   const created = await prisma.$transaction(async (tx) => {
@@ -313,6 +335,10 @@ export async function createPublicDeliveryOrder(
     const { deliveryFee, discount } = checkout;
     const { taxAmount, totalAmount: billed } = billTotals(subtotal, discount, Number(restaurant.taxRate ?? 0), 0);
     const totalAmount = sumMoney([billed, deliveryFee]);
+    if (input.expectedTotal !== undefined && Math.abs(input.expectedTotal - totalAmount) >= 0.01) {
+      throw new AppError(`The total is now ${restaurant.currency} ${totalAmount.toFixed(2)}. Please check it and order again.`, 409, "PRICE_CHANGED");
+    }
+    if (plan) assertPayment(plan, input.paymentMethod, chosen, totalAmount);
     const customerId = verified?.customerId ?? await linkCustomer(tx, restaurant.id, { name: input.customerName, phone: input.customerPhone, email: input.customerEmail });
 
     const order = await tx.order.create({
@@ -367,6 +393,11 @@ export async function createPublicDeliveryOrder(
       },
     });
 
+    if (plan) {
+      await attachPlan(tx, delivery, plan, {
+        address: { houseNumber: input.houseNumber, street: input.street, area: input.area, city: input.city, landmark: input.landmark, instructions: input.deliveryInstructions }, charged: deliveryFee,
+      }, CUSTOMER);
+    }
     await holdBenefits(tx, order, customerProven, checkout);
     return { order, delivery, repeated: false };
   }, { timeout: 15_000, maxWait: 10_000 });
@@ -378,6 +409,8 @@ export async function createPublicDeliveryOrder(
     { contextType: "ORDER", contextId: created.order.id, orderId: created.order.id, deliveryId: created.delivery.id, channel: "ONLINE_DELIVERY", label: input.customerName },
     verified ? provenIdentity(verified) : { phone: input.customerPhone, email: input.customerEmail }
   );
+
+  if (plan) deliverySoon(restaurant.id);
 
   if (restaurant.alertNewOrder) {
     void sendWhatsAppAlert(
@@ -448,20 +481,27 @@ function summarize({ order, delivery }: { order: Prisma.OrderGetPayload<{ includ
   };
 }
 
-export async function getPublicDeliveryTracking(orderIdOrCode: string) {
-  const key = orderIdOrCode.trim();
+export const findOrderSchema = z.object({ number: z.string().trim().min(4, "Enter your order number.").max(40), phone: z.string().trim().min(6, "Enter the phone number you ordered with.").max(30) });
+
+/** An order number alone is easy to guess, so the phone number must match too. */
+export async function findOwnDelivery(slug: string, input: z.infer<typeof findOrderSchema>) {
+  const same = { equals: input.number, mode: "insensitive" as const };
+  const phone = normalizePhoneToE164(input.phone);
+  const found = await prisma.delivery.findMany({ where: { restaurant: { slug, isActive: true }, OR: [{ deliveryCode: same }, { order: { orderNumber: same } }] }, select: { orderId: true, customerPhone: true }, take: 5 });
+  const own = phone ? found.find((d) => (normalizePhoneToE164(d.customerPhone) ?? d.customerPhone) === phone) : undefined;
+  if (!own) throw new NotFoundError("We could not find an order with this number and phone.");
+  return { trackingPath: `/delivery/track/${own.orderId}` };
+}
+
+export async function getPublicDeliveryTracking(orderId: string) {
+  const key = orderId.trim();
   if (!key) {
     throw new NotFoundError("Delivery order not found.");
   }
 
   const delivery = await prisma.delivery.findFirst({
     where: {
-      OR: [
-        { orderId: key },
-        { id: key },
-        { deliveryCode: { equals: key, mode: "insensitive" } },
-        { order: { orderNumber: { equals: key, mode: "insensitive" } } },
-      ],
+      OR: [{ orderId: key }, { id: key }],
     },
     include: {
       restaurant: {

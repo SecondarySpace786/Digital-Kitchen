@@ -1,7 +1,8 @@
 import { RealtimeProvider } from "@/components/realtime/RealtimeProvider";
 import React, { Suspense } from "react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
+import { deliveryReady } from "@/services/delivery/ready";
 import { getRiderPortalData } from "@/services/rider-portal.service";
 import { RiderPortalPage } from "@/features/delivery/RiderPortalPage";
 
@@ -11,6 +12,7 @@ async function RiderPortalContent({
   params: Promise<{ riderCode: string }>;
 }) {
   await connection();
+  if (await deliveryReady()) redirect("/dashboard/rider");
   const { riderCode } = await params;
 
   let data: Awaited<ReturnType<typeof getRiderPortalData>>;

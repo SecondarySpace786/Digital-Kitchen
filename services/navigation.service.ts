@@ -5,6 +5,7 @@ import { ConflictError } from "@/lib/errors";
 import { cleanFavourites } from "@/lib/navigation/favourites";
 import type { NavBadges } from "@/lib/navigation/badges";
 import { visibleNav } from "@/lib/navigation/items";
+import { notHeld } from "@/services/delivery/kitchen-gate";
 import { prisma } from "@/lib/prisma";
 import { cookStationIds, orderScope, stationItemScope } from "@/lib/scope";
 import type { TenantSession } from "@/types";
@@ -87,11 +88,11 @@ export async function navBadges(viewer: Viewer): Promise<NavBadges> {
   const counters: Record<string, false | (() => Promise<number>)> = {
     "/dashboard/orders": can(viewer, "orders.approve") && (() =>
       prisma.order.count({ where: { restaurantId, status: "PENDING_APPROVAL", ...orderScope(viewer) } })),
-    "/dashboard/kitchen": () => {
+    "/dashboard/kitchen": async () => {
       const stations = cookStationIds(viewer);
       return prisma.order.count({
         where: {
-          restaurantId, status: { in: ["APPROVED", "PREPARING"] },
+          restaurantId, status: { in: ["APPROVED", "PREPARING"] }, ...(await notHeld()),
           ...(stations ? { items: { some: stationItemScope(stations) } } : {}),
         },
       });

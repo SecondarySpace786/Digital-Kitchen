@@ -1,6 +1,7 @@
 import "server-only";
 import { REAL_REQUEST } from "@/lib/cx/service-requests";
 import { can, canVisit } from "@/lib/access";
+import { notHeld } from "@/services/delivery/kitchen-gate";
 import { prisma } from "@/lib/prisma";
 import { getRoleLandingRoute, ROLE_LABELS } from "@/lib/rbac";
 import { cookStationIds, orderScope, stationItemScope, tableScope } from "@/lib/scope";
@@ -35,9 +36,9 @@ const COPY: Record<Language, { intro: string; idle: string }> = {
 async function ownWork(viewer: Viewer) {
   const { restaurantId } = viewer;
   const items = stationItemScope(cookStationIds(viewer));
-  const orders = (status: ("APPROVED" | "PREPARING" | "READY")[]) =>
+  const orders = async (status: ("APPROVED" | "PREPARING" | "READY")[]) =>
     prisma.order.count({
-      where: { restaurantId, status: { in: status }, items: { some: items }, ...orderScope(viewer) },
+      where: { restaurantId, status: { in: status }, ...(await notHeld()), items: { some: items }, ...orderScope(viewer) },
     });
 
   const queues: [boolean, string, () => Promise<number>][] = [

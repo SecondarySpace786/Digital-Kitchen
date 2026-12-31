@@ -1,0 +1,16 @@
+.delivery-marker { background: none; border: 0; }
+.delivery-pin { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; border: 2px solid #fff; border-radius: 9999px; background: #b45309; color: #fff; font: 700 13px/1 system-ui, sans-serif; box-shadow: 0 1px 5px rgb(0 0 0 / 0.4); }
+.delivery-pin-restaurant { border-radius: 10px; background: #18181b; }
+.delivery-pin-home { background: #0369a1; }
+.delivery-pin-rider { background: #047857; }
+.delivery-pin-corner { background: #fff; border-color: #b45309; }
+.delivery-pin.tone-warn { background: #be123c; }
+.delivery-pin.tone-calm { background: #52525b; }
+.delivery-pin.is-faded { opacity: 0.55; filter: grayscale(1); }
+/* Between two positions the marker glides, but it must not lag behind while the map zooms. */
+.delivery-marker.glides { transition: transform 0.9s linear; }
+.leaflet-zoom-anim .delivery-marker.glides { transition: none; }
+@media (prefers-reduced-motion: reduce) { .delivery-marker.glides { transition: none !important; } }
+html.dark .leaflet-tile-pane { filter: brightness(0.75) contrast(1.1) saturate(0.8); }
+.leaflet-container { font: inherit; }
+.leaflet-container a { color: #0369a1; }

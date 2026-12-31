@@ -13,6 +13,7 @@ import { refreshAvailability } from "@/services/inventory/availability.service";
 import { updateOrderStatus } from "@/services/operations.service";
 import { recognize } from "@/services/cx/recognition.service";
 import { cxReady } from "@/services/cx/ready";
+import { deliveryGround } from "@/services/delivery/order.service";
 import { emailReceiptAfterPayment } from "@/services/receipt.service";
 import { syncOrderLoyalty } from "@/services/loyalty/order-loyalty.service";
 import { assertCan, staffId, type PosActor } from "./context";
@@ -181,6 +182,7 @@ export async function submitSale(actor: PosActor, input: SubmitInput) {
   const { settings, ready } = await getPosSettings(actor.restaurantId);
   if (input.holdId && !ready) throw setupNeeded();
   const actorId = await staffId(actor);
+  const ground = input.draft?.orderType === "DELIVERY" ? await deliveryGround(actor.restaurantId, input.draft.deliveryPoint ?? null) : null;
 
   const result = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${paymentKey(actor.restaurantId, input.requestId)}))`;
@@ -201,6 +203,7 @@ export async function submitSale(actor: PosActor, input: SubmitInput) {
         actorId,
         settings,
         handOver: input.handOver,
+        ground,
       });
       orderIds.push(order.id);
       orderNumber = order.orderNumber;

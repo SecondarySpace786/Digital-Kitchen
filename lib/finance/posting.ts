@@ -56,6 +56,8 @@ export function sale(order: SaleSource): Posting {
 export interface PaymentSource {
   id: string; orderNumber: string; date: Date; method: PaymentMethod;
   amount: Amount; tipAmount: Amount;
+  /** Set when a rider holds the money until they hand it in. */
+  withRider?: boolean;
 }
 
 /** Money collected. Tips are held for staff and are never income. */
@@ -63,7 +65,7 @@ export function receipt(payment: PaymentSource): Posting {
   const amount = toMinor(payment.amount);
   const tip = toMinor(payment.tipAmount);
   return posting("PAYMENT", payment.id, payment.date, `Payment for ${payment.orderNumber}`, lines(
-    [METHOD_ACCOUNT[payment.method], fromMinor(amount + tip)],
+    [payment.withRider ? ACCOUNT.riderCash : METHOD_ACCOUNT[payment.method], fromMinor(amount + tip)],
     [ACCOUNT.receivable, -fromMinor(amount)],
     [ACCOUNT.tips, -fromMinor(tip)],
   ));
@@ -103,6 +105,25 @@ export function lateDiscount(source: { id: string; orderNumber: string; date: Da
     [ACCOUNT.receivable, -Number(source.total)],
   ));
 }
+
+/** Cash a rider hands in, keeps as pay, or is found to owe. Collections are posted with their payment. */
+export function riderCash(entry: { id: string; date: Date; kind: string; amount: Amount; accountCode: string | null; rider: string }): Posting | null {
+  const value = Number(entry.amount);
+  const other = { SUBMITTED: entry.accountCode ?? ACCOUNT.drawer, KEPT: ACCOUNT.riderPayable, OPENING: ACCOUNT.openingEquity, ADJUSTMENT: ACCOUNT.cashShortage }[entry.kind];
+  if (!other || !value) return null;
+  const text = { SUBMITTED: "Cash handed in by", KEPT: "Earnings kept from cash by", OPENING: "Opening cash with", ADJUSTMENT: "Cash correction for" }[entry.kind];
+  return posting("RIDER_CASH", entry.id, entry.date, `${text} ${entry.rider}`, lines([ACCOUNT.riderCash, value], [other, -value]));
+}
+
+/** Earnings are a cost once the work is done. Tips are the customer's money, already held for staff. */
+export function riderEarning(entry: { id: string; date: Date; kind: string; amount: Amount; rider: string }): Posting {
+  const value = entry.kind === "DEDUCTION" ? -Number(entry.amount) : Number(entry.amount);
+  const account = entry.kind === "TIP" ? ACCOUNT.tips : entry.kind === "BONUS" ? ACCOUNT.bonuses : ACCOUNT.deliveryCosts;
+  return posting("RIDER_EARNING", entry.id, entry.date, `Rider ${entry.kind.toLowerCase()}: ${entry.rider}`, lines([account, value], [ACCOUNT.riderPayable, -value]));
+}
+
+export const riderPayout = (s: { id: string; date: Date; paid: Amount; accountCode: string; number: string; rider: string }): Posting =>
+  posting("RIDER_PAYOUT", s.id, s.date, `Paid ${s.rider}, settlement ${s.number}`, lines([ACCOUNT.riderPayable, Number(s.paid)], [s.accountCode, -Number(s.paid)]));
 
 const STOCK_COUNTERPART: Partial<Record<StockMovementType, string>> = {
   OPENING: ACCOUNT.openingEquity,

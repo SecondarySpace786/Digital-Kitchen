@@ -56,7 +56,7 @@ export async function POST(
 
     const delivery = await prisma.delivery.findFirst({
       where: { id, restaurantId: session.restaurantId },
-      include: { rider: { select: { name: true } } },
+      select: { id: true },
     });
     if (!delivery) {
       throw new NotFoundError("Delivery not found.");
@@ -69,7 +69,7 @@ export async function POST(
       data: {
         deliveryId: delivery.id,
         senderType: "RIDER",
-        senderName: delivery.rider?.name ?? session.name ?? "Delivery Rider",
+        senderName: session.name || "Restaurant",
         message,
       },
     });

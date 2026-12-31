@@ -5,7 +5,8 @@ import { ForbiddenError, NotFoundError, UnauthorizedError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { requireTenantApiSession } from "@/lib/tenant";
 import { guestTableAudience, includes, venueAudience, type Audience } from "@/lib/realtime/guest-audience";
-import { TOPICS } from "@/lib/realtime/topics";
+import { TOPICS, type Topic } from "@/lib/realtime/topics";
+import { deliveryReady } from "@/services/delivery/ready";
 import type { CookieReader } from "@/services/guest.service";
 
 export type { Audience };
@@ -38,15 +39,12 @@ async function staffAudience(): Promise<Audience> {
   };
 }
 
+const RIDER_TOPICS: Topic[] = ["DeliveryRider", "RiderLocation"];
+
 async function trackingAudience(key: string): Promise<Audience> {
   const delivery = await prisma.delivery.findFirst({
     where: {
-      OR: [
-        { orderId: key },
-        { id: key },
-        { deliveryCode: { equals: key, mode: "insensitive" } },
-        { order: { orderNumber: { equals: key, mode: "insensitive" } } },
-      ],
+      OR: [{ orderId: key }, { id: key }],
     },
     select: { id: true, orderId: true, riderId: true, restaurantId: true },
   });
@@ -58,7 +56,7 @@ async function trackingAudience(key: string): Promise<Audience> {
     sees: (e) => {
       if (e.restaurantId !== delivery.restaurantId) return false;
       if (!includes(TOPICS.tracking, e.topic) && e.topic !== "DeliveryMessage") return false;
-      if (e.topic === "DeliveryRider") return !!riderId && e.keys.includes(riderId);
+      if (RIDER_TOPICS.includes(e.topic)) return !!riderId && e.keys.includes(riderId);
       const mine = e.keys.some((k) => own.has(k));
       if (mine && e.topic === "Delivery") {
         riderId = e.keys.find((k) => !own.has(k)) ?? riderId;
@@ -71,6 +69,7 @@ async function trackingAudience(key: string): Promise<Audience> {
 }
 
 async function riderAudience(riderCode: string): Promise<Audience> {
+  if (await deliveryReady()) throw new ForbiddenError("Please sign in to see your deliveries.");
   const find = () =>
     prisma.deliveryRider.findFirst({
       where: { riderCode: { equals: riderCode, mode: "insensitive" }, isActive: true },

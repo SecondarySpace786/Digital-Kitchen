@@ -3,6 +3,9 @@ import type { Prisma } from "@prisma/client";
 import { can } from "@/lib/access";
 import { sumMoney } from "@/lib/finance/money";
 import { NotFoundError } from "@/lib/errors";
+import { deliveryAreas, readRules } from "@/services/delivery/config.service";
+import { mapConfig } from "@/services/delivery/maps.service";
+import { deliveryReady } from "@/services/delivery/ready";
 import { describeOptions } from "@/lib/order-options";
 import { lineTotal } from "@/lib/pos/totals";
 import type { SlipData } from "@/lib/pos/receipt";
@@ -102,6 +105,7 @@ export async function getPosData(actor: PosActor) {
   ]);
   const offers = await loyaltyReady();
   const happyHours = offers ? await prisma.loyaltyOffer.count({ where: { restaurantId, kind: "HAPPY_HOUR", isActive: true, OR: [{ endsAt: null }, { endsAt: { gt: new Date() } }] } }) : 0;
+  const rules = (await deliveryReady()) ? await readRules(restaurantId) : null;
   const { deliverySettings, taxRate, serviceChargeRate, receiptFooterNote, ...profile } = restaurant;
 
   return {
@@ -117,6 +121,8 @@ export async function getPosData(actor: PosActor) {
     user: { name: actor.name },
     permissions: posPermissions(actor),
     loyalty: { threshold: LOYALTY_REWARD_THRESHOLD, percent: LOYALTY_DISCOUNT_PERCENT, offers, happyHour: happyHours > 0 },
+    /** Set once zones and maps are available. */
+    delivery: rules && { map: mapConfig(), pickup: rules.pickup, areas: deliveryAreas(rules) },
     settings: posSettings.settings,
     ready: posSettings.ready,
     drawerCashier: drawer?.cashierName ?? null,

@@ -131,8 +131,8 @@ function ReviewPicker({ onPick, onOpen }: { onPick: (review: ReviewRow) => void;
 
 const Fact = ({ label, value }: { label: string; value: React.ReactNode }) => (value ? <div className="min-w-0"><dt className="text-[10px] text-zinc-500">{label}</dt><dd className="break-words font-semibold text-zinc-800">{value}</dd></div> : null);
 
-export function RegisterComplaint({ categories, staff, mayManage, onClose, onOpen, onSaved }: Pick<Listing, "categories" | "staff"> & {
-  mayManage: boolean; onClose: () => void; onOpen: (id: string) => void; onSaved: () => unknown;
+export function RegisterComplaint({ categories, staff, mayManage, firstOrder, onClose, onOpen, onSaved }: Pick<Listing, "categories" | "staff"> & {
+  mayManage: boolean; firstOrder?: string | null; onClose: () => void; onOpen: (id: string) => void; onSaved: () => unknown;
 }) {
   const { toast } = useToast();
   const [form, setForm] = useState<Form>(BLANK);
@@ -190,6 +190,10 @@ export function RegisterComplaint({ categories, staff, mayManage, onClose, onOpe
       setProblem(messageOf(error));
     }
   };
+  useEffect(() => {
+    // Arriving from an order: its customer and dishes are filled in.
+    if (firstOrder) void Promise.resolve(firstOrder).then(chooseOrder);
+  }, [firstOrder]); // eslint-disable-line react-hooks/exhaustive-deps
   const clearLinks = () => {
     setPerson(null);
     setOrder(null);

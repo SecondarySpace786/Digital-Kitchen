@@ -50,6 +50,7 @@ function fieldSchema(field: FieldInfo): z.ZodType {
   const scalar: Record<string, z.ZodType> = {
     String: z.string().max(200_000),
     Int: z.number().int().min(-2_147_483_648).max(2_147_483_647),
+    Float: z.number().finite(),
     Boolean: z.boolean(),
     DateTime: z.iso.datetime(),
     Decimal: z.union([z.string().regex(/^-?\d{1,12}(\.\d{1,6})?$/), z.number().finite()]),

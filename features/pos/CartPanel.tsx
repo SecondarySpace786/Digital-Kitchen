@@ -11,6 +11,7 @@ import type { PosData } from "@/services/pos/catalog.service";
 import type { PosQuote } from "@/services/pos/rewards.service";
 import type { Cart, DescribedLine } from "./cart";
 import { choice, field } from "./styles";
+import { DeliveryFields } from "./DeliveryFields";
 
 interface CartPanelProps {
   data: PosData;
@@ -78,6 +79,7 @@ export function CartPanel({ data, cart, lines, totals, offers, busy, className, 
             <input value={cart.deliveryAddress} onChange={(e) => onChange({ deliveryAddress: e.target.value })} placeholder="Address" aria-label="Delivery address" className={field} />
           </div>
         )}
+        {cart.orderType === "DELIVERY" && data.delivery && <DeliveryFields cart={cart} delivery={data.delivery} problem={offers.waiting ? "" : offers.quote?.deliveryProblem ?? ""} onChange={onChange} />}
       </div>
 
       <ul className="min-h-24 flex-1 space-y-2 overflow-y-auto p-3">

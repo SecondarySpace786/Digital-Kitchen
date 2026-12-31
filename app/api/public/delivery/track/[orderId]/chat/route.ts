@@ -2,6 +2,7 @@ import { connection, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { assertRateLimit, clientIp } from "@/lib/rate-limit";
 
 const chatMessageSchema = z.object({
   message: z.string().trim().min(1, "Message cannot be empty.").max(400),
@@ -11,12 +12,9 @@ async function resolveDeliveryByKey(orderIdOrCode: string) {
   const key = orderIdOrCode.trim();
   const delivery = await prisma.delivery.findFirst({
     where: {
-      OR: [
-        { orderId: key },
-        { id: key },
-        { deliveryCode: { equals: key, mode: "insensitive" } },
-        { order: { orderNumber: { equals: key, mode: "insensitive" } } },
-      ],
+      OR: [{ orderId: key }, { id: key }],
+      // The conversation is private and ends with the delivery.
+      status: { in: ["ASSIGNED", "PICKED_UP", "ON_THE_WAY"] },
     },
     select: {
       id: true,
@@ -24,7 +22,7 @@ async function resolveDeliveryByKey(orderIdOrCode: string) {
     },
   });
   if (!delivery) {
-    throw new NotFoundError("Delivery order not found.");
+    throw new NotFoundError("This chat is closed.");
   }
   return delivery;
 }
@@ -62,6 +60,7 @@ export async function POST(
 ) {
   await connection();
   try {
+    assertRateLimit(`track-chat:${clientIp(request.headers)}`, 20, 60_000);
     const { orderId } = await params;
     const delivery = await resolveDeliveryByKey(orderId);
     const body = await request.json();

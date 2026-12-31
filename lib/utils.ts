@@ -39,6 +39,9 @@ export function formatCurrency(amount: number | string, currency = "USD"): strin
   }
 }
 
+/** Lets a narrow box break an amount after the currency instead of inside the number. */
+export const wrappable = (amount: string) => amount.replace(/\u00a0/g, " ");
+
 /**
  * Formats a date or ISO string into a concise readable timestamp.
  */

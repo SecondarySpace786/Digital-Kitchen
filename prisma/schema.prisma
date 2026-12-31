@@ -321,6 +321,22 @@ model Restaurant {
   inventorySettings   InventorySettings?
   navPreferences      NavigationPreference[]
 
+  deliveryConfig      DeliveryConfig?
+  demoRides           DemoRides?
+  deliveryZones       DeliveryZone[]
+  deliveryJobs        DeliveryJob[]
+  deliveryAssignments DeliveryAssignment[]
+  deliveryEvents      DeliveryEvent[]
+  deliveryCodes       DeliveryCode[]
+  deliveryProofs      DeliveryProof[]
+  riderProfiles       RiderProfile[]
+  riderLocations      RiderLocation[]
+  deliveryTrackPoints DeliveryTrackPoint[]
+  riderCash           RiderCash[]
+  riderEarnings       RiderEarning[]
+  riderSettlements    RiderSettlement[]
+  customerAddresses   CustomerAddress[]
+
   @@index([slug])
   @@index([isActive])
 }
@@ -387,6 +403,8 @@ model User {
   shifts          StaffShift[]
   logins          LoginSession[]
   navPreferences  NavigationPreference[]
+
+  riderProfile RiderProfile?
 
   @@unique([restaurantId, employeeCode])
   @@index([restaurantId])
@@ -845,6 +863,8 @@ model Customer {
   automationRuns   AutomationRun[]
   messages         MarketingMessage[]
 
+  addresses CustomerAddress[]
+
   @@unique([restaurantId, email])
   @@index([restaurantId])
 }
@@ -986,6 +1006,13 @@ model DeliveryRider {
   restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   deliveries Delivery[]
 
+  profile     RiderProfile?
+  location    RiderLocation?
+  assignments DeliveryAssignment[]
+  cash        RiderCash[]
+  earnings    RiderEarning[]
+  settlements RiderSettlement[]
+
   @@unique([restaurantId, riderCode])
   @@index([restaurantId, isActive, availability])
 }
@@ -1016,6 +1043,13 @@ model Delivery {
   rider         DeliveryRider?          @relation(fields: [riderId], references: [id], onDelete: SetNull)
   statusHistory DeliveryStatusHistory[]
   messages      DeliveryMessage[]
+
+  job         DeliveryJob?
+  assignments DeliveryAssignment[]
+  events      DeliveryEvent[]
+  code        DeliveryCode?
+  proofs      DeliveryProof[]
+  trackPoints DeliveryTrackPoint[]
 
   @@unique([restaurantId, deliveryCode])
   @@index([restaurantId, status, createdAt])
@@ -2716,4 +2750,427 @@ model LoyaltyJob {
   restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
   @@unique([restaurantId, name])
+}
+
+/// The state of the demo workspace's simulated rides. Never used by a real restaurant.
+model DemoRides {
+  restaurantId   String  @id
+  deliveriesOnly Boolean @default(false)
+  /// {"<deliveryId>": {"part": 0.4, "silent": 0, "waiting": 0}}
+  rides          Json    @default("{}")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+}
+
+model DeliveryConfig {
+  id           String   @id @default(cuid())
+  restaurantId String   @unique
+  settings     Json     @default("{}")
+  pickupLat    Float?
+  pickupLng    Float?
+  updatedAt    DateTime @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+}
+
+model DeliveryZone {
+  id             String   @id @default(cuid())
+  restaurantId   String
+  name           String
+  /// RADIUS, POLYGON or AREA (a list of locality names).
+  kind           String
+  color          String   @default("#d97706")
+  isActive       Boolean  @default(true)
+  /// The highest number wins where zones overlap.
+  priority       Int      @default(0)
+  centerLat      Float?
+  centerLng      Float?
+  radiusKm       Float?
+  /// [[lat, lng], ...]
+  polygon        Json     @default("[]")
+  localities     String[] @default([])
+  minOrder       Decimal  @default(0) @db.Decimal(10, 2)
+  baseFee        Decimal  @default(0) @db.Decimal(10, 2)
+  includedKm     Decimal  @default(0) @db.Decimal(6, 2)
+  perKm          Decimal  @default(0) @db.Decimal(10, 2)
+  minFee         Decimal? @db.Decimal(10, 2)
+  maxFee         Decimal? @db.Decimal(10, 2)
+  maxKm          Decimal? @db.Decimal(6, 2)
+  freeAbove      Decimal? @db.Decimal(10, 2)
+  paymentMethods String[] @default([])
+  /// {"days": [0..6], "from": "11:00", "to": "23:00"}, or null for the restaurant's delivery hours.
+  hours          Json?
+  minMinutes     Int?
+  maxMinutes     Int?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, isActive])
+}
+
+/// Everything about a delivery beyond the plain order: where it goes, what was promised and how far it is.
+model DeliveryJob {
+  id             String    @id @default(cuid())
+  restaurantId   String
+  deliveryId     String    @unique
+  /// NONE, OFFERED, ACCEPTED or AT_RESTAURANT.
+  riderStep      String    @default("NONE")
+  /// WAITING, PICKED_UP, ON_THE_WAY, ARRIVING, DELIVERED, FAILED, RETURNING, RETURNED or CANCELLED.
+  leg            String    @default("WAITING")
+  lat            Float?
+  lng            Float?
+  address        Json      @default("{}")
+  zoneId         String?
+  zoneName       String?
+  distanceKm     Decimal?  @db.Decimal(7, 2)
+  /// ROAD, ESTIMATED or null when unknown.
+  distanceSource String?
+  /// The fee before benefits, and how it was worked out.
+  originalFee    Decimal   @default(0) @db.Decimal(10, 2)
+  pricing        Json      @default("{}")
+  prepMinutes    Int       @default(20)
+  travelMinutes  Int       @default(15)
+  promisedFrom   DateTime?
+  promisedTo     DateTime?
+  etaFrom        DateTime?
+  etaTo          DateTime?
+  delayNote      String?
+  scheduledFor   DateTime?
+  scheduledTo    DateTime?
+  /// When a scheduled order may enter the kitchen.
+  releaseAt      DateTime?
+  releasedAt     DateTime?
+  stopOrder      Int       @default(0)
+  assignedAt     DateTime?
+  acceptedAt     DateTime?
+  arrivedAt      DateTime?
+  pickedUpAt     DateTime?
+  departedAt     DateTime?
+  arrivingAt     DateTime?
+  deliveredAt    DateTime?
+  failedAt       DateTime?
+  returnedAt     DateTime?
+  closedAt       DateTime?
+  failureReason  String?
+  failureNote    String?
+  resolution     String?
+  redeliveries   Int       @default(0)
+  packed         String[]  @default([])
+  packedBy       String?
+  packedAt       DateTime?
+  confirmation   String?
+  recipient      String?
+  trackingEndsAt DateTime?
+  autoTriedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  delivery   Delivery   @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, leg, riderStep])
+  @@index([restaurantId, releaseAt])
+  @@index([restaurantId, createdAt])
+}
+
+model DeliveryAssignment {
+  id           String    @id @default(cuid())
+  restaurantId String
+  deliveryId   String
+  riderId      String
+  /// OFFERED, ACCEPTED, REJECTED, EXPIRED, REPLACED, CANCELLED or DONE.
+  status       String    @default("OFFERED")
+  mode         String    @default("MANUAL")
+  /// Why this rider was chosen.
+  reason       String?
+  respondBy    DateTime?
+  respondedAt  DateTime?
+  endedAt      DateTime?
+  note         String?
+  assignedById String?
+  assignedBy   String?
+  createdAt    DateTime  @default(now())
+
+  restaurant Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  delivery   Delivery      @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  rider      DeliveryRider @relation(fields: [riderId], references: [id], onDelete: Cascade)
+
+  @@index([deliveryId, status])
+  @@index([riderId, status])
+  @@index([restaurantId, status, respondBy])
+}
+
+/// The full history of a delivery. Never edited.
+model DeliveryEvent {
+  id           String   @id @default(cuid())
+  restaurantId String
+  deliveryId   String
+  kind         String
+  fromStage    String?
+  toStage      String?
+  message      String
+  reason       String?
+  actorId      String?
+  actorName    String?
+  riderId      String?
+  data         Json?
+  createdAt    DateTime @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  delivery   Delivery   @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+
+  @@index([deliveryId, createdAt])
+  @@index([restaurantId, kind, createdAt])
+}
+
+/// A delivery confirmation code. Only its hash is kept.
+model DeliveryCode {
+  id           String    @id @default(cuid())
+  restaurantId String
+  deliveryId   String    @unique
+  nonce        String
+  codeHash     String
+  expiresAt    DateTime
+  attempts     Int       @default(0)
+  sends        Int       @default(1)
+  usedAt       DateTime?
+  updatedAt    DateTime  @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  delivery   Delivery   @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId])
+}
+
+/// A private photo or signature. Served only through the app, never by a public link.
+model DeliveryProof {
+  id           String   @id @default(cuid())
+  restaurantId String
+  deliveryId   String
+  kind         String
+  fileName     String
+  mime         String
+  size         Int
+  content      Bytes
+  uploadedBy   String?
+  createdAt    DateTime @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  delivery   Delivery   @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+
+  @@index([deliveryId])
+  @@index([restaurantId, createdAt])
+}
+
+/// The delivery side of one employee.
+model RiderProfile {
+  id             String    @id @default(cuid())
+  restaurantId   String
+  riderId        String    @unique
+  userId         String?   @unique
+  /// OFFLINE, ONLINE, AVAILABLE, BUSY, PICKING_UP, OUT_FOR_DELIVERY, RETURNING, ON_BREAK or UNAVAILABLE.
+  status         String    @default("OFFLINE")
+  statusSince    DateTime  @default(now())
+  whatsapp       String?
+  emergencyName  String?
+  emergencyPhone String?
+  vehicleModel   String?
+  vehicleColor   String?
+  licenceNumber  String?
+  licenceExpiry  DateTime?
+  vehicleExpiry  DateTime?
+  employment     String    @default("FULL_TIME")
+  /// SALARY, PER_DELIVERY, DISTANCE, PERCENT or HYBRID.
+  payModel       String    @default("PER_DELIVERY")
+  monthlySalary  Decimal   @default(0) @db.Decimal(12, 2)
+  perDelivery    Decimal   @default(0) @db.Decimal(10, 2)
+  perKm          Decimal   @default(0) @db.Decimal(10, 2)
+  includedKm     Decimal   @default(0) @db.Decimal(6, 2)
+  feePercent     Decimal   @default(0) @db.Decimal(5, 2)
+  cashLimit      Decimal?  @db.Decimal(12, 2)
+  maxActive      Int?
+  zoneIds        String[]  @default([])
+  sharingSince   DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  restaurant Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  rider      DeliveryRider @relation(fields: [riderId], references: [id], onDelete: Cascade)
+  user       User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([restaurantId, status])
+}
+
+/// Only the newest position of a rider, removed when sharing ends.
+model RiderLocation {
+  id           String   @id @default(cuid())
+  restaurantId String
+  riderId      String   @unique
+  lat          Float
+  lng          Float
+  accuracy     Float?
+  heading      Float?
+  speed        Float?
+  /// DEVICE or DEMO.
+  source       String   @default("DEVICE")
+  recordedAt   DateTime
+  receivedAt   DateTime @default(now())
+
+  restaurant Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  rider      DeliveryRider @relation(fields: [riderId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId])
+}
+
+/// The path driven for one delivery, thinned out and deleted after the retention period.
+model DeliveryTrackPoint {
+  id           String   @id @default(cuid())
+  restaurantId String
+  deliveryId   String
+  riderId      String
+  lat          Float
+  lng          Float
+  at           DateTime
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  delivery   Delivery   @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+
+  @@index([deliveryId, at])
+  @@index([restaurantId, at])
+}
+
+/// Restaurant cash in a rider's hands. A positive amount is owed to the restaurant. Never edited.
+model RiderCash {
+  id           String   @id @default(cuid())
+  restaurantId String
+  riderId      String
+  /// OPENING, COLLECTED, SUBMITTED, KEPT (net settlement) or ADJUSTMENT.
+  kind         String
+  amount       Decimal  @db.Decimal(12, 2)
+  received     Decimal? @db.Decimal(12, 2)
+  changeGiven  Decimal? @db.Decimal(12, 2)
+  /// Stops the same event being recorded twice.
+  key          String
+  deliveryId   String?
+  orderId      String?
+  paymentId    String?
+  settlementId String?
+  /// The money account handed-in cash went into.
+  accountCode  String?
+  note         String?
+  actorId      String?
+  actorName    String?
+  createdAt    DateTime @default(now())
+
+  restaurant Restaurant       @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  rider      DeliveryRider    @relation(fields: [riderId], references: [id], onDelete: Restrict)
+  settlement RiderSettlement? @relation(fields: [settlementId], references: [id], onDelete: SetNull)
+
+  @@unique([restaurantId, key])
+  @@index([riderId, createdAt])
+  @@index([restaurantId, kind, createdAt])
+}
+
+/// Money a rider earned. The rule used is stored with it. Never recalculated.
+model RiderEarning {
+  id           String   @id @default(cuid())
+  restaurantId String
+  riderId      String
+  /// DELIVERY, TIP, BONUS or DEDUCTION.
+  kind         String
+  amount       Decimal  @db.Decimal(12, 2)
+  /// PENDING, SETTLED, PAYROLL or VOID.
+  status       String   @default("PENDING")
+  rule         Json     @default("{}")
+  key          String
+  deliveryId   String?
+  settlementId String?
+  note         String?
+  actorId      String?
+  actorName    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  restaurant Restaurant       @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  rider      DeliveryRider    @relation(fields: [riderId], references: [id], onDelete: Restrict)
+  settlement RiderSettlement? @relation(fields: [settlementId], references: [id], onDelete: SetNull)
+
+  @@unique([restaurantId, key])
+  @@index([riderId, status])
+  @@index([restaurantId, createdAt])
+}
+
+model RiderSettlement {
+  id           String    @id @default(cuid())
+  restaurantId String
+  riderId      String
+  number       String
+  requestKey   String
+  /// PENDING, PARTIAL, COMPLETED, DISPUTED or CANCELLED.
+  status       String    @default("PENDING")
+  /// GROSS keeps cash and earnings apart. NET lets the rider keep their earnings from the cash.
+  mode         String    @default("GROSS")
+  periodFrom   DateTime?
+  periodTo     DateTime
+  deliveries   Int       @default(0)
+  opening      Decimal   @default(0) @db.Decimal(12, 2)
+  collected    Decimal   @default(0) @db.Decimal(12, 2)
+  submitted    Decimal   @default(0) @db.Decimal(12, 2)
+  adjustments  Decimal   @default(0) @db.Decimal(12, 2)
+  cashDue      Decimal   @db.Decimal(12, 2)
+  cashReceived Decimal   @default(0) @db.Decimal(12, 2)
+  earnings     Decimal   @default(0) @db.Decimal(12, 2)
+  tips         Decimal   @default(0) @db.Decimal(12, 2)
+  bonuses      Decimal   @default(0) @db.Decimal(12, 2)
+  deductions   Decimal   @default(0) @db.Decimal(12, 2)
+  earningsDue  Decimal   @default(0) @db.Decimal(12, 2)
+  earningsPaid Decimal   @default(0) @db.Decimal(12, 2)
+  kept         Decimal   @default(0) @db.Decimal(12, 2)
+  /// The money account the cash went into.
+  accountCode  String    @default("1010")
+  note         String?
+  disputeNote  String?
+  createdById  String?
+  createdBy    String?
+  approvedById String?
+  approvedBy   String?
+  approvedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  restaurant Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  rider      DeliveryRider  @relation(fields: [riderId], references: [id], onDelete: Restrict)
+  cash       RiderCash[]
+  entries    RiderEarning[]
+
+  @@unique([restaurantId, number])
+  @@unique([restaurantId, requestKey])
+  @@index([restaurantId, status, createdAt])
+  @@index([riderId, createdAt])
+}
+
+model CustomerAddress {
+  id           String   @id @default(cuid())
+  restaurantId String
+  customerId   String
+  label        String   @default("Home")
+  houseNumber  String
+  street       String
+  area         String
+  city         String
+  landmark     String?
+  instructions String?
+  lat          Float?
+  lng          Float?
+  isDefault    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+  @@index([restaurantId])
 }

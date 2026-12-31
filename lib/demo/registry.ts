@@ -1,6 +1,7 @@
 import { createContext, type DemoAccount, type GeneratorContext, type GeneratorInput, type World, type WorldKey } from "./context";
 import { campaigns } from "./generators/campaigns";
 import { care } from "./generators/care";
+import { dispatch } from "./generators/dispatch";
 import { finance } from "./generators/finance";
 import { loyalty } from "./generators/loyalty";
 import { marketing } from "./generators/marketing";
@@ -36,6 +37,7 @@ export const DEMO_MODULES: DemoModule[] = [
   { id: "stock", label: "Purchases and stock history", dependsOn: ["pantry", "orders"], generate: stock, owns: ["purchaseOrder", "purchaseOrderItem", "ingredientBatch", "stockMovement", "stockAdjustment", "orderStock", "supplierPayment", "wastage", "stocktake"] },
   { id: "reservations", label: "Reservations and waitlist", dependsOn: ["tables"], generate: reservations, owns: ["tableBooking"] },
   { id: "delivery", label: "Delivery and riders", dependsOn: ["orders"], generate: deliveries, owns: ["deliveryRider", "delivery", "deliveryStatusHistory", "deliveryMessage"] },
+  { id: "dispatch", label: "Delivery zones, trips and rider settlements", dependsOn: ["delivery", "staff"], generate: dispatch, owns: ["deliveryConfig", "deliveryZone", "riderProfile", "deliveryJob", "deliveryAssignment", "deliveryEvent", "riderSettlement", "riderCash", "riderEarning"] },
   { id: "reviews", label: "Reviews and feedback", dependsOn: ["orders"], generate: reviews, owns: ["review", "gameSession"] },
   { id: "finance", label: "Finance, expenses and cash", dependsOn: ["staff", "orders", "stock"], generate: finance, owns: ["financeAccount", "recurringExpense", "expense", "expensePayment", "cashSession", "journalEntry", "journalLine", "budget", "financeSettings"] },
   { id: "pos", label: "Point of Sale", dependsOn: ["menu"], generate: pos, owns: ["posSettings", "posHeldOrder"] },

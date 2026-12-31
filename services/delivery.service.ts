@@ -23,9 +23,12 @@ import {
 import { z } from "zod";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { PIN_DEV_USER_ID } from "@/lib/auth-mode";
-import { AppError, NotFoundError } from "@/lib/errors";
+import { AppError, ConflictError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { sendWhatsAppAlert } from "@/lib/whatsapp";
+import { assertPayment, attachPlan, feeChangeInput, newOrderCode, placeInput, planDelivery } from "@/services/delivery/order.service";
+import { deliveryReady } from "@/services/delivery/ready";
+import { deliverySoon } from "@/services/delivery/soon";
 
 const ACTIVE_DELIVERY_STATUSES: DeliveryStatus[] = [
   "PENDING",
@@ -86,13 +89,8 @@ export async function getOrCreateDeliverySettings(restaurantId: string) {
   });
 }
 
-export async function getDeliveryWorkspaceData(
-  restaurantId: string,
-  range: "daily" | "weekly" | "monthly" | "all" = "monthly"
-) {
-  const settings = await getOrCreateDeliverySettings(restaurantId);
-
-  // Sync any DELIVERY-type orders that don't yet have a Delivery record (idempotent, no duplicates).
+/** Gives delivery orders without a delivery record one. Repeating it adds nothing. */
+export async function importDeliveryOrders(restaurantId: string) {
   const unlinkedDeliveryOrders = await prisma.order.findMany({
     where: {
       restaurantId,
@@ -112,6 +110,8 @@ export async function getDeliveryWorkspaceData(
     },
   });
 
+  if (!unlinkedDeliveryOrders.length) return;
+  const settings = await getOrCreateDeliverySettings(restaurantId);
   for (const ord of unlinkedDeliveryOrders) {
     const code = `DEL-${ord.orderNumber.replace(/^ORD-/i, "")}`;
     const initialStatus: DeliveryStatus =
@@ -153,6 +153,14 @@ export async function getDeliveryWorkspaceData(
         // Ignore race condition on unique orderId
       });
   }
+}
+
+export async function getDeliveryWorkspaceData(
+  restaurantId: string,
+  range: "daily" | "weekly" | "monthly" | "all" = "monthly"
+) {
+  const settings = await getOrCreateDeliverySettings(restaurantId);
+  await importDeliveryOrders(restaurantId);
 
   const [restaurant, deliveries, riders, menuItems] = await Promise.all([
     prisma.restaurant.findUnique({
@@ -412,7 +420,7 @@ export async function getDeliveryWorkspaceData(
   };
 }
 
-export const createDeliveryOrderSchema = z.object({
+export const createDeliveryOrderSchema = placeInput.extend({
   customerName: z.string().trim().min(2, "Customer name is required.").max(80),
   customerPhone: z.string().trim().min(6, "Phone number is required.").max(30),
   customerEmail: z.string().trim().email().optional().or(z.literal("")),
@@ -434,6 +442,7 @@ export const createDeliveryOrderSchema = z.object({
     .default("CASH"),
   paymentStatus: z.enum(["PENDING", "SUCCEEDED"]).default("PENDING"),
   deliveryFee: z.coerce.number().min(0).max(50000).optional(),
+  feeChange: feeChangeInput.nullish(),
   notes: z.string().trim().max(300).optional().or(z.literal("")),
   riderId: z.string().trim().optional().or(z.literal("")),
   items: z
@@ -449,7 +458,8 @@ export const createDeliveryOrderSchema = z.object({
 export async function createDeliveryOrder(
   restaurantId: string,
   userId: string,
-  input: z.infer<typeof createDeliveryOrderSchema>
+  input: z.infer<typeof createDeliveryOrderSchema>,
+  staffName = "Staff"
 ) {
   const settings = await getOrCreateDeliverySettings(restaurantId);
   if (!settings.isEnabled) {
@@ -464,7 +474,7 @@ export async function createDeliveryOrder(
   const subtotal = sumMoney(orderItemsData.map((line) => lineTotal(line.unitPrice, line.quantity)));
 
   const minOrder = Number(settings.minOrderAmount);
-  if (minOrder > 0 && subtotal < minOrder) {
+  if (minOrder > subtotal) {
     throw new AppError(
       `Minimum delivery order amount is ${minOrder.toFixed(2)}.`,
       400,
@@ -475,18 +485,19 @@ export async function createDeliveryOrder(
   const freeThreshold = settings.freeDeliveryThreshold
     ? Number(settings.freeDeliveryThreshold)
     : null;
-  const computedFee =
+  const plan = await planDelivery(restaurantId, { place: input, subtotal, payment: input.paymentMethod, staff: { name: staffName, change: input.feeChange } });
+  const computedFee = plan ? plan.fee :
     freeThreshold !== null && subtotal >= freeThreshold
       ? 0
       : input.deliveryFee !== undefined
       ? input.deliveryFee
       : Number(settings.defaultFee);
 
-  const { taxRate, serviceChargeRate, timezone } = await prisma.restaurant.findUniqueOrThrow({
+  const { taxRate, timezone } = await prisma.restaurant.findUniqueOrThrow({
     where: { id: restaurantId },
-    select: { taxRate: true, serviceChargeRate: true, timezone: true },
+    select: { taxRate: true, timezone: true },
   });
-  const codeSuffix = Math.random().toString(36).slice(2, 8).toUpperCase();
+  const codeSuffix = newOrderCode();
   const orderNumber = `ORD-${codeSuffix}`;
   const deliveryCode = `DEL-${codeSuffix}`;
   const validStaffId = await resolveStaffUserId(prisma, userId);
@@ -496,10 +507,14 @@ export async function createDeliveryOrder(
     const customerId = await linkCustomer(tx, restaurantId, { name: input.customerName, phone: input.customerPhone, email: input.customerEmail });
     // Happy hours are for everyone. Personal rewards need a checked customer, which the till asks for.
     const checkout = await priceBenefits(tx, { restaurantId, timezone, channel: "DELIVERY", customerId: null, lines: orderItemsData, deliveryFee: computedFee, choice: {} });
-    const { taxAmount, serviceCharge, totalAmount: billed } = billTotals(subtotal, checkout.discount, Number(taxRate), Number(serviceChargeRate));
-    const totalAmount = sumMoney([billed, computedFee]);
+    const { taxAmount, serviceCharge, totalAmount: billed } = billTotals(subtotal, checkout.discount, Number(taxRate), 0);
+    const { deliveryFee } = checkout;
+    const totalAmount = sumMoney([billed, deliveryFee]);
+    if (plan && input.paymentStatus === "PENDING") assertPayment(plan, input.paymentMethod, subtotal, totalAmount);
 
-    const assignedRiderId = input.riderId?.trim() || null;
+    const wantedRiderId = input.riderId?.trim() || null;
+    // With dispatch available the rider gets an offer after the order is saved.
+    const assignedRiderId = plan ? null : wantedRiderId;
     if (assignedRiderId) {
       const rider = await tx.deliveryRider.findFirst({
         where: { id: assignedRiderId, restaurantId, isActive: true },
@@ -523,7 +538,7 @@ export async function createDeliveryOrder(
         orderType: "DELIVERY",
         deliveryAddress: input.deliveryAddress,
         deliveryPhone: input.customerPhone,
-        deliveryFee: computedFee,
+        deliveryFee,
         guestName: input.customerName,
         guestEmail: input.customerEmail || null,
         status: "APPROVED",
@@ -565,12 +580,12 @@ export async function createDeliveryOrder(
         customerName: input.customerName,
         customerPhone: input.customerPhone,
         deliveryAddress: input.deliveryAddress,
-        orderAmount: subtotal,
-        deliveryFee: computedFee,
+        orderAmount: billed,
+        deliveryFee,
         paymentMethod: input.paymentMethod as PaymentMethod,
         paymentStatus: input.paymentStatus as PaymentStatus,
         status: initialDeliveryStatus,
-        estimatedMinutes: settings.estimatedMinutes,
+        estimatedMinutes: plan?.minutes ?? settings.estimatedMinutes,
         estimatedDeliveryAt: new Date(
           now.getTime() + settings.estimatedMinutes * 60000
         ),
@@ -594,6 +609,15 @@ export async function createDeliveryOrder(
       });
     }
 
+    if (plan) {
+      const actor = { id: userId, name: staffName };
+      await attachPlan(tx, delivery, plan, { address: { area: input.area, landmark: input.landmark, instructions: input.notes || undefined }, charged: deliveryFee }, actor);
+      if (wantedRiderId && !plan.schedule) {
+        const [{ assignIn }, { lockDelivery }] = [await import("@/services/delivery/dispatch.service"), await import("@/services/delivery/job.service")];
+        await assignIn(tx, await lockDelivery(tx, restaurantId, delivery.id), wantedRiderId, actor, plan.rules);
+      }
+    }
+
     await syncOrderStock(tx, order.id);
 
     await recordStaffActivitySafe(tx, {
@@ -612,7 +636,13 @@ export async function createDeliveryOrder(
     { contextType: "ORDER", contextId: result.orderId, orderId: result.orderId, deliveryId: result.id, channel: "ONLINE_DELIVERY", label: input.customerName },
     { phone: input.customerPhone, email: input.customerEmail },
   );
+  if (plan) deliverySoon(restaurantId);
   return result;
+}
+
+/** The older single-status updates would skip cash, codes and history, so they end once those exist. */
+async function assertOldEngine() {
+  if (await deliveryReady()) throw new ConflictError("Delivery was updated. Reload this page to continue.");
 }
 
 export const updateDeliverySchema = z.object({
@@ -640,6 +670,7 @@ export async function updateDeliveryRecord(
   userId: string,
   input: z.infer<typeof updateDeliverySchema>
 ) {
+  await assertOldEngine();
   const existing = await prisma.delivery.findFirst({
     where: { id: deliveryId, restaurantId },
     include: { order: { select: { id: true, status: true } } },
@@ -843,6 +874,7 @@ export async function upsertDeliveryRider(
   userId: string,
   input: z.infer<typeof riderSchema>
 ) {
+  await assertOldEngine();
   if (input.id) {
     const existing = await prisma.deliveryRider.findFirst({
       where: { id: input.id, restaurantId },
@@ -934,6 +966,7 @@ export async function updateDeliverySettings(
   userId: string,
   input: z.infer<typeof deliverySettingsSchema>
 ) {
+  await assertOldEngine();
   const updated = await prisma.deliverySettings.upsert({
     where: { restaurantId },
     create: {

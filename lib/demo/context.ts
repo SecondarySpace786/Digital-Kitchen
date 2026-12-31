@@ -43,6 +43,15 @@ export interface World {
   delivery: P.DeliveryCreateManyInput[];
   deliveryStatusHistory: P.DeliveryStatusHistoryCreateManyInput[];
   deliveryMessage: P.DeliveryMessageCreateManyInput[];
+  deliveryConfig: P.DeliveryConfigCreateManyInput[];
+  deliveryZone: P.DeliveryZoneCreateManyInput[];
+  riderProfile: P.RiderProfileCreateManyInput[];
+  deliveryJob: P.DeliveryJobCreateManyInput[];
+  deliveryAssignment: P.DeliveryAssignmentCreateManyInput[];
+  deliveryEvent: P.DeliveryEventCreateManyInput[];
+  riderSettlement: P.RiderSettlementCreateManyInput[];
+  riderCash: P.RiderCashCreateManyInput[];
+  riderEarning: P.RiderEarningCreateManyInput[];
   review: P.ReviewCreateManyInput[];
   gameSession: P.GameSessionCreateManyInput[];
   staffActivityLog: P.StaffActivityLogCreateManyInput[];
@@ -104,7 +113,8 @@ export const WORLD_KEYS: WorldKey[] = [
   "supplier", "ingredient", "recipe", "recipeLine", "customer", "order", "orderItem", "payment", "digitalReceipt",
   "loyaltyTransaction", "serviceRequest", "purchaseOrder", "purchaseOrderItem", "ingredientBatch", "stockMovement",
   "stockAdjustment", "orderStock", "supplierPayment", "wastage", "stocktake", "tableBooking", "deliveryRider",
-  "delivery", "deliveryStatusHistory", "deliveryMessage", "review", "gameSession", "staffActivityLog",
+  "delivery", "deliveryStatusHistory", "deliveryMessage",
+  "deliveryConfig", "deliveryZone", "riderProfile", "deliveryJob", "deliveryAssignment", "deliveryEvent", "riderSettlement", "riderCash", "riderEarning", "review", "gameSession", "staffActivityLog",
   "financeAccount", "recurringExpense", "expense", "expensePayment", "cashSession", "journalEntry", "journalLine", "budget", "financeSettings",
   "posHeldOrder", "posSettings",
   "marketingSettings", "marketingDesign", "marketingUsage",

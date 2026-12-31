@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { usePathname } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import { useFooterOverlap } from "@/components/layout/useFooterOverlap";
 
@@ -9,6 +10,8 @@ const FOOTER_GAP = 16;
 /** Round button that expands on hover or keyboard focus and stays above the footer. */
 export function AiAssistantLauncher({ onOpen }: { onOpen: () => void }) {
   const overlap = useFooterOverlap("[data-dashboard-footer]");
+  // Riders press large buttons at the bottom of a phone, exactly where this one floats.
+  if (usePathname().startsWith("/dashboard/rider")) return null;
 
   return (
     <button
