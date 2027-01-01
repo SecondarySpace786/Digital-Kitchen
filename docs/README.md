@@ -21,6 +21,7 @@ Central index for all architecture documents, development phase logs, audit repo
 - [PHASE_08_IMPLEMENTATION.md](./development-phases/PHASE_08_IMPLEMENTATION.md) — Advanced delivery management & live tracking
 - [PHASE_09_IMPLEMENTATION.md](./development-phases/PHASE_09_IMPLEMENTATION.md) — Business intelligence & analytics
 - [PHASE_09_7_IMPLEMENTATION.md](./development-phases/PHASE_09_7_IMPLEMENTATION.md) — SEO & Google search visibility
+- [PHASE_10_IMPLEMENTATION.md](./development-phases/PHASE_10_IMPLEMENTATION.md) — Advanced AI restaurant assistant
 - [ANALYTICS_METRICS.md](./development-phases/ANALYTICS_METRICS.md) — Analytics metric definitions & formulas
 
 ## Audit Reports

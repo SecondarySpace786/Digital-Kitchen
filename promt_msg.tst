@@ -1,514 +1,702 @@
-PHASE 09.7 — ADVANCED SEO, GOOGLE SEARCH VISIBILITY
-AND AUTOMATIC RESTAURANT SEO ENGINE
+PHASE 10 — ADVANCED AI RESTAURANT ASSISTANT
+AND INTELLIGENT BUSINESS AUTOMATION
 
-Act as a Senior Technical SEO Engineer, Next.js
-Developer and SaaS Platform Architect.
+Act as a Senior AI Engineer, Full-Stack Developer,
+Product Designer and Restaurant Software Architect.
 
-Implement a complete SEO system in my existing
-TableOS / Digital Restaurant application.
+Build an advanced, context-aware AI Assistant for
+my existing TableOS / Digital Restaurant software.
 
-My objective is to improve organic search visibility
-for both the TableOS software and individual restaurants
-using the platform.
+The assistant should understand the restaurant's
+actual authorized business data and help owners
+and employees perform their daily tasks.
 
-First inspect the existing codebase, public pages,
-metadata configuration, routing architecture,
-restaurant database and deployment configuration.
+Use Google Gemini as the AI provider.
 
-Reuse existing functionality wherever possible.
+Reuse the existing Gemini integration and server-side
+environment configuration.
 
-==================================================
-01. PRESERVE EXISTING DESIGN AND ARCHITECTURE
-==================================================
-
-- Follow my existing TableOS design system.
-- Preserve colors, typography, spacing and layouts.
-- Reuse existing UI components.
-- Maintain dark and light mode compatibility.
-- Maintain mobile responsiveness.
-- Preserve existing URLs and QR codes.
-- Preserve authentication and permissions.
-- Preserve existing business functionality.
-- Avoid duplicate pages and duplicate SEO systems.
-- Maintain Next.js App Router compatibility.
-- Use current official SEO documentation.
+Do not introduce OpenAI or unrelated AI providers.
 
 ==================================================
-02. COMPLETE TECHNICAL SEO AUDIT
+01. EXISTING AI ASSISTANT INTEGRATION
 ==================================================
 
-Audit all existing public pages for:
+Inspect the existing AI Assistant implementation,
+API routes, floating button and Gemini services.
 
-- Missing page titles
-- Duplicate metadata
-- Missing meta descriptions
-- Incorrect heading hierarchy
-- Missing image alt text
-- Broken internal links
-- Incorrect canonical URLs
-- Duplicate content
-- Mobile usability issues
-- Unnecessary JavaScript
-- Rendering issues
-- Crawlability
-- Indexability
-- Redirect problems
-- Missing structured data
-- Slow-loading content
-- Incorrect HTTP status codes
+Improve and extend existing functionality.
 
-Fix identified issues directly.
+Avoid duplicate AI assistants.
+
+Preserve the existing:
+
+- TableOS design language
+- Colors and typography
+- Sidebar and header
+- Floating assistant button
+- Dark and light themes
+- Mobile responsiveness
+- Role-based dashboard layouts
 
 ==================================================
-03. DYNAMIC PAGE METADATA
+02. PROFESSIONAL AI ASSISTANT INTERFACE
 ==================================================
 
-Implement centralized and reusable SEO utilities.
-
-Use Next.js Metadata API and generateMetadata
-where appropriate.
-
-Support dynamic:
-
-- Page titles
-- Meta descriptions
-- Canonical URLs
-- Open Graph metadata
-- Social sharing images
-- Twitter/X cards
-- Website icons
-- Restaurant branding
-- Language metadata
-- Robots directives
-- Breadcrumbs
-
-Generate metadata using actual database information.
-
-Ensure each indexable public page has meaningful,
-unique and relevant metadata.
-
-Use an environment-based production website URL.
-
-Avoid localhost and preview deployment URLs in
-production metadata.
-
-Support future custom domain migration.
-
-==================================================
-04. TABLEOS SOFTWARE SEO
-==================================================
-
-Optimize the existing public software website for
-relevant search topics such as:
-
-- Restaurant Management Software Pakistan
-- Restaurant POS Software Pakistan
-- QR Code Restaurant Ordering System
-- Restaurant Billing Software
-- Smart Restaurant Management System
-- Restaurant Inventory Management
-- Kitchen Display System
-- Restaurant Table Management
-- Restaurant Accounting Software
-- Restaurant Delivery Management
-- Restaurant Loyalty Software
-- Digital Menu Software
-
-Organize content naturally around customer needs.
-
-Prepare SEO-friendly feature pages where sufficient
-unique and useful content exists.
-
-Suggested routes:
-
-/features
-/features/restaurant-pos
-/features/qr-ordering
-/features/kitchen-display
-/features/inventory-management
-/features/restaurant-accounting
-/features/table-management
-/features/online-ordering
-/features/delivery-management
-/features/customer-loyalty
-/features/staff-management
-/features/business-intelligence
-
-Each relevant feature page should include:
-
-- Clear headline
-- Real feature descriptions
-- Practical benefits
-- Relevant software screenshots where available
-- How the feature works
-- Frequently asked questions
-- Related internal links
-- Request demo or get started action
-
-Use real implemented functionality only.
-
-Do not invent testimonials, customer numbers,
-business statistics, awards or performance claims.
-
-Keep the complete public website redesign for
-Phase 15.
-
-==================================================
-05. AUTOMATIC RESTAURANT SEO ENGINE
-==================================================
-
-Implement an automatic SEO system for every
-restaurant that chooses to publish its public profile.
-
-Generate SEO metadata using:
-
-- Restaurant name
-- Restaurant description
-- Cuisine types
-- City
-- Area
-- Business address
-- Public contact number
-- Opening hours
-- Restaurant logo
-- Cover image
-- Menu categories
-- Available dishes
-- Prices
-- Public reviews
-- Delivery availability
-- Reservation availability
-
-Example page title:
-
-Royal Cafe Gujrat | Menu, Prices and Online Ordering
-
-Example description:
-
-Explore Royal Cafe in Gujrat, discover its latest
-menu, check prices, book a table and order online.
-
-Generate descriptions from actual restaurant data.
-
-Support meaningful public pages for:
-
-- Restaurant profile
-- Digital menu
-- Public dishes
-- Online ordering
-- Reservations
-- Public reviews
-- Contact and location
-
-Reuse existing public restaurant URLs.
-
-Create new public routes only when required.
-
-Ensure public menu pages use stable, token-free URLs.
-
-Keep table-specific QR ordering links private and
-excluded from search indexing.
-
-==================================================
-06. RESTAURANT SEO SETTINGS
-==================================================
-
-Add an SEO and Search Visibility section inside
-the existing restaurant Settings page.
-
-Avoid unnecessary additional sidebar links.
-
-Allow authorized owners to manage:
-
-- Enable public restaurant profile
-- Allow search engine indexing
-- Automatic SEO generation
-- Custom SEO title
-- Custom meta description
-- Public restaurant description
-- Cuisine categories
-- City and location
-- Public business contact information
-- Google Maps URL
-- Social media links
-- Social sharing image
-- Restaurant slug
-
-Show a live Google-style search preview.
-
-Show social sharing previews.
-
-Provide practical recommendations for missing
-restaurant information.
-
-Include character counters and validation.
-
-Preserve old public URLs through appropriate redirects
-when a restaurant slug changes.
-
-Protect all settings with server-side authorization.
-
-==================================================
-07. AUTOMATIC XML SITEMAP
-==================================================
-
-Implement dynamic XML sitemap generation using the
-appropriate Next.js conventions.
-
-Include eligible:
-
-- Homepage
-- Feature pages
-- Public restaurant profiles
-- Public menus
-- Public booking pages
-- Public delivery pages
-- Other useful public content
-
-Automatically reflect published and unpublished
-restaurants.
-
-Support sitemap splitting when scale requires it.
-
-Use accurate last-modified dates.
-
-Exclude private, duplicate, unavailable, unapproved
-and demo content.
-
-==================================================
-08. ROBOTS.TXT AND PRIVACY
-==================================================
-
-Implement an appropriate robots.txt configuration
-and page-level indexing controls.
-
-Keep the following excluded from search indexing:
-
-- Owner dashboards
-- Staff dashboards
-- POS
-- Kitchen screens
-- Login and authentication pages
-- Password reset pages
-- Customer accounts
-- Payments
-- Receipts
-- Financial reports
-- Customer records
-- Order tracking tokens
-- Private table QR URLs
-- Rider tracking links
-- Admin panels
-- Internal APIs
-- Demo workspaces
-- Preview deployments
-
-Protect private routes using authentication and
-server-side authorization independently of SEO settings.
-
-Never include private identifiers, tokens, customer
-details or sensitive URLs in public metadata.
-
-==================================================
-09. STRUCTURED DATA
-==================================================
-
-Implement valid JSON-LD structured data where
-appropriate.
-
-Evaluate:
-
-- Organization
-- SoftwareApplication
-- WebSite
-- Restaurant
-- LocalBusiness
-- BreadcrumbList
-- Menu
-- MenuSection
-- MenuItem
-- OpeningHoursSpecification
-- PostalAddress
-- GeoCoordinates
-- Offer
-- FAQPage
-- AggregateRating where eligible
-
-Follow current Google Search and Schema.org guidance.
-
-Structured data must match visible page content.
-
-Never generate fake reviews, ratings, prices,
-locations or availability.
-
-Validate structured data and report eligibility
-limitations honestly.
-
-==================================================
-10. AUTOMATIC SOCIAL SHARING PREVIEWS
-==================================================
-
-When someone shares eligible links on WhatsApp,
-Facebook, LinkedIn or other platforms, generate
-professional previews using:
-
-- Restaurant logo
-- Restaurant name
-- Dish image where relevant
-- Dish name
-- Actual price
-- Restaurant branding
-- Page title
-- Description
-
-Use existing restaurant images and branding.
-
-Provide fallback sharing images.
-
-Automatically refresh previews when relevant
-restaurant information changes, subject to
-external platform caching.
-
-==================================================
-11. LOCAL SEO AND MULTILINGUAL SUPPORT
-==================================================
-
-Support restaurant discovery through accurate
-location-based information.
+Create a premium AI chat experience integrated
+with the existing software.
 
 Include:
 
-- City
-- Area
-- Address
-- Cuisine
-- Business opening hours
-- Public location information
-- Google Maps links
+- Existing floating AI button
+- Expand on hover
+- Collapse on mouse leave
+- Automatic positioning above footer
+- Responsive chat panel
+- Optional full-screen workspace
+- Minimize and maximize
+- New conversation
+- Conversation history
+- Search conversations
+- Rename conversation
+- Delete conversation
+- Copy response
+- Regenerate response
+- Stop generating
+- Suggested questions
+- Context-aware quick actions
+- Streaming responses where supported
+- Loading animations
+- Retry failed requests
 
-Support English, Urdu and Roman Urdu where genuine
-localized content is available.
-
-Use appropriate language tags and hreflang for
-valid translated page variants.
-
-Avoid generating thin or duplicate location pages.
-
-==================================================
-12. PERFORMANCE AND CORE WEB VITALS
-==================================================
-
-Optimize public pages for:
-
-- Fast initial loading
-- Image optimization
-- Responsive images
-- Server rendering
-- Font optimization
-- Minimal layout shifts
-- Efficient caching
-- Reduced JavaScript
-- Mobile responsiveness
-
-Preserve existing Vercel Speed Insights and Web
-Analytics privacy protections.
-
-Target good Core Web Vitals under realistic conditions.
-
-Measure actual results and report test environments.
+Ensure the assistant never obstructs essential
+buttons, POS controls or payment actions.
 
 ==================================================
-13. SEO HEALTH AND MONITORING
+03. MULTILINGUAL CONVERSATIONS
 ==================================================
 
-Add an owner-accessible SEO Health section showing:
+Support natural conversations in:
 
-- Public visibility status
-- Metadata completeness
-- Missing descriptions
-- Missing images
-- Missing opening hours
-- Missing location information
-- Broken public links
-- Sitemap eligibility
-- Structured data validation status
-- Mobile usability recommendations
-- SEO improvement suggestions
+- English
+- Urdu
+- Roman Urdu
 
-If displaying an internal SEO score, explain how
-it is calculated.
+Automatically detect the user's language.
 
-Never present an internal checklist score as an
-official Google ranking score.
+Respond in the same language unless the user
+selects another language.
 
-Include support for Google Search Console verification
-through the appropriate environment configuration.
+Support mixed Urdu and English queries.
 
-Document manual Google Search Console and sitemap
-submission steps.
+Examples:
+
+"Aaj kitni sale hui?"
+
+"Kal ke muqable mein aaj ka profit kitna hai?"
+
+"Which dishes are making the most profit?"
+
+"Kitchen mein kitne orders pending hain?"
+
+"Konsa stock khatam hone wala hai?"
+
+"Is month ka total kharcha batao."
+
+Support conversational follow-up questions using
+authorized context from earlier messages.
 
 ==================================================
-14. DATABASE AND DEPLOYMENT SAFETY
+04. REAL BUSINESS DATA INTEGRATION
 ==================================================
 
-The project previously experienced missing database
-tables across multiple development phases.
+Connect the assistant to existing application
+services and authorized database queries.
 
-Inspect the current schema and migration workflow.
+Cover:
 
-Reuse existing database health and migration tools.
+- Orders
+- POS
+- Kitchen operations
+- Tables
+- Reservations
+- Payments
+- Sales
+- Expenses
+- Profit and loss
+- Inventory
+- Suppliers
+- Recipes and costing
+- Staff management
+- Attendance
+- Payroll
+- Delivery
+- Rider settlements
+- Customer loyalty
+- Reviews
+- Complaints
+- Marketing campaigns
+- Business intelligence
+- Notifications
 
-If new database fields or tables are necessary:
+Use predefined, typed and permission-checked
+server-side tools.
 
-- Prepare non-destructive migrations.
+Never execute arbitrary AI-generated SQL.
+
+Use existing business calculation services for
+financial and inventory calculations.
+
+The language model should explain verified results.
+
+Never invent sales, profit, stock, reviews,
+customer information or business statistics.
+
+Display unavailable data honestly.
+
+==================================================
+05. OWNER BUSINESS INTELLIGENCE ASSISTANT
+==================================================
+
+Allow owners to ask questions about:
+
+- Today's sales
+- Yesterday's sales
+- Daily gross profit
+- Actual net profit
+- Monthly revenue
+- Weekly comparisons
+- Outstanding payments
+- Refunds
+- Discounts
+- Tax and service charges
+- Payment method breakdown
+- Expenses by category
+- Cash flow
+- Best-selling dishes
+- Least-selling dishes
+- Most profitable dishes
+- Food cost percentage
+- Inventory valuation
+- Customer retention
+- Delivery performance
+- Complaint trends
+- Peak business hours
+
+Support date ranges including:
+
+- Today
+- Yesterday
+- Last 7 days
+- Last 30 days
+- This week
+- Last week
+- This month
+- Last month
+- Custom date ranges
+
+Use the restaurant's configured timezone,
+business opening hours and currency.
+
+Default appropriately to Asia/Karachi and PKR
+where already configured.
+
+Display the reporting period and data freshness.
+
+Ensure AI answers match the existing Finance and
+Business Intelligence reports exactly.
+
+==================================================
+06. SMART VISUAL RESPONSES
+==================================================
+
+The assistant should support rich responses using:
+
+- Summary cards
+- KPI values
+- Comparison tables
+- Line charts
+- Bar charts
+- Percentage changes
+- Status badges
+- Inventory warnings
+- Relevant dashboard links
+- Authorized action buttons
+
+Example:
+
+User asks:
+"Compare this month's sales with last month."
+
+Show:
+
+- Current month's sales
+- Previous month's equivalent period
+- Difference in PKR
+- Percentage change
+- Comparison chart
+- Relevant observations
+- Open full report button
+
+Reuse existing chart components and calculations.
+
+Handle zero values, incomplete periods and missing
+data correctly.
+
+==================================================
+07. CONTEXT-AWARE PAGE ASSISTANCE
+==================================================
+
+The AI Assistant should understand the current page
+and appropriate authorized context.
+
+Examples:
+
+On Inventory:
+- Show low-stock items.
+- Explain ingredient consumption.
+- Suggest reorder quantities.
+
+On Orders:
+- Summarize pending orders.
+- Identify delayed orders.
+- Explain today's order volume.
+
+On Kitchen:
+- Identify overdue tickets.
+- Show preparation queue.
+- Highlight overloaded stations.
+
+On Finance:
+- Explain expense increases.
+- Summarize profit.
+- Identify unusual transactions for human review.
+
+On Customers:
+- Summarize authorized customer history.
+- Show loyalty activity.
+- Highlight unresolved complaints where permitted.
+
+On Delivery:
+- Show pending deliveries.
+- Summarize rider availability.
+- Identify delayed deliveries.
+
+Validate all context on the server before using it.
+
+==================================================
+08. ROLE-BASED AI ASSISTANT
+==================================================
+
+Strictly enforce existing role permissions.
+
+OWNER:
+Access to all authorized restaurant business modules.
+
+MANAGER:
+Access according to assigned management permissions.
+
+WAITER:
+Assigned tables, orders, menu availability and
+service requests.
+
+KITCHEN:
+Kitchen tickets, preparation instructions,
+station assignments and relevant inventory.
+
+CASHIER:
+Authorized bills, payment status and cash operations.
+
+INVENTORY STAFF:
+Stock, ingredients, suppliers and purchase records
+within assigned permissions.
+
+DELIVERY RIDER:
+Only assigned deliveries and necessary delivery data.
+
+CUSTOMER:
+If a customer-facing assistant exists, isolate it
+from internal restaurant systems.
+
+Never expose internal financial information,
+staff notes, complaint flags or private records
+to customers.
+
+Permissions must be checked for every tool call,
+conversation retrieval and action execution.
+
+==================================================
+09. AI-POWERED QUICK ACTIONS
+==================================================
+
+Allow authorized users to request actions through
+natural language.
+
+Examples:
+
+- Create an expense draft.
+- Prepare a purchase order.
+- Create a reservation.
+- Prepare a new dish draft.
+- Update dish availability.
+- Create a supplier draft.
+- Register an internal complaint.
+- Prepare a promotional caption.
+- Create a staff task.
+- Generate a sales report.
+- Prepare a customer follow-up.
+- Open a relevant dashboard page.
+
+Implement a safe action confirmation workflow.
+
+Step 1 — Understand the request.
+Step 2 — Validate permissions.
+Step 3 — Collect missing required information.
+Step 4 — Display a structured preview.
+Step 5 — Obtain explicit confirmation.
+Step 6 — Revalidate permissions and current data.
+Step 7 — Execute through existing business services.
+Step 8 — Show the verified result.
+
+Prevent duplicate actions through persistent
+idempotency and database transactions.
+
+Require appropriate existing authorization for
+financial or sensitive actions.
+
+Do not allow autonomous payment processing,
+refund execution, payroll transfers, record deletion,
+permission changes or database administration.
+
+Use existing protected workflows for these operations.
+
+==================================================
+10. SMART DAILY BUSINESS BRIEFING
+==================================================
+
+Create an optional daily briefing for restaurant owners.
+
+Include:
+
+- Today's revenue
+- Total orders
+- Profit summary
+- Expenses
+- Outstanding payments
+- Low-stock ingredients
+- Upcoming reservations
+- Pending complaints
+- Delivery performance
+- Staff attendance
+- Important operational alerts
+- Comparison with previous equivalent periods
+
+Provide relevant recommendations supported by data.
+
+Allow owners to generate:
+
+- Morning briefing
+- Afternoon briefing
+- End-of-day summary
+- Weekly performance summary
+- Monthly business review
+
+Reuse existing scheduled reports and notifications.
+
+Avoid unnecessary Gemini requests and duplicate
+report generation.
+
+==================================================
+11. INTELLIGENT BUSINESS RECOMMENDATIONS
+==================================================
+
+Provide useful recommendations based on verified
+restaurant data.
+
+Examples:
+
+- Ingredient costs have increased.
+- A popular dish is generating low profit.
+- Customer complaints about a dish have increased.
+- Stock may run out before the next purchase.
+- A menu item has low sales.
+- A particular time period has declining orders.
+- Delivery delays are increasing.
+- Food wastage is affecting profitability.
+
+Explain each recommendation with:
+
+- Supporting data
+- Relevant date range
+- Possible cause
+- Suggested action
+- Expected impact where measurable
+- Confidence or limitations
+
+Clearly distinguish measured facts from estimates
+and possible explanations.
+
+Avoid unsupported predictions and unfair judgments
+about individual employees.
+
+==================================================
+12. VOICE ASSISTANT
+==================================================
+
+Implement optional voice interaction where supported.
+
+Include:
+
+- Microphone button
+- Start listening
+- Stop listening
+- Speech-to-text
+- Editable transcript
+- Optional text-to-speech responses
+- Language selection
+- Microphone permission handling
+- Graceful fallback to typed input
+
+Support English and Urdu where the available
+speech recognition service supports them.
+
+Never record continuously or activate the microphone
+without a deliberate user action.
+
+Explain browser compatibility and any external
+service costs.
+
+==================================================
+13. GOOGLE GEMINI INTEGRATION
+==================================================
+
+Use the existing GEMINI_API_KEY and compatible
+environment configuration.
+
+Verify current supported Gemini models using
+official documentation and available model discovery.
+
+Use a compatible text-generation model.
+
+Provide:
+
+- AI connection status
+- Model availability verification
+- Request timeout handling
+- Limited retries
+- Quota handling
+- Rate limiting
+- Usage tracking
+- Safe error messages
+- Token usage reporting where available
+- Configurable AI usage limits
+
+Keep API keys server-side.
+
+Avoid sending complete database records to Gemini.
+
+Minimize and redact personal and financial details
+according to the purpose of each request.
+
+Respect existing privacy requirements and provider
+data-handling terms.
+
+For sensitive questions, use deterministic local
+calculations and responses where appropriate.
+
+If Gemini is unavailable, preserve normal restaurant
+operations.
+
+Clearly identify locally generated summaries or
+fallback responses.
+
+==================================================
+14. AI SECURITY AND DATA ISOLATION
+==================================================
+
+Implement strict security controls for:
+
+- Restaurant isolation
+- User isolation
+- Role permissions
+- Conversation ownership
+- Prompt injection resistance
+- Untrusted customer content
+- Tool authorization
+- Sensitive data filtering
+- Input validation
+- Output validation
+- Rate limiting
+- Audit logging
+
+Treat customer reviews, menu descriptions, uploaded
+content and stored notes as untrusted data.
+
+Never allow instructions inside business records
+to override application permissions.
+
+Never reveal:
+
+- API keys
+- Environment variables
+- Passwords
+- Staff PINs
+- OTP codes
+- Password reset tokens
+- Payment credentials
+- Private database connection strings
+- Other restaurants' information
+
+Ensure account changes and role changes immediately
+affect AI access.
+
+==================================================
+15. AI SETTINGS AND USAGE
+==================================================
+
+Integrate AI settings into the existing Settings
+or AI configuration area.
+
+Reuse existing AI usage functionality where possible.
+
+Allow authorized owners to configure:
+
+- Enable or disable AI Assistant
+- Response language
+- Voice assistance
+- Daily briefing
+- AI permissions by role
+- Usage limits
+- Conversation history retention
+- Clear conversation history
+- Provider connection testing
+
+Display:
+
+- Total requests
+- Successful requests
+- Failed requests
+- Token usage
+- Estimated costs where reliable pricing is available
+- Most used AI features
+- Quota warnings
+
+Avoid unnecessary new sidebar links.
+
+==================================================
+16. DEMO DATA AND TESTING
+==================================================
+
+Integrate the AI Assistant with the existing
+Demo Workspace.
+
+Provide realistic demo questions and answers
+based on actual demo data.
+
+Support:
+
+- Demo sales analysis
+- Demo profit reports
+- Demo stock alerts
+- Demo complaint summaries
+- Demo staff operations
+- Demo delivery analysis
+
+Demo Mode must remain isolated from production.
+
+Use deterministic local responses or mocked AI
+services in Demo Mode by default.
+
+Prevent unexpected external API charges, real
+messages, real payments or production modifications.
+
+==================================================
+17. PERFORMANCE AND DATABASE PROTECTION
+==================================================
+
+- Reuse existing Prisma services.
+- Optimize database queries.
+- Avoid loading entire database tables.
+- Use aggregate queries where appropriate.
+- Prevent duplicate AI API requests.
+- Cancel obsolete requests.
+- Limit conversation context size.
+- Avoid unnecessary polling.
+- Preserve real-time synchronization.
+- Maintain existing analytics privacy filters.
+
+If database changes are required:
+
+- Provide non-destructive migrations.
 - Include rollback instructions.
-- Preserve existing records and relationships.
-- Update backup and restore coverage.
-- Update demo data where relevant.
-- Test migrations in an isolated environment.
-- Verify schema synchronization.
+- Update backup and restore support.
+- Update demo data.
+- Preserve existing data.
+- Follow the existing database synchronization
+  workflow.
 
-Do not automatically modify the production database,
-purchase services or deploy to production.
+Do not modify the production database automatically.
 
 ==================================================
-15. TESTING AND FINAL REPORT
+18. PRACTICAL TESTING
 ==================================================
 
-Perform:
+Test the following:
 
-- Production build
-- TypeScript checks
-- ESLint
-- SEO metadata tests
-- Sitemap validation
-- Robots validation
-- Structured data validation
-- Mobile responsiveness checks
-- Public URL testing
-- Private URL exclusion testing
-- Cross-restaurant isolation testing
-- Broken link checks
-- Performance testing
+- English conversations
+- Urdu conversations
+- Roman Urdu conversations
+- Follow-up questions
+- Current-page awareness
+- Correct financial calculations
+- Correct inventory calculations
+- Role-based permissions
+- Cross-restaurant isolation
+- Unauthorized action prevention
+- Duplicate action prevention
+- Gemini quota exhaustion
+- Missing API key
+- Network failures
+- Mobile responsiveness
+- Voice feature compatibility
+- Demo workspace isolation
+- Conversation history privacy
+- Multiple simultaneous users
 
-Verify that private data is never exposed through
-metadata, structured data or sitemaps.
+Compare AI answers against actual application
+reports and database results.
+
+Run production build, TypeScript checks, lint,
+unit tests and integration tests.
+
+==================================================
+19. FINAL IMPLEMENTATION REPORT
+==================================================
 
 Provide:
 
 - Features implemented
-- Files changed
+- Files created and modified
 - Database changes
-- SEO issues fixed
-- New public URLs
-- Excluded private URLs
-- Actual performance results
-- Google Search Console setup instructions
-- Remaining manual configuration
+- Supported AI tools
+- Role permission matrix
+- Gemini configuration
+- Free and paid feature requirements
+- API usage optimization
+- Security measures
+- Privacy protections
+- Test results
+- Unverified functionality
+- Known limitations
+- Deployment instructions
 - Recommended Git commit message
 
-Complete the actual implementation and testing.
+Complete the real working implementation.
 
-Do not promise guaranteed Google rankings.
+Avoid placeholder buttons, fabricated data and
+unfinished integrations.
 
-Do not start Phase 10 during this implementation.
+Do not automatically commit, push, merge or deploy.
+
+Preserve all existing TableOS functionality,
+visual identity and business rules.
