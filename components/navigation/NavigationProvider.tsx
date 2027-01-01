@@ -1,5 +1,6 @@
 "use client";
 
+import { loadJson } from "@/lib/realtime/load";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useLiveData } from "@/components/realtime/hooks";
@@ -39,9 +40,8 @@ function useBadges(enabled: boolean): NavBadges {
   const [badges, setBadges] = useState<NavBadges>({});
   const refresh = useLiveData(enabled ? TOPICS.navBadges : [], async () => {
     if (!enabled) return;
-    const res = await fetch("/api/navigation/badges", { cache: "no-store" });
-    if (res.ok) setBadges((await res.json()).badges);
-  });
+    setBadges((await loadJson<{ badges: NavBadges }>("/api/navigation/badges")).badges);
+  }, { relaxed: true });
   useEffect(() => {
     refresh().catch(() => {});
   }, [refresh]);

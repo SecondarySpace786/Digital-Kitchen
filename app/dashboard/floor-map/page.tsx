@@ -1,3 +1,4 @@
+import { logError } from "@/lib/log";
 import React, { Suspense } from "react";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
 import { requirePageAccess } from "@/lib/tenant";
@@ -22,7 +23,7 @@ async function FloorMapContent() {
       currency = settings.currency;
       floorData = data;
     } catch (error) {
-      console.warn("[FLOOR_MAP_FALLBACK]", error);
+      logError("FLOOR_MAP_FALLBACK", error);
       dbFailed = true;
     }
   }

@@ -1,3 +1,4 @@
+import { logError } from "@/lib/log";
 import { connection, NextRequest } from "next/server";
 import { handleApiError } from "@/lib/errors";
 import { requestCookies } from "@/lib/guest-cookie";
@@ -56,7 +57,7 @@ function eventStream(audience: Audience, signal: AbortSignal) {
         unsubscribe = release;
         send("ready");
       } catch (error) {
-        console.error("[REALTIME_UNAVAILABLE]", error);
+        logError("REALTIME_UNAVAILABLE", error);
         close("unavailable");
       }
     },

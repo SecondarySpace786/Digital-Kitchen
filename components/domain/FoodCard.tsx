@@ -1,3 +1,4 @@
+import { sizedImage } from "@/lib/image-url";
 import React from "react";
 import { Flame, Plus, UtensilsCrossed } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
@@ -55,7 +56,7 @@ export function FoodCard({
         {imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={imageUrl}
+            src={sizedImage(imageUrl, 640)} loading="lazy" decoding="async"
             alt={name}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />

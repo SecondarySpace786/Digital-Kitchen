@@ -1,5 +1,7 @@
 "use client";
 
+import { loadJson } from "@/lib/realtime/load";
+import { fetchOnce } from "@/lib/request-key";
 import { TimeAgo } from "@/components/ui/TimeAgo";
 import { exitMotion } from "@/components/motion/exitMotion";
 import { AnimatedList } from "@/components/motion/AnimatedList";
@@ -81,9 +83,7 @@ export function PaymentsManager({
   const PAYMENTS_PER_PAGE = 3;
 
   const refreshData = useLiveData(TOPICS.payments, async () => {
-    const res = await fetch("/api/payments", { cache: "no-store" });
-    if (!res.ok) return;
-    const json = await res.json();
+    const json = await loadJson<{ bills?: BillSummaryRow[]; payments?: typeof payments }>("/api/payments");
     setBills(json.bills ?? []);
     setPayments(json.payments ?? []);
   });
@@ -101,7 +101,7 @@ export function PaymentsManager({
     if (!selectedBill) return;
     setSubmitting(true);
     try {
-      const res = await fetch("/api/payments", {
+      const res = await fetchOnce("/api/payments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

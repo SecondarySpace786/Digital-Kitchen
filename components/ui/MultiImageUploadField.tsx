@@ -76,7 +76,7 @@ export function MultiImageUploadField({
         toast({
           variant: "error",
           title: `${failedCount} image${failedCount > 1 ? "s" : ""} failed`,
-          description: "Ensure files are JPG/PNG/WebP/GIF and under 5 MB.",
+          description: "Ensure files are JPG/PNG/WebP/GIF and under 4 MB.",
         });
       }
     } catch {

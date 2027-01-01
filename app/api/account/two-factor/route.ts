@@ -3,7 +3,7 @@ import { z } from "zod";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { handleApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
-import { assertRateLimit } from "@/lib/rate-limit";
+import { assertSharedLimit } from "@/lib/rate-limit";
 import { requireTenantApiSession } from "@/lib/tenant";
 import { disableTwoFactor, enableTwoFactor, setUpTwoFactor } from "@/services/two-factor.service";
 
@@ -16,7 +16,7 @@ const schema = z.discriminatedUnion("action", [
 export async function POST(request: NextRequest) {
   try {
     const session = await requireTenantApiSession();
-    assertRateLimit(`2fa:${session.userId}`, 10, 10 * 60_000);
+    await assertSharedLimit(`2fa:${session.userId}`, 10, 10 * 60_000);
     const input = schema.parse(await request.json());
 
     if (input.action === "setup") {

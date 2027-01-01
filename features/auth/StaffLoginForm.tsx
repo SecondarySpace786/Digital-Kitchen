@@ -76,6 +76,11 @@ export function StaffLoginForm({
         return;
       }
 
+      if (result?.code === "too_many") {
+        setFormError("Too many sign-in attempts from this network. Wait ten minutes and try again.");
+        return;
+      }
+
       // Anything other than rejected credentials is a server fault, not a typing mistake.
       if (result?.error && result.error !== "CredentialsSignin") {
         setFormError("Sign-in is unavailable right now. Please tell the owner.");

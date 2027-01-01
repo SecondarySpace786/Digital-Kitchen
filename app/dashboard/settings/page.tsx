@@ -1,3 +1,4 @@
+import { logError } from "@/lib/log";
 import React, { Suspense } from "react";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
 import { createEmptyRestaurantSettings } from "@/lib/dashboard-fallback";
@@ -48,7 +49,7 @@ async function SettingsContent() {
     try {
       settings = await getRestaurantSettings(session.restaurantId);
     } catch (error) {
-      console.warn("[SETTINGS_PAGE_FALLBACK]", error);
+      logError("SETTINGS_PAGE_FALLBACK", error);
       dbFailed = true;
     }
   }
@@ -72,7 +73,7 @@ async function SettingsContent() {
           initialAiMenuEnabled={true}
         />
         <DataBackupPanel />
-        <SystemExtensionsPanel />
+        <SystemExtensionsPanel restaurantId={session.restaurantId ?? "none"} />
       </div>
     );
   }
@@ -164,7 +165,7 @@ async function SettingsContent() {
       sections: ["notifications"],
       content: <IntegrationStatusCard status={{ email: isEmailConfigured(), whatsapp: isWhatsAppConfigured(), gemini: Boolean(process.env.GEMINI_API_KEY?.trim()) }} />,
     },
-    { id: "extensions", sections: ["notifications"], content: <SystemExtensionsPanel /> },
+    { id: "extensions", sections: ["notifications"], content: <SystemExtensionsPanel restaurantId={session.restaurantId ?? "none"} /> },
     { id: "account", sections: ["security"], content: <AccountSecurity /> },
     { id: "backup", sections: ["backup"], content: <DataBackupPanel /> },
     ...(session.role === "OWNER" ? [{ id: "demo", sections: ["demo"], content: <DemoTestingPanel /> }] : []),

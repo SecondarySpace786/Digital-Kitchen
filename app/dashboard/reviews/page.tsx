@@ -1,3 +1,4 @@
+import { logError } from "@/lib/log";
 import React, { Suspense } from "react";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
 import { requirePageAccess } from "@/lib/tenant";
@@ -18,7 +19,7 @@ async function DashboardReviewsContent() {
     try {
       data = await getDashboardRestaurantReviews(session.restaurantId);
     } catch (error) {
-      console.warn("[DASHBOARD_REVIEWS_FALLBACK]", error);
+      logError("DASHBOARD_REVIEWS_FALLBACK", error);
       dbFailed = true;
     }
   }

@@ -1,4 +1,6 @@
 import "server-only";
+import { logError } from "@/lib/log";
+import type { Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { matchBalances } from "@/services/loyalty/ledger.service";
@@ -56,6 +58,17 @@ export interface Actor {
 const UPLOAD_PART = 3 * 1024 * 1024;
 const MAX_PARTS = Math.ceil(LIMITS.fileBytes / UPLOAD_PART);
 const uploadPrefix = (restaurantId: string) => `uploads/${restaurantId}`;
+
+/**
+ * New orders wait from here until the restore ends. One that slipped in after the safety backup
+ * would be in neither copy, so the restore stops and nothing changes.
+ */
+async function assertNoNewOrders(tx: Prisma.TransactionClient, restaurantId: string, since: Date) {
+  await tx.$queryRaw`SELECT "id" FROM "Restaurant" WHERE "id" = ${restaurantId} FOR UPDATE`;
+  if (await tx.order.count({ where: { restaurantId, createdAt: { gte: since } } })) {
+    throw new ConflictError("New orders arrived while the restore was being prepared. Nothing was changed. Pause ordering and try again.");
+  }
+}
 
 /** Uploads arrive in parts because one request cannot carry a large file. */
 export async function saveUploadPart(restaurantId: string, uploadId: string, index: number, data: Uint8Array) {
@@ -280,6 +293,7 @@ export async function runRestore(actor: Actor, request: RestoreRequest, onProgre
   if (access.needsAccountPassword) await assertAccountPassword(actor.userId, request.accountPassword);
 
   onProgress("Checking compatibility", 1, 1);
+  const startedAt = new Date();
   const safetyBackup =
     request.mode === "complete"
       ? await createSafetyBackup(actor.restaurantId, (label, done, total) =>
@@ -305,6 +319,7 @@ export async function runRestore(actor: Actor, request: RestoreRequest, onProgre
       async (tx) => {
         // Serializes restores of one restaurant, so two runs cannot both insert the same records.
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${actor.restaurantId}))`;
+        if (request.mode === "complete") await assertNoNewOrders(tx, actor.restaurantId, startedAt);
         const current = await readWorkspace(tx, actor.restaurantId);
         const finalPlan = await buildPlan({ ...context, current, resolveImage, tx });
         if (request.mode === "complete") await clearWorkspace(tx, actor.restaurantId);
@@ -350,7 +365,7 @@ export async function runRestore(actor: Actor, request: RestoreRequest, onProgre
       await deleteTenantImage({ restaurantId: actor.restaurantId, publicId: file.publicId, url: file.url });
     }
     if (error instanceof AppError) throw error;
-    console.error("[RESTORE_FAILED]", error);
+    logError("RESTORE_FAILED", error);
     const reason = error instanceof Error ? error.message.split("\n").pop() : "Unknown error";
     throw new AppError(`Restore failed and nothing was changed. ${reason}`, 500, "RESTORE_FAILED");
   }

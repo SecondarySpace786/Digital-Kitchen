@@ -13,10 +13,13 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { useSidebarCollapsed } from "@/components/layout/useSidebarCollapsed";
 import { Header } from "@/components/layout/Header";
 import { DashboardFooter } from "@/components/layout/DashboardFooter";
-import { DashboardAiAssistant } from "@/components/layout/DashboardAiAssistant";
+import dynamic from "next/dynamic";
+
 import { AccessWatcher } from "@/components/realtime/AccessWatcher";
 import { PreviewBanner } from "@/components/layout/PreviewBanner";
 import { DemoModeBanner } from "@/components/layout/DemoModeBanner";
+
+const DashboardAiAssistant = dynamic(() => import("@/components/layout/DashboardAiAssistant").then((m) => m.DashboardAiAssistant), { ssr: false });
 
 interface DashboardShellProps {
   children: React.ReactNode;

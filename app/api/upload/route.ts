@@ -1,3 +1,4 @@
+import { inBackground } from "@/lib/background";
 import { NextRequest, NextResponse } from "next/server";
 import { deleteTenantImage, uploadTenantImage } from "@/lib/cloudinary";
 import { AppError, handleApiError } from "@/lib/errors";
@@ -11,7 +12,8 @@ const ALLOWED_MIME_EXT: Record<string, string> = {
   "image/gif": "gif",
 };
 
-const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
+// Vercel refuses requests above 4.5 MB, so the limit stays below it.
+const MAX_FILE_BYTES = 4 * 1024 * 1024;
 
 export async function POST(request: NextRequest) {
   try {
@@ -37,7 +39,7 @@ export async function POST(request: NextRequest) {
 
     if (file.size > MAX_FILE_BYTES) {
       throw new AppError(
-        "Image file size must be 5 MB or smaller.",
+        "Image file size must be 4 MB or smaller.",
         400,
         "FILE_TOO_LARGE"
       );
@@ -55,11 +57,11 @@ export async function POST(request: NextRequest) {
       (typeof previousPublicId === "string" && previousPublicId.trim()) ||
       (typeof previousUrl === "string" && previousUrl.trim())
     ) {
-      void deleteTenantImage({
+      inBackground("OLD_IMAGE", () => deleteTenantImage({
         restaurantId: session.restaurantId,
         publicId: typeof previousPublicId === "string" ? previousPublicId : null,
         url: typeof previousUrl === "string" ? previousUrl : null,
-      });
+      }));
     }
 
     return NextResponse.json(uploaded);

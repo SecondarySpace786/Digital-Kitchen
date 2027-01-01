@@ -1,5 +1,7 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { loadJson } from "@/lib/realtime/load";
 import { TimeAgo } from "@/components/ui/TimeAgo";
 import React, { useState } from "react";
 import { AttentionBadge } from "@/features/complaints/Attention";
@@ -18,7 +20,6 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import { FloorPlanDesigner } from "@/components/domain/FloorPlanDesigner";
 import { Button } from "@/components/ui/Button";
 import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
 import { AnimatedList } from "@/components/motion/AnimatedList";
@@ -31,6 +32,8 @@ import {
   type TableStatusValue,
 } from "@/lib/floor-plan";
 import { cn, formatCurrency } from "@/lib/utils";
+
+const FloorPlanDesigner = dynamic(() => import("@/components/domain/FloorPlanDesigner").then((m) => m.FloorPlanDesigner), { ssr: false });
 
 export interface FloorTableNode {
   id: string;
@@ -105,19 +108,10 @@ export function FloorMapManager({
   const [clearingAll, setClearingAll] = useState(false);
 
   const loadFloor = async () => {
-    try {
-      const res = await fetch("/api/floor-map", { cache: "no-store" });
-      if (res.ok) {
-        const json = await res.json();
-        setTables(json.tables ?? []);
-        setRequests(json.serviceRequests ?? []);
-        if (Array.isArray(json.zonesLayout)) {
-          setZonesLayout(json.zonesLayout as FloorZoneBoundary[]);
-        }
-      }
-    } catch {
-      // Ignore transient poll errors
-    }
+    const json = await loadJson<{ tables?: typeof tables; serviceRequests?: typeof requests; zonesLayout?: FloorZoneBoundary[] }>("/api/floor-map");
+    setTables(json.tables ?? []);
+    setRequests(json.serviceRequests ?? []);
+    if (Array.isArray(json.zonesLayout)) setZonesLayout(json.zonesLayout);
   };
 
   const refreshFloor = useLiveData(TOPICS.floor, loadFloor);

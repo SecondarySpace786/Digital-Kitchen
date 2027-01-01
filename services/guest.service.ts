@@ -1,4 +1,7 @@
 import "server-only";
+import { cachedMenu, isOnOffer } from "@/services/menu-cache.service";
+import { cachedFor } from "@/lib/tenant-cache";
+import { inBackground } from "@/lib/background";
 import { createHash, randomUUID } from "node:crypto";
 import { billTotals } from "@/lib/bill-totals";
 import { Prisma, type OrderStatus, type PaymentMethod, type ServiceRequestDetail } from "@prisma/client";
@@ -320,6 +323,52 @@ function groupBy<T>(rows: T[], keyOf: (row: T) => string | null) {
   return grouped;
 }
 
+/** The menu as guests see it, kept until somebody changes it. */
+const guestMenu = (restaurantId: string) => cachedMenu(restaurantId, "guest", async () => {
+  const menuDish = { restaurantId };
+  const [categories, items, variants, modifiers, combos] = await Promise.all([
+    prisma.menuCategory.findMany({
+      where: { restaurantId: restaurantId, isActive: true },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      select: {
+        id: true,
+        name: true,
+        description: true,
+      },
+    }),
+    prisma.menuItem.findMany({
+      where: menuDish,
+      orderBy: [{ isFeatured: "desc" }, { sortOrder: "asc" }, { name: "asc" }],
+      include: {
+        category: { select: { id: true, name: true } },
+      },
+    }),
+    prisma.menuItemVariant.findMany({
+      where: { menuItem: menuDish },
+      orderBy: { sortOrder: "asc" },
+    }),
+    prisma.menuItemModifier.findMany({
+      where: { menuItem: menuDish },
+      orderBy: { sortOrder: "asc" },
+    }),
+    prisma.comboDeal.findMany({
+      where: {
+        restaurantId: restaurantId,
+        isActive: true,
+      },
+      orderBy: { createdAt: "desc" },
+      include: {
+        items: {
+          include: {
+            menuItem: { select: { id: true, name: true, isAvailable: true } },
+          },
+        },
+      },
+    }),
+  ]);
+  return { categories, items, variants, modifiers, combos };
+});
+
 export async function getGuestTableExperience(
   slug: string,
   qrToken: string,
@@ -333,7 +382,6 @@ export async function getGuestTableExperience(
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
 
-  const menuDish = { restaurantId: restaurant.id };
   const visitOrders = { restaurantId: restaurant.id, diningSessionId: visitId ?? "" };
   // Unless sharing is switched on, a guest sees their own orders and those staff entered.
   const inGroup = visitId && cxTables
@@ -352,11 +400,7 @@ export async function getGuestTableExperience(
     : new Date();
 
   const [
-    categories,
-    items,
-    variants,
-    modifiers,
-    combos,
+    { categories, items, variants, modifiers, combos: deals },
     openOrders,
     orderItems,
     orderPayments,
@@ -366,48 +410,7 @@ export async function getGuestTableExperience(
     gameSessions,
     todayOrderItemGroups,
   ] = await Promise.all([
-      prisma.menuCategory.findMany({
-        where: { restaurantId: restaurant.id, isActive: true },
-        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-        select: {
-          id: true,
-          name: true,
-          description: true,
-        },
-      }),
-      prisma.menuItem.findMany({
-        where: menuDish,
-        orderBy: [{ isFeatured: "desc" }, { sortOrder: "asc" }, { name: "asc" }],
-        include: {
-          category: { select: { id: true, name: true } },
-        },
-      }),
-      prisma.menuItemVariant.findMany({
-        where: { menuItem: menuDish },
-        orderBy: { sortOrder: "asc" },
-      }),
-      prisma.menuItemModifier.findMany({
-        where: { menuItem: menuDish },
-        orderBy: { sortOrder: "asc" },
-      }),
-      prisma.comboDeal.findMany({
-        where: {
-          restaurantId: restaurant.id,
-          isActive: true,
-          AND: [
-            { OR: [{ validFrom: null }, { validFrom: { lte: new Date() } }] },
-            { OR: [{ validUntil: null }, { validUntil: { gte: new Date() } }] },
-          ],
-        },
-        orderBy: { createdAt: "desc" },
-        include: {
-          items: {
-            include: {
-              menuItem: { select: { id: true, name: true, isAvailable: true } },
-            },
-          },
-        },
-      }),
+      guestMenu(restaurant.id),
       prisma.order.findMany({
         where: openOrder,
         orderBy: { createdAt: "desc" },
@@ -465,7 +468,7 @@ export async function getGuestTableExperience(
           guestTable: { select: { id: true, number: true } },
         },
       }),
-      prisma.orderItem.groupBy({
+      cachedFor(restaurant.id, "sold-today", 60_000, () => prisma.orderItem.groupBy({
         by: ["menuItemId"],
         where: {
           menuItemId: { not: null },
@@ -476,10 +479,11 @@ export async function getGuestTableExperience(
           },
         },
         _sum: { quantity: true },
-      }),
+      })),
     ]);
 
   const insight = await menuInsight(restaurant.id);
+  const combos = deals.filter((deal) => isOnOffer(deal));
   const variantsByItem = groupBy(variants, (v) => v.menuItemId);
   const modifiersByItem = groupBy(modifiers, (m) => m.menuItemId);
   const itemsByOrder = groupBy(orderItems, (item) => item.orderId);
@@ -642,7 +646,7 @@ export async function getGuestTableExperience(
       average: reviewAgg._avg.rating ? Number(reviewAgg._avg.rating.toFixed(1)) : 0,
       count: reviewAgg._count.rating,
     },
-    recentReviews: reviews.map((r) => ({
+    recentReviews: (restaurant.publicReviewsEnabled ? reviews : []).map((r) => ({
       id: r.id,
       rating: r.rating,
       comment: r.comment,
@@ -866,11 +870,11 @@ export async function placeGuestOrder(
   );
 
   if (restaurant.alertNewOrder) {
-    void sendWhatsAppAlert(
+    inBackground("GUEST_ALERT", () => sendWhatsAppAlert(
       restaurant.id,
       `🔔 New Order at ${restaurant.name}\nTable: ${table.tableNumber}\nOrder: ${result.order.orderNumber}\nTotal: ${restaurant.currency} ${result.order.totalAmount.toFixed(2)}\nStatus: Waiting Staff Approval`,
       restaurant.whatsappAlertPhone || undefined
-    );
+    ));
   }
 
   return result;
@@ -916,13 +920,13 @@ export async function createGuestServiceRequest(
   });
 
   if (restaurant.alertWaiterCall && !request.repeated) {
-    void sendWhatsAppAlert(
+    inBackground("GUEST_ALERT", () => sendWhatsAppAlert(
       restaurant.id,
       `🚨 ${label} at ${restaurant.name}\nTable: ${table.tableNumber}${
         input.message ? `\nNote: ${input.message}` : ""
       }`,
       restaurant.whatsappAlertPhone || undefined
-    );
+    ));
   }
 
   return {
@@ -1349,7 +1353,8 @@ export async function submitGuestPayment(
         totalPaid: Number(payment.totalPaid),
         method: input.method,
         splitLabel: input.splitLabel || null,
-        payerEmail,
+        // The order may belong to someone else at the table, so only an address typed here is repeated.
+        payerEmail: input.payerEmail || null,
         isFullyPaid: false,
         remainingAmount: balanceDue(remaining, amount),
         paidAt: payment.createdAt.toISOString(),

@@ -66,7 +66,7 @@ export function ImageUploadField({
           variant: "error",
           title: "Image upload failed",
           description:
-            data?.error?.message ?? "Please select a valid image under 5 MB.",
+            data?.error?.message ?? "Please select a valid image under 4 MB.",
         });
         return;
       }

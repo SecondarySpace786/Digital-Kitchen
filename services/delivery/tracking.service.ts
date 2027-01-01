@@ -32,7 +32,7 @@ async function findTracked(key: string) {
     order: { include: { items: { select: { id: true, nameSnapshot: true, quantity: true, unitPrice: true, startedAt: true } }, reviews: { select: { rating: true, comment: true }, take: 1 } } },
     events: { where: { kind: { in: ["PREPARING", "READY"] } }, orderBy: { createdAt: "asc" }, select: { kind: true, createdAt: true } },
   } satisfies Prisma.DeliveryInclude;
-  const read = () => prisma.delivery.findFirst({ where: { OR: [{ orderId: key }, { id: key }] }, include });
+  const read = () => prisma.delivery.findFirst({ where: { orderId: key }, include });
   let found = await read();
   if (found && !found.job) {
     await adoptOldDeliveries(found.restaurantId, prisma, found.id);
@@ -165,7 +165,7 @@ export async function trackingAction(key: string, input: z.infer<typeof tracking
 }
 
 export async function trackedId(key: string) {
-  const d = await prisma.delivery.findFirst({ where: { OR: [{ orderId: key }, { id: key }] }, select: { id: true, restaurantId: true, customerName: true, riderId: true, job: { select: { leg: true, closedAt: true } } } });
+  const d = await prisma.delivery.findFirst({ where: { orderId: key }, select: { id: true, restaurantId: true, customerName: true, riderId: true, job: { select: { leg: true, closedAt: true } } } });
   if (!d) throw new NotFoundError("Delivery order not found.");
   deliverySoon(d.restaurantId, { gentle: true });
   return d;

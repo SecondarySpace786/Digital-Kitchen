@@ -18,7 +18,13 @@ DECLARE
   parent jsonb;
   restaurant_id text;
   keys text[] := ARRAY[]::text[];
+  quiet text[] := ARRAY['failedLoginCount', 'lockedUntil', 'lastLoginAt', 'updatedAt'];
 BEGIN
+  -- Signing in only updates counters. Announcing it would redraw every open screen of the restaurant.
+  IF TG_TABLE_NAME = 'User' AND TG_OP = 'UPDATE' THEN
+    IF to_jsonb(NEW) - quiet = to_jsonb(OLD) - quiet THEN RETURN NULL; END IF;
+  END IF;
+
   IF TG_OP <> 'DELETE' THEN rows := rows || to_jsonb(NEW); END IF;
   IF TG_OP <> 'INSERT' THEN rows := rows || to_jsonb(OLD); END IF;
 

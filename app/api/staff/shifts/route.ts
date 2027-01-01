@@ -163,7 +163,10 @@ export async function POST(request: NextRequest) {
         });
       }
 
-      const created = await prisma.$transaction(async (tx) => {
+      const { created, again } = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${session.userId} FOR UPDATE`;
+        const open = await tx.staffShift.findFirst({ where: { userId: session.userId, clockOutAt: null } });
+        if (open) return { created: open, again: true };
         const shift = await tx.staffShift.create({
           data: {
             restaurantId: session.restaurantId!,
@@ -180,10 +183,10 @@ export async function POST(request: NextRequest) {
           entityId: shift.id,
         });
 
-        return shift;
+        return { created: shift, again: false };
       });
 
-      await shiftStarted(session.userId);
+      if (!again) await shiftStarted(session.userId);
       return NextResponse.json({
         shift: {
           id: created.id,
@@ -191,6 +194,7 @@ export async function POST(request: NextRequest) {
           clockOutAt: null,
           totalMinutes: null,
         },
+        ...(again ? { alreadyClockedIn: true } : {}),
       });
     }
 
@@ -208,7 +212,7 @@ export async function POST(request: NextRequest) {
 
     const updated = await prisma.$transaction(async (tx) => {
       const shift = await tx.staffShift.update({
-        where: { id: openShift.id },
+        where: { id: openShift.id, clockOutAt: null },
         data: {
           clockOutAt: now,
           totalMinutes,

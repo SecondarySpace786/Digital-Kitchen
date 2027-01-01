@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchOnce } from "@/lib/request-key";
 import React, { useState, useSyncExternalStore } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { AnimatedList } from "@/components/motion/AnimatedList";
@@ -23,7 +24,7 @@ export function useStaffAction(topics: Topic[]) {
   ) => {
     setBusyKey(key);
     try {
-      const res = await fetch(request.url, {
+      const res = await fetchOnce(request.url, {
         method: request.method ?? "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(request.body),

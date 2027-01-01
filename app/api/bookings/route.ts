@@ -1,3 +1,4 @@
+import { logError } from "@/lib/log";
 import { connection, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/errors";
 import { requireApiPermission } from "@/lib/tenant";
@@ -25,7 +26,7 @@ export async function GET() {
     return NextResponse.json({ bookings });
   } catch (error) {
     if (isTransientDbError(error)) {
-      console.warn("[BOOKINGS_API_TRANSIENT_DB]", error);
+      logError("BOOKINGS_API_TRANSIENT_DB", error);
       return NextResponse.json(
         {
           bookings: [],

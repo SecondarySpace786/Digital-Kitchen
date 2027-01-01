@@ -1,4 +1,6 @@
 import "server-only";
+import { inBackground } from "@/lib/background";
+import { partiesFit } from "@/lib/table-capacity";
 import { provenIdentity, readGuestIdentity } from "@/services/cx/identity.service";
 import type { CookieReader } from "@/services/guest.service";
 import { recognize } from "@/services/cx/recognition.service";
@@ -8,9 +10,13 @@ import { BookingStatus, BookingType, Prisma } from "@prisma/client";
 import { isValidPhoneNumber, parsePhoneNumber } from "libphonenumber-js";
 import { z } from "zod";
 import { AppError, ConflictError, NotFoundError } from "@/lib/errors";
+import { createToken, readToken } from "@/lib/signed-token";
 import { prisma } from "@/lib/prisma";
 import { sendReservationConfirmationEmail } from "@/lib/email";
 import { sendWhatsAppAlert } from "@/lib/whatsapp";
+
+export const BOOKING_COOKIE = "booking-pass";
+const BOOKING_PASS_MS = 60 * 86_400_000;
 
 const RESERVATION_SLOT_MINUTES = 90;
 const BLOCKING_BOOKING_STATUSES: BookingStatus[] = [
@@ -68,7 +74,8 @@ export const updateBookingSchema = z.object({
 export async function getPublicBookingInfo(
   slug: string,
   phone?: string,
-  options?: { partySize?: number; reservedFor?: string }
+  options?: { partySize?: number; reservedFor?: string },
+  readCookie: CookieReader = () => undefined
 ) {
   const restaurant = await prisma.restaurant.findUnique({
     where: { slug, isActive: true },
@@ -201,10 +208,13 @@ export async function getPublicBookingInfo(
     });
 
     if (latest) {
+      // A phone number alone does not prove who is asking: only the browser that booked sees the table and its link.
+      const pass = readToken(readCookie(BOOKING_COOKIE) ?? "");
+      const own = pass?.subject === latest.id && pass.matches(latest.guestPhone);
       const idx = activeWaitlist.findIndex((w) => w.id === latest.id);
       // The link is only given once staff say the table is ready: it allows ordering.
       let tableQrToken: string | null = null;
-      if (latest.status === "READY" && latest.tableNumber) {
+      if (own && latest.status === "READY" && latest.tableNumber) {
         const assignedTable = await prisma.table.findFirst({
           where: {
             restaurantId: restaurant.id,
@@ -219,10 +229,9 @@ export async function getPublicBookingInfo(
         id: latest.id,
         type: latest.type,
         status: latest.status,
-        // A phone number alone does not prove who is asking.
-        guestName: latest.guestName.split(" ")[0],
+        guestName: own ? latest.guestName.split(" ")[0] : "Your booking",
         partySize: latest.partySize,
-        tableNumber: latest.tableNumber,
+        tableNumber: own ? latest.tableNumber : null,
         tableQrToken,
         tableMenuUrl: tableQrToken
           ? `/r/${restaurant.slug}/t/${tableQrToken}`
@@ -248,6 +257,19 @@ export async function getPublicBookingInfo(
     myBooking,
   };
 }
+
+/** Bookings of one restaurant are decided one at a time, so two guests cannot get the same last table. */
+const lockBookings = (tx: Prisma.TransactionClient, restaurantId: string) =>
+  tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`bookings:${restaurantId}`}))`;
+
+/** Reservations whose time overlaps the given one. */
+const reservedAround = (restaurantId: string, at: Date, slotMs: number) =>
+  ({
+    restaurantId,
+    type: "RESERVATION",
+    status: { in: BLOCKING_BOOKING_STATUSES },
+    reservedFor: { gte: new Date(at.getTime() - slotMs), lte: new Date(at.getTime() + slotMs) },
+  }) satisfies Prisma.TableBookingWhereInput;
 
 export async function createPublicBooking(
   slug: string,
@@ -315,6 +337,7 @@ export async function createPublicBooking(
   const slotMs = (restaurant.reservationSlotMinutes || RESERVATION_SLOT_MINUTES) * 60 * 1000;
 
   const booking = await prisma.$transaction(async (tx) => {
+    await lockBookings(tx, restaurant.id);
     if (requestedTable) {
       // Lock the target table row inside the transaction to prevent concurrent double-bookings.
       const lockedTables = await tx.$queryRaw<
@@ -352,16 +375,7 @@ export async function createPublicBooking(
         }
 
         const conflicting = await tx.tableBooking.findFirst({
-          where: {
-            restaurantId: restaurant.id,
-            tableNumber: targetTable.number,
-            type: "RESERVATION",
-            status: { in: BLOCKING_BOOKING_STATUSES },
-            reservedFor: {
-              gte: new Date(reservedForDate.getTime() - slotMs),
-              lte: new Date(reservedForDate.getTime() + slotMs),
-            },
-          },
+          where: { ...reservedAround(restaurant.id, reservedForDate, slotMs), tableNumber: targetTable.number },
           select: { id: true },
         });
 
@@ -373,46 +387,26 @@ export async function createPublicBooking(
       }
     } else if (input.type === "RESERVATION" && reservedForDate) {
       // Even if no specific table was passed via direct API call, ensure at least one eligible table is free.
-      const candidateTables = await tx.table.findMany({
-        where: {
-          restaurantId: restaurant.id,
-          isActive: true,
-          capacity: { gte: input.partySize },
-        },
-        select: { number: true, status: true },
+      const tables = await tx.table.findMany({
+        where: { restaurantId: restaurant.id, isActive: true },
+        select: { number: true, status: true, capacity: true },
       });
 
-      const conflictingBookings = await tx.tableBooking.findMany({
-        where: {
-          restaurantId: restaurant.id,
-          type: "RESERVATION",
-          status: { in: BLOCKING_BOOKING_STATUSES },
-          tableNumber: { not: null },
-          reservedFor: {
-            gte: new Date(reservedForDate.getTime() - slotMs),
-            lte: new Date(reservedForDate.getTime() + slotMs),
-          },
-        },
-        select: { tableNumber: true },
+      const sameTime = await tx.tableBooking.findMany({
+        where: reservedAround(restaurant.id, reservedForDate, slotMs),
+        select: { tableNumber: true, partySize: true },
       });
-
-      const bookedSet = new Set(
-        conflictingBookings
-          .map((b) => b.tableNumber)
-          .filter((n): n is string => Boolean(n))
-      );
+      const taken = new Set(sameTime.map((b) => b.tableNumber).filter(Boolean));
       const isNearNow =
         Math.abs(reservedForDate.getTime() - Date.now()) < slotMs;
+      const free = tables.filter(
+        (t) => !taken.has(t.number) && !(isNearNow && (t.status === "OCCUPIED" || t.status === "NEEDS_CLEANING"))
+      );
+      // Bookings that wait for a table to be chosen need one of the free tables too.
+      const waiting = sameTime.filter((b) => !b.tableNumber).map((b) => b.partySize);
+      const largest = Math.max(0, ...free.map((t) => t.capacity));
 
-      const hasFreeTable = candidateTables.some((t) => {
-        if (bookedSet.has(t.number)) return false;
-        if (isNearNow && (t.status === "OCCUPIED" || t.status === "NEEDS_CLEANING")) {
-          return false;
-        }
-        return true;
-      });
-
-      if (!hasFreeTable) {
+      if (input.partySize > largest || !partiesFit([...waiting, input.partySize], free.map((t) => t.capacity))) {
         throw new ConflictError(
           `No available tables can accommodate ${input.partySize} guests for the selected date and time.`
         );
@@ -436,7 +430,7 @@ export async function createPublicBooking(
         notes: input.notes || null,
       },
     });
-  });
+  }, { timeout: 15_000, maxWait: 10_000 });
 
   await recognize(
     restaurant.id,
@@ -457,7 +451,7 @@ export async function createPublicBooking(
   }
 
   if (restaurant.alertNewBooking) {
-    void sendWhatsAppAlert(
+    inBackground("BOOKING_ALERT", () => sendWhatsAppAlert(
       restaurant.id,
       `📅 New ${input.type} at ${restaurant.name}\nGuest: ${input.guestName} (${input.partySize} ppl)${
         booking.tableNumber ? `\nPreferred Table: ${booking.tableNumber}` : ""
@@ -465,13 +459,14 @@ export async function createPublicBooking(
         queuePosition ? `\nQueue #${queuePosition}` : ""
       }`,
       restaurant.whatsappAlertPhone || undefined
-    );
+    ));
   }
 
-  if (input.guestEmail) {
-    void sendReservationConfirmationEmail({
+  const guestEmail = input.guestEmail;
+  if (guestEmail) {
+    inBackground("BOOKING_EMAIL", () => sendReservationConfirmationEmail({
       restaurantId: restaurant.id,
-      to: input.guestEmail,
+      to: guestEmail,
       restaurantName: restaurant.name,
       bookingId: booking.id,
       type: input.type,
@@ -482,10 +477,12 @@ export async function createPublicBooking(
       tableNumber: booking.tableNumber,
       queuePosition,
       notes: input.notes || null,
-    });
+    }));
   }
 
   return {
+    /** Kept in a cookie, never shown. */
+    pass: createToken(booking.id, Date.now() + BOOKING_PASS_MS, booking.guestPhone),
     booking: {
       id: booking.id,
       type: booking.type,
@@ -501,11 +498,16 @@ export async function createPublicBooking(
 }
 
 export async function listRestaurantBookings(restaurantId: string) {
-  const rows = await prisma.tableBooking.findMany({
-    where: { restaurantId },
-    orderBy: [{ createdAt: "desc" }],
-    take: 60,
-  });
+  const [latest, upcoming] = await Promise.all([
+    prisma.tableBooking.findMany({ where: { restaurantId }, orderBy: { createdAt: "desc" }, take: 60 }),
+    // A table reserved weeks ago for tonight must not be pushed out by newer bookings.
+    prisma.tableBooking.findMany({
+      where: { restaurantId, status: { in: ["WAITING", "CONFIRMED", "READY"] }, reservedFor: { gte: new Date(Date.now() - 86_400_000) } },
+      orderBy: { reservedFor: "asc" },
+      take: 300,
+    }),
+  ]);
+  const rows = [...new Map([...latest, ...upcoming].map((r) => [r.id, r])).values()].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
   return rows.map((r) => ({
     id: r.id,
@@ -527,6 +529,8 @@ async function seatBooking(
   tx: Prisma.TransactionClient,
   booking: { restaurantId: string; tableNumber: string | null; partySize: number }
 ) {
+  await tx.$queryRaw`
+    SELECT "id" FROM "Table" WHERE "restaurantId" = ${booking.restaurantId} AND "number" = ${booking.tableNumber} FOR UPDATE`;
   const table = await tx.table.findFirst({
     where: { restaurantId: booking.restaurantId, number: booking.tableNumber!, isActive: true },
     select: { id: true, number: true, status: true, capacity: true, activeSessionId: true },
@@ -553,13 +557,25 @@ export async function updateRestaurantBooking(
 ) {
   const existing = await prisma.tableBooking.findFirst({
     where: { id: bookingId, restaurantId },
-    include: { restaurant: { select: { name: true, slug: true } } },
+    include: { restaurant: { select: { name: true, slug: true, reservationSlotMinutes: true } } },
   });
   if (!existing) {
     throw new NotFoundError("Booking not found.");
   }
+  const slotMs = (existing.restaurant.reservationSlotMinutes || RESERVATION_SLOT_MINUTES) * 60_000;
 
   const { booking: updated, sessionId } = await prisma.$transaction(async (tx) => {
+    await lockBookings(tx, restaurantId);
+    const before = await tx.tableBooking.findUniqueOrThrow({ where: { id: bookingId } });
+    const table = input.tableNumber === undefined ? before.tableNumber : input.tableNumber || null;
+    const holdsTable = BLOCKING_BOOKING_STATUSES.includes(input.status) && (table !== before.tableNumber || !BLOCKING_BOOKING_STATUSES.includes(before.status));
+    if (table && holdsTable && before.type === "RESERVATION" && before.reservedFor) {
+      const other = await tx.tableBooking.findFirst({
+        where: { ...reservedAround(restaurantId, before.reservedFor, slotMs), tableNumber: table, id: { not: bookingId } },
+        select: { guestName: true },
+      });
+      if (other) throw new ConflictError(`Table ${table} is already reserved for ${other.guestName} around that time. Choose another table.`);
+    }
     const booking = await tx.tableBooking.update({
       where: { id: bookingId },
       data: {
@@ -569,11 +585,11 @@ export async function updateRestaurantBooking(
           : {}),
       },
     });
-    if (input.status === "SEATED" && existing.status !== "SEATED" && booking.tableNumber) {
+    if (input.status === "SEATED" && before.status !== "SEATED" && booking.tableNumber) {
       return { booking, sessionId: await seatBooking(tx, booking) };
     }
     return { booking, sessionId: null };
-  });
+  }, { timeout: 15_000, maxWait: 10_000 });
   if (sessionId) {
     await recognize(
       restaurantId,
@@ -611,7 +627,7 @@ export async function updateRestaurantBooking(
       preOrderUrl
     )}`;
 
-    void sendWhatsAppAlert(
+    inBackground("BOOKING_ALERT", () => sendWhatsAppAlert(
       restaurantId,
       `✅ Booking CONFIRMED at ${existing.restaurant.name}!\n` +
         `Guest: ${existing.guestName} (${existing.partySize} guests)\n` +
@@ -623,17 +639,17 @@ export async function updateRestaurantBooking(
         `Pre-order Menu & Table Link:\n${preOrderUrl}\n` +
         `Table QR Code:\n${qrImageUrl}`,
       existing.guestPhone
-    );
+    ));
   }
 
   if (input.status === "READY" && existing.guestPhone) {
-    void sendWhatsAppAlert(
+    inBackground("BOOKING_ALERT", () => sendWhatsAppAlert(
       restaurantId,
       `✅ Hi ${existing.guestName}, your table${
         updated.tableNumber ? ` (${updated.tableNumber})` : ""
       } is READY at ${existing.restaurant.name}! Please head to the host desk.`,
       existing.guestPhone
-    );
+    ));
   }
 
   return {

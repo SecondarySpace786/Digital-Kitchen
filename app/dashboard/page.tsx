@@ -1,3 +1,4 @@
+import { logError } from "@/lib/log";
 import React, { Suspense } from "react";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
 import { createEmptyDashboardOverview } from "@/lib/dashboard-fallback";
@@ -17,7 +18,7 @@ async function DashboardContent() {
     try {
       data = await getRestaurantDashboardOverview(session.restaurantId);
     } catch (error) {
-      console.warn("[DASHBOARD_OVERVIEW_FALLBACK]", error);
+      logError("DASHBOARD_OVERVIEW_FALLBACK", error);
       dbFailed = true;
     }
   }

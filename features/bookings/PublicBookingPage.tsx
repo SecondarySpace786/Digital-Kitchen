@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchOnce } from "@/lib/request-key";
 import { exitMotion } from "@/components/motion/exitMotion";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -283,7 +284,7 @@ export function PublicBookingPage({
 
     setSubmitting(true);
     try {
-      const res = await fetch(
+      const res = await fetchOnce(
         `/api/public/r/${data.restaurant.slug}/bookings`,
         {
           method: "POST",

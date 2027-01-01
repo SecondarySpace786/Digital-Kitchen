@@ -6,10 +6,10 @@ import {
   type WhatsAppWebhookPayload,
 } from "@/lib/whatsapp";
 
-/** Enforced once WHATSAPP_APP_SECRET is configured. */
+/** Without WHATSAPP_APP_SECRET nobody can prove who is calling, so production refuses. */
 function isSignedByMeta(body: string, header: string | null) {
   const secret = process.env.WHATSAPP_APP_SECRET?.trim();
-  if (!secret) return true;
+  if (!secret) return process.env.NODE_ENV !== "production";
   const expected = Buffer.from(`sha256=${createHmac("sha256", secret).update(body).digest("hex")}`);
   const actual = Buffer.from(header ?? "");
   return expected.length === actual.length && timingSafeEqual(expected, actual);

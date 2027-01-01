@@ -1,3 +1,4 @@
+import { logError } from "@/lib/log";
 import { NextRequest, NextResponse } from "next/server";
 import { recordVerifiedGatewayPayment } from "@/lib/payments";
 import { stripeGateway } from "@/lib/payments/stripe";
@@ -28,7 +29,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ received: true, ...result });
   } catch (error) {
-    console.error("[STRIPE_WEBHOOK_PROCESSING_ERROR]", error);
+    logError("STRIPE_WEBHOOK_PROCESSING_ERROR", error);
     return NextResponse.json(
       { error: "Webhook processing failed." },
       { status: 500 }

@@ -469,6 +469,7 @@ model StaffShift {
 
   @@index([restaurantId, clockInAt])
   @@index([userId, clockOutAt])
+  @@index([restaurantId, clockOutAt])
 }
 
 // ==========================================
@@ -757,6 +758,7 @@ model OrderItem {
 
   @@index([orderId])
   @@index([kitchenStationId, status])
+  @@index([menuItemId])
 }
 
 model ServiceRequest {
@@ -813,6 +815,8 @@ model Payment {
   @@index([restaurantId, status])
   @@index([orderId])
   @@index([provider, providerReference])
+  @@index([restaurantId, createdAt])
+  @@index([restaurantId, status, createdAt])
 }
 
 model DigitalReceipt {
@@ -875,6 +879,7 @@ model Customer {
 
   @@unique([restaurantId, email])
   @@index([restaurantId])
+  @@index([restaurantId, updatedAt])
 }
 
 model LoyaltyTransaction {
@@ -892,6 +897,8 @@ model LoyaltyTransaction {
   entry      LoyaltyEntry?
 
   @@index([restaurantId, customerId])
+  @@index([orderId])
+  @@index([customerId])
 }
 
 model Review {
@@ -912,6 +919,8 @@ model Review {
   screening ReviewScreening?
 
   @@index([restaurantId, rating])
+  @@index([restaurantId, createdAt])
+  @@index([orderId])
 }
 
 model GameSession {
@@ -965,6 +974,8 @@ model TableBooking {
   restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
   @@index([restaurantId, status, createdAt])
+  @@index([restaurantId, type, reservedFor])
+  @@index([restaurantId, createdAt])
 }
 
 // ==========================================
@@ -1062,6 +1073,7 @@ model Delivery {
   @@unique([restaurantId, deliveryCode])
   @@index([restaurantId, status, createdAt])
   @@index([riderId, status])
+  @@index([restaurantId, createdAt])
 }
 
 model DeliveryStatusHistory {
@@ -3328,4 +3340,23 @@ model ReportExport {
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
   @@index([restaurantId, createdAt])
+}
+
+/// Remembers the answer to a write for two days, so that a repeated request is not carried out twice.
+model RequestKey {
+  id        String   @id
+  status    String   @default("RUNNING")
+  reply     Json?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+/// Counters shared by every server instance. The key is a hash.
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
 }

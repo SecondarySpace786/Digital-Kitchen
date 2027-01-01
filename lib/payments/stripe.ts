@@ -1,6 +1,7 @@
 import "server-only";
 import crypto from "node:crypto";
 import { AppError } from "@/lib/errors";
+import { fetchOutside } from "@/lib/outside";
 import type {
   CheckoutSessionResult,
   CreateCheckoutSessionInput,
@@ -36,6 +37,9 @@ function toStripeMinorUnits(amount: number, currency: string): number {
   }
   return Math.round(amount * 100);
 }
+
+const fromStripeMinorUnits = (amount: number, currency: string) =>
+  ZERO_DECIMAL_CURRENCIES.has(currency.toUpperCase()) ? amount : Number((amount / 100).toFixed(2));
 
 function getStripeSecretKey(): string | null {
   const key = process.env.STRIPE_SECRET_KEY?.trim();
@@ -89,6 +93,8 @@ export const stripeGateway: PaymentGateway = {
     form.set("metadata[orderId]", input.orderId);
     form.set("metadata[orderNumber]", input.orderNumber);
     form.set("metadata[restaurantId]", input.restaurantId);
+    // Copied by Stripe to the charge, so that a refund made at Stripe can be matched to the order.
+    form.set("payment_intent_data[metadata][orderId]", input.orderId);
     if (input.customerEmail) {
       form.set("customer_email", input.customerEmail);
     }
@@ -119,20 +125,23 @@ export const stripeGateway: PaymentGateway = {
     }
     form.set("line_items[0][quantity]", "1");
 
-    const res = await fetch(`${STRIPE_API_BASE}/checkout/sessions`, {
+    const body = form.toString();
+    const res = await fetchOutside("The payment provider", `${STRIPE_API_BASE}/checkout/sessions`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${secretKey}`,
         "Content-Type": "application/x-www-form-urlencoded",
+        // Two clicks at once open the same page.
+        "Idempotency-Key": crypto.createHash("sha256").update(`${body}|${input.replaces ?? ""}`).digest("hex"),
       },
-      body: form.toString(),
+      body,
     });
 
     const json = await res.json().catch(() => ({}));
     if (!res.ok || !json?.id || !json?.url) {
-      console.error("[STRIPE_CHECKOUT_ERROR]", res.status, json);
+      console.error("[STRIPE_CHECKOUT_ERROR]", res.status, json?.error?.type, json?.error?.code);
       throw new AppError(
-        json?.error?.message ?? "Unable to create Stripe checkout session.",
+        "The payment page could not be opened. Please try again or pay another way.",
         502,
         "STRIPE_CHECKOUT_FAILED"
       );
@@ -202,6 +211,8 @@ export const stripeGateway: PaymentGateway = {
           customer_email?: string;
           amount_total?: number;
           amount?: number;
+          payment_status?: string;
+          refunded?: boolean;
           currency?: string;
           metadata?: Record<string, string>;
         };
@@ -221,19 +232,22 @@ export const stripeGateway: PaymentGateway = {
     let status: GatewayPaymentStatus | null = null;
     switch (event.type) {
       case "checkout.session.completed":
+        // Slow methods, such as bank debits, finish the page before the money arrives.
+        status = obj.payment_status === "unpaid" ? "PENDING" : "SUCCEEDED";
+        break;
       case "checkout.session.async_payment_succeeded":
-      case "payment_intent.succeeded":
         status = "SUCCEEDED";
         break;
       case "checkout.session.async_payment_failed":
       case "checkout.session.expired":
-      case "payment_intent.payment_failed":
         status = "FAILED";
         break;
       case "checkout.session.async_payment_pending":
         status = "PENDING";
         break;
       case "charge.refunded":
+        // Part refunds are recorded by staff, who know what they were for.
+        if (!obj.refunded) return null;
         status = "REFUNDED";
         break;
       default:
@@ -246,9 +260,7 @@ export const stripeGateway: PaymentGateway = {
     const currency = obj.currency ? obj.currency.toUpperCase() : null;
     const normalizedAmount =
       typeof rawAmount === "number" && currency
-        ? ZERO_DECIMAL_CURRENCIES.has(currency)
-          ? rawAmount
-          : Number((rawAmount / 100).toFixed(2))
+        ? fromStripeMinorUnits(rawAmount, currency)
         : null;
 
     return {
@@ -268,7 +280,8 @@ export const stripeGateway: PaymentGateway = {
     const secretKey = getStripeSecretKey();
     if (!secretKey) return null;
 
-    const res = await fetch(
+    const res = await fetchOutside(
+      "The payment provider",
       `${STRIPE_API_BASE}/checkout/sessions/${encodeURIComponent(sessionId)}`,
       {
         headers: { Authorization: `Bearer ${secretKey}` },
@@ -293,6 +306,17 @@ export const stripeGateway: PaymentGateway = {
         json.customer_email ??
         null) as string | null,
       isTestMode: !secretKey.startsWith("sk_live_"),
+      openUrl: json.status === "open" ? (json.url as string | null) : null,
+      amount: typeof json.amount_total === "number" ? fromStripeMinorUnits(json.amount_total, String(json.currency)) : null,
     };
+  },
+
+  async expireCheckoutSession(sessionId: string) {
+    const secretKey = getStripeSecretKey();
+    if (!secretKey) return;
+    await fetchOutside("The payment provider", `${STRIPE_API_BASE}/checkout/sessions/${encodeURIComponent(sessionId)}/expire`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${secretKey}` },
+    });
   },
 };

@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { getCloudinaryConfig, type CloudinaryConfig } from "@/lib/cloudinary";
 import { AppError } from "@/lib/errors";
+import { fetchOutside } from "@/lib/outside";
 
 /** Private object storage that lives outside the database. Keys use "/" separators. */
 export interface BackupStorage {
@@ -82,12 +83,12 @@ export function cloudinaryStorage(config: CloudinaryConfig): BackupStorage {
       }
       // Cloudinary rejects raw uploads by file name extension, so the name has none.
       form.append("file", new Blob([new Uint8Array(data)]), "backup");
-      const response = await fetch(`${api}/raw/upload`, { method: "POST", body: form });
+      const response = await fetchOutside("Backup storage", `${api}/raw/upload`, { method: "POST", body: form }, FILE_TIMEOUT_MS);
       if (!response.ok) throw await fail("save the file", response);
     },
     async get(key) {
       const query = signed({ public_id: publicId(key), type: "authenticated" });
-      const response = await fetch(`${api}/raw/download?${query}`);
+      const response = await fetchOutside("Backup storage", `${api}/raw/download?${query}`, {}, FILE_TIMEOUT_MS);
       if (response.status === 404) return null;
       if (!response.ok) throw await fail("read the file", response);
       return Buffer.from(await response.arrayBuffer());
@@ -99,7 +100,7 @@ export function cloudinaryStorage(config: CloudinaryConfig): BackupStorage {
       do {
         const query = new URLSearchParams({ prefix: `tableos-backups/${prefix}/`, max_results: "500" });
         if (cursor) query.set("next_cursor", cursor);
-        const response = await fetch(`${api}/resources/raw/authenticated?${query}`, {
+        const response = await fetchOutside("Backup storage", `${api}/resources/raw/authenticated?${query}`, {
           headers: { Authorization: `Basic ${Buffer.from(`${config.apiKey}:${config.apiSecret}`).toString("base64")}` },
         });
         if (!response.ok) throw await fail("list files", response);
@@ -116,11 +117,14 @@ export function cloudinaryStorage(config: CloudinaryConfig): BackupStorage {
     },
     async delete(key) {
       const body = signed({ public_id: publicId(key), type: "authenticated", invalidate: "true" });
-      const response = await fetch(`${api}/raw/destroy`, { method: "POST", body });
+      const response = await fetchOutside("Backup storage", `${api}/raw/destroy`, { method: "POST", body });
       if (!response.ok) throw await fail("delete the file", response);
     },
   };
 }
+
+/** Sending or reading one part of a backup may take much longer than other calls. */
+const FILE_TIMEOUT_MS = 60_000;
 
 /** Free Cloudinary plans cap a raw file at 10 MB, and Vercel caps a request at 4.5 MB. */
 const PART_BYTES = 9 * 1024 * 1024;

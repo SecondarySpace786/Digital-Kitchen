@@ -1,5 +1,6 @@
 "use client";
 
+import { loadJson } from "@/lib/realtime/load";
 import { TimeAgo } from "@/components/ui/TimeAgo";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -60,47 +61,39 @@ export function NotificationBell() {
   });
 
   const fetchNotifications = useCallback(async () => {
-    try {
-      const res = await fetch("/api/notifications", { cache: "no-store" });
-      if (!res.ok) return;
-      const data = (await res.json()) as {
-        notifications: LiveNotificationItem[];
-      };
-      const next = data.notifications ?? [];
-      setItems(next);
+    const data = await loadJson<{ notifications: LiveNotificationItem[] }>("/api/notifications");
+    const next = data.notifications ?? [];
+    setItems(next);
 
-      if (seenIdsRef.current === null) {
-        seenIdsRef.current = new Set(next.map((n) => n.id));
-        return;
-      }
-
-      const arrived = next.filter((n) => !seenIdsRef.current!.has(n.id));
-      const brandNew = arrived.filter((n) => n.severity === "urgent");
-      // One swing however many arrive together.
-      if (arrived.length > 0 && motionOn("notifications")) swing(bellRef.current);
+    if (seenIdsRef.current === null) {
       seenIdsRef.current = new Set(next.map((n) => n.id));
+      return;
+    }
 
-      if (brandNew.length > 0 && !muted) {
-        playNotificationChime("alert");
-        if (
-          typeof window !== "undefined" &&
-          "Notification" in window &&
-          window.Notification.permission === "granted"
-        ) {
-          const first = brandNew[0];
-          new window.Notification(first.title, { body: first.message });
-        }
+    const arrived = next.filter((n) => !seenIdsRef.current!.has(n.id));
+    const brandNew = arrived.filter((n) => n.severity === "urgent");
+    // One swing however many arrive together.
+    if (arrived.length > 0 && motionOn("notifications")) swing(bellRef.current);
+    seenIdsRef.current = new Set(next.map((n) => n.id));
+
+    if (brandNew.length > 0 && !muted) {
+      playNotificationChime("alert");
+      if (
+        typeof window !== "undefined" &&
+        "Notification" in window &&
+        window.Notification.permission === "granted"
+      ) {
+        const first = brandNew[0];
+        new window.Notification(first.title, { body: first.message });
       }
-    } catch {
-      // Ignore background sync errors
     }
   }, [muted]);
 
-  useLiveData(TOPICS.notifications, fetchNotifications);
+  useLiveData(TOPICS.notifications, fetchNotifications, { relaxed: true });
 
   useEffect(() => {
     const initialTimer = setTimeout(() => {
-      void fetchNotifications();
+      fetchNotifications().catch(() => {});
     }, 500);
     return () => clearTimeout(initialTimer);
   }, [fetchNotifications]);

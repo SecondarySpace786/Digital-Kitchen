@@ -1,5 +1,6 @@
 "use client";
 
+import { loadJson } from "@/lib/realtime/load";
 import { TimeAgo } from "@/components/ui/TimeAgo";
 import React, { useState } from "react";
 import { useLiveData } from "@/components/realtime/hooks";
@@ -115,8 +116,7 @@ export function LiveOrdersManager({
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   const refreshOrders = useLiveData(TOPICS.orders, async () => {
-    const res = await fetch("/api/orders", { cache: "no-store" });
-    if (res.ok) setOrders((await res.json()).orders ?? []);
+    setOrders((await loadJson<{ orders?: LiveOrderRow[] }>("/api/orders")).orders ?? []);
   });
 
   const changeStatus = async (orderId: string, status: string) => {

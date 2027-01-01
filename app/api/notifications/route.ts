@@ -1,3 +1,4 @@
+import { inBackground } from "@/lib/background";
 import { connection, NextResponse } from "next/server";
 import { can } from "@/lib/access";
 import { handleApiError } from "@/lib/errors";
@@ -47,7 +48,7 @@ export async function GET() {
 
     const cxTables = await cxReady();
     // Keeps deadlines moving on plans whose scheduler only runs daily.
-    if (cxTables) await runEscalationsSoon(session.restaurantId);
+    if (cxTables) inBackground("ESCALATIONS", () => runEscalationsSoon(session.restaurantId));
     runLoyaltySoon(session.restaurantId);
     runReportsSoon(session.restaurantId);
     const alerts = cxTables ? await listAlerts(session) : [];

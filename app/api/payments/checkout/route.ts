@@ -7,6 +7,7 @@ import {
   recordVerifiedGatewayPayment,
 } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
+import { assertRateLimit, assertSharedLimit, clientIp } from "@/lib/rate-limit";
 
 const createCheckoutSchema = z.object({
   orderId: z.string().min(1, "orderId is required."),
@@ -14,6 +15,7 @@ const createCheckoutSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
+    await assertSharedLimit(`checkout:${clientIp(request.headers)}`, 30, 10 * 60_000);
     const body = createCheckoutSchema.parse(await request.json());
     const gateway = getPaymentGateway();
 
@@ -61,7 +63,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Reuse an existing active PENDING checkout session for the same order if present
+    // An open payment page for the same amount is used again, so an order cannot be paid on two pages.
     const existingPending = await prisma.payment.findFirst({
       where: {
         orderId: order.id,
@@ -71,6 +73,19 @@ export async function POST(request: NextRequest) {
       },
       orderBy: { createdAt: "desc" },
     });
+
+    const previous = existingPending?.providerReference ?? null;
+    const open = previous ? await gateway.retrieveCheckoutSession?.(previous) : null;
+    if (previous && open?.status === "SUCCEEDED") {
+      await recordVerifiedGatewayPayment({ provider: gateway.id, providerReference: previous, orderId: order.id, status: "SUCCEEDED", amount: open.amount, payerEmail: open.payerEmail, isTestMode: open.isTestMode });
+      throw new AppError("This order has already been paid.", 409, "ORDER_ALREADY_PAID");
+    }
+    if (previous && open?.openUrl) {
+      if (open.amount === Number(order.totalAmount)) {
+        return NextResponse.json({ provider: gateway.id, sessionId: previous, checkoutUrl: open.openUrl, isTestMode: open.isTestMode });
+      }
+      await gateway.expireCheckoutSession?.(previous);
+    }
 
     const origin =
       process.env.NEXT_PUBLIC_APP_URL?.trim()?.replace(/\/+$/, "") ||
@@ -91,18 +106,18 @@ export async function POST(request: NextRequest) {
       })),
       successUrl: `${origin}/delivery/track/${order.id}?payment=success&session_id={CHECKOUT_SESSION_ID}`,
       cancelUrl: `${origin}/delivery/track/${order.id}?payment=cancelled`,
+      replaces: previous,
     });
 
-    if (existingPending) {
-      await prisma.payment.update({
-        where: { id: existingPending.id },
-        data: {
-          providerReference: session.sessionId,
-          isTestMode: session.isTestMode,
-        },
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
+      if (await tx.payment.count({ where: { orderId: order.id, providerReference: session.sessionId } })) return;
+      const waiting = await tx.payment.updateMany({
+        where: { orderId: order.id, provider: gateway.id.toUpperCase(), status: "PENDING" },
+        data: { providerReference: session.sessionId, isTestMode: session.isTestMode },
       });
-    } else {
-      await prisma.payment.create({
+      if (waiting.count) return;
+      await tx.payment.create({
         data: {
           restaurantId: order.restaurantId,
           orderId: order.id,
@@ -117,7 +132,7 @@ export async function POST(request: NextRequest) {
           payerEmail: order.guestEmail,
         },
       });
-    }
+    });
 
     return NextResponse.json(session);
   } catch (error) {
@@ -127,6 +142,7 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
+    assertRateLimit(`checkout-look:${clientIp(request.headers)}`, 60, 60_000);
     const sessionId = request.nextUrl.searchParams.get("session_id")?.trim();
     const orderId = request.nextUrl.searchParams.get("orderId")?.trim();
     if (!sessionId) {
@@ -149,6 +165,7 @@ export async function GET(request: NextRequest) {
         providerReference: session.providerReference,
         orderId: session.orderId ?? orderId ?? null,
         status: session.status,
+        amount: session.amount,
         payerEmail: session.payerEmail,
         isTestMode: session.isTestMode,
       });

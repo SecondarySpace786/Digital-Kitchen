@@ -1,5 +1,5 @@
 import "server-only";
-import { Client } from "pg";
+import { Client, type QueryConfig } from "pg";
 import type { Topic } from "@/lib/realtime/topics";
 
 export interface ChangeEvent {
@@ -19,6 +19,10 @@ interface Feed {
 }
 
 const CHANNEL = "tableos_changes";
+const CONNECT_TIMEOUT_MS = 10_000;
+/** A connection can die without a word. Asking it something regularly is the only way to notice. */
+const HEARTBEAT_MS = 25_000;
+const HEARTBEAT_TIMEOUT_MS = 8_000;
 const globalForFeed = globalThis as unknown as { tableosFeed?: Feed };
 const feed: Feed = (globalForFeed.tableosFeed ??= { subscribers: new Set(), client: null });
 
@@ -46,6 +50,18 @@ async function retire(client: Client) {
   await client.end().catch(() => {});
 }
 
+/** Ends itself once the connection is no longer the shared one. */
+function watch(client: Client, connection: Promise<Client>) {
+  const timer = setInterval(() => {
+    if (feed.client !== connection) return clearInterval(timer);
+    client.query({ text: "SELECT 1", query_timeout: HEARTBEAT_TIMEOUT_MS } as QueryConfig).catch(() => {
+      clearInterval(timer);
+      if (feed.client === connection) drop(client);
+    });
+  }, HEARTBEAT_MS);
+  timer.unref?.();
+}
+
 function drop(client: Client) {
   feed.client = null;
   const lost = [...feed.subscribers];
@@ -55,7 +71,7 @@ function drop(client: Client) {
 }
 
 async function connect() {
-  const client = new Client({ connectionString: listenerUrl(), keepAlive: true });
+  const client = new Client({ connectionString: listenerUrl(), keepAlive: true, connectionTimeoutMillis: CONNECT_TIMEOUT_MS });
   client.on("error", () => drop(client));
   client.on("end", () => drop(client));
   client.on("notification", ({ payload }) => {
@@ -64,23 +80,27 @@ async function connect() {
     feed.subscribers.forEach((s) => s.onChange({ restaurantId: r, topic: t, keys: k }));
   });
 
-  await client.connect();
-  await client.query(`LISTEN ${CHANNEL}`);
-  const { rowCount } = await client.query(
-    "SELECT 1 FROM pg_trigger WHERE tgname = 'tableos_realtime' LIMIT 1"
-  );
-  if (!rowCount) {
+  try {
+    await client.connect();
+    await client.query(`LISTEN ${CHANNEL}`);
+    const { rowCount } = await client.query("SELECT 1 FROM pg_trigger WHERE tgname = 'tableos_realtime' LIMIT 1");
+    if (!rowCount) throw new Error("Real-time triggers are missing. Run: pnpm db:realtime");
+    return client;
+  } catch (error) {
     await retire(client);
-    throw new Error("Real-time triggers are missing. Run: pnpm db:realtime");
+    throw error;
   }
-  return client;
 }
 
 /** Shares one database connection between every stream on this server instance. */
 export async function subscribeToChanges(subscriber: ChangeSubscriber) {
   feed.subscribers.add(subscriber);
   try {
-    await (feed.client ??= connect());
+    if (!feed.client) {
+      const connection = (feed.client = connect());
+      void connection.then((client) => watch(client, connection), () => {});
+    }
+    await feed.client;
   } catch (error) {
     feed.client = null;
     feed.subscribers.delete(subscriber);

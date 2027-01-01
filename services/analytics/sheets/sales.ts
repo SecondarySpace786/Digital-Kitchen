@@ -118,7 +118,7 @@ async function paymentsOf(restaurantId: string, range: Range) {
       SELECT method, amount, "tipAmount" AS tip, 'IN' AS kind, "createdAt" AS at FROM "Payment" WHERE "restaurantId" = ${restaurantId} AND status IN ('SUCCEEDED', 'REFUNDED')
       UNION ALL SELECT method, amount, "tipAmount", 'OUT', "updatedAt" FROM "Payment" WHERE "restaurantId" = ${restaurantId} AND status = 'REFUNDED'
       ${(await import("@/services/cx/ready").then((m) => m.cxReady())) ? Prisma.sql`UNION ALL SELECT p.method, f.amount, 0, 'OUT', f."createdAt" FROM "PaymentRefund" f JOIN "Payment" p ON p.id = f."paymentId" WHERE f."restaurantId" = ${restaurantId}` : Prisma.empty}
-    ) p WHERE p.at >= ${range.start} AND p.at < ${range.end} GROUP BY 1`;
+    ) p WHERE p.at >= ${range.start} AND p.at < ${range.end} GROUP BY 1 ORDER BY 1`;
 }
 
 export async function paymentAnalysis(scope: Scope): Promise<Sheet> {

@@ -1,3 +1,4 @@
+import { logError } from "@/lib/log";
 import React, { Suspense } from "react";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
 import { requirePageAccess } from "@/lib/tenant";
@@ -52,7 +53,7 @@ async function OrdersContent() {
       };
       orders = rows;
     } catch (error) {
-      console.warn("[ORDERS_PAGE_FALLBACK]", error);
+      logError("ORDERS_PAGE_FALLBACK", error);
       dbFailed = true;
     }
   }

@@ -152,6 +152,7 @@ export async function updateTable(
   );
 
   return prisma.$transaction(async (tx) => {
+    const [now] = await tx.$queryRaw<{ activeSessionId: string | null }[]>`SELECT "activeSessionId" FROM "Table" WHERE "id" = ${tableId} FOR UPDATE`;
     const table = await tx.table.update({
       where: { id: tableId },
       data: {
@@ -159,7 +160,8 @@ export async function updateTable(
         name: input.name || null,
         capacity: input.capacity,
         zone: input.zone,
-        status: input.status,
+        // Guests may have sat down since the form was opened; their visit decides the status.
+        ...(now?.activeSessionId ? {} : { status: input.status }),
         assignedWaiterId: input.assignedWaiterId || null,
         ...(input.shape !== undefined ? { shape: input.shape } : {}),
         ...(input.posX !== undefined ? { posX: input.posX } : {}),
@@ -339,6 +341,9 @@ export async function updateTableStatus(
   if (existing.status === status) return existing;
 
   return prisma.$transaction(async (tx) => {
+    const [now] = await tx.$queryRaw<{ status: TableStatus; activeSessionId: string | null }[]>`
+      SELECT "status", "activeSessionId" FROM "Table" WHERE "id" = ${tableId} FOR UPDATE`;
+    if (now.status !== existing.status) throw new ConflictError(`Table ${existing.number} was just changed by someone else. Look again before you continue.`);
     // Seating a table starts its visit; clearing it ends the visit.
     if (status === "OCCUPIED") {
       const { tableAccessMode } = await tx.restaurant.findUniqueOrThrow({
@@ -351,7 +356,7 @@ export async function updateTableStatus(
         mode: tableAccessMode,
         openedById: viewer.userId,
       });
-    } else if (status !== "RESERVED" && existing.activeSessionId) {
+    } else if (status !== "RESERVED" && now.activeSessionId) {
       await endVisit(tx, viewer.restaurantId, tableId);
     }
     const table = await tx.table.update({ where: { id: tableId }, data: { status } });

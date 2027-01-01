@@ -431,7 +431,8 @@ export const EXCLUDED_MODELS: ModelName[] = [
   "DemoWorkspace",
   "DemoMessage","LoginSession","NavigationPreference",
   "SharedCartItem", "ContactVerification", "CustomerSession", "CustomerRecognition", "StaffAlert", "LoyaltyJob",
-  "DemoRides", "RiderLocation", "DeliveryTrackPoint", "DeliveryCode"];
+  "DemoRides", "RiderLocation", "DeliveryTrackPoint", "DeliveryCode",
+  "RequestKey", "RateLimit"];
 
 /** Settings travel in settings.json, everything else in database.json. */
 export const SETTINGS_MODELS: ModelName[] = ["Restaurant", "DeliverySettings"];

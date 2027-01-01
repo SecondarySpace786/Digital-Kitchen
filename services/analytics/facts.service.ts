@@ -29,7 +29,7 @@ export async function salesEvents(restaurantId: string, { start, end }: Range) {
   const zero = Prisma.sql`0::numeric`;
   const refund = (amount: Prisma.Sql) => Prisma.sql`${amount} - ROUND(${amount} * o."taxAmount" / NULLIF(o."totalAmount", 0), 2)`;
   const late = cx
-    ? Prisma.sql`LEFT JOIN LATERAL (SELECT SUM(${part("discount")}) AS discount, SUM(${part("tax")}) AS tax, SUM(${part("service")}) AS service FROM "ServiceRecovery" r WHERE r."orderId" = o.id AND ${adjusted}) a ON true`
+    ? Prisma.sql`LEFT JOIN (SELECT r."orderId", SUM(${part("discount")}) AS discount, SUM(${part("tax")}) AS tax, SUM(${part("service")}) AS service FROM "ServiceRecovery" r WHERE r."restaurantId" = ${restaurantId} AND ${adjusted} GROUP BY 1) a ON a."orderId" = o.id`
     : Prisma.sql`CROSS JOIN (SELECT ${zero} AS discount, ${zero} AS tax, ${zero} AS service) a`;
   const own = Prisma.sql`o."restaurantId" = ${restaurantId} AND ${IS_SOLD}`;
   return Prisma.sql`

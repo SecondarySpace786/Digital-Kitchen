@@ -1,5 +1,6 @@
 "use client";
 
+import { escapeHtml } from "@/lib/pos/receipt";
 import { AnimatedList } from "@/components/motion/AnimatedList";
 import React, { useCallback, useEffect, useState } from "react";
 import { Clock, Download, FileSpreadsheet, LogIn, LogOut, Timer } from "lucide-react";
@@ -280,7 +281,7 @@ export function StaffShiftsPanel() {
               const rowsHtml = teamShifts
                 .map(
                   (s) =>
-                    `<tr><td>${s.userName ?? "Staff"}</td><td>${s.userRole ?? "STAFF"}</td><td>${new Date(s.clockInAt).toLocaleString()}</td><td>${s.clockOutAt ? new Date(s.clockOutAt).toLocaleString() : "Active"}</td><td>${formatDuration(s.totalMinutes)}</td><td>${s.clockOutAt ? "Completed" : "On Shift"}</td></tr>`
+                    `<tr><td>${escapeHtml(s.userName ?? "Staff")}</td><td>${escapeHtml(s.userRole ?? "STAFF")}</td><td>${new Date(s.clockInAt).toLocaleString()}</td><td>${s.clockOutAt ? new Date(s.clockOutAt).toLocaleString() : "Active"}</td><td>${formatDuration(s.totalMinutes)}</td><td>${s.clockOutAt ? "Completed" : "On Shift"}</td></tr>`
                 )
                 .join("");
               win.document.write(`<!doctype html><html><head><title>Staff Shift Report</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#18181b}h1{font-size:18px;margin-bottom:4px}p{font-size:12px;color:#52525b;margin-bottom:16px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #e4e4e7;padding:8px;text-align:left}th{background:#f4f4f5}</style></head><body><h1>Staff Attendance &amp; Shift Report</h1><p>Generated ${new Date().toLocaleString()}</p><table><thead><tr><th>Staff Member</th><th>Role</th><th>Clock In</th><th>Clock Out</th><th>Total</th><th>Status</th></tr></thead><tbody>${rowsHtml}</tbody></table><script>window.onload=()=>window.print()</script></body></html>`);

@@ -16,6 +16,10 @@ import type { Topic } from "@/lib/realtime/topics";
 
 /** Groups the signals from one database transaction into a single reload. */
 const BATCH_MS = 60;
+/** Spreads the reloads of counters, which nobody waits for, so that every open screen does not ask at once. */
+const RELAXED_MS = 1500;
+/** Waits before a failed reload is tried again. The next change or reconnection takes over after that. */
+const RETRY_MS = [1000, 4000, 10_000];
 
 function createLoadQueue(initial: () => unknown) {
   let load = initial;
@@ -31,8 +35,9 @@ function createLoadQueue(initial: () => unknown) {
  * Calls `load` whenever one of `topics` changes, and after any reconnection.
  * Returns a `refresh` that shares the same queue, for buttons and after saves.
  * `loadsItself`: the caller loads once it is listening, so an open connection needs no second load.
+ * `relaxed`: for counters that may follow a second later.
  */
-export function useLiveData(topics: Topic[], load: () => unknown, { loadsItself = false } = {}) {
+export function useLiveData(topics: Topic[], load: () => unknown, { loadsItself = false, relaxed = false } = {}) {
   const connection = useContext(RealtimeContext);
   const [queue] = useState(() => createLoadQueue(load));
   // `load` closes over current props and state, so the queue always gets the latest one.
@@ -44,11 +49,19 @@ export function useLiveData(topics: Topic[], load: () => unknown, { loadsItself 
   useEffect(() => {
     if (!connection) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const reload = () => {
+    let failures = 0;
+    const schedule = (delay: number) => {
       timer ??= setTimeout(() => {
         timer = undefined;
-        refresh().catch(() => {});
-      }, BATCH_MS);
+        refresh().then(
+          () => { failures = 0; },
+          () => { if (failures < RETRY_MS.length) schedule(RETRY_MS[failures++] * (0.75 + Math.random() / 2)); }
+        );
+      }, delay);
+    };
+    const reload = () => {
+      failures = 0;
+      schedule(BATCH_MS + (relaxed ? Math.random() * RELAXED_MS : 0));
     };
     const unsubscribe = connection.subscribe((signal) => {
       if (signal.type === "resync" || watched.split(",").includes(signal.topic)) reload();
@@ -59,7 +72,7 @@ export function useLiveData(topics: Topic[], load: () => unknown, { loadsItself 
       clearTimeout(timer);
       unsubscribe();
     };
-  }, [connection, watched, refresh, loadsItself]);
+  }, [connection, watched, refresh, loadsItself, relaxed]);
 
   return refresh;
 }

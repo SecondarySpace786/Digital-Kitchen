@@ -10,7 +10,6 @@ import {
   type CountryCode,
 } from "libphonenumber-js";
 import { hasFlag } from "country-flag-icons";
-import * as Flags from "country-flag-icons/react/3x2";
 import { ChevronDown, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +18,11 @@ interface CountryItem {
   name: string;
   dialCode: string;
 }
+
+type FlagSet = Record<string, React.ComponentType<{ title?: string }>>;
+let flagSet: Promise<FlagSet> | undefined;
+/** The drawings of every flag are large, so they are loaded after the page itself. */
+const loadFlags = () => (flagSet ??= import("country-flag-icons/react/3x2").then((all) => all as unknown as FlagSet));
 
 const COUNTRY_ITEMS: CountryItem[] = (() => {
   const displayNames =
@@ -42,17 +46,21 @@ function CountryFlag({
   country: CountryCode;
   label: string;
 }) {
-  if (!hasFlag(country)) {
+  const [flags, setFlags] = useState<FlagSet | null>(null);
+  useEffect(() => {
+    let open = true;
+    loadFlags().then((all) => open && setFlags(() => all), () => { flagSet = undefined; });
+    return () => { open = false; };
+  }, []);
+  const FlagComponent = flags?.[country];
+  // Without the drawing, the two letters say the same.
+  if (!hasFlag(country) || !FlagComponent) {
     return (
       <span className="inline-flex h-3.5 w-5 shrink-0 items-center justify-center rounded-[2px] bg-zinc-200 text-[9px] font-bold text-zinc-600">
         {country}
       </span>
     );
   }
-  const FlagComponent = (
-    Flags as Record<string, React.ComponentType<{ title?: string }>>
-  )[country];
-  if (!FlagComponent) return null;
   return (
     <span className="inline-flex h-3.5 w-5 shrink-0 overflow-hidden rounded-[2px] border border-zinc-200/80">
       <FlagComponent title={label} />

@@ -1,7 +1,8 @@
-import { connection, NextRequest, NextResponse } from "next/server";
+import { once } from "@/lib/idempotency";
+import { connection, NextRequest } from "next/server";
 import { handleApiError } from "@/lib/errors";
 import { requestCookies } from "@/lib/guest-cookie";
-import { assertRateLimit, clientIp } from "@/lib/rate-limit";
+import { assertSharedLimit, clientIp } from "@/lib/rate-limit";
 import { guestPaymentSchema } from "@/lib/validations/guest";
 import { submitGuestPayment } from "@/services/guest.service";
 
@@ -12,10 +13,9 @@ export async function POST(
   await connection();
   try {
     const { slug, token } = await context.params;
-    assertRateLimit(`pay:${token}:${clientIp(request.headers)}`, 10, 60_000);
+    await assertSharedLimit(`pay:${token}:${clientIp(request.headers)}`, 10, 60_000);
     const parsed = guestPaymentSchema.parse(await request.json());
-    const result = await submitGuestPayment(slug, token, parsed, requestCookies(request));
-    return NextResponse.json(result, { status: 201 });
+    return await once({ userId: "guest" }, request, () => submitGuestPayment(slug, token, parsed, requestCookies(request)), 201);
   } catch (error) {
     return handleApiError(error);
   }

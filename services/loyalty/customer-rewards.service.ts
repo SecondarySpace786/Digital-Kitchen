@@ -9,7 +9,7 @@ import { CHANNELS, type EntryType } from "@/lib/loyalty/program";
 import { cardProgress } from "@/lib/loyalty/stamps";
 import { normalizePhone } from "@/lib/cx/recognition";
 import { prisma } from "@/lib/prisma";
-import { assertRateLimit, clientIp } from "@/lib/rate-limit";
+import { assertSharedLimit, clientIp } from "@/lib/rate-limit";
 import { benefitChoiceSchema, guestOrderItemSchema } from "@/lib/validations/guest";
 import { answerEventsSoon } from "@/services/campaigns/soon";
 import { readConsents, saveConsents } from "@/services/campaigns/consent.service";
@@ -219,7 +219,7 @@ export const quoteSchema = benefitChoiceSchema.extend({ channel: z.enum(CHANNELS
 /** The bill as it would be right now. Placing the order works everything out again. */
 export async function quote(request: NextRequest, slug: string, input: z.infer<typeof quoteSchema>) {
   const { restaurant, customerId } = await customerOf(request, slug);
-  if (input.couponCode) assertRateLimit(`coupon:${clientIp(request.headers)}`, 60, 10 * 60_000);
+  if (input.couponCode) await assertSharedLimit(`coupon:${clientIp(request.headers)}`, 60, 10 * 60_000);
   const choice = customerId ? input : { couponCode: input.couponCode };
   const { lines } = await priceCart(prisma, restaurant.id, customerId, choice === input ? input.voucherIds : [], input.items);
   const result = await priceBenefits(prisma, { restaurantId: restaurant.id, timezone: restaurant.timezone, channel: input.channel, customerId, lines, deliveryFee: input.deliveryFee, choice });

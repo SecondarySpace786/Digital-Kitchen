@@ -62,7 +62,9 @@ const WEBHOOK_EVENTS = [
   "delivery.delivered",
 ];
 
-export function SystemExtensionsPanel() {
+export function SystemExtensionsPanel({ restaurantId }: { restaurantId: string }) {
+  const hardwareKey = `tableos_hardware_config:${restaurantId}`;
+  const webhooksKey = `tableos_webhooks_config:${restaurantId}`;
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<"audit" | "hardware" | "webhooks">(
     "audit"
@@ -73,7 +75,7 @@ export function SystemExtensionsPanel() {
   const [hw, setHw] = useState<HardwareConfig>(() => {
     if (typeof window === "undefined") return DEFAULT_HW;
     try {
-      const saved = window.localStorage.getItem("tableos_hardware_config");
+      const saved = window.localStorage.getItem(hardwareKey) ?? window.localStorage.getItem("tableos_hardware_config");
       return saved ? { ...DEFAULT_HW, ...JSON.parse(saved) } : DEFAULT_HW;
     } catch {
       return DEFAULT_HW;
@@ -83,7 +85,7 @@ export function SystemExtensionsPanel() {
   const [wh, setWh] = useState<WebhookConfig>(() => {
     if (typeof window === "undefined") return DEFAULT_WH;
     try {
-      const saved = window.localStorage.getItem("tableos_webhooks_config");
+      const saved = window.localStorage.getItem(webhooksKey);
       return saved ? { ...DEFAULT_WH, ...JSON.parse(saved) } : DEFAULT_WH;
     } catch {
       return DEFAULT_WH;
@@ -135,7 +137,7 @@ export function SystemExtensionsPanel() {
     setHw(next);
     try {
       window.localStorage.setItem(
-        "tableos_hardware_config",
+        hardwareKey,
         JSON.stringify(next)
       );
       toast({ variant: "success", title: "Hardware preferences saved" });
@@ -147,7 +149,7 @@ export function SystemExtensionsPanel() {
   function saveWebhooks() {
     try {
       window.localStorage.setItem(
-        "tableos_webhooks_config",
+        webhooksKey,
         JSON.stringify(wh)
       );
       toast({ variant: "success", title: "Webhook configuration saved" });

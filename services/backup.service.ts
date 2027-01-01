@@ -1,4 +1,5 @@
 import "server-only";
+import { eachRestaurant } from "@/lib/each-restaurant";
 import { randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { recordStaffActivitySafe } from "@/lib/activity";
@@ -238,21 +239,17 @@ export async function saveSchedule(restaurantId: string, userId: string, input: 
 
 /** Cron entry point: backs up every restaurant whose schedule is due. */
 export async function runDueBackups(now = new Date()) {
-  const restaurants = await prisma.restaurant.findMany({
-    where: { isActive: true },
-    select: { id: true, timezone: true },
-  });
   const results: Array<{ restaurantId: string; status: BackupStatus | "skipped" }> = [];
 
-  for (const { id, timezone } of restaurants) {
+  await eachRestaurant("BACKUP_JOB", async ({ id, timezone }) => {
     let schedule: Schedule | null = null;
     try {
       schedule = await getSchedule(id);
-      if (!schedule.enabled) continue;
+      if (!schedule.enabled) return;
       const last = (await listBackups(id)).find((e) => e.kind === "automatic" && e.status !== "failed");
       if (!isDue(schedule, timezone, last ? new Date(last.createdAt) : null, now)) {
         results.push({ restaurantId: id, status: "skipped" });
-        continue;
+        return;
       }
       const backup = await createBackup(id, {
         kind: "automatic",
@@ -275,7 +272,7 @@ export async function runDueBackups(now = new Date()) {
       }
       results.push({ restaurantId: id, status: "failed" });
     }
-  }
+  }, { budgetMs: 200_000 });
   return results;
 }
 
@@ -404,26 +401,26 @@ function escapeCsvCell(value: unknown): string {
   return /[",\r\n]/.test(str) ? `"${str.replaceAll('"', '""')}"` : str;
 }
 
+const EXPORT_PART = 2000;
+
 /** CSV of all orders and their successful payments, for accounting. */
 export async function exportOrdersCsv(restaurantId: string) {
   if (!restaurantId) throw new AppError("No restaurant selected.", 400);
-  const [restaurant, orders] = await Promise.all([
-    prisma.restaurant.findUniqueOrThrow({ where: { id: restaurantId }, select: { name: true } }),
-    prisma.order.findMany({
-      where: { restaurantId },
-      orderBy: { createdAt: "desc" },
-      include: {
-        table: { select: { number: true } },
-        payments: { where: { status: "SUCCEEDED" } },
-      },
-    }),
-  ]);
+  const restaurant = await prisma.restaurant.findUniqueOrThrow({ where: { id: restaurantId }, select: { name: true } });
+  // Read in parts: years of orders do not fit in one answer from the database.
+  const readPart = (after?: string) => prisma.order.findMany({
+    where: { restaurantId },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: EXPORT_PART,
+    ...(after ? { cursor: { id: after }, skip: 1 } : {}),
+    include: { table: { select: { number: true } }, payments: { where: { status: "SUCCEEDED" }, select: { amount: true, method: true } } },
+  });
 
   const headers = [
     "OrderNumber", "Date", "Table", "GuestName", "GuestEmail", "Status", "Subtotal",
     "Discount", "Tax", "ServiceCharge", "Tip", "TotalAmount", "PaidAmount", "PaymentMethods",
   ];
-  const rows = orders.map((order) => {
+  const rowOf = (order: Awaited<ReturnType<typeof readPart>>[number]) => {
     const paid = order.payments.reduce((sum, p) => sum.plus(p.amount), new Prisma.Decimal(0));
     return [
       order.orderNumber,
@@ -443,7 +440,11 @@ export async function exportOrdersCsv(restaurantId: string) {
     ]
       .map(escapeCsvCell)
       .join(",");
-  });
+  };
+  const rows: string[] = [];
+  for (let part = await readPart(); part.length; part = part.length < EXPORT_PART ? [] : await readPart(part.at(-1)!.id)) {
+    for (const order of part) rows.push(rowOf(order));
+  }
 
   const name = restaurant.name.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "Restaurant";
   return {

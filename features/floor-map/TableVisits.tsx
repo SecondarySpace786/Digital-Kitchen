@@ -7,6 +7,7 @@ import { useLiveData } from "@/components/realtime/hooks";
 import { useToast } from "@/components/ui/ToastProvider";
 import { VisitRow } from "@/features/floor-map/VisitRow";
 import { alertLevel } from "@/lib/alert-thresholds";
+import { loadJson } from "@/lib/realtime/load";
 import { TOPICS } from "@/lib/realtime/topics";
 import type { VisitOverview } from "@/services/visit.service";
 
@@ -19,14 +20,11 @@ export function TableVisits({ currency }: { currency: string }) {
   const [now, setNow] = useState(() => Date.now());
 
   const load = useCallback(
-    () =>
-      fetch("/api/visits", { cache: "no-store" }).then(async (res) => {
-        if (res.ok) setOverview(await res.json());
-      }),
+    () => loadJson<VisitOverview>("/api/visits").then(setOverview),
     []
   );
   useEffect(() => {
-    void load();
+    load().catch(() => {});
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(timer);
   }, [load]);

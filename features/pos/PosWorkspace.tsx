@@ -1,5 +1,6 @@
 "use client";
 
+import { loadJson } from "@/lib/realtime/load";
 import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { History, Keyboard, Maximize2, Minimize2, Monitor, PauseCircle, Settings, ShoppingBag, Wifi, WifiOff } from "lucide-react";
 import { useLiveData } from "@/components/realtime/hooks";
@@ -50,7 +51,7 @@ function Terminal({ initialData }: { initialData: PosData }) {
   const [data, setData] = useState(initialData);
   const restaurantId = data.restaurant.id;
   const currency = data.restaurant.currency;
-  const [savedCart, setCart] = useStored<Cart>(`pos-cart:${restaurantId}`, emptyCart(initialData.settings.defaultOrderType));
+  const [savedCart, setCart] = useStored<Cart>(`pos-cart:${restaurantId}:${data.viewerId}`, emptyCart(initialData.settings.defaultOrderType));
   const cart = restoreCart(savedCart);
   const [favourites, setFavourites] = useStored<string[]>(`pos-favourites:${restaurantId}`, []);
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -61,9 +62,7 @@ function Terminal({ initialData }: { initialData: PosData }) {
   const [online, setOnline] = useState(() => navigator.onLine);
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/pos", { cache: "no-store" });
-    if (!res.ok) throw new Error("Could not refresh");
-    setData(await res.json());
+    setData(await loadJson<PosData>("/api/pos"));
   }, []);
   useEffect(() => {
     // Links such as "New delivery order" open the till with the order type already chosen.

@@ -1,5 +1,6 @@
 "use client";
 
+import { sizedImage } from "@/lib/image-url";
 import React, { useState } from "react";
 import { Heart, Plus, ScanLine, Search, UtensilsCrossed } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
@@ -140,7 +141,7 @@ export function Catalog({ data, inCart, favourites, onFavourite, onDish, onCombo
                   <span className="mb-2 flex h-20 w-full items-center justify-center overflow-hidden rounded-xl bg-zinc-100 sm:h-24">
                     {dish.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={dish.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+                      <img src={sizedImage(dish.imageUrl, 320)} alt="" loading="lazy" className="h-full w-full object-cover" />
                     ) : (
                       <UtensilsCrossed className="h-6 w-6 text-zinc-300" />
                     )}

@@ -1,3 +1,4 @@
+import { logError } from "@/lib/log";
 import React, { Suspense } from "react";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
 import { requirePageAccess } from "@/lib/tenant";
@@ -16,7 +17,7 @@ async function BookingsContent() {
     try {
       bookings = await listRestaurantBookings(session.restaurantId);
     } catch (error) {
-      console.warn("[BOOKINGS_PAGE_FALLBACK]", error);
+      logError("BOOKINGS_PAGE_FALLBACK", error);
       dbFailed = true;
     }
   }

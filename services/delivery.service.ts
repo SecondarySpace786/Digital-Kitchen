@@ -1,4 +1,5 @@
 import "server-only";
+import { inBackground } from "@/lib/background";
 import { billTotals } from "@/lib/bill-totals";
 import { sumMoney } from "@/lib/finance/money";
 import { lineTotal } from "@/lib/pos/totals";
@@ -506,7 +507,7 @@ export async function createDeliveryOrder(
   const result = await prisma.$transaction(async (tx) => {
     const customerId = await linkCustomer(tx, restaurantId, { name: input.customerName, phone: input.customerPhone, email: input.customerEmail });
     // Happy hours are for everyone. Personal rewards need a checked customer, which the till asks for.
-    const checkout = await priceBenefits(tx, { restaurantId, timezone, channel: "DELIVERY", customerId: null, lines: orderItemsData, deliveryFee: computedFee, choice: {} });
+    const checkout = await priceBenefits(tx, { restaurantId, timezone, channel: "DELIVERY", customerId: null, lines: orderItemsData, deliveryFee: computedFee, choice: {} }, { lock: true });
     const { taxAmount, serviceCharge, totalAmount: billed } = billTotals(subtotal, checkout.discount, Number(taxRate), 0);
     const { deliveryFee } = checkout;
     const totalAmount = sumMoney([billed, deliveryFee]);
@@ -629,7 +630,7 @@ export async function createDeliveryOrder(
     });
 
     return delivery;
-  });
+  }, { timeout: 20_000, maxWait: 10_000 });
 
   await recognize(
     restaurantId,
@@ -839,11 +840,11 @@ export async function updateDeliveryRecord(
       select: { name: true, whatsappAlertPhone: true },
     });
     if (rest) {
-      void sendWhatsAppAlert(
+      inBackground("DELIVERY_ALERT", () => sendWhatsAppAlert(
         restaurantId,
         `❌ Delivery Order Cancelled at ${rest.name}\nDelivery Code: ${updated.deliveryCode}`,
         rest.whatsappAlertPhone || undefined
-      );
+      ));
     }
   }
 

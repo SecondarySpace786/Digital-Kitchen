@@ -10,7 +10,7 @@ import {
 import { cookies } from "next/headers";
 import { DEMO_RETURN_COOKIE } from "@/lib/demo/tokens";
 import { endLogins } from "@/services/login-session.service";
-import { verifyDemoEntry, verifyEmailLogin, verifyStaffLogin, type LoginContext } from "@/services/staff-auth.service";
+import { assertMayTry, verifyDemoEntry, verifyEmailLogin, verifyStaffLogin, type LoginContext } from "@/services/staff-auth.service";
 import { loginSchema, pinLoginSchema } from "@/lib/validations/auth";
 
 async function authorizeTraditionalUser(
@@ -85,6 +85,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return null;
         }
         const context = { headers: request.headers, otp: String(credentials.otp ?? "").trim() };
+        await assertMayTry(request.headers);
 
         // Only the server can mint this token; see app/api/demo/session.
         if (credentials.loginType === "demo") {

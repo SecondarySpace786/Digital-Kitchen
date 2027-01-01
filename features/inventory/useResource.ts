@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { LOAD_TIMEOUT_MS } from "@/lib/realtime/load";
 import { useLiveData } from "@/components/realtime/hooks";
 import { useToast } from "@/components/ui/ToastProvider";
 import { requestJson } from "@/features/staff/request";
@@ -19,9 +20,12 @@ export function useResource<T>(name: string, query = "", { base, topics } = INVE
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const asked = useRef(query);
+  useLayoutEffect(() => { asked.current = query; }, [query]);
   const load = useCallback(async () => {
-    const res = await fetch(`${base}/${name}${query ? `?${query}` : ""}`, { cache: "no-store" });
+    const res = await fetch(`${base}/${name}${query ? `?${query}` : ""}`, { cache: "no-store", signal: AbortSignal.timeout(LOAD_TIMEOUT_MS * 2) });
     const body = await res.json().catch(() => null);
+    if (asked.current !== query) return;
     if (!res.ok) return setError(body?.error?.message ?? "Could not load this page.");
     setError(null);
     setData(body);

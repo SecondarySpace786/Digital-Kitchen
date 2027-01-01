@@ -1,5 +1,6 @@
 "use client";
 
+import { sizedImage } from "@/lib/image-url";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Sparkles, Trash2 } from "lucide-react";
@@ -103,7 +104,7 @@ export function SavedDesigns() {
                 style={{ background: `linear-gradient(135deg, ${style.bgFrom}, ${style.bgTo})` }}>
                 {design.imageUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={design.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                  <img src={sizedImage(design.imageUrl, 640)} loading="lazy" alt="" className="absolute inset-0 h-full w-full object-cover" />
                 )}
                 <p dir="auto" className="relative rounded-lg bg-black/55 px-2 py-1 text-sm font-extrabold text-white">{design.data.headline}</p>
               </Link>

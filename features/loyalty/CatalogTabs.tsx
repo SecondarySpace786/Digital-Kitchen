@@ -1,5 +1,6 @@
 "use client";
 
+import { sizedImage } from "@/lib/image-url";
 import React, { useState } from "react";
 import { Copy, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -33,7 +34,7 @@ function Item({ title, off, tags, lines, picture, mayManage, busy, onEdit, onRem
   return (
     <li className={cn(CARD, "flex min-w-0 flex-col gap-2 !p-4 text-xs", off && "border-dashed")}>
       {/* eslint-disable-next-line @next/next/no-img-element -- owners may link pictures from any host */}
-      {picture && <img src={picture} alt="" loading="lazy" className="h-28 w-full rounded-xl object-cover" />}
+      {picture && <img src={sizedImage(picture, 640)} alt="" loading="lazy" className="h-28 w-full rounded-xl object-cover" />}
       <div className="flex items-start justify-between gap-2"><h3 className="min-w-0 text-sm font-bold break-words text-zinc-900">{title}</h3><span className="flex shrink-0 flex-wrap justify-end gap-1">{off && <Tag>Off</Tag>}{tags}</span></div>
       <div className="flex-1 space-y-0.5 text-zinc-600">{lines.filter(Boolean).map((line, i) => <p key={i} className={cn("break-words", i === 0 && "font-semibold text-zinc-800")}>{line}</p>)}</div>
       {mayManage && <div className="flex flex-wrap gap-1.5 border-t border-zinc-100 pt-2"><Button size="sm" variant="outline" className="h-9" onClick={onEdit} leftIcon={<Pencil className="h-3 w-3" />}>Edit</Button>{extra}<Button size="sm" variant="ghost" className="h-9 text-rose-700" disabled={busy} onClick={onRemove} leftIcon={<Trash2 className="h-3 w-3" />}>Remove</Button></div>}

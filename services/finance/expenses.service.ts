@@ -1,4 +1,5 @@
 import "server-only";
+import type { Expense, Prisma } from "@prisma/client";
 import { z } from "zod";
 import type { Recurrence } from "@prisma/client";
 import { isOwner } from "@/lib/access";
@@ -68,25 +69,34 @@ async function find(actor: Actor, expenseId: string) {
   return expense;
 }
 
+/** Changes an expense only if nobody else changed or paid it since it was read. */
+async function claim(expense: Expense, data: Prisma.ExpenseUncheckedUpdateManyInput) {
+  const { count } = await prisma.expense.updateMany({
+    where: { id: expense.id, status: expense.status, amount: expense.amount, paidAmount: expense.paidAmount },
+    data,
+  });
+  if (!count) throw new ConflictError("Someone else just changed this expense. Refresh and try again.");
+}
+
 const log = (actor: Actor, what: string) =>
   recordStaffActivitySafe(prisma, { restaurantId: actor.restaurantId, userId: actor.userId, action: what, entityType: "Finance" });
 
 async function list(actor: Actor) {
   const restaurantId = actor.restaurantId;
   await raiseRecurring(restaurantId);
+  // Without the finance view, people see only what they asked for themselves.
+  const own = actor.permissions["finance.view"] || isOwner(actor.role) ? {} : { submittedById: actor.userId };
   const [rows, recurring, categories, accounts] = await Promise.all([
-    prisma.expense.findMany({ where: { restaurantId }, orderBy: { date: "desc" }, take: 1000, include: { payments: true } }),
+    prisma.expense.findMany({ where: { restaurantId, ...own }, orderBy: { date: "desc" }, take: 1000, include: { payments: true } }),
     prisma.recurringExpense.findMany({ where: { restaurantId }, orderBy: { nextDate: "asc" } }),
     categoriesOf(restaurantId),
     prisma.financeAccount.findMany({ where: { restaurantId, isCash: true, isActive: true }, select: { code: true, name: true } }),
   ]);
   const name = new Map(categories.map((c) => [c.code, c.name]));
-  // Without the finance view, people see only what they asked for themselves.
-  const visible = actor.permissions["finance.view"] || isOwner(actor.role) ? rows : rows.filter((r) => r.submittedById === actor.userId);
   return {
     categories,
     accounts,
-    expenses: visible.map((e) => ({
+    expenses: rows.map((e) => ({
       ...e,
       amount: Number(e.amount),
       paidAmount: Number(e.paidAmount),
@@ -125,7 +135,9 @@ export const expensesResource: Resource = {
       if (expenseId) {
         const current = await find(actor, expenseId);
         if (!["DRAFT", "PENDING_APPROVAL", "REJECTED"].includes(current.status)) throw new ConflictError("An approved expense cannot be edited. Reverse it instead.");
-        await prisma.expense.update({ where: { id: current.id }, data: { ...data, decisionNote: null } });
+        // Whoever changes a colleague's request may not approve it as well.
+        if (current.submittedById !== actor.userId && !isOwner(actor.role)) throw new ForbiddenError("Only the person who asked for this, or the owner, can change it.");
+        await claim(current, { ...data, decisionNote: null });
       } else {
         await prisma.expense.create({ data: { ...data, restaurantId: actor.restaurantId, submittedById: actor.userId, submittedBy: actor.name } });
       }
@@ -141,10 +153,7 @@ export const expensesResource: Resource = {
         if (input.approve && Number(expense.amount) > limit) throw new ForbiddenError(`Above your approval limit of ${limit}. Ask the owner.`);
       }
       if (!input.approve && !input.note) throw new ConflictError("Give a reason for rejecting.");
-      await prisma.expense.update({
-        where: { id: expense.id },
-        data: { status: input.approve ? "APPROVED" : "REJECTED", approvedBy: actor.name, decidedAt: new Date(), decisionNote: input.note },
-      });
+      await claim(expense, { status: input.approve ? "APPROVED" : "REJECTED", approvedBy: actor.name, decidedAt: new Date(), decisionNote: input.note });
       await log(actor, `${input.approve ? "Approved" : "Rejected"} expense "${expense.title}"`);
     }),
     pay: action("finance.post", z.object({ id, amount: positive, accountCode: z.string().min(1, "Choose where the money comes from.") }), async (actor, input) => {
@@ -167,7 +176,7 @@ export const expensesResource: Resource = {
     reverse: action("finance.post", z.object({ id, note: text.min(3, "Give a reason.") }), async (actor, input) => {
       const expense = await find(actor, input.id);
       if (expense.status !== "APPROVED" || Number(expense.paidAmount) > 0) throw new ConflictError("Only an approved, unpaid expense can be reversed.");
-      await prisma.expense.update({ where: { id: expense.id }, data: { status: "REVERSED", decisionNote: input.note } });
+      await claim(expense, { status: "REVERSED", decisionNote: input.note });
       await log(actor, `Reversed expense "${expense.title}"`);
     }),
     saveRecurring: action(

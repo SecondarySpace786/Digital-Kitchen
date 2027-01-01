@@ -1,4 +1,5 @@
 import "server-only";
+import { logError } from "@/lib/log";
 import type { DeliveryStatus } from "@prisma/client";
 import { can, canVisit } from "@/lib/access";
 import { ConflictError } from "@/lib/errors";
@@ -27,7 +28,7 @@ export async function readFavourites(viewer: TenantSession): Promise<string[] | 
     });
     return user && cleanFavourites(user.navPreferences[0]?.favourites ?? [], allowedHrefs(viewer));
   } catch (error) {
-    if (!isMissingTable(error)) console.warn("[NAV_FAVOURITES]", error);
+    if (!isMissingTable(error)) logError("NAV_FAVOURITES", error);
     return null;
   }
 }
@@ -54,16 +55,17 @@ const ACTIVE_DELIVERIES: DeliveryStatus[] = ["PENDING", "PREPARING", "READY_FOR_
 async function outstandingBills(viewer: Viewer) {
   const scope = orderScope(viewer);
   const [served, reported] = await Promise.all([
-    prisma.order.findMany({
-      where: { restaurantId: viewer.restaurantId, status: "SERVED", ...scope },
-      select: { id: true, totalAmount: true, payments: { where: { status: "SUCCEEDED" }, select: { amount: true } } },
-    }),
+    prisma.order.findMany({ where: { restaurantId: viewer.restaurantId, status: "SERVED", ...scope }, select: { id: true, totalAmount: true } }),
     prisma.payment.findMany({
       where: { restaurantId: viewer.restaurantId, status: "PENDING", provider: "GUEST_SELF_PAY", order: scope },
       select: { orderId: true },
     }),
   ]);
-  const unpaid = served.filter((o) => o.payments.reduce((sum, p) => sum + Number(p.amount), 0) < Number(o.totalAmount) - 0.005);
+  const paid = await prisma.payment.groupBy({
+    by: ["orderId"], where: { orderId: { in: served.map((o) => o.id) }, status: "SUCCEEDED" }, _sum: { amount: true },
+  });
+  const paidFor = new Map(paid.map((p) => [p.orderId, Number(p._sum.amount ?? 0)]));
+  const unpaid = served.filter((o) => (paidFor.get(o.id) ?? 0) < Number(o.totalAmount) - 0.005);
   return new Set([...unpaid.map((o) => o.id), ...reported.map((p) => p.orderId)]).size;
 }
 

@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, timingSafeEqual } from "node:crypto";
+import { NextResponse } from "next/server";
 import { UnauthorizedError } from "@/lib/errors";
 
 const digest = (value: string) => createHash("sha256").update(value).digest();
@@ -10,3 +11,7 @@ export function assertCron(headers: Headers) {
   const given = headers.get("authorization") ?? "";
   if (!secret || !timingSafeEqual(digest(given), digest(`Bearer ${secret}`))) throw new UnauthorizedError();
 }
+
+/** A run with failures answers 500, so that the scheduler's own log shows it. */
+export const cronReply = (result: object) =>
+  NextResponse.json(result, { status: "failed" in result && result.failed ? 500 : 200 });

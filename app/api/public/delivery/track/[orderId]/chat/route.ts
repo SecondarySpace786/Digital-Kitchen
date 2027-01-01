@@ -12,7 +12,7 @@ async function resolveDeliveryByKey(orderIdOrCode: string) {
   const key = orderIdOrCode.trim();
   const delivery = await prisma.delivery.findFirst({
     where: {
-      OR: [{ orderId: key }, { id: key }],
+      orderId: key,
       // The conversation is private and ends with the delivery.
       status: { in: ["ASSIGNED", "PICKED_UP", "ON_THE_WAY"] },
     },

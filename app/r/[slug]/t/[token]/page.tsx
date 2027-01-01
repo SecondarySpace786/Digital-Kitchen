@@ -1,3 +1,4 @@
+import { logError } from "@/lib/log";
 import { RealtimeProvider } from "@/components/realtime/RealtimeProvider";
 import React, { Suspense } from "react";
 import { connection } from "next/server";
@@ -25,7 +26,7 @@ async function GuestTableContent({
     if (error instanceof NotFoundError) {
       errorMessage = error.message;
     } else {
-      console.error("[GUEST_QR_PAGE_ERROR]", error);
+      logError("GUEST_QR_PAGE_ERROR", error);
       errorMessage =
         "Unable to load this table menu right now. Please make sure the restaurant server and database are running.";
     }

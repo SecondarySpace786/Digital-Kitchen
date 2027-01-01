@@ -1,4 +1,6 @@
 import "server-only";
+import { inBackground } from "@/lib/background";
+import { newReceiptNumber } from "@/lib/receipt-number";
 import {
   canMoveRequest, kindOfType, REAL_REQUEST, STAGE_OF_STATUS, STAGE_TIME, STATUS_OF_STAGE, type RequestKind, type RequestStage,
 } from "@/lib/cx/service-requests";
@@ -127,6 +129,12 @@ export async function listRestaurantOrders(restaurantId: string, viewer?: Tenant
   }));
 }
 
+/** Call it with the order locked, so that no payment can arrive in between. */
+async function assertNothingPaid(tx: Prisma.TransactionClient, orderId: string) {
+  const paid = await tx.payment.count({ where: { orderId, status: { in: ["SUCCEEDED", "PENDING"] } } });
+  if (paid) throw new ConflictError("Refund or reject this order's payments before cancelling it.");
+}
+
 export async function updateOrderStatus(
   viewer: TenantSession & { restaurantId: string },
   orderId: string,
@@ -187,6 +195,12 @@ export async function updateOrderStatus(
   }
 
   const updated = await prisma.$transaction(async (tx) => {
+    const [current] = await tx.$queryRaw<{ status: OrderStatus }[]>`SELECT "status" FROM "Order" WHERE "id" = ${orderId} FOR UPDATE`;
+    if (current?.status !== existing.status) {
+      throw new ConflictError("Someone else just changed this order. Look at it again before you continue.");
+    }
+    if (nextStatus === "CANCELLED" && existing.orderType !== "DELIVERY") await assertNothingPaid(tx, orderId);
+
     const order = await tx.order.update({
       where: { id: orderId },
       data: {
@@ -308,11 +322,11 @@ export async function updateOrderStatus(
       select: { name: true, currency: true, whatsappAlertPhone: true },
     });
     if (rest) {
-      void sendWhatsAppAlert(
+      inBackground("ORDER_CANCELLED_ALERT", () => sendWhatsAppAlert(
         viewer.restaurantId,
         `❌ Order Cancelled at ${rest.name}\nOrder: ${updated.orderNumber}\nTotal: ${rest.currency} ${Number(updated.totalAmount).toFixed(2)}`,
         rest.whatsappAlertPhone || undefined
-      );
+      ));
     }
   }
 
@@ -566,22 +580,24 @@ export async function recordTablePayment(
   }
 
   const totalPaid = Number((input.amount + input.tipAmount).toFixed(2));
-  const receiptNumber = `RCP-${Date.now().toString(36).toUpperCase().slice(-7)}`;
+  const receiptNumber = newReceiptNumber();
 
   const recipientEmail = (input.payerEmail ?? order.guestEmail) || null;
 
   const result = await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
+    // Read under the lock: a discount or a cancellation may have been saved a moment ago.
+    const [now] = await tx.$queryRaw<{ status: OrderStatus; total: number }[]>`
+      SELECT "status", "totalAmount"::float8 AS total FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
+    if (now.status === "CANCELLED") throw new AppError("This order was cancelled.", 400, "ORDER_CANCELLED");
     const paid = await tx.payment.aggregate({
       where: { orderId: order.id, status: "SUCCEEDED" },
       _sum: { amount: true },
     });
     const alreadyPaid = Number(paid._sum.amount ?? 0);
-    if (alreadyPaid >= Number(order.totalAmount) - 0.01) {
+    if (alreadyPaid >= now.total - 0.01) {
       throw new AppError("This order has already been fully paid.", 400, "ALREADY_PAID");
     }
-    // Rejects a repeated submit of a part payment that would overcharge the bill.
-    if (input.amount > Number(order.totalAmount) - alreadyPaid + 0.01) {
+    if (input.amount > now.total - alreadyPaid + 0.01) {
       throw new AppError("Amount is more than the balance due.", 400, "INVALID_AMOUNT");
     }
 
@@ -640,12 +656,12 @@ export async function recordTablePayment(
       receiptId: receipt.id,
       receiptNumber,
     };
-  });
+  }, { timeout: 15_000, maxWait: 10_000 });
 
   const delivery = await emailReceiptAfterPayment(result.receiptId, recipientEmail);
 
   const paymentTemplate = process.env.WHATSAPP_TEMPLATE_PAYMENT?.trim();
-  void sendWhatsAppAlert(
+  inBackground("PAYMENT_ALERT", () => sendWhatsAppAlert(
     restaurantId,
     `💳 Payment Confirmed at ${order.restaurant.name}\nOrder: ${order.orderNumber}\nReceipt: ${result.receiptNumber}\nMethod: ${input.method}\nAmount: ${order.restaurant.currency} ${totalPaid.toFixed(2)}`,
     undefined,
@@ -662,7 +678,7 @@ export async function recordTablePayment(
           },
         }
       : undefined
-  );
+  ));
 
   return {
     paymentId: result.paymentId,
@@ -686,7 +702,8 @@ export async function reviewGuestPayment(
     if (!payment) throw new NotFoundError("Payment not found.");
 
     const { order } = payment;
-    await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
+    const [now] = await tx.$queryRaw<{ status: OrderStatus; total: number }[]>`
+      SELECT "status", "totalAmount"::float8 AS total FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
     // Conditional update: a double click or a second cashier cannot process it twice.
     const claimed = await tx.payment.updateMany({
       where: { id: paymentId, status: "PENDING" },
@@ -707,8 +724,8 @@ export async function reviewGuestPayment(
       where: { orderId: order.id, status: "SUCCEEDED", id: { not: paymentId } },
       _sum: { amount: true },
     });
-    const due = balanceDue(Number(order.totalAmount), Number(paid._sum.amount ?? 0));
-    if (order.status === "CANCELLED" || Number(payment.amount) > due) {
+    const due = balanceDue(now.total, Number(paid._sum.amount ?? 0));
+    if (now.status === "CANCELLED" || Number(payment.amount) > due) {
       throw new ConflictError("This bill has changed. Reject this payment and collect the balance.");
     }
 
@@ -717,7 +734,7 @@ export async function reviewGuestPayment(
         restaurantId,
         orderId: order.id,
         paymentId,
-        receiptNumber: `RCP-${Date.now().toString(36).toUpperCase().slice(-7)}`,
+        receiptNumber: newReceiptNumber(),
         recipientEmail: payment.payerEmail,
         payload: {
           orderNumber: order.orderNumber,

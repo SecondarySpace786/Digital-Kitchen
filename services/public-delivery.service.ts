@@ -1,4 +1,6 @@
 import "server-only";
+import { cachedMenu } from "@/services/menu-cache.service";
+import { inBackground } from "@/lib/background";
 import { createHash, randomUUID } from "node:crypto";
 import type { Delivery, PaymentMethod, Prisma } from "@prisma/client";
 import { sumMoney } from "@/lib/finance/money";
@@ -91,7 +93,7 @@ export async function getPublicDeliveryMenu(slug: string) {
     throw new NotFoundError("Restaurant not found.");
   }
 
-  const [categories, items] = await Promise.all([
+  const [categories, items] = await cachedMenu(restaurant.id, "delivery", () => Promise.all([
     prisma.menuCategory.findMany({
       where: { restaurantId: restaurant.id, isActive: true },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
@@ -110,7 +112,7 @@ export async function getPublicDeliveryMenu(slug: string) {
         modifiers: { orderBy: [{ groupName: "asc" }, { name: "asc" }] },
       },
     }),
-  ]);
+  ]));
 
   const ds = restaurant.deliverySettings;
   const areaFees = parseAreaFees(ds?.areaFees);
@@ -413,13 +415,13 @@ export async function createPublicDeliveryOrder(
   if (plan) deliverySoon(restaurant.id);
 
   if (restaurant.alertNewOrder) {
-    void sendWhatsAppAlert(
+    inBackground("DELIVERY_ALERT", () => sendWhatsAppAlert(
       restaurant.id,
       `🛵 New Online Delivery Order at ${restaurant.name}\nOrder: ${orderNumber} (${deliveryCode})\nCustomer: ${input.customerName} (${input.customerPhone})\nAddress: ${fullAddress}\nTotal: ${restaurant.currency} ${totalAmount.toFixed(
         2
       )}`,
       restaurant.whatsappAlertPhone || undefined
-    );
+    ));
   }
 
   if (input.customerEmail) {
@@ -501,7 +503,7 @@ export async function getPublicDeliveryTracking(orderId: string) {
 
   const delivery = await prisma.delivery.findFirst({
     where: {
-      OR: [{ orderId: key }, { id: key }],
+      orderId: key,
     },
     include: {
       restaurant: {

@@ -1,5 +1,7 @@
 "use client";
 
+import { sizedImage } from "@/lib/image-url";
+import { loadJson } from "@/lib/realtime/load";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { BellRing, Clock, HelpCircle, Loader2, Utensils, Wifi } from "lucide-react";
 import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
@@ -49,11 +51,11 @@ const HEADER_BUTTON = "inline-flex h-9 shrink-0 items-center justify-center gap-
 export function GuestTableApp({ initialData, slug, token }: { initialData: GuestData; slug: string; token: string }) {
   const [data, setData] = useState(initialData);
   const load = useCallback(async () => {
-    const response = await fetch(`/api/public/r/${slug}/t/${token}`, { cache: "no-store" }).catch(() => null);
-    // A failed background refresh keeps the last good screen.
-    if (response?.ok) setData(await response.json());
+    setData(await loadJson<GuestData>(`/api/public/r/${slug}/t/${token}`));
   }, [slug, token]);
-  const refresh = useLiveData(TOPICS.guestTable, load);
+  const reload = useLiveData(TOPICS.guestTable, load);
+  // A failed refresh keeps the last good screen.
+  const refresh = useCallback(() => reload().catch(() => {}), [reload]);
   return (
     <GuestProvider data={data} slug={slug} token={token} refresh={refresh}>
       <GuestShell />
@@ -110,7 +112,7 @@ function Header({ tab, setTab, onGuide, onWifi, onWaiter, calling, children }: {
           <div className="flex items-center gap-2">
             {restaurant.logoUrl
               // eslint-disable-next-line @next/next/no-img-element
-              ? <img src={restaurant.logoUrl} alt="" className="h-8 w-8 shrink-0 rounded-xl object-cover" />
+              ? <img src={sizedImage(restaurant.logoUrl, 160)} alt="" className="h-8 w-8 shrink-0 rounded-xl object-cover" />
               : <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-amber-400"><Utensils className="h-4 w-4" /></div>}
             <h1 className="truncate text-base font-bold text-zinc-900">{restaurant.name}</h1>
           </div>
@@ -281,7 +283,7 @@ function GuestShell() {
               <>
                 {data.restaurant.coverImageUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={data.restaurant.coverImageUrl} alt="" className="h-32 w-full rounded-2xl object-cover sm:h-44" />
+                  <img src={sizedImage(data.restaurant.coverImageUrl, 1200)} alt="" className="h-32 w-full rounded-2xl object-cover sm:h-44" />
                 )}
                 <p className="text-sm text-zinc-600">{data.cx.welcomeMessage === DEFAULT_CX_SETTINGS.welcomeMessage ? t("welcome") : data.cx.welcomeMessage} {t("orderAsGuest")}</p>
                 <HappyHourNote data={rewards.data} words={{ t, lang, money }} channel="DINE_IN" />

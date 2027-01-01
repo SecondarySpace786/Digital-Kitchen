@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { ForbiddenError, NotFoundError } from "@/lib/errors";
 import { requestCookies } from "@/lib/guest-cookie";
 import { prisma } from "@/lib/prisma";
-import { assertRateLimit, clientIp } from "@/lib/rate-limit";
+import { assertSharedLimit, clientIp } from "@/lib/rate-limit";
 import { preferenceSchema, verifyContactSchema } from "@/lib/validations/guest";
 import {
   confirmCode, forgetIdentity, identityCookieName, phoneCodesAvailable, readGuestIdentity, savePreference, sendCode, setIdentityCookie,
@@ -26,7 +26,7 @@ export async function currentIdentity(restaurantId: string, request: NextRequest
 
 /** Sends a code, checks it, or signs out. `onVerified` lets each page link what the customer was doing there. */
 export async function handleIdentity(request: NextRequest, restaurant: { id: string; name: string }, onVerified?: (customerId: string | null) => Promise<void>) {
-  assertRateLimit(`identity:${clientIp(request.headers)}`, 15, 10 * 60_000);
+  await assertSharedLimit(`identity:${clientIp(request.headers)}`, 15, 10 * 60_000);
   const input = verifyContactSchema.parse(await request.json());
   if (input.action === "send") {
     await sendCode(restaurant, input.channel, input.contact);

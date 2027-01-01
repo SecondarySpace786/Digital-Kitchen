@@ -2,7 +2,7 @@
 
 import { TimeAgo } from "@/components/ui/TimeAgo";
 import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { Fragment, useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -23,6 +23,7 @@ import {
   Utensils,
 } from "lucide-react";
 import { useLiveData } from "@/components/realtime/hooks";
+import { nearbyPages } from "@/lib/nearby-pages";
 import { TOPICS } from "@/lib/realtime/topics";
 import { BilingualGuideModal } from "@/components/ui/BilingualGuideModal";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -674,7 +675,7 @@ export function PublicReviewsPage({
             </div>
 
             {totalPages > 1 && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
                 <button
                   type="button"
                   disabled={safePage <= 1}
@@ -685,10 +686,10 @@ export function PublicReviewsPage({
                   Prev
                 </button>
 
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map(
-                  (page) => (
+                {nearbyPages(safePage, totalPages).map((page, i, shown) => (
+                  <Fragment key={page}>
+                    {i > 0 && page - shown[i - 1] > 1 && <span className="text-xs text-zinc-400">…</span>}
                     <button
-                      key={page}
                       type="button"
                       onClick={() => setCurrentPage(page)}
                       className={cn(
@@ -700,8 +701,8 @@ export function PublicReviewsPage({
                     >
                       {page}
                     </button>
-                  )
-                )}
+                  </Fragment>
+                ))}
 
                 <button
                   type="button"

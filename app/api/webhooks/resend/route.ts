@@ -1,3 +1,4 @@
+import { logError } from "@/lib/log";
 import { NextRequest, NextResponse } from "next/server";
 import { isValidSvixSignature } from "@/lib/receipt/webhook-signature";
 import { recordProviderDeliveryEvent } from "@/services/receipt.service";
@@ -32,7 +33,7 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ received: true });
   } catch (error) {
-    console.error("[RESEND_WEBHOOK_ERROR]", error);
+    logError("RESEND_WEBHOOK_ERROR", error);
     return NextResponse.json({ error: "Webhook processing failed." }, { status: 500 });
   }
 }

@@ -1,3 +1,4 @@
+import { fetchOutside } from "@/lib/outside";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -90,7 +91,9 @@ export async function GET(request: NextRequest) {
       session.restaurantId
     );
     const ext = filename.split(".").pop()?.toLowerCase() || publicId.split(".").pop()?.toLowerCase() || "pdf";
-    const contentType = MIME_BY_EXT[ext] ?? "application/octet-stream";
+    // The stored file decides its type; the name in the address could claim anything.
+    const storedExt = publicId.split(".").pop()?.toLowerCase() ?? "";
+    const contentType = MIME_BY_EXT[storedExt in MIME_BY_EXT ? storedExt : ext] ?? "application/octet-stream";
 
     if (provider === "local") {
       const relative = publicId.replace(`local-doc:${safeTenant}/`, "");
@@ -120,7 +123,7 @@ export async function GET(request: NextRequest) {
       throw new AppError("Cloudinary is not configured.", 503);
     }
     const signedUrl = buildCloudinarySignedDownloadUrl(cfg, publicId, ext);
-    const remote = await fetch(signedUrl);
+    const remote = await fetchOutside("Document storage", signedUrl, {}, 30_000);
     if (!remote.ok) {
       const errText = await remote.text().catch(() => "");
       console.error(
@@ -192,7 +195,8 @@ export async function DELETE(request: NextRequest) {
       form.append("api_key", cfg.apiKey);
       form.append("timestamp", String(timestamp));
       form.append("signature", signature);
-      await fetch(
+      await fetchOutside(
+        "Document storage",
         `https://api.cloudinary.com/v1_1/${cfg.cloudName}/${resourceType}/destroy`,
         { method: "POST", body: form }
       ).catch(() => {});

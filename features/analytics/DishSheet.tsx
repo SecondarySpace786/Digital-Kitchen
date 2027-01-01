@@ -1,5 +1,6 @@
 "use client";
 
+import { sizedImage } from "@/lib/image-url";
 import React from "react";
 import Link from "next/link";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -29,7 +30,7 @@ export function DishSheet({ id, period, onClose }: { id: string; period: Record<
         <div className="space-y-5">
           <div className="flex items-start gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element -- dish photos come from any address the restaurant entered */}
-            {d.imageUrl && <img src={d.imageUrl} alt="" className="h-20 w-20 shrink-0 rounded-xl object-cover" />}
+            {d.imageUrl && <img src={sizedImage(d.imageUrl, 240)} alt="" className="h-20 w-20 shrink-0 rounded-xl object-cover" />}
             <p className="text-xs text-zinc-600">{d.menuPrice !== null && <>Menu price {say(d.menuPrice)}. </>}{d.available ? "On sale." : "Not on sale."} {d.since && <>On the menu since {d.since}. </>}Figures from {d.period.from} to {d.period.to}{d.complaints !== null && `, with ${d.complaints} ${d.complaints === 1 ? "complaint" : "complaints"} about this dish`}.</p>
           </div>
           <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">

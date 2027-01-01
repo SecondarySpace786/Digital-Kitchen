@@ -1,5 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { loadJson } from "@/lib/realtime/load";
+import { escapeHtml } from "@/lib/pos/receipt";
 import { AnimatedList } from "@/components/motion/AnimatedList";
 import React, { useEffect, useState } from "react";
 import { useLiveData } from "@/components/realtime/hooks";
@@ -22,7 +25,6 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
-import { FloorPlanDesigner } from "@/components/domain/FloorPlanDesigner";
 import { TableCard } from "@/components/domain/TableCard";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
@@ -33,6 +35,8 @@ import {
   type TableStatusValue,
 } from "@/lib/floor-plan";
 import { cn } from "@/lib/utils";
+
+const FloorPlanDesigner = dynamic(() => import("@/components/domain/FloorPlanDesigner").then((m) => m.FloorPlanDesigner), { ssr: false });
 
 export interface TableRow {
   id: string;
@@ -134,9 +138,7 @@ export function TablesManager({
   const [refreshing, setRefreshing] = useState(false);
 
   const refreshTables = useLiveData(TOPICS.tables, async () => {
-    const res = await fetch("/api/tables/layout", { cache: "no-store" });
-    if (!res.ok) return;
-    const json = await res.json();
+    const json = await loadJson<{ tables?: typeof tables; zonesLayout?: typeof zonesLayout }>("/api/tables/layout");
     if (Array.isArray(json.tables)) setTables(json.tables);
     if (Array.isArray(json.zonesLayout)) setZonesLayout(json.zonesLayout);
   });
@@ -358,7 +360,7 @@ export function TablesManager({
       <!doctype html>
       <html>
         <head>
-          <title>Table ${qrTable.number} — Branded Tent Card</title>
+          <title>Table ${escapeHtml(qrTable.number)} — Branded Tent Card</title>
           <link rel="preconnect" href="https://fonts.googleapis.com" />
           <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
           <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet" />
@@ -387,13 +389,13 @@ export function TablesManager({
         <body>
           <div class="tent">
             <div class="fold-side upside-down">
-              <div class="table-pill">Table ${qrTable.number}</div>
-              <p class="zone-sub">${restaurantName} · ${qrTable.zone}</p>
+              <div class="table-pill">Table ${escapeHtml(qrTable.number)}</div>
+              <p class="zone-sub">${escapeHtml(restaurantName)} · ${escapeHtml(qrTable.zone)}</p>
               <p class="perks">Scan QR on the front side to order &amp; pay</p>
             </div>
             <div class="fold-line"><span class="fold-label">Fold Here</span></div>
             <div class="brand-bar">
-              <h1>${restaurantName}</h1>
+              <h1>${escapeHtml(restaurantName)}</h1>
               <p>Smart Digital Dining</p>
             </div>
             <div class="fold-side">
@@ -401,8 +403,8 @@ export function TablesManager({
                 <img src="${qrDataUrl}" alt="QR Code" />
               </div>
               <div>
-                <span class="table-pill">Table ${qrTable.number}</span>
-                <p class="zone-sub">${qrTable.zone}${qrTable.name ? ` · ${qrTable.name}` : ""}</p>
+                <span class="table-pill">Table ${escapeHtml(qrTable.number)}</span>
+                <p class="zone-sub">${escapeHtml(qrTable.zone)}${qrTable.name ? ` · ${escapeHtml(qrTable.name)}` : ""}</p>
               </div>
               <div class="perks">
                 Scan to Order · Track Live ETA<br />

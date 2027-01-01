@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
-import { requestJson } from "@/features/staff/request";
+import { RequestError, requestJson } from "@/features/staff/request";
 import { readStored, writeStored } from "./storage";
 
 /** The server answered and said no, or it never answered. */
@@ -31,7 +31,8 @@ export function usePosActions(restaurantId: string, refresh: () => Promise<unkno
       void refresh();
       return { ok: true, reply };
     } catch (failure) {
-      const lost = failure instanceof TypeError || !navigator.onLine;
+      // A server or gateway fault may arrive after the sale was saved, so it counts as unanswered.
+      const lost = !(failure instanceof RequestError && failure.status < 500);
       setUnconfirmed(lost);
       toast({
         variant: "error",

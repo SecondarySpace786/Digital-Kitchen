@@ -1,4 +1,5 @@
 import "server-only";
+import { logError } from "@/lib/log";
 import { AppError, ForbiddenError } from "@/lib/errors";
 import { isPinAuthMode } from "@/lib/auth-mode";
 import { prisma } from "@/lib/prisma";
@@ -40,7 +41,7 @@ export function progressResponse(work: (progress: Progress) => Promise<unknown>)
         const result = await work((label, done, total) => send({ type: "progress", label, done, total }));
         send({ type: "result", result });
       } catch (error) {
-        if (!(error instanceof AppError)) console.error("[BACKUP_OPERATION_FAILED]", error);
+        if (!(error instanceof AppError)) logError("BACKUP_OPERATION_FAILED", error);
         send({
           type: "error",
           message: error instanceof AppError ? error.message : "The operation failed. Nothing was changed.",

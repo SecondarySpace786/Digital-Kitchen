@@ -1,5 +1,6 @@
 "use client";
 
+import { sizedImage } from "@/lib/image-url";
 import React, { useEffect, useRef, useState } from "react";
 import { Check, Copy, Gift, Lock, Stamp } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -119,7 +120,7 @@ export function RewardsView({ rewards, words, slug, invite = "", chosen, onUse, 
           {me.heldPoints > 0 && <p>{t("rwHeld", { n: me.heldPoints })}</p>}{me.expiring.map((e) => <p key={e.at} className="font-semibold text-amber-800">{t("rwExpiring", { n: e.points, date: date(e.at) })}</p>)}</div>}
         {me.messages.length > 0 && <Block title={t("rwMessages")}><ul className="space-y-3">{me.messages.map((m) => <li key={m.id} className="rounded-xl bg-amber-50 p-3 text-xs text-zinc-800">
           {/* eslint-disable-next-line @next/next/no-img-element -- saved designs are served as they are */}
-          {m.imageUrl && <img src={m.imageUrl} alt="" loading="lazy" className="mb-2 w-full rounded-lg" />}
+          {m.imageUrl && <img src={sizedImage(m.imageUrl, 960)} alt="" loading="lazy" className="mb-2 w-full rounded-lg" />}
           <p dir="auto" className="rtl:text-right font-bold break-words">{m.subject}{!m.readAt && <span className="ms-2 rounded-full bg-amber-600 px-2 py-0.5 text-[10px] text-white">{t("rwNew")}</span>}</p><p dir="auto" className="rtl:text-right mt-1 break-words whitespace-pre-line">{m.body}</p>
           {m.ctaLabel && m.ctaUrl && <a href={m.ctaUrl} className="mt-1 inline-flex min-h-9 items-center font-bold text-amber-800 underline">{m.ctaLabel}</a>}</li>)}</ul></Block>}
         <Block title={t("rwReady")}>
@@ -139,7 +140,7 @@ export function RewardsView({ rewards, words, slug, invite = "", chosen, onUse, 
         return <li key={r.id} className={cn("flex flex-col justify-between gap-2 rounded-xl border border-zinc-200 p-3 text-xs", r.problem && "bg-zinc-50")}>
           <div>
             {/* eslint-disable-next-line @next/next/no-img-element -- owners may link pictures from any host */}
-            {r.imageUrl && <img src={r.imageUrl} alt="" loading="lazy" className="mb-2 h-28 w-full rounded-lg object-cover" />}
+            {r.imageUrl && <img src={sizedImage(r.imageUrl, 640)} alt="" loading="lazy" className="mb-2 h-28 w-full rounded-lg object-cover" />}
             <p dir="auto" className="rtl:text-right font-bold break-words text-zinc-900">{r.name}</p><p className="text-zinc-600">{benefitWords(t, r.type, r.config, money)}{r.minOrder > 0 && ` · ${t("rwMinOrder", { n: money(r.minOrder) })}`}</p>{r.description && <p dir="auto" className="rtl:text-right mt-0.5 break-words text-zinc-500">{r.description}</p>}</div>
           <div className="flex items-center justify-between gap-2"><b className="text-amber-800">{t("rwCost", { n: r.points.toLocaleString() })}</b>
             {me && (r.problem ? <span className="inline-flex items-center gap-1 text-right text-zinc-600"><Lock className="h-3 w-3 shrink-0" />{short > 0 ? t("rwNeedMore", { n: short }) : lang === "en" ? r.problem : t("rwLocked")}</span> : <Button size="sm" className="h-9" disabled={busy || me.member.status !== "ACTIVE" || !program.enabled} onClick={() => void claim(r)}>{t("rwClaim")}</Button>)}</div></li>;

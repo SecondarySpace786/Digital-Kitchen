@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { AppError } from "@/lib/errors";
 import { financeAlerts } from "@/lib/finance/alerts";
 import { ACCOUNT } from "@/lib/finance/accounts";
 import { percent, roundMoney, sumMoney } from "@/lib/finance/money";
@@ -16,6 +17,8 @@ import { deliveryReady } from "@/services/delivery/ready";
 import { DISCOUNT_GROUPS, discountParts, splitDiscounts } from "./promotions";
 import { balances, cashMoves, dailyTotals, ensureChart, inLedger, pendingPostings, settingsOf, syncLedger } from "./ledger.service";
 import { budgetRows, menuProfitability, payables, receivables } from "./analysis.service";
+
+const MAX_LEDGER_LINES = 20_000;
 
 const change = (now: number, before: number) => (before ? percent(now - before, Math.abs(before)) : null);
 
@@ -221,8 +224,10 @@ const REPORTS: Record<string, { title: string; build: (s: Scope) => Promise<Tabl
         where: { entry: { restaurantId: s.restaurantId, date: between(s) } },
         include: { entry: true, account: true },
         orderBy: [{ account: { code: "asc" } }, { entry: { date: "asc" } }],
-        take: 5000,
+        take: MAX_LEDGER_LINES + 1,
       });
+      // A ledger that stops halfway would not balance, and nobody would see why.
+      if (lines.length > MAX_LEDGER_LINES) throw new AppError(`This period has more than ${MAX_LEDGER_LINES.toLocaleString("en-US")} ledger lines. Choose a shorter period.`, 422, "PERIOD_TOO_LONG");
       return { columns: ["Account", "Date", "Description", "Reference", "Debit", "Credit"], rows: lines.map((l) => [
         `${l.account.code} ${l.account.name}`, localDay(l.entry.date, s.timezone), l.entry.description, l.entry.sourceKey, Number(l.debit), Number(l.credit),
       ]) };

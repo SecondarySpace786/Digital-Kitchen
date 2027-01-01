@@ -1,6 +1,7 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiError } from "@/lib/errors";
+import { once } from "@/lib/idempotency";
 import { requireApiPermission } from "@/lib/tenant";
 import {
   listPaymentsAndBills,
@@ -49,12 +50,7 @@ export async function POST(request: NextRequest) {
     const session = await requireApiPermission("payments.process");
     const body = await request.json();
     const parsed = createPaymentSchema.parse(body);
-    const result = await recordTablePayment(
-      session.restaurantId!,
-      session.userId,
-      parsed
-    );
-    return NextResponse.json(result, { status: 201 });
+    return await once(session, request, () => recordTablePayment(session.restaurantId!, session.userId, parsed), 201);
   } catch (error) {
     return handleApiError(error);
   }

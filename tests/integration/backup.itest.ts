@@ -350,6 +350,20 @@ describe("backup and restore", () => {
     assert.equal(total(after.Payment, "totalPaid"), total(original.Payment, "totalPaid"));
   });
 
+  test("an order that arrives while a restore is prepared stops it, and nothing changes", async () => {
+    const uploadId = await upload(a.actor, bytes);
+    let order: Promise<{ id: string }> | undefined;
+    await assert.rejects(
+      runRestore(a.actor, request({ uploadId, mode: "complete", confirmReplace: true, accountPassword: OWNER_PASSWORD }), (label) => {
+        if (label === "Mapping relationships") order ??= prisma.order.create({ data: { restaurantId: a.restaurant.id, orderNumber: "LATE-1", subtotal: 100, totalAmount: 100 } }).then((o) => o);
+      }),
+      /New orders arrived/
+    );
+    const { id } = await order!;
+    assert.ok(await prisma.order.findUnique({ where: { id } }), "the new order is still there");
+    await prisma.order.delete({ where: { id } });
+  });
+
   test("disaster recovery keeps original ids once the source is gone", async () => {
     const source = await rich("lost");
     const lost = await snapshot(source.restaurant.id);

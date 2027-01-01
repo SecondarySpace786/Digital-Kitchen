@@ -95,6 +95,9 @@ export const adjustmentsResource: Resource = {
     create: action("inventory.stock", adjustSchema, async (actor, input) => {
       const settings = await getSettings(prisma, actor.restaurantId);
       const needsApproval = settings.adjustmentApproval && !can(actor, "inventory.approve");
+      if (input.locationId && !(await prisma.storageLocation.count({ where: { id: input.locationId, restaurantId: actor.restaurantId } }))) {
+        throw new NotFoundError("Storage location not found.");
+      }
       const row = await inTransaction(async (tx) => {
         const item = await lockIngredient(tx, actor.restaurantId, input.ingredientId);
         const amount = inBase(item, input.quantity, input.unit);
@@ -287,6 +290,10 @@ export const stocktakingResource: Resource = {
         (i) => i.isActive && (!input.categoryId || i.categoryId === input.categoryId) && (!input.locationId || i.locationId === input.locationId)
       );
       if (!chosen.length) throw new ConflictError("There are no ingredients to count in that selection.");
+      const waiting = await prisma.stocktake.findMany({ where: { restaurantId: actor.restaurantId, status: "PENDING" }, select: { scope: true, lines: true } });
+      const open = waiting.find((s) => (s.lines as unknown as CountLine[]).some((l) => chosen.some((i) => i.id === l.ingredientId)));
+      // Two counts of one item would correct the same difference twice.
+      if (open) throw new ConflictError(`Some of these items are in an open stocktake (${open.scope}). Finish or reject it first.`);
       const scope = input.categoryId ? chosen[0].category : input.locationId ? (chosen[0].location ?? "Location") : "All ingredients";
       const lines: CountLine[] = chosen.map((i) => ({
         ingredientId: i.id, name: i.name, baseUnit: i.baseUnit, unitCost: i.unitCost ?? 0, expected: i.onHand, counted: null, note: "",
@@ -298,6 +305,8 @@ export const stocktakingResource: Resource = {
       z.object({ id, counts: z.array(z.object({ ingredientId: id, counted: quantity, note: text.default("") })).max(2000), submit: z.boolean().default(false) }),
       async (actor, input) => {
         await inTransaction(async (tx) => {
+          // Two people may count at once; the row lock keeps both sets of numbers.
+          await tx.$queryRaw`SELECT "id" FROM "Stocktake" WHERE "id" = ${input.id} FOR UPDATE`;
           const session = await tx.stocktake.findFirst({ where: { id: input.id, restaurantId: actor.restaurantId, status: "PENDING", submittedAt: null } });
           if (!session) throw new ConflictError("This stocktake is no longer open.");
           const lines = session.lines as unknown as CountLine[];
@@ -327,7 +336,8 @@ export const stocktakingResource: Resource = {
         if (!claimed.count) throw new ConflictError("Submit the counts first, or this stocktake is already closed.");
         if (!input.approve) return;
         const session = await tx.stocktake.findUniqueOrThrow({ where: { id: input.id } });
-        for (const line of session.lines as unknown as CountLine[]) {
+        const lines = (session.lines as unknown as CountLine[]).toSorted((a, b) => a.ingredientId.localeCompare(b.ingredientId));
+        for (const line of lines) {
           if (line.counted === null || line.counted === line.expected) continue;
           const item = await lockIngredient(tx, actor.restaurantId, line.ingredientId);
           await applyChange(tx, item, round(line.counted - line.expected), "CORRECTION", line.note || "Stocktake", actor.name);

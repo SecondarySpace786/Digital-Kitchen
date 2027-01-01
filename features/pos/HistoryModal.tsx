@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState, useRef } from "react";
 import { ChefHat, Printer, Repeat } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -42,13 +42,18 @@ export function HistoryModal({ data, busy, onClose, onReceipt, onReorder, onRefu
   const [history, setHistory] = useState<PosHistory | null>(null);
   const [refunding, setRefunding] = useState<{ id: string; reason: string } | null>(null);
 
+  const asked = useRef<AbortController | null>(null);
   const load = useCallback(async () => {
+    asked.current?.abort();
+    const mine = (asked.current = new AbortController());
     const query = new URLSearchParams({ view: "history", q: search.q, filter: search.filter, page: String(search.page), today: search.today ? "1" : "0" });
-    const res = await fetch(`/api/pos?${query}`, { cache: "no-store" });
-    if (res.ok) setHistory(await res.json());
+    const res = await fetch(`/api/pos?${query}`, { cache: "no-store", signal: mine.signal });
+    if (!res.ok) return;
+    const found = await res.json();
+    if (asked.current === mine) setHistory(found);
   }, [search]);
   useEffect(() => {
-    const timer = setTimeout(() => void load().catch(() => {}), 200);
+    const timer = setTimeout(() => void load().catch(() => {}), 250);
     return () => clearTimeout(timer);
   }, [load]);
 

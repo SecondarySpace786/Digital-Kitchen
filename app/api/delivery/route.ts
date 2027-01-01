@@ -1,5 +1,6 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/errors";
+import { once } from "@/lib/idempotency";
 import { requireApiPermission } from "@/lib/tenant";
 import { assertMayRecordPayment } from "@/lib/delivery-permissions";
 import {
@@ -68,13 +69,9 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const parsed = createDeliveryOrderSchema.parse(body);
     assertMayRecordPayment(session, parsed.paymentStatus);
-    const delivery = await createDeliveryOrder(
-      session.restaurantId,
-      session.userId,
-      parsed,
-      session.name
-    );
-    return NextResponse.json({ delivery }, { status: 201 });
+    return await once(session, request, async () => ({
+      delivery: await createDeliveryOrder(session.restaurantId, session.userId, parsed, session.name),
+    }), 201);
   } catch (error) {
     return handleApiError(error);
   }

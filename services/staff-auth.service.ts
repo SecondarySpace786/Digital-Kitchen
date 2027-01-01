@@ -6,6 +6,7 @@ import { entryBinding } from "@/lib/demo/tokens";
 import { readToken } from "@/lib/signed-token";
 import { afterFailedAttempt, isLocked, MAX_ATTEMPTS } from "@/lib/login-guard";
 import { prisma } from "@/lib/prisma";
+import { assertSharedLimit, clientIp } from "@/lib/rate-limit";
 import { isTrustedDevice } from "@/lib/trusted-device";
 import { recordFailedLogin, startLogin } from "@/services/login-session.service";
 import { checkSecondFactor } from "@/services/two-factor.service";
@@ -28,6 +29,15 @@ const userSelect = {
   },
 } as const;
 
+/** Room for a whole team starting a shift on one Wi-Fi, but not for guessing PINs across accounts. */
+export async function assertMayTry(headers: Headers) {
+  try {
+    await assertSharedLimit(`login:${clientIp(headers)}`, 60, 10 * 60_000);
+  } catch {
+    throw new TooManyAttemptsError();
+  }
+}
+
 const findUser = (where: { email: string }) => prisma.user.findUnique({ where, select: userSelect });
 type LoginUser = NonNullable<Awaited<ReturnType<typeof findUser>>>;
 
@@ -36,6 +46,10 @@ export class SecondFactorError extends CredentialsSignin {
   constructor(public code: "otp_required" | "otp_invalid") {
     super();
   }
+}
+
+export class TooManyAttemptsError extends CredentialsSignin {
+  code = "too_many";
 }
 
 /** What the person typed besides their password, and where they typed it. */

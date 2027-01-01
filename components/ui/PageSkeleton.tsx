@@ -70,7 +70,7 @@ export function PageSkeleton({ stats = 0, layout = "table" }: { stats?: number; 
   return (
     <div className="space-y-6" role="status" aria-label="Loading">
       <div className={cn(CARD, "flex items-center justify-between gap-4")}>
-        <div className="flex-1 space-y-3">
+        <div className="min-w-0 flex-1 space-y-3">
           <Bone className="h-5 w-56 max-w-full" />
           <Bone className="h-3 w-96 max-w-full" />
         </div>

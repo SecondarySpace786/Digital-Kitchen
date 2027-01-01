@@ -1,6 +1,7 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiError, NotFoundError } from "@/lib/errors";
+import { once } from "@/lib/idempotency";
 import { requireApiPermission } from "@/lib/tenant";
 import { RESOURCES } from "@/services/inventory";
 import { assertCan } from "@/services/inventory/context";
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest, context: Context) {
     const action = resource.actions && Object.hasOwn(resource.actions, name) ? resource.actions[name] : null;
     if (!action) throw new NotFoundError();
     assertCan(actor, action.permission);
-    return NextResponse.json((await action.run(actor, data ?? {})) ?? { ok: true });
+    return await once(actor, request, () => action.run(actor, data ?? {}));
   } catch (error) {
     return handleApiError(error);
   }

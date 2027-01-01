@@ -1,3 +1,4 @@
+import { sizedImage } from "@/lib/image-url";
 import React from "react";
 import { AlertTriangle, Clock, Flame, Heart, Plus } from "lucide-react";
 import { detectAllergenConflicts } from "@/lib/cx/allergens";
@@ -13,7 +14,7 @@ export function DishPhoto({ url, name, className }: { url: string | null; name: 
   if (!url) return null;
   // Photos come from whatever host the restaurant uses.
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={url} alt={t("photo", { name })} loading="lazy" decoding="async" className={cn("bg-zinc-100 object-cover", className)} />;
+  return <img src={sizedImage(url, 640)} alt={t("photo", { name })} loading="lazy" decoding="async" className={cn("bg-zinc-100 object-cover", className)} />;
 }
 
 const BADGE = "rounded-full px-2 py-0.5 text-[10px] font-semibold";

@@ -1,9 +1,10 @@
 "use client";
 
+import { loadJson } from "@/lib/realtime/load";
 import { TimeAgo } from "@/components/ui/TimeAgo";
 import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
 import { AnimatedList } from "@/components/motion/AnimatedList";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Award,
@@ -31,7 +32,7 @@ import { AttentionBadge } from "@/features/complaints/Attention";
 import { customerCode } from "@/lib/cx/customer-code";
 import { CustomerTimeline } from "./CustomerTimeline";
 import { cn, formatCurrency } from "@/lib/utils";
-import type { CustomerDirectoryRow } from "@/services/customer.service";
+import type { CustomerDirectory, CustomerDirectoryRow } from "@/services/customer.service";
 
 const EVENT_TEMPLATES = {
   REENGAGE: {
@@ -58,16 +59,19 @@ const EVENT_TEMPLATES = {
 
 type EventKey = keyof typeof EVENT_TEMPLATES;
 
+const TYPING_PAUSE_MS = 300;
+
 export function CustomersManager({
   currency,
-  initialCustomers,
+  initialDirectory,
   pageSize = 6,
 }: {
   currency: string;
-  initialCustomers: CustomerDirectoryRow[];
+  initialDirectory: CustomerDirectory;
   pageSize?: number;
 }) {
-  const [customers, setCustomers] = useState(initialCustomers);
+  const [directory, setDirectory] = useSyncedState(initialDirectory);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [search, setSearch] = useState("");
   const params = useSearchParams();
   const [filter, setFilter] = useSyncedState<
@@ -75,15 +79,16 @@ export function CustomersManager({
   >("ALL");
   const [inactiveDays, setInactiveDays] = useState(30);
   const [nowMs] = useState(() => Date.now());
-  const [page, setPage] = useState(1);
+  const [wantedPage, setPage] = useState(1);
   const linkedCustomer = params.get("customer");
-  const [selectedCustomer, setSelectedCustomer] =
-    useState<CustomerDirectoryRow | null>(() => initialCustomers.find((c) => c.id === linkedCustomer) ?? null);
-  const [seenLink, setSeenLink] = useState(linkedCustomer);
-  if (linkedCustomer !== seenLink) {
-    setSeenLink(linkedCustomer);
-    setSelectedCustomer(customers.find((c) => c.id === linkedCustomer) ?? null);
-  }
+  const [pickedCustomer, setPickedCustomer] = useState<CustomerDirectoryRow | null>(null);
+  const [closedLink, setClosedLink] = useState<string | null>(null);
+  const linked = linkedCustomer && directory.linked?.id === linkedCustomer && closedLink !== linkedCustomer ? directory.linked : null;
+  const selectedCustomer = pickedCustomer ?? linked;
+  const closeCustomer = () => {
+    setPickedCustomer(null);
+    setClosedLink(linkedCustomer);
+  };
   const [eventModalCustomer, setEventModalCustomer] =
     useState<CustomerDirectoryRow | null>(null);
   const [eventType, setEventType] = useState<EventKey>("REENGAGE");
@@ -105,41 +110,30 @@ export function CustomersManager({
   const getInactiveDaysCount = (lastVisitIso: string) =>
     Math.max(0, Math.floor((nowMs - new Date(lastVisitIso).getTime()) / 86400000));
 
+  const { customers, matching, page, pages, summary } = directory;
+  const address = `/api/customers?${new URLSearchParams({
+    q: search.trim(), filter, days: String(inactiveDays), page: String(wantedPage), size: String(pageSize),
+    ...(linkedCustomer ? { customer: linkedCustomer } : {}),
+  })}`;
   const refreshCustomers = useLiveData(TOPICS.customers, async () => {
-    const res = await fetch("/api/customers", { cache: "no-store" });
-    if (res.ok) setCustomers((await res.json()).customers ?? []);
-  });
+    try {
+      setDirectory(await loadJson<CustomerDirectory>(address));
+      setLoadFailed(false);
+    } catch (error) {
+      setLoadFailed(true);
+      throw error;
+    }
+  }, { relaxed: true });
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return customers.filter((c) => {
-      if (filter === "REPEAT" && c.totalVisits < 2) return false;
-      if (filter === "REWARD_READY" && c.loyaltyPoints < 50) return false;
-      if (
-        filter === "INACTIVE" &&
-        Math.floor((nowMs - new Date(c.lastVisitAt).getTime()) / 86400000) <
-          inactiveDays
-      ) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        customerCode(c.id).toLowerCase().includes(q) ||
-        (c.name ?? "").toLowerCase().includes(q) ||
-        (c.email ?? "").toLowerCase().includes(q) ||
-        (c.phone ?? "").toLowerCase().includes(q)
-      );
-    });
-  }, [customers, search, filter, inactiveDays, nowMs]);
-
-  const inactiveCount = customers.filter(
-    (c) =>
-      Math.floor((nowMs - new Date(c.lastVisitAt).getTime()) / 86400000) >=
-      inactiveDays
-  ).length;
-  const repeatCount = customers.filter((c) => c.totalVisits >= 2).length;
-  const totalVisitsSum = customers.reduce((s, c) => s + c.totalVisits, 0);
-  const totalPointsSum = customers.reduce((s, c) => s + c.loyaltyPoints, 0);
+  const shown = useRef(address);
+  useEffect(() => {
+    if (shown.current === address) return;
+    const timer = setTimeout(() => {
+      shown.current = address;
+      refreshCustomers().catch(() => {});
+    }, TYPING_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [address, refreshCustomers]);
 
   return (
     <div className="space-y-5">
@@ -166,7 +160,7 @@ export function CustomersManager({
             Total Customers
           </p>
           <p className="mt-1 text-2xl font-bold text-zinc-900">
-            <AnimatedCounter value={customers.length} />
+            <AnimatedCounter value={summary.total} />
           </p>
         </div>
         <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
@@ -175,7 +169,7 @@ export function CustomersManager({
             Repeat Visitors
           </p>
           <p className="mt-1 text-2xl font-bold text-emerald-700">
-            <AnimatedCounter value={repeatCount} />
+            <AnimatedCounter value={summary.repeat} />
           </p>
         </div>
         <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
@@ -184,7 +178,7 @@ export function CustomersManager({
             Total Visits
           </p>
           <p className="mt-1 text-2xl font-bold text-zinc-900">
-            <AnimatedCounter value={totalVisitsSum} />
+            <AnimatedCounter value={summary.visits} />
           </p>
         </div>
         <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
@@ -193,7 +187,7 @@ export function CustomersManager({
             Active Points
           </p>
           <p className="mt-1 text-2xl font-bold text-amber-700">
-            <AnimatedCounter value={totalPointsSum} />
+            <AnimatedCounter value={summary.points} />
           </p>
         </div>
       </div>
@@ -217,10 +211,10 @@ export function CustomersManager({
         <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-4">
           {(
             [
-              { key: "ALL", label: `All (${customers.length})` },
-              { key: "REPEAT", label: `Repeat Visitors (${repeatCount})` },
+              { key: "ALL", label: `All (${summary.total})` },
+              { key: "REPEAT", label: `Repeat Visitors (${summary.repeat})` },
               { key: "REWARD_READY", label: "50+ Loyalty Pts" },
-              { key: "INACTIVE", label: `Dormant (${inactiveCount})` },
+              { key: "INACTIVE", label: `Dormant (${summary.inactive})` },
             ] as const
           ).map((tab) => (
             <button
@@ -272,22 +266,30 @@ export function CustomersManager({
               min={1}
               max={365}
               value={inactiveDays}
-              onChange={(e) => setInactiveDays(Math.max(1, Number(e.target.value) || 30))}
+              onChange={(e) => {
+                setInactiveDays(Math.min(3650, Math.max(1, Number(e.target.value) || 30)));
+                setPage(1);
+              }}
               aria-label="Custom dormant days"
               className="h-7 w-16 rounded-lg border border-zinc-200 px-2 text-center text-[11px] font-semibold text-zinc-800"
             />
             <span className="text-[11px] text-zinc-500">days</span>
           </div>
-          {inactiveCount > 0 && (
+          {summary.inactive > 0 && (
             <span className="text-[11px] font-semibold text-amber-700">
-              {inactiveCount} dormant customer(s) ready for re-engagement
+              {summary.inactive} dormant customer(s) ready for re-engagement
             </span>
           )}
         </div>
       </div>
 
       {/* Customer Directory */}
-      {filtered.length === 0 ? (
+      {loadFailed && (
+        <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          The list could not be loaded again, so it may be out of date. Trying again.
+        </p>
+      )}
+      {customers.length === 0 ? (
         <div className="rounded-2xl border border-zinc-200 bg-white p-10 text-center shadow-xs">
           <p className="text-sm font-semibold text-zinc-800">
             No customers found
@@ -300,15 +302,7 @@ export function CustomersManager({
       ) : (
         <>
           <AnimatedList className="motion-stagger grid grid-cols-1 gap-3 md:grid-cols-2">
-            {(pageSize > 0
-              ? filtered.slice(
-                  (Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize))) - 1) *
-                    pageSize,
-                  Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize))) *
-                    pageSize
-                )
-              : filtered
-            ).map((customer) => {
+            {customers.map((customer) => {
             const whatsappDigits = customer.phone
               ? customer.phone.replace(/\D/g, "")
               : "";
@@ -408,7 +402,7 @@ export function CustomersManager({
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => setSelectedCustomer(customer)}
+                      onClick={() => setPickedCustomer(customer)}
                       leftIcon={<Eye className="h-3.5 w-3.5" />}
                     >
                       History
@@ -419,34 +413,26 @@ export function CustomersManager({
             );
           })}
           </AnimatedList>
-          {pageSize > 0 && Math.ceil(filtered.length / pageSize) > 1 && (
+          {pages > 1 && (
             <div className="flex items-center justify-between rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-xs shadow-xs">
               <span className="text-zinc-500">
                 Page{" "}
-                <strong>
-                  {Math.min(page, Math.ceil(filtered.length / pageSize))}
-                </strong>{" "}
-                of <strong>{Math.ceil(filtered.length / pageSize)}</strong> (
-                {filtered.length} customers)
+                <strong>{page}</strong> of <strong>{pages}</strong> ({matching} customers)
               </span>
               <div className="flex items-center gap-2">
                 <Button
                   size="sm"
                   variant="outline"
                   disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  onClick={() => setPage(Math.max(1, page - 1))}
                 >
                   Previous
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={page >= Math.ceil(filtered.length / pageSize)}
-                  onClick={() =>
-                    setPage((p) =>
-                      Math.min(Math.ceil(filtered.length / pageSize), p + 1)
-                    )
-                  }
+                  disabled={page >= pages}
+                  onClick={() => setPage(Math.min(pages, page + 1))}
                 >
                   Next
                 </Button>
@@ -459,7 +445,7 @@ export function CustomersManager({
       {/* Customer Visit & Order History Modal */}
       <Modal
         open={selectedCustomer !== null}
-        onClose={() => setSelectedCustomer(null)}
+        onClose={closeCustomer}
         title={selectedCustomer?.name || "Customer Details"}
         description={
           selectedCustomer

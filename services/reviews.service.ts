@@ -1,4 +1,5 @@
 import "server-only";
+import { cachedFor } from "@/lib/tenant-cache";
 import { NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { parseStructuredReviewComment } from "@/lib/review-comment";
@@ -17,6 +18,8 @@ export interface ParsedReviewDetail {
   tags: string[];
   wouldRecommend: boolean | null;
 }
+
+const ANONYMOUS = "Verified Diner";
 
 export async function getPublicRestaurantReviews(slug: string) {
   const restaurant = await prisma.restaurant.findUnique({
@@ -40,7 +43,9 @@ export async function getPublicRestaurantReviews(slug: string) {
     throw new NotFoundError("Restaurant not found.");
   }
 
-  return buildRestaurantReviewsPayload(restaurant);
+  const page = await buildRestaurantReviewsPayload(restaurant);
+  if (!restaurant.publicReviewsEnabled) return { ...page, reviews: [] };
+  return { ...page, reviews: page.reviews.map((r) => ({ ...r, guestName: r.guestName === ANONYMOUS ? r.guestName : r.guestName.split(" ")[0] })) };
 }
 
 export async function getDashboardRestaurantReviews(restaurantId: string) {
@@ -82,7 +87,7 @@ async function buildRestaurantReviewsPayload(restaurant: {
   reviewsPerPage: number;
 }) {
 
-  const [reviews, agg] = await Promise.all([
+  const [reviews, agg, stars, answers] = await Promise.all([
     prisma.review.findMany({
       where: { restaurantId: restaurant.id },
       orderBy: { createdAt: "desc" },
@@ -97,6 +102,12 @@ async function buildRestaurantReviewsPayload(restaurant: {
       _avg: { rating: true },
       _count: { id: true },
     }),
+    prisma.review.groupBy({ by: ["rating"], where: { restaurantId: restaurant.id }, _count: { id: true } }),
+    // The figures cover every review, although only the latest are listed.
+    cachedFor(restaurant.id, "review-answers", 5 * 60_000, async () =>
+      (await prisma.review.findMany({ where: { restaurantId: restaurant.id, comment: { contains: "recommend", mode: "insensitive" } }, select: { comment: true } }))
+        .map((r) => parseStructuredReviewComment(r.comment).wouldRecommend)
+        .filter((answer) => answer !== null)),
   ]);
 
   const parsedReviews: ParsedReviewDetail[] = reviews.map((r) => {
@@ -104,7 +115,7 @@ async function buildRestaurantReviewsPayload(restaurant: {
     return {
       id: r.id,
       rating: r.rating,
-      guestName: r.customer?.name ?? "Verified Diner",
+      guestName: r.customer?.name ?? ANONYMOUS,
       tableNumber: r.table?.number ?? null,
       createdAt: r.createdAt.toISOString(),
       ...parsed,
@@ -113,20 +124,10 @@ async function buildRestaurantReviewsPayload(restaurant: {
 
   const distribution = [5, 4, 3, 2, 1].map((star) => ({
     star,
-    count: parsedReviews.filter((r) => r.rating === star).length,
+    count: stars.find((s) => s.rating === star)?._count.id ?? 0,
   }));
 
-  const recommendEntries = parsedReviews.filter(
-    (r) => r.wouldRecommend !== null
-  );
-  const recommendPercent =
-    recommendEntries.length > 0
-      ? Math.round(
-          (recommendEntries.filter((r) => r.wouldRecommend).length /
-            recommendEntries.length) *
-            100
-        )
-      : null;
+  const recommendPercent = answers.length ? Math.round((answers.filter(Boolean).length / answers.length) * 100) : null;
 
   return {
     restaurant,

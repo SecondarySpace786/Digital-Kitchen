@@ -217,14 +217,14 @@ export async function getRider(viewer: StaffViewer, id: string) {
   return {
     id, code: rider.riderCode, name: rider.name, phone: rider.phone, photoUrl: rider.photoUrl ?? "", isActive: rider.isActive, status: profile.status, statusSince: profile.statusSince.toISOString(), linked: !!profile.userId,
     vehicleType: rider.vehicleType, vehicleReg: rider.vehicleReg ?? "", vehicleModel: profile.vehicleModel ?? "", vehicleColor: profile.vehicleColor ?? "", zoneIds: profile.zoneIds, whatsapp: profile.whatsapp ?? "", employment: profile.employment, employeeId: user?.employeeCode ?? null,
-    ...payView(profile),
+    ...(personal ? payView(profile) : { ...payView(profile), payModel: "", monthlySalary: 0, perDelivery: 0, perKm: 0, includedKm: 0, feePercent: 0 }),
     /** Private details, for managers only. */
     personal: personal ? {
       email: user ? (contactEmail(user.email) ?? "") : "", address: user?.address ?? "", joinedAt: iso(user?.joinedAt ?? rider.joinedAt), emergencyName: profile.emergencyName ?? "", emergencyPhone: profile.emergencyPhone ?? "",
       licenceNumber: profile.licenceNumber ?? "", licenceExpiry: iso(profile.licenceExpiry), vehicleExpiry: iso(profile.vehicleExpiry), documents: user ? parseWorkProfile(user.workProfile).documents : [], lastLoginAt: user?.lastLoginAt?.toISOString() ?? null,
     } : null,
     licence: expiring(profile.licenceExpiry), vehiclePapers: expiring(profile.vehicleExpiry),
-    active: jobs.length, ...figures, shifts: user?.shifts.map((s) => ({ id: s.id, from: s.clockInAt.toISOString(), to: s.clockOutAt?.toISOString() ?? null, minutes: s.totalMinutes })) ?? [],
+    active: jobs.length, ...figures, owed: personal ? figures.owed : null, shifts: (personal ? user?.shifts : null)?.map((s) => ({ id: s.id, from: s.clockInAt.toISOString(), to: s.clockOutAt?.toISOString() ?? null, minutes: s.totalMinutes })) ?? [],
     recent: recent.map((d) => ({ id: d.id, code: d.deliveryCode, orderNumber: d.order.orderNumber, customer: d.customerName, leg: d.job?.leg ?? "WAITING", zone: d.job?.zoneName ?? null, total: Number(d.order.totalAmount), at: (d.job?.deliveredAt ?? d.createdAt).toISOString() })),
     settlements: settlements.map((s) => settlementView(s)),
   };

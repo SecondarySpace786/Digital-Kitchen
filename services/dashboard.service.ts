@@ -8,6 +8,13 @@ import { salesRows } from "@/services/analytics/facts.service";
 import { sumMoney } from "@/lib/finance/money";
 import type { DashboardOverviewData } from "@/types";
 
+/** The dishes ordered most since a moment. */
+const bestDishes = (restaurantId: string, since: Date) => prisma.$queryRaw<{ name: string; quantity: number; revenue: number }[]>`
+  SELECT i."nameSnapshot" AS name, SUM(i.quantity)::int AS quantity, ROUND(SUM(i."unitPrice" * i.quantity), 2)::float8 AS revenue
+  FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId"
+  WHERE o."restaurantId" = ${restaurantId} AND o."createdAt" >= ${since} AND o.status IN ('SERVED', 'COMPLETED')
+  GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 5`;
+
 /**
  * Loads tenant-scoped operational metrics and recent activity for the restaurant dashboard.
  */
@@ -118,13 +125,6 @@ export async function getRestaurantDashboardOverview(
         id: true,
         status: true,
         createdAt: true,
-        items: {
-          select: {
-            nameSnapshot: true,
-            quantity: true,
-            unitPrice: true,
-          },
-        },
       },
     }),
   ]);
@@ -163,10 +163,12 @@ export async function getRestaurantDashboardOverview(
     }
   }
 
-  const dishMap = new Map<string, { quantity: number; revenue: number }>();
   const hourCounts = new Map<number, number>();
   // The same figures as the analytics and finance pages: only served orders, without tax.
-  const soldToday = await salesRows(restaurantId, { start: startOfDay, end: startOfZonedDay(new Date(), timeZone, 1) }, timeZone);
+  const [soldToday, topDishes] = await Promise.all([
+    salesRows(restaurantId, { start: startOfDay, end: startOfZonedDay(new Date(), timeZone, 1) }, timeZone),
+    bestDishes(restaurantId, startOfZonedDay(new Date(), timeZone, -6)),
+  ]);
   const today = (key: "gross" | "discount" | "refund" | "net") => sumMoney(soldToday.map((row) => row[key]));
 
   for (const ord of ordersLast7Days) {
@@ -176,26 +178,7 @@ export async function getRestaurantDashboardOverview(
 
     const hr = getZonedParts(ord.createdAt, timeZone).hour;
     hourCounts.set(hr, (hourCounts.get(hr) ?? 0) + 1);
-
-    if (ord.status !== "SERVED" && ord.status !== "COMPLETED") continue;
-    for (const item of ord.items) {
-      const prev = dishMap.get(item.nameSnapshot) ?? {
-        quantity: 0,
-        revenue: 0,
-      };
-      dishMap.set(item.nameSnapshot, {
-        quantity: prev.quantity + item.quantity,
-        revenue: Number(
-          (prev.revenue + Number(item.unitPrice) * item.quantity).toFixed(2)
-        ),
-      });
-    }
   }
-
-  const topDishes = Array.from(dishMap.entries())
-    .map(([name, stats]) => ({ name, ...stats }))
-    .sort((a, b) => b.quantity - a.quantity)
-    .slice(0, 5);
 
   let peakHour = -1;
   let peakCount = 0;

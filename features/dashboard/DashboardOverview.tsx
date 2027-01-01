@@ -1,5 +1,7 @@
 "use client";
 
+import { loadJson } from "@/lib/realtime/load";
+import { escapeHtml } from "@/lib/pos/receipt";
 import { TimeAgo } from "@/components/ui/TimeAgo";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
@@ -85,9 +87,7 @@ export function DashboardOverview({ data: initialData }: DashboardOverviewProps)
   const [data, setData] = useSyncedState(initialData);
   const [refreshing, setRefreshing] = useState(false);
   const refresh = useLiveData(TOPICS.overview, async () => {
-    const res = await fetch("/api/dashboard/overview", { cache: "no-store" });
-    if (!res.ok) throw new Error("Overview request failed.");
-    setData(await res.json());
+    setData(await loadJson<typeof initialData>("/api/dashboard/overview"));
   });
   const [now, setNow] = useState(() => Date.now());
   const { restaurant, metrics, recentActivity, stations, analytics, live } = data;
@@ -132,7 +132,7 @@ export function DashboardOverview({ data: initialData }: DashboardOverviewProps)
       <!doctype html>
       <html>
         <head>
-          <title>Daily Z-Report — ${restaurant.name}</title>
+          <title>Daily Z-Report — ${escapeHtml(restaurant.name)}</title>
           <style>
             body { font-family: ui-monospace, monospace; padding:24px; color:#18181b; max-width:340px; margin:0 auto; }
             h1 { margin:0; font-size:16px; text-align:center; }
@@ -143,7 +143,7 @@ export function DashboardOverview({ data: initialData }: DashboardOverviewProps)
           </style>
         </head>
         <body>
-          <h1>${restaurant.name}</h1>
+          <h1>${escapeHtml(restaurant.name)}</h1>
           <div class="sub">DAILY CLOSING Z-REPORT<br />${new Date().toLocaleDateString()}</div>
           <div class="row"><span>Orders Completed</span><strong>${analytics.zReport.ordersToday}</strong></div>
           <div class="row"><span>Gross Sales (without tax)</span><strong>${formatCurrency(analytics.zReport.grossSales, restaurant.currency)}</strong></div>

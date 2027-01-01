@@ -1,4 +1,6 @@
 import "server-only";
+import { logError } from "@/lib/log";
+import { fetchOutside } from "@/lib/outside";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -79,18 +81,20 @@ export async function uploadTenantImage(params: {
     cloudForm.append("signature", signature);
     if (params.name) cloudForm.append("public_id", params.name);
 
-    const uploadRes = await fetch(
+    const uploadRes = await fetchOutside(
+      "Image storage",
       `https://api.cloudinary.com/v1_1/${cfg.cloudName}/image/upload`,
       {
         method: "POST",
         body: cloudForm,
-      }
+      },
+      30_000
     );
     const uploadJson = await uploadRes.json().catch(() => ({}));
     if (!uploadRes.ok || !uploadJson?.secure_url || !uploadJson?.public_id) {
-      console.error("[CLOUDINARY_UPLOAD_ERROR]", uploadRes.status, uploadJson);
+      console.error("[CLOUDINARY_UPLOAD_ERROR]", uploadRes.status, uploadJson?.error?.message);
       throw new AppError(
-        uploadJson?.error?.message ?? "Cloudinary image upload failed.",
+        "The image could not be stored. Please try again.",
         502,
         "CLOUDINARY_UPLOAD_FAILED"
       );
@@ -103,6 +107,7 @@ export async function uploadTenantImage(params: {
     };
   }
 
+  assertDiskKeepsFiles();
   const unique = `${safeFolder}-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
   const filename = `${params.name ?? unique}.${params.ext}`;
   const diskDir = path.join(process.cwd(), "public", "uploads", safeTenant);
@@ -115,6 +120,11 @@ export async function uploadTenantImage(params: {
     publicId: `local:${safeTenant}/${filename}`,
     provider: "local",
   };
+}
+
+/** Vercel throws away files written to its disk, so there a storage service is required. */
+export function assertDiskKeepsFiles() {
+  if (process.env.VERCEL) throw new AppError("File storage is not set up yet. Please contact support.", 503, "STORAGE_NOT_CONFIGURED");
 }
 
 /**
@@ -178,7 +188,8 @@ export async function deleteTenantImage(params: {
     });
 
     try {
-      const res = await fetch(
+      const res = await fetchOutside(
+        "Image storage",
         `https://api.cloudinary.com/v1_1/${cfg.cloudName}/image/destroy`,
         {
           method: "POST",
@@ -193,7 +204,7 @@ export async function deleteTenantImage(params: {
       }
       return { deleted: ok, provider: "cloudinary" };
     } catch (error) {
-      console.warn("[CLOUDINARY_DELETE_ERROR]", error);
+      logError("CLOUDINARY_DELETE_ERROR", error);
       return { deleted: false, provider: "cloudinary" };
     }
   }

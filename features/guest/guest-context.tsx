@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchOnce } from "@/lib/request-key";
 import React, { createContext, useCallback, useContext, useMemo, useRef } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
 import { EMPTY_DIETARY_PREFERENCES, type DietaryPreferences } from "@/lib/cx/allergens";
@@ -78,10 +79,11 @@ export function GuestProvider({ data, slug, token, refresh, children }: {
     async <T,>(path: string, method = "GET", body?: unknown): Promise<T> => {
       let response: Response;
       try {
-        response = await fetch(`/api/public/r/${slug}/t/${token}${path}`, {
-          method, cache: "no-store",
-          ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
-        });
+        const url = `/api/public/r/${slug}/t/${token}${path}`;
+        const init: RequestInit = { method, cache: "no-store" };
+        if (body !== undefined) Object.assign(init, { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        // A payment that is reported twice would show staff money that was never sent.
+        response = await (path === "/payments" && method === "POST" ? fetchOnce(url, { ...init, body: JSON.stringify(body) }) : fetch(url, init));
       } catch {
         throw new GuestApiError(t("errNetwork"), "NETWORK");
       }

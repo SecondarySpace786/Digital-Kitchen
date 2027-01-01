@@ -1,8 +1,10 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { getPublicAppUrl } from "@/lib/app-url";
+import { inBackground } from "@/lib/background";
 import { sendEmail } from "@/lib/email";
 import { AppError, NotFoundError } from "@/lib/errors";
+import { logError } from "@/lib/log";
 import { prisma } from "@/lib/prisma";
 import type { ReceiptDelivery } from "@/lib/receipt/delivery";
 import {
@@ -234,18 +236,23 @@ export async function deliverReceipt(
   return { status: delivery.status, recipient, reason: delivery.reason };
 }
 
+/** A slow email service must not keep the cashier waiting. The email then goes on in the background. */
+const REPLY_WITHIN_MS = 2500;
+
 /** For payment flows: the payment is already recorded, so this never throws. */
 export async function emailReceiptAfterPayment(
   receiptId: string,
   recipient: string | null
 ): Promise<ReceiptDelivery> {
   if (!recipient) return { status: "NOT_REQUESTED", recipient: null };
-  try {
-    return await deliverReceipt(receiptId, recipient);
-  } catch (error) {
-    console.error("[RECEIPT_DELIVERY_ERROR]", receiptId, error);
+  const sending = deliverReceipt(receiptId, recipient).catch((error): ReceiptDelivery => {
+    logError("RECEIPT_DELIVERY_ERROR", error);
     return { status: "FAILED", recipient, reason: "PROVIDER_ERROR" };
-  }
+  });
+  inBackground("RECEIPT_EMAIL", () => sending);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<ReceiptDelivery>((done) => { timer = setTimeout(() => done({ status: "SENDING", recipient }), REPLY_WITHIN_MS); });
+  return Promise.race([sending, slow]).finally(() => clearTimeout(timer));
 }
 
 /** Applies a delivery or bounce event reported by the email provider. */

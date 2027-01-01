@@ -24,7 +24,7 @@ import {
 import { cn } from "@/lib/utils";
 
 const ACCEPT_ATTR = ".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp";
-const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024;
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -252,7 +252,7 @@ export function EmployeeDocumentsField({
       toast({
         variant: "error",
         title: "File too large",
-        description: "Maximum allowed size is 10 MB per document.",
+        description: "Maximum allowed size is 4 MB per document.",
       });
       return;
     }
@@ -335,7 +335,7 @@ export function EmployeeDocumentsField({
           CV / Resume (Optional)
         </label>
         <span className="text-[11px] text-zinc-400">
-          PDF, DOC, DOCX, PNG, JPG, WebP · Max 10 MB
+          PDF, DOC, DOCX, PNG, JPG, WebP · Max 4 MB
         </span>
       </div>
 
@@ -395,7 +395,7 @@ export function EmployeeDocumentsField({
             Click to upload or drag &amp; drop CV / Resume
           </p>
           <p className="mt-0.5 text-[11px] text-zinc-500">
-            Supports PDF, Word (.doc, .docx), PNG, JPEG, WebP (max 10 MB)
+            Supports PDF, Word (.doc, .docx), PNG, JPEG, WebP (max 4 MB)
           </p>
           <span className="mt-2.5 inline-flex h-8 items-center rounded-xl border border-amber-300 bg-white px-3.5 text-xs font-semibold text-amber-800 shadow-2xs group-hover:bg-amber-600 group-hover:text-white group-hover:border-amber-600 transition-colors">
             Browse Files

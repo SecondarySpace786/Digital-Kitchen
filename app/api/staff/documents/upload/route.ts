@@ -1,8 +1,9 @@
+import { fetchOutside } from "@/lib/outside";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
-import { getCloudinaryConfig } from "@/lib/cloudinary";
+import { assertDiskKeepsFiles, getCloudinaryConfig } from "@/lib/cloudinary";
 import {
   EMPLOYEE_DOCUMENT_CATEGORIES,
   type EmployeeDocument,
@@ -11,7 +12,7 @@ import {
 import { AppError, handleApiError } from "@/lib/errors";
 import { requireTenantApiSession } from "@/lib/tenant";
 
-const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
+const MAX_BYTES = 4 * 1024 * 1024; // Vercel refuses requests above 4.5 MB
 
 const ALLOWED_EXTENSIONS: Record<string, string[]> = {
   pdf: ["application/pdf"],
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest) {
 
     if (file.size <= 0 || file.size > MAX_BYTES) {
       throw new AppError(
-        "File size must be between 1 byte and 10 MB.",
+        "File size must be between 1 byte and 4 MB.",
         400,
         "INVALID_FILE_SIZE"
       );
@@ -128,15 +129,17 @@ export async function POST(request: NextRequest) {
       cloudForm.append("type", "authenticated");
       cloudForm.append("signature", signature);
 
-      const uploadRes = await fetch(
+      const uploadRes = await fetchOutside(
+        "Document storage",
         `https://api.cloudinary.com/v1_1/${cfg.cloudName}/${resourceType}/upload`,
-        { method: "POST", body: cloudForm }
+        { method: "POST", body: cloudForm },
+        30_000
       );
       const uploadJson = await uploadRes.json().catch(() => ({}));
       if (!uploadRes.ok || !uploadJson?.public_id) {
-        console.error("[CLOUDINARY_DOC_UPLOAD_ERROR]", uploadRes.status, uploadJson);
+        console.error("[CLOUDINARY_DOC_UPLOAD_ERROR]", uploadRes.status, uploadJson?.error?.message);
         throw new AppError(
-          uploadJson?.error?.message ?? "Cloud document upload failed.",
+          "The document could not be stored. Please try again.",
           502,
           "CLOUDINARY_UPLOAD_FAILED"
         );
@@ -145,6 +148,7 @@ export async function POST(request: NextRequest) {
       publicId = uploadJson.public_id as string;
       provider = "cloudinary";
     } else {
+      assertDiskKeepsFiles();
       const storageDir = path.join(
         process.cwd(),
         "storage",

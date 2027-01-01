@@ -1,3 +1,4 @@
+import { assertSharedLimit, clientIp } from "@/lib/rate-limit";
 import { connection, NextRequest, NextResponse } from "next/server";
 import { isPinAuthMode } from "@/lib/auth-mode";
 import { handleApiError } from "@/lib/errors";
@@ -6,6 +7,7 @@ import { isRestaurantSlugAvailable } from "@/services/restaurant.service";
 export async function GET(request: NextRequest) {
   await connection();
   try {
+    await assertSharedLimit(`slug:${clientIp(request.headers)}`, 60, 10 * 60_000);
     if (isPinAuthMode()) {
       return NextResponse.json(
         {

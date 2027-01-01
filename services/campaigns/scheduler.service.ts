@@ -1,5 +1,6 @@
 import "server-only";
-import { after } from "next/server";
+import { inBackground } from "@/lib/background";
+import { eachRestaurant } from "@/lib/each-restaurant";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { localDay } from "@/lib/finance/period";
@@ -37,7 +38,7 @@ async function steps(list: Record<string, () => Promise<unknown>>) {
   const failed: string[] = [];
   for (const [name, work] of Object.entries(list)) {
     try { results[name] = await work(); } catch (error) {
-      console.error("[LOYALTY_JOB_ERROR]", name, error instanceof Error ? error.name : "unknown");
+      console.error("[LOYALTY_JOB_ERROR]", name, error instanceof Error ? error.message : "unknown");
       failed.push(name);
     }
   }
@@ -82,15 +83,7 @@ export async function runLoyaltyJobs(restaurantId: string, now = new Date(), opt
 
 export async function runAllLoyaltyJobs() {
   if (!(await loyaltyReady())) return { restaurants: 0, failed: 0 };
-  const restaurants = await prisma.restaurant.findMany({ where: { isActive: true }, select: { id: true } });
-  const until = Date.now() + 240_000;
-  let failed = 0;
-  let done = 0;
-  for (const { id } of restaurants) {
-    if (Date.now() > until) break;
-    try { await runLoyaltyJobs(id); done++; } catch { failed++; }
-  }
-  return { restaurants: restaurants.length, done, failed };
+  return eachRestaurant("LOYALTY_JOB", async ({ id }) => void (await runLoyaltyJobs(id)), { budgetMs: 240_000 });
 }
 
 const lastRun = new Map<string, number>();
@@ -98,7 +91,7 @@ const lastRun = new Map<string, number>();
 export function runLoyaltySoon(restaurantId: string) {
   if (Date.now() - (lastRun.get(restaurantId) ?? 0) < 60_000) return;
   lastRun.set(restaurantId, Date.now());
-  after(() => runLoyaltyJobs(restaurantId).catch(() => undefined));
+  inBackground("LOYALTY_JOB", () => runLoyaltyJobs(restaurantId));
 }
 
 export const jobStatus = (restaurantId: string) => prisma.loyaltyJob.findMany({ where: { restaurantId }, orderBy: { name: "asc" } });

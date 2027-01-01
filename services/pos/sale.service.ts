@@ -1,4 +1,5 @@
 import "server-only";
+import { inBackground } from "@/lib/background";
 import type { Prisma } from "@prisma/client";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { AppError, ConflictError, NotFoundError } from "@/lib/errors";
@@ -226,9 +227,12 @@ export async function submitSale(actor: PosActor, input: SubmitInput) {
   }, TX);
 
   if (!result.repeated) {
-    if (result.receiptIds[0]) void emailReceiptAfterPayment(result.receiptIds[0], result.email);
-    await refreshAvailability(actor.restaurantId);
-    if (input.draft) await recognizeSale(actor.restaurantId, result.orderIds.at(-1)!, input.draft);
+    if (result.receiptIds[0]) inBackground("SALE_RECEIPT", () => emailReceiptAfterPayment(result.receiptIds[0], result.email));
+    // The sale is saved: trouble in what follows must not look like a failed sale.
+    inBackground("SALE_FOLLOW_UP", async () => {
+      await refreshAvailability(actor.restaurantId);
+      if (input.draft) await recognizeSale(actor.restaurantId, result.orderIds.at(-1)!, input.draft);
+    });
   }
   return { orderIds: result.orderIds, repeated: result.repeated };
 }

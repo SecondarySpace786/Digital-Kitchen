@@ -105,6 +105,7 @@ async function create(viewer: Viewer, input: Extract<SettlementInput, { action: 
 
     const now = new Date();
     const status = settings.money.approval ? "PENDING" : statusOf({ cashDue: new Prisma.Decimal(totals.cashDue), kept: new Prisma.Decimal(totals.kept) }, input.cashReceived);
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`settlements:${restaurantId}`}))`;
     const count = await tx.riderSettlement.count({ where: { restaurantId } });
     const saved = await tx.riderSettlement.create({
       data: {

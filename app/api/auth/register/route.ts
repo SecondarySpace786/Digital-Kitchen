@@ -1,3 +1,4 @@
+import { assertSharedLimit, clientIp } from "@/lib/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 import { isPinAuthMode } from "@/lib/auth-mode";
 import { handleApiError } from "@/lib/errors";
@@ -19,6 +20,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    await assertSharedLimit(`register:${clientIp(request.headers)}`, 10, 60 * 60_000);
     const body = await request.json();
     const parsed = registerRestaurantSchema.parse(body);
 

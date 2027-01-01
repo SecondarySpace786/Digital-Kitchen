@@ -8,6 +8,7 @@ import { contactEmail } from "@/lib/employee";
 import { AppError, ForbiddenError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { createToken, readToken } from "@/lib/signed-token";
+import { endLogins } from "@/services/login-session.service";
 import { assertMayManage, type Actor } from "@/lib/staff-guard";
 import type { CredentialInput } from "@/lib/validations/employee";
 
@@ -54,6 +55,8 @@ const log = (actor: Actor, userId: string, action: string) =>
 export async function setCredentials(actor: Actor, targetId: string, input: CredentialInput) {
   const target = await findTarget(actor, targetId);
   const { pin, password, mustChangeCredential } = input;
+  // Account security asks for the current password first; this form does not.
+  if (password && target.id === actor.userId) throw new ForbiddenError("Change your own password under Account security.");
   if (!pin && !password) throw new AppError("Enter a new PIN or password.", 400);
   if (password) await assertNotOwnPassword(actor, password);
 
@@ -148,7 +151,7 @@ export async function activateAccount(token: string, { pin, password }: Secrets)
 }
 
 /** The forced change after signing in with a secret someone else chose. */
-export async function changeOwnCredentials(userId: string, { pin, password }: Secrets) {
+export async function changeOwnCredentials(userId: string, loginId: string | undefined, { pin, password }: Secrets) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user?.isActive) throw new ForbiddenError("This account is not active.");
   const hasPassword = user.passwordHash !== LOCKED_PASSWORD;
@@ -168,4 +171,5 @@ export async function changeOwnCredentials(userId: string, { pin, password }: Se
       mustChangeCredential: false,
     },
   });
+  await endLogins(userId, { exceptId: loginId });
 }

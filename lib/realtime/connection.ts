@@ -18,6 +18,8 @@ const FALLBACK_POLL_MS = 15_000;
 const SILENCE_MS = 45_000;
 const HIDDEN_CLOSE_MS = 60_000;
 const FAILURES_BEFORE_DISCONNECTED = 4;
+/** When the server loses its feed, every screen hears it at the same moment. They return spread over this time. */
+const LOST_SPREAD_MS = 3000;
 
 /** One server-sent event stream shared by every subscriber in this browser tab. */
 export function createLiveConnection(url: string, { closeWhenHidden = false } = {}) {
@@ -49,18 +51,18 @@ export function createLiveConnection(url: string, { closeWhenHidden = false } = 
     source = null;
   };
 
-  const fail = () => {
+  const fail = (spreadMs = 0) => {
     close();
     if (!navigator.onLine) return setStatus("offline");
     failures += 1;
     setStatus(failures < FAILURES_BEFORE_DISCONNECTED ? "reconnecting" : "disconnected");
     const delay = Math.min(1000 * 2 ** (failures - 1), MAX_BACKOFF_MS);
-    retry = setTimeout(open, delay * (0.8 + Math.random() * 0.4));
+    retry = setTimeout(open, delay * (0.8 + Math.random() * 0.4) + Math.random() * spreadMs);
   };
 
   const alive = () => {
     clearTimeout(watchdog);
-    watchdog = setTimeout(fail, SILENCE_MS);
+    watchdog = setTimeout(() => fail(), SILENCE_MS);
   };
 
   function open() {
@@ -82,10 +84,10 @@ export function createLiveConnection(url: string, { closeWhenHidden = false } = 
     });
     // A planned end of stream: reconnect straight away without flagging a problem.
     source.addEventListener("bye", open);
-    source.addEventListener("revoked", fail);
-    source.addEventListener("lost", fail);
-    source.addEventListener("unavailable", fail);
-    source.onerror = fail;
+    source.addEventListener("revoked", () => fail());
+    source.addEventListener("lost", () => fail(LOST_SPREAD_MS));
+    source.addEventListener("unavailable", () => fail(LOST_SPREAD_MS));
+    source.onerror = () => fail();
   }
 
   const onOnline = () => {

@@ -23,6 +23,8 @@ export interface CreateCheckoutSessionInput {
   items: CheckoutLineItem[];
   successUrl: string;
   cancelUrl: string;
+  /** The page this one replaces. */
+  replaces?: string | null;
 }
 
 export interface CheckoutSessionResult {
@@ -61,5 +63,10 @@ export interface PaymentGateway {
     orderId?: string | null;
     payerEmail?: string | null;
     isTestMode: boolean;
+    /** Set while the customer can still pay on this page. */
+    openUrl?: string | null;
+    amount?: number | null;
   } | null>;
+  /** Closes a checkout page, so that nobody can pay on it any more. */
+  expireCheckoutSession?(sessionId: string): Promise<void>;
 }

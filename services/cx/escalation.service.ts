@@ -1,4 +1,5 @@
 import "server-only";
+import { eachRestaurant } from "@/lib/each-restaurant";
 import { CLOSED_COMPLAINTS } from "@/lib/cx/complaints";
 import { escalationLevel, isOverdue, type EscalationLevel } from "@/lib/cx/complaint-settings";
 import { prisma } from "@/lib/prisma";
@@ -84,16 +85,10 @@ export async function runEscalationsSoon(restaurantId: string) {
 
 export async function runAllEscalations() {
   if (!(await cxReady())) return { restaurants: 0, raised: 0, failed: 0 };
-  const restaurants = await prisma.restaurant.findMany({ where: { isActive: true }, select: { id: true } });
   let raised = 0;
-  let failed = 0;
-  for (const { id } of restaurants) {
-    try {
-      await runQueuedScreenings(id);
-      raised += await runEscalations(id);
-    } catch {
-      failed++;
-    }
-  }
-  return { restaurants: restaurants.length, raised, failed };
+  const run = await eachRestaurant("ESCALATION_JOB", async ({ id }) => {
+    await runQueuedScreenings(id);
+    raised += await runEscalations(id);
+  }, { budgetMs: 90_000 });
+  return { ...run, raised };
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { sizedImage } from "@/lib/image-url";
 import { TimeAgo } from "@/components/ui/TimeAgo";
 import React, { useState } from "react";
 import { Search, UserPlus } from "lucide-react";
@@ -101,7 +102,7 @@ export function StaffManager({
         <div className="flex min-w-48 items-center gap-2.5">
           {m.avatarUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={m.avatarUrl} alt="" className="h-9 w-9 shrink-0 rounded-xl object-cover" />
+            <img src={sizedImage(m.avatarUrl, 160)} loading="lazy" alt="" className="h-9 w-9 shrink-0 rounded-xl object-cover" />
           ) : (
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-xs font-bold text-amber-800">{m.name.slice(0, 2).toUpperCase()}</span>
           )}

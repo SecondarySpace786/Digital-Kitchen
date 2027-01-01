@@ -211,6 +211,9 @@ export async function createComplaint(viewer: Viewer, input: z.infer<typeof crea
   if (order && dish && !(await prisma.orderItem.count({ where: { orderId: order.facts.orderId, menuItemId: dish.menuItemId } }))) {
     throw new AppError("That dish is not on the chosen order.", 422, "DISH_NOT_ON_ORDER");
   }
+  if (input.bookingId && !(await prisma.tableBooking.count({ where: { id: input.bookingId, restaurantId } }))) {
+    throw new NotFoundError("Booking not found.");
+  }
   const note = [input.internalNote, !order && input.orderReference && `Order reference given: ${input.orderReference}`].filter(Boolean).join("\n");
   const complaint = await openComplaint(restaurantId, {
     title: input.title, category: input.category, priority: input.priority, description: input.description, source: input.source,
@@ -445,7 +448,7 @@ export async function complaintDetail(viewer: Viewer, complaintId: string) {
       ? prisma.complaint.findMany({ where: { restaurantId: row.restaurantId, customerId: row.customerId, id: { not: row.id } }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, reference: true, title: true, status: true, createdAt: true } })
       : [],
     row.reviewId ? prisma.review.findFirst({ where: { id: row.reviewId, restaurantId: row.restaurantId }, select: { id: true, rating: true, comment: true, createdAt: true, screening: { select: { reassess: true } } } }) : null,
-    row.bookingId ? prisma.tableBooking.findUnique({ where: { id: row.bookingId }, select: { id: true, guestName: true, reservedFor: true, type: true } }) : null,
+    row.bookingId ? prisma.tableBooking.findFirst({ where: { id: row.bookingId, restaurantId: row.restaurantId }, select: { id: true, guestName: true, reservedFor: true, type: true } }) : null,
     row.deliveryId ? prisma.delivery.findUnique({ where: { id: row.deliveryId }, select: { deliveryCode: true } }) : null,
     row.stationId ? prisma.kitchenStation.findUnique({ where: { id: row.stationId }, select: { name: true } }) : null,
     row.waiterId ? prisma.user.findUnique({ where: { id: row.waiterId }, select: { name: true } }) : null,

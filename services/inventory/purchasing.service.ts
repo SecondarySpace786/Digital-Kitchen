@@ -187,21 +187,27 @@ async function savePurchase(actor: Actor, input: z.infer<typeof purchaseSchema>)
       if (!changed.count) throw new ConflictError("Only a draft can be edited.");
       await tx.purchaseOrderItem.deleteMany({ where: { purchaseOrderId: rowId } });
       await tx.purchaseOrderItem.createMany({ data: lines.map((l) => ({ ...l, purchaseOrderId: rowId })) });
+      if (receiveNow) await receiveAll(tx, actor, rowId);
       return { id: rowId };
     }
     // Counting under a restaurant lock keeps order numbers unique.
     await tx.$queryRaw`SELECT "id" FROM "Restaurant" WHERE "id" = ${restaurantId} FOR UPDATE`;
     const count = await tx.purchaseOrder.count({ where: { restaurantId } });
-    return tx.purchaseOrder.create({
+    const created = await tx.purchaseOrder.create({
       data: { ...data, restaurantId, number: `PO-${String(count + 1).padStart(5, "0")}`, createdBy: actor.name, items: { create: lines } },
       select: { id: true },
     });
+    // In the same transaction, so a purchase is never saved without its goods.
+    if (receiveNow) await receiveAll(tx, actor, created.id);
+    return created;
   });
-  if (receiveNow) {
-    const rows = await prisma.purchaseOrderItem.findMany({ where: { purchaseOrderId: saved.id } });
-    await receiveGoods(actor, { id: saved.id, invoiceNumber: null, invoiceUrl: null, items: rows.map((r) => ({ itemId: r.id, received: Number(r.quantity), rejected: 0, batchNumber: null, manufacturedAt: null, expiresAt: null, locationId: null })) });
-  }
+  if (receiveNow) await refreshAvailability(restaurantId);
   return saved;
+}
+
+async function receiveAll(tx: Db, actor: Actor, purchaseId: string) {
+  const rows = await tx.purchaseOrderItem.findMany({ where: { purchaseOrderId: purchaseId } });
+  await receiveIn(tx, actor, { id: purchaseId, invoiceNumber: null, invoiceUrl: null, items: rows.map((r) => ({ itemId: r.id, received: Number(r.quantity), rejected: 0, batchNumber: null, manufacturedAt: null, expiresAt: null, locationId: null })) });
 }
 
 async function findPurchase(tx: Db, restaurantId: string, purchaseId: string) {
@@ -222,48 +228,50 @@ const receiveSchema = z.object({
 });
 
 async function receiveGoods(actor: Actor, input: z.infer<typeof receiveSchema>) {
+  await inTransaction((tx) => receiveIn(tx, actor, input));
+  await refreshAvailability(actor.restaurantId);
+}
+
+async function receiveIn(tx: Db, actor: Actor, input: z.infer<typeof receiveSchema>) {
   const { restaurantId } = actor;
-  await inTransaction(async (tx) => {
-    const purchase = await findPurchase(tx, restaurantId, input.id);
-    if (!RECEIVABLE.includes(purchase.status)) throw new ConflictError("This purchase is not waiting for goods.");
-    const subtotal = purchase.items.reduce((s, i) => s + Number(i.quantity) * Number(i.unitPrice), 0);
-    const rate = landedRate(purchase, subtotal);
-    const ingredients = await lockIngredients(tx, restaurantId, purchase.items.map((i) => i.ingredientId));
-    for (const entry of input.items) {
-      const line = purchase.items.find((i) => i.id === entry.itemId);
-      if (!line) throw new NotFoundError("Purchase line not found.");
-      if (entry.received + Number(line.received) > Number(line.quantity) + 1e-6) {
-        throw new ConflictError(`${line.ingredient.name}: more than was ordered.`);
-      }
-      await tx.purchaseOrderItem.update({
-        where: { id: line.id },
-        data: { received: { increment: entry.received }, rejected: { increment: entry.rejected } },
-      });
-      if (!entry.received) continue;
-      const factor = Number(line.unitFactor);
-      if (entry.locationId && !(await tx.storageLocation.findFirst({ where: { id: entry.locationId, restaurantId } }))) {
-        throw new NotFoundError("Storage location not found.");
-      }
-      await receiveStock(tx, ingredients.get(line.ingredientId)!, {
-        type: "PURCHASE", quantity: round(entry.received * factor), unitCost: round((Number(line.unitPrice) * rate) / factor, 6),
-        batchNumber: entry.batchNumber, manufacturedAt: entry.manufacturedAt, expiresAt: entry.expiresAt,
-        locationId: entry.locationId, supplierId: purchase.supplierId, purchaseItemId: line.id,
-        purchaseOrderId: purchase.id, reason: purchase.number, userName: actor.name,
-      });
+  const purchase = await findPurchase(tx, restaurantId, input.id);
+  if (!RECEIVABLE.includes(purchase.status)) throw new ConflictError("This purchase is not waiting for goods.");
+  const subtotal = purchase.items.reduce((s, i) => s + Number(i.quantity) * Number(i.unitPrice), 0);
+  const rate = landedRate(purchase, subtotal);
+  const ingredients = await lockIngredients(tx, restaurantId, purchase.items.map((i) => i.ingredientId));
+  for (const entry of input.items) {
+    const line = purchase.items.find((i) => i.id === entry.itemId);
+    if (!line) throw new NotFoundError("Purchase line not found.");
+    if (entry.received + Number(line.received) > Number(line.quantity) + 1e-6) {
+      throw new ConflictError(`${line.ingredient.name}: more than was ordered.`);
     }
-    const lines = await tx.purchaseOrderItem.findMany({ where: { purchaseOrderId: purchase.id } });
-    const complete = lines.every((l) => Number(l.received) >= Number(l.quantity));
-    await tx.purchaseOrder.update({
-      where: { id: purchase.id },
-      data: {
-        status: complete ? "RECEIVED" : "PARTIALLY_RECEIVED",
-        ...(input.invoiceNumber ? { invoiceNumber: input.invoiceNumber } : {}),
-        ...(input.invoiceUrl ? { invoiceUrl: input.invoiceUrl } : {}),
-      },
+    await tx.purchaseOrderItem.update({
+      where: { id: line.id },
+      data: { received: { increment: entry.received }, rejected: { increment: entry.rejected } },
     });
-    await recordStaffActivitySafe(tx, { restaurantId, userId: actor.userId, action: `Received goods for ${purchase.number}`, entityType: "Inventory" });
+    if (!entry.received) continue;
+    const factor = Number(line.unitFactor);
+    if (entry.locationId && !(await tx.storageLocation.findFirst({ where: { id: entry.locationId, restaurantId } }))) {
+      throw new NotFoundError("Storage location not found.");
+    }
+    await receiveStock(tx, ingredients.get(line.ingredientId)!, {
+      type: "PURCHASE", quantity: round(entry.received * factor), unitCost: round((Number(line.unitPrice) * rate) / factor, 6),
+      batchNumber: entry.batchNumber, manufacturedAt: entry.manufacturedAt, expiresAt: entry.expiresAt,
+      locationId: entry.locationId, supplierId: purchase.supplierId, purchaseItemId: line.id,
+      purchaseOrderId: purchase.id, reason: purchase.number, userName: actor.name,
+    });
+  }
+  const lines = await tx.purchaseOrderItem.findMany({ where: { purchaseOrderId: purchase.id } });
+  const complete = lines.every((l) => Number(l.received) >= Number(l.quantity));
+  await tx.purchaseOrder.update({
+    where: { id: purchase.id },
+    data: {
+      status: complete ? "RECEIVED" : "PARTIALLY_RECEIVED",
+      ...(input.invoiceNumber ? { invoiceNumber: input.invoiceNumber } : {}),
+      ...(input.invoiceUrl ? { invoiceUrl: input.invoiceUrl } : {}),
+    },
   });
-  await refreshAvailability(restaurantId);
+  await recordStaffActivitySafe(tx, { restaurantId, userId: actor.userId, action: `Received goods for ${purchase.number}`, entityType: "Inventory" });
 }
 
 const MOVES: Record<string, { from: PurchaseStatus[]; to: PurchaseStatus; approval?: boolean }> = {

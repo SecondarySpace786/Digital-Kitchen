@@ -1,5 +1,6 @@
 import "server-only";
-import { after } from "next/server";
+import { inBackground } from "@/lib/background";
+import { eachRestaurant } from "@/lib/each-restaurant";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { can, isOwner } from "@/lib/access";
@@ -127,7 +128,7 @@ async function execute(runId: string, now: Date) {
     if (status === "SKIPPED") await prisma.reportSchedule.update({ where: { id: schedule.id }, data: { active: false, nextRunAt: null, pausedReason: "None of the recipients may see this report any more." } });
     return true;
   } catch (error) {
-    console.error("[REPORT_RUN_ERROR]", error instanceof Error ? error.name : "unknown");
+    console.error("[REPORT_RUN_ERROR]", error instanceof Error ? error.message : "unknown");
     const again = run.attempts < MOST_TRIES;
     await save({ status: again ? "RETRY" : "FAILED", leaseUntil: null, nextTryAt: again ? retryAfter(run.attempts, new Date()) : null, finishedAt: again ? null : new Date(), error: "The report could not be made." });
     return false;
@@ -155,14 +156,12 @@ const timingOf = (s: Pick<Schedule, "frequency" | "hour" | "weekday" | "monthDay
 
 export async function runAllReports() {
   if (!(await analyticsReady())) return { restaurants: 0, failed: 0 };
-  const restaurants = await prisma.restaurant.findMany({ where: { isActive: true }, select: { id: true } });
-  const until = Date.now() + 240_000;
-  let done = 0, failed = 0, sent = 0;
-  for (const { id: own } of restaurants) {
-    if (Date.now() > until) break;
-    try { sent += (await runDueReports(own)).sent; await scanAlerts(own); done++; } catch { failed++; }
-  }
-  return { restaurants: restaurants.length, done, sent, failed };
+  let sent = 0;
+  const run = await eachRestaurant("REPORTS_JOB", async ({ id }) => {
+    sent += (await runDueReports(id)).sent;
+    await scanAlerts(id);
+  }, { budgetMs: 240_000 });
+  return { ...run, sent };
 }
 
 const lastRun = new Map<string, number>();
@@ -170,7 +169,7 @@ const lastRun = new Map<string, number>();
 export function runReportsSoon(restaurantId: string) {
   if (Date.now() - (lastRun.get(restaurantId) ?? 0) < 60_000) return;
   lastRun.set(restaurantId, Date.now());
-  after(() => runDueReports(restaurantId).catch(() => undefined));
+  inBackground("REPORTS_JOB", () => runDueReports(restaurantId));
 }
 
 async function sectionsFor(actor: Actor) {

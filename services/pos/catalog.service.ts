@@ -1,4 +1,6 @@
 import "server-only";
+import { cachedMenu, isOnOffer } from "@/services/menu-cache.service";
+import { cachedFor } from "@/lib/tenant-cache";
 import type { Prisma } from "@prisma/client";
 import { can } from "@/lib/access";
 import { sumMoney } from "@/lib/finance/money";
@@ -39,18 +41,8 @@ export function posPermissions(actor: PosActor) {
 const paidOf = (payments: { status: string; amount: Prisma.Decimal }[]) =>
   sumMoney(payments.filter((p) => p.status === "SUCCEEDED").map((p) => p.amount));
 
-export async function getPosData(actor: PosActor) {
-  const restaurantId = actor.restaurantId;
-  const monthAgo = new Date(Date.now() - 30 * 86_400_000);
-  const [restaurant, categories, dishes, combos, tables, popular, holds, posSettings, drawer] = await Promise.all([
-    prisma.restaurant.findUniqueOrThrow({
-      where: { id: restaurantId },
-      select: {
-        id: true, name: true, address: true, phone: true, currency: true, timezone: true,
-        taxRate: true, serviceChargeRate: true, taxLabel: true, taxRegistrationNumber: true, receiptFooterNote: true,
-        deliverySettings: { select: { defaultFee: true, freeDeliveryThreshold: true } },
-      },
-    }),
+const tillMenu = (restaurantId: string) => cachedMenu(restaurantId, "till", async () => {
+  const [categories, dishes, deals] = await Promise.all([
     prisma.menuCategory.findMany({
       where: { restaurantId, isActive: true },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
@@ -68,14 +60,36 @@ export async function getPosData(actor: PosActor) {
       where: {
         restaurantId,
         isActive: true,
-        AND: [
-          { OR: [{ validFrom: null }, { validFrom: { lte: new Date() } }] },
-          { OR: [{ validUntil: null }, { validUntil: { gte: new Date() } }] },
-        ],
       },
       orderBy: { name: "asc" },
       include: { items: { include: { menuItem: { select: { name: true } } } } },
     }),
+  ]);
+  return { categories, dishes, deals };
+});
+
+/** What sells best changes slowly, so a till does not count a month of orders each time it refreshes. */
+const bestSellers = (restaurantId: string) => cachedFor(restaurantId, "best-sellers", 10 * 60_000, () =>
+  prisma.orderItem.groupBy({
+    by: ["menuItemId"],
+    where: { menuItemId: { not: null }, order: { restaurantId, createdAt: { gte: new Date(Date.now() - 30 * 86_400_000) } } },
+    _sum: { quantity: true },
+    orderBy: { _sum: { quantity: "desc" } },
+    take: 16,
+  }));
+
+export async function getPosData(actor: PosActor) {
+  const restaurantId = actor.restaurantId;
+  const [restaurant, { categories, dishes, deals }, tables, popular, holds, posSettings, drawer] = await Promise.all([
+    prisma.restaurant.findUniqueOrThrow({
+      where: { id: restaurantId },
+      select: {
+        id: true, name: true, address: true, phone: true, currency: true, timezone: true,
+        taxRate: true, serviceChargeRate: true, taxLabel: true, taxRegistrationNumber: true, receiptFooterNote: true,
+        deliverySettings: { select: { defaultFee: true, freeDeliveryThreshold: true } },
+      },
+    }),
+    tillMenu(restaurantId),
     prisma.table.findMany({
       where: { restaurantId, isActive: true, ...tableScope(actor) },
       orderBy: [{ zone: "asc" }, { number: "asc" }],
@@ -92,13 +106,7 @@ export async function getPosData(actor: PosActor) {
         },
       },
     }),
-    prisma.orderItem.groupBy({
-      by: ["menuItemId"],
-      where: { menuItemId: { not: null }, order: { restaurantId, createdAt: { gte: monthAgo } } },
-      _sum: { quantity: true },
-      orderBy: { _sum: { quantity: "desc" } },
-      take: 16,
-    }),
+    bestSellers(restaurantId),
     listHolds(restaurantId),
     getPosSettings(restaurantId),
     prisma.cashSession.findFirst({ where: { restaurantId, closedAt: null }, select: { cashierName: true } }),
@@ -109,6 +117,7 @@ export async function getPosData(actor: PosActor) {
   const { deliverySettings, taxRate, serviceChargeRate, receiptFooterNote, ...profile } = restaurant;
 
   return {
+    viewerId: actor.userId,
     restaurant: {
       ...profile,
       footer: receiptFooterNote,
@@ -144,7 +153,7 @@ export async function getPosData(actor: PosActor) {
         priceDelta: Number(m.priceDelta),
       })),
     })),
-    combos: combos.map((combo) => ({
+    combos: deals.filter((deal) => isOnOffer(deal)).map((combo) => ({
       id: combo.id,
       name: combo.name,
       price: Number(combo.comboPrice),

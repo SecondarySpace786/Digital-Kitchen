@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchOnce } from "@/lib/request-key";
 import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
 import { AnimatedList } from "@/components/motion/AnimatedList";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -356,7 +357,7 @@ export function DeliveryManager({
 
     setCreatingOrder(true);
     try {
-      const res = await fetch("/api/delivery", {
+      const res = await fetchOnce("/api/delivery", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

@@ -44,7 +44,7 @@ const RIDER_TOPICS: Topic[] = ["DeliveryRider", "RiderLocation"];
 async function trackingAudience(key: string): Promise<Audience> {
   const delivery = await prisma.delivery.findFirst({
     where: {
-      OR: [{ orderId: key }, { id: key }],
+      orderId: key,
     },
     select: { id: true, orderId: true, riderId: true, restaurantId: true },
   });

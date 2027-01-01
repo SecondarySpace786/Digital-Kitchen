@@ -1,5 +1,6 @@
 "use client";
 
+import { sizedImage } from "@/lib/image-url";
 import { exitMotion } from "@/components/motion/exitMotion";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SmartEmailInput } from "@/components/ui/SmartEmailInput";
@@ -636,7 +637,7 @@ export function PublicDeliveryPage({
               {restaurant.logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={restaurant.logoUrl}
+                  src={sizedImage(restaurant.logoUrl, 160)}
                   alt={restaurant.name}
                   className="h-14 w-14 rounded-2xl border border-zinc-200 object-cover"
                 />
@@ -908,7 +909,7 @@ export function PublicDeliveryPage({
                     {item.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={item.imageUrl}
+                        src={sizedImage(item.imageUrl, 640)} loading="lazy" decoding="async"
                         alt={item.name}
                         className="h-16 w-16 shrink-0 rounded-xl object-cover"
                       />
@@ -961,7 +962,7 @@ export function PublicDeliveryPage({
                   {item.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={item.imageUrl}
+                      src={sizedImage(item.imageUrl, 640)} loading="lazy" decoding="async"
                       alt={item.name}
                       className="h-40 w-full rounded-xl object-cover"
                     />

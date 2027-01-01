@@ -1,4 +1,6 @@
 import "server-only";
+import { logError } from "@/lib/log";
+import { fetchOutside } from "@/lib/outside";
 import { holdForDemo } from "@/lib/demo/sandbox";
 
 export interface WhatsAppSendResult {
@@ -121,7 +123,8 @@ export async function sendWhatsAppAlert(
               text: { body: message },
             };
 
-        const res = await fetch(
+        const res = await fetchOutside(
+          "WhatsApp",
           `https://graph.facebook.com/v21.0/${phoneNumberId}/messages`,
           {
             method: "POST",
@@ -134,8 +137,8 @@ export async function sendWhatsAppAlert(
         );
 
         if (!res.ok) {
-          const errText = await res.text().catch(() => "");
-          console.warn("[WHATSAPP_ALERT_FAILED]", res.status, errText);
+          const failure = await res.json().catch(() => null);
+          console.warn("[WHATSAPP_ALERT_FAILED]", res.status, failure?.error?.code ?? "");
           return false;
         }
         return true;
@@ -144,7 +147,7 @@ export async function sendWhatsAppAlert(
 
     return { sent: results.some(Boolean) };
   } catch (error) {
-    console.warn("[WHATSAPP_ALERT_ERROR]", error);
+    logError("WHATSAPP_ALERT_ERROR", error);
     return { sent: false, reason: "NETWORK_ERROR" };
   }
 }
@@ -242,18 +245,8 @@ export function processWhatsAppWebhookPayload(
       if (Array.isArray(value.messages)) {
         for (const msg of value.messages) {
           messagesCount += 1;
-          const preview =
-            msg.text?.body ??
-            msg.button?.text ??
-            msg.interactive?.button_reply?.title ??
-            msg.interactive?.list_reply?.title ??
-            `[${msg.type ?? "unknown"}]`;
-          console.info("[WHATSAPP_INCOMING_MESSAGE]", {
-            from: msg.from,
-            id: msg.id,
-            type: msg.type,
-            preview: preview.slice(0, 120),
-          });
+          // Who wrote and what they wrote stay out of the logs.
+          console.info("[WHATSAPP_INCOMING_MESSAGE]", { id: msg.id, type: msg.type });
         }
       }
 
@@ -263,14 +256,12 @@ export function processWhatsAppWebhookPayload(
           if (st.status === "failed") {
             console.warn("[WHATSAPP_MESSAGE_FAILED]", {
               id: st.id,
-              recipientId: st.recipient_id,
-              errors: st.errors,
+              errors: st.errors?.map((e) => e.code),
             });
           } else {
             console.info("[WHATSAPP_MESSAGE_STATUS]", {
               id: st.id,
               status: st.status,
-              recipientId: st.recipient_id,
             });
           }
         }

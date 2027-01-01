@@ -9,6 +9,7 @@ import { answerFromOwnWork } from "@/services/staff-assistant.service";
 import { answerInventory } from "@/services/inventory/assistant.service";
 import { answerFinance } from "@/services/finance/assistant.service";
 import { prisma } from "@/lib/prisma";
+import { assertSharedLimit } from "@/lib/rate-limit";
 import { requireTenantApiSession } from "@/lib/tenant";
 import { formatCurrency } from "@/lib/utils";
 import {
@@ -55,6 +56,7 @@ export async function POST(request: NextRequest) {
   await connection();
   try {
     const session = await requireTenantApiSession();
+    await assertSharedLimit(`assistant:${session.userId}`, 30, 60_000);
     const body = await request.json();
     const { question } = askSchema.parse(body);
 
@@ -246,7 +248,7 @@ export async function POST(request: NextRequest) {
 
     // 0A-0. Direct Delivery Code Lookup (e.g., DLV-1234 or delivery queries in EN/Urdu/Roman Urdu)
     const dlvMatch = question.match(/#?(dlv-[a-z0-9-]+)/i);
-    if (dlvMatch) {
+    if (dlvMatch && can(session, "delivery.view")) {
       const code = dlvMatch[1].toUpperCase();
       const delivery = await prisma.delivery.findFirst({
         where: {
@@ -277,8 +279,9 @@ export async function POST(request: NextRequest) {
     }
 
     if (
-      /\b(delivery|deliveries|rider|riders|dispatch|dlv|parcel)\b/.test(q) ||
-      /ڈلیوری|رائیڈر|رائڈر/.test(question)
+      can(session, "delivery.view") &&
+      (/\b(delivery|deliveries|rider|riders|dispatch|dlv|parcel)\b/.test(q) ||
+        /ڈلیوری|رائیڈر|رائڈر/.test(question))
     ) {
       const recentDeliveries = await prisma.delivery.findMany({
         where: { restaurantId: session.restaurantId },
@@ -612,8 +615,8 @@ export async function POST(request: NextRequest) {
 
     // 0B. Direct Email or Phone Lookup
     if (
-      /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(question) ||
-      /\+?\d[\d\s()-]{6,}/.test(question)
+      can(session, "customers.view") &&
+      (/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(question) || /\+?\d[\d\s()-]{6,}/.test(question))
     ) {
       const lookupRes = await runEntityLookup(question);
       if (lookupRes) return lookupRes;
@@ -621,10 +624,11 @@ export async function POST(request: NextRequest) {
 
     // 1. Team & Staff Roles
     if (
-      /\b(team|staff|member|members|role|roles|kaun|kon|employee|worker|waiter|chef|manager|cashier|add staff)\b/.test(
+      can(session, "staff.view") &&
+      (/\b(team|staff|member|members|role|roles|kaun|kon|employee|worker|waiter|chef|manager|cashier|add staff)\b/.test(
         q
       ) ||
-      /اسٹاف|ویٹر|ملازم|ٹیم/.test(question)
+      /اسٹاف|ویٹر|ملازم|ٹیم/.test(question))
     ) {
       const activeStaff = staffList.filter((s) => s.isActive).length;
       return NextResponse.json({
@@ -652,7 +656,7 @@ export async function POST(request: NextRequest) {
 
     // 2. Specific Table Lookup & QR Generation (e.g. T-09, VIP-1) + All Tables
     const specificTableMatch = question.match(/\b((?:t|vip)[-\s]?\d{1,3})\b/i);
-    if (specificTableMatch) {
+    if (specificTableMatch && can(session, "tables.view")) {
       const rawToken = specificTableMatch[1].toUpperCase().replace(/\s+/g, "-");
       const normalizedAlt = rawToken.includes("-")
         ? rawToken

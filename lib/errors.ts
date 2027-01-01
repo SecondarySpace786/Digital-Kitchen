@@ -1,3 +1,4 @@
+import { logError } from "@/lib/log";
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { ZodError } from "zod";
@@ -90,7 +91,7 @@ export function handleApiError(error: unknown) {
     (error instanceof Prisma.PrismaClientKnownRequestError &&
       (error.code === "P1001" || error.code === "P1002"))
   ) {
-    console.error("[DATABASE_UNAVAILABLE]", error);
+    logError("DATABASE_UNAVAILABLE", error);
     return NextResponse.json(
       {
         error: {
@@ -122,7 +123,7 @@ export function handleApiError(error: unknown) {
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === "P2003"
   ) {
-    console.error("[DATABASE_FOREIGN_KEY_VIOLATION]", error);
+    logError("DATABASE_FOREIGN_KEY_VIOLATION", error);
     return NextResponse.json(
       {
         error: {
@@ -137,7 +138,7 @@ export function handleApiError(error: unknown) {
     );
   }
 
-  console.error("[API_ERROR]", error);
+  logError("API_ERROR", error);
   const debugMessage =
     error instanceof Error ? error.message : "An unexpected server error occurred.";
   return NextResponse.json(

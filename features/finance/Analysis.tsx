@@ -1,5 +1,6 @@
 "use client";
 
+import { sizedImage } from "@/lib/image-url";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUrlParam } from "@/components/navigation/useUrlParam";
@@ -94,7 +95,7 @@ export function MenuProfitScreen({ currency }: ScreenProps) {
             { header: "Dish", value: (r) => r.name, render: (r) => (
               <span className="flex items-center gap-2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {r.imageUrl && <img src={r.imageUrl} alt="" className="h-8 w-8 rounded-lg object-cover" />}{r.name}
+                {r.imageUrl && <img src={sizedImage(r.imageUrl, 160)} loading="lazy" alt="" className="h-8 w-8 rounded-lg object-cover" />}{r.name}
               </span>
             ) },
             { header: "Category", value: (r) => r.category },

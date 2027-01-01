@@ -1,5 +1,6 @@
 import "server-only";
 import net from "node:net";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import type { UserRole } from "@prisma/client";
@@ -96,7 +97,7 @@ function getOpenAccessSession(): TenantSession {
  * The signed-in user with access read from the database.
  * Null when signed out, or when the account has since been removed or disabled.
  */
-async function resolveViewer(): Promise<TenantSession | null | "revoked"> {
+const resolveViewer = cache(async (): Promise<TenantSession | null | "revoked"> => {
   const session = await auth();
   const user = session?.user;
   if (!user?.id) return null;
@@ -121,12 +122,12 @@ async function resolveViewer(): Promise<TenantSession | null | "revoked"> {
     };
   }
 
-  const staff = await loadStaff(user.id);
+  const [staff, loginActive] = await Promise.all([loadStaff(user.id), user.loginId ? isLoginActive(user.loginId) : true]);
   if (!staff) return "revoked";
 
   const { access, restaurant, mustChangeCredential, sessionsRevokedAt } = staff;
   if (sessionsRevokedAt && (user.authAt ?? 0) < sessionsRevokedAt.getTime()) return "revoked";
-  if (user.loginId && !(await isLoginActive(user.loginId))) return "revoked";
+  if (!loginActive) return "revoked";
   const viewer: TenantSession = {
     ...access,
     ...identity,
@@ -140,7 +141,7 @@ async function resolveViewer(): Promise<TenantSession | null | "revoked"> {
   return preview
     ? { ...viewer, ...preview.access, userId: preview.userId, previewLabel: preview.label }
     : viewer;
-}
+});
 
 /**
  * Retrieves the authenticated session for Server Components and redirects to /login if unauthenticated.
@@ -263,6 +264,14 @@ export async function requireApiPermission(...keys: PermissionKey[]) {
     throw new ForbiddenError();
   }
   return session;
+}
+
+/** Only somebody who was told to replace a temporary secret, on a login that is still valid. */
+export async function requireCredentialChange() {
+  const viewer = await resolveViewer();
+  if (!viewer || viewer === "revoked") throw new UnauthorizedError();
+  if (!viewer.mustChangeCredential) throw new ForbiddenError("Change your password under Account security.");
+  return { userId: viewer.userId, loginId: viewer.loginId };
 }
 
 /**

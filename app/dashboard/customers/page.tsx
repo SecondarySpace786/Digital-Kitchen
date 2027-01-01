@@ -1,39 +1,37 @@
+import { logError } from "@/lib/log";
 import React, { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
 import { requirePageAccess } from "@/lib/tenant";
-import { listRestaurantCustomers } from "@/services/customer.service";
+import { customerDirectory, customerQuerySchema, EMPTY_DIRECTORY, type CustomerDirectory } from "@/services/customer.service";
 import { getRestaurantSettings } from "@/services/restaurant.service";
 import { CustomersManager } from "@/features/customers/CustomersManager";
 import { CxInsightsBar } from "@/features/customers/CxInsightsBar";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
-async function CustomersContent({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+async function CustomersContent({ searchParams }: { searchParams: Promise<{ view?: string; customer?: string }> }) {
   const session = await requirePageAccess("/dashboard/customers");
-  if ((await searchParams).view === "loyalty") redirect("/dashboard/loyalty");
+  const { view, customer } = await searchParams;
+  if (view === "loyalty") redirect("/dashboard/loyalty");
 
   let currency = "USD";
   let pageSize = 6;
-  let customers: Awaited<ReturnType<typeof listRestaurantCustomers>> | null =
-    null;
+  let directory: CustomerDirectory | null = null;
   let dbFailed = false;
 
   if (session.restaurantId) {
     try {
-      const [settings, rows] = await Promise.all([
-        getRestaurantSettings(session.restaurantId),
-        listRestaurantCustomers(session.restaurantId),
-      ]);
+      const settings = await getRestaurantSettings(session.restaurantId);
       currency = settings.currency;
       pageSize = settings.reviewsPerPage || 6;
-      customers = rows;
+      directory = await customerDirectory(session.restaurantId, customerQuerySchema.parse({ size: pageSize, customer }));
     } catch (error) {
-      console.warn("[CUSTOMERS_PAGE_FALLBACK]", error);
+      logError("CUSTOMERS_PAGE_FALLBACK", error);
       dbFailed = true;
     }
   }
 
-  if (!customers) {
+  if (!directory) {
     return (
       <>
         {dbFailed ? (
@@ -44,7 +42,7 @@ async function CustomersContent({ searchParams }: { searchParams: Promise<{ view
         ) : (
           <WorkspaceNoticeBanner />
         )}
-        <CustomersManager currency={currency} initialCustomers={[]} />
+        <CustomersManager currency={currency} initialDirectory={EMPTY_DIRECTORY} />
       </>
     );
   }
@@ -54,14 +52,14 @@ async function CustomersContent({ searchParams }: { searchParams: Promise<{ view
       <CxInsightsBar currency={currency} />
       <CustomersManager
         currency={currency}
-        initialCustomers={customers}
+        initialDirectory={directory}
         pageSize={pageSize}
       />
     </>
   );
 }
 
-export default function CustomersPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+export default function CustomersPage({ searchParams }: { searchParams: Promise<{ view?: string; customer?: string }> }) {
   return (
     <Suspense
       fallback={<PageSkeleton stats={4} layout="cards" />}

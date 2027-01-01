@@ -17,12 +17,12 @@ import { balances, syncLedger } from "./ledger.service";
 export async function receivables(restaurantId: string) {
   const orders = await prisma.$queryRaw<{ id: string; orderNumber: string; name: string | null; phone: string | null; total: number; paid: number; at: Date }[]>`
     SELECT o.id, o."orderNumber", COALESCE(c.name, o."guestName") AS name, c.phone,
-           o."totalAmount"::float8 AS total,
-           COALESCE((SELECT SUM(p.amount) FROM "Payment" p WHERE p."orderId" = o.id AND p.status::text IN ('SUCCEEDED', 'REFUNDED')), 0)::float8 AS paid,
+           o."totalAmount"::float8 AS total, p.paid::float8 AS paid,
            COALESCE(o."servedAt", o."completedAt", o."updatedAt") AS at
     FROM "Order" o
     LEFT JOIN "Customer" c ON c.id = o."customerId"
-    WHERE o."restaurantId" = ${restaurantId} AND o.status::text IN ('SERVED', 'COMPLETED')
+    CROSS JOIN LATERAL (SELECT COALESCE(SUM(amount), 0) AS paid FROM "Payment" WHERE "orderId" = o.id AND status IN ('SUCCEEDED', 'REFUNDED')) p
+    WHERE o."restaurantId" = ${restaurantId} AND o.status IN ('SERVED', 'COMPLETED') AND o."totalAmount" > p.paid
     ORDER BY at`;
   const bills = orders.map((o) => ({ ...o, remaining: sumMoney([o.total, -o.paid]), ...ageing(o.at) }));
   return [...bills, ...(await riderCashOwed(restaurantId))].filter((o) => toMinor(o.remaining) > 0);

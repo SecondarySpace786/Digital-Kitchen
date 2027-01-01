@@ -1,4 +1,9 @@
 import "server-only";
+import type { Payment, Prisma } from "@prisma/client";
+import { cxReady } from "@/services/cx/ready";
+import { raiseAlerts } from "@/services/cx/alert.service";
+import { sumMoney, toMinor } from "@/lib/finance/money";
+import { inBackground } from "@/lib/background";
 import { payfastGateway, safepayGateway } from "@/lib/payments/local-gateways";
 import { stripeGateway } from "@/lib/payments/stripe";
 import type {
@@ -7,8 +12,10 @@ import type {
   PaymentProviderId,
 } from "@/lib/payments/types";
 import { prisma } from "@/lib/prisma";
+import { newReceiptNumber } from "@/lib/receipt-number";
 import { sendWhatsAppAlert } from "@/lib/whatsapp";
 import { settleOrder } from "@/services/dining-session.service";
+import { syncOrderLoyalty } from "@/services/loyalty/order-loyalty.service";
 import { emailReceiptAfterPayment } from "@/services/receipt.service";
 
 const GATEWAYS: Record<PaymentProviderId, PaymentGateway> = {
@@ -33,12 +40,7 @@ export function isOnlinePaymentConfigured(): boolean {
   return getPaymentGateway().isConfigured();
 }
 
-/**
- * Idempotently records or updates a verified payment gateway event in
- * PostgreSQL (via Prisma). Duplicate webhook deliveries or repeated redirect
- * verifications will never double-credit an order.
- */
-export async function recordVerifiedGatewayPayment(params: {
+interface GatewayResult {
   provider: PaymentProviderId;
   providerReference: string;
   eventId?: string | null;
@@ -47,167 +49,130 @@ export async function recordVerifiedGatewayPayment(params: {
   amount?: number | null;
   payerEmail?: string | null;
   isTestMode: boolean;
-}) {
-  // 1. Idempotency check by webhook eventId
-  if (params.eventId) {
-    const existingEvent = await prisma.payment.findUnique({
-      where: { providerEventId: params.eventId },
-      select: { id: true, status: true },
-    });
-    if (existingEvent) {
-      return { deduplicated: true, paymentId: existingEvent.id };
+}
+
+/**
+ * Finds the payment a gateway result belongs to. Call it with the order locked.
+ * Money received on an older checkout page still counts for the order's open payment.
+ */
+async function findGatewayPayment(tx: Prisma.TransactionClient, orderId: string, result: GatewayResult) {
+  const provider = result.provider.toUpperCase();
+  const own = await tx.payment.findFirst({ where: { orderId, providerReference: result.providerReference } });
+  if (own || result.status === "FAILED" || result.status === "PENDING") return own;
+  // Stripe reports a refund by its charge, which names the order but not the checkout page.
+  const status = result.status === "REFUNDED" ? "SUCCEEDED" : "PENDING";
+  return tx.payment.findFirst({ where: { orderId, provider, status }, orderBy: { createdAt: "desc" } });
+}
+
+async function creditPayment(tx: Prisma.TransactionClient, order: { id: string; restaurantId: string; orderNumber: string; totalAmount: Prisma.Decimal; guestEmail: string | null }, existing: Payment | null, result: GatewayResult) {
+  const email = result.payerEmail || order.guestEmail || null;
+  const provider = result.provider.toUpperCase();
+  const amount = result.amount && result.amount > 0 ? result.amount : Number(existing?.amount ?? order.totalAmount);
+  const paid = await tx.payment.aggregate({ where: { orderId: order.id, status: "SUCCEEDED" }, _sum: { amount: true } });
+  const paidTwice = toMinor(sumMoney([paid._sum.amount ?? 0, amount])) > toMinor(order.totalAmount);
+  const saved = {
+    status: "SUCCEEDED" as const,
+    providerReference: result.providerReference,
+    providerEventId: result.eventId ?? undefined,
+    payerEmail: email ?? undefined,
+    amount,
+    totalPaid: amount,
+  };
+  const payment = existing
+    ? await tx.payment.update({ where: { id: existing.id }, data: saved })
+    : await tx.payment.create({
+        data: { ...saved, restaurantId: order.restaurantId, orderId: order.id, tipAmount: 0, method: "CARD", provider, isTestMode: result.isTestMode },
+      });
+  if (paidTwice) {
+    // The customer really was charged again, so it is recorded and shown to staff, never hidden.
+    console.error("[ORDER_PAID_TWICE]", order.id, payment.id);
+    if (await cxReady()) {
+      await raiseAlerts(order.restaurantId, [{
+        key: `paid-twice:${payment.id}`, audience: ["OWNER", "BILLING"], severity: "urgent", href: "/dashboard/payments",
+        title: "An order was paid twice", message: `Order ${order.orderNumber} received more than its total. Check the payments and refund what was paid twice.`,
+      }], tx);
     }
   }
-
-  // 2. Locate existing Payment by providerReference or fallback to orderId
-  const existingPayment = await prisma.payment.findFirst({
-    where: {
-      OR: [
-        { providerReference: params.providerReference },
-        ...(params.orderId
-          ? [
-              {
-                orderId: params.orderId,
-                provider: params.provider.toUpperCase(),
-                status: "PENDING" as const,
-              },
-            ]
-          : []),
-      ],
+  await tx.delivery.updateMany({ where: { orderId: order.id }, data: { paymentStatus: "SUCCEEDED" } });
+  const receipt = await tx.digitalReceipt.create({
+    data: {
+      restaurantId: order.restaurantId,
+      orderId: order.id,
+      paymentId: payment.id,
+      receiptNumber: newReceiptNumber(),
+      recipientEmail: email,
+      payload: { orderNumber: order.orderNumber, amount, totalPaid: amount, method: "CARD", provider, providerReference: result.providerReference },
     },
   });
+  await settleOrder(tx, order.id);
+  return { paymentId: payment.id, receiptId: receipt.id, email, amount };
+}
 
-  const targetOrderId = existingPayment?.orderId ?? params.orderId;
-  if (!targetOrderId) {
-    console.warn(
-      "[PAYMENT_WEBHOOK_ORPHAN]",
-      params.provider,
-      params.providerReference
-    );
-    return { deduplicated: false, skipped: true };
+async function refundCredited(tx: Prisma.TransactionClient, payment: Payment) {
+  await tx.payment.update({ where: { id: payment.id }, data: { status: "REFUNDED" } });
+  if (!(await tx.payment.count({ where: { orderId: payment.orderId, status: "SUCCEEDED" } }))) {
+    await tx.delivery.updateMany({ where: { orderId: payment.orderId }, data: { paymentStatus: "REFUNDED" } });
   }
+  await syncOrderLoyalty(tx, payment.orderId);
+}
 
-  const order = await prisma.order.findUnique({
-    where: { id: targetOrderId },
-    include: {
-      restaurant: {
-        select: {
-          id: true,
-          name: true,
-          currency: true,
-          whatsappAlertPhone: true,
-        },
-      },
-      delivery: { select: { id: true } },
-    },
+/**
+ * Records a verified result from the payment gateway. Repeated events, and an event that
+ * arrives together with the customer's return, are counted once.
+ */
+export async function recordVerifiedGatewayPayment(result: GatewayResult) {
+  const known = await prisma.payment.findFirst({
+    where: { OR: [{ providerReference: result.providerReference }, ...(result.eventId ? [{ providerEventId: result.eventId }] : [])] },
+    select: { orderId: true },
   });
-
+  const orderId = known?.orderId ?? result.orderId;
+  const order = orderId
+    ? await prisma.order.findUnique({
+        where: { id: orderId },
+        include: { restaurant: { select: { name: true, currency: true, whatsappAlertPhone: true } } },
+      })
+    : null;
   if (!order) {
+    console.warn("[PAYMENT_WEBHOOK_ORPHAN]", result.provider, result.status);
     return { deduplicated: false, skipped: true };
   }
 
-  // Prevent re-processing an already SUCCEEDED payment unless it is a REFUNDED transition
-  if (
-    existingPayment?.status === "SUCCEEDED" &&
-    params.status === "SUCCEEDED"
-  ) {
-    return { deduplicated: true, paymentId: existingPayment.id };
-  }
+  const outcome = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
+    const existing = await findGatewayPayment(tx, order.id, result);
 
-  const amountToSave =
-    typeof params.amount === "number" && params.amount > 0
-      ? params.amount
-      : Number(order.totalAmount);
-  const receiptNumber = `RCP-${Date.now().toString(36).toUpperCase().slice(-7)}`;
-  const recipientEmail = params.payerEmail || order.guestEmail || null;
-
-  const { updated, receiptId, duplicate } = await prisma.$transaction(async (tx) => {
-    // The webhook and the return page can arrive together; only one may credit the payment.
-    if (existingPayment && params.status === "SUCCEEDED") {
-      const claimed = await tx.payment.updateMany({
-        where: { id: existingPayment.id, status: { not: "SUCCEEDED" } },
-        data: { status: "SUCCEEDED" },
-      });
-      if (claimed.count === 0) return { updated: existingPayment, receiptId: null, duplicate: true };
+    if (result.status === "SUCCEEDED") {
+      // Opening an old return link again must not turn a refunded payment back into a paid one.
+      if (existing?.status === "SUCCEEDED" || existing?.status === "REFUNDED") return { paymentId: existing.id, repeated: true as const };
+      return { ...(await creditPayment(tx, order, existing, result)), repeated: false as const };
     }
-
-    const payment = existingPayment
-      ? await tx.payment.update({
-          where: { id: existingPayment.id },
-          data: {
-            status: params.status,
-            providerReference: params.providerReference,
-            ...(params.eventId ? { providerEventId: params.eventId } : {}),
-            ...(recipientEmail ? { payerEmail: recipientEmail } : {}),
-          },
-        })
-      : await tx.payment.create({
-          data: {
-            restaurantId: order.restaurantId,
-            orderId: order.id,
-            amount: amountToSave,
-            tipAmount: 0,
-            totalPaid: amountToSave,
-            method: "CARD",
-            provider: params.provider.toUpperCase(),
-            providerReference: params.providerReference,
-            providerEventId: params.eventId || null,
-            isTestMode: params.isTestMode,
-            status: params.status,
-            payerEmail: recipientEmail,
-          },
-        });
-
-    if (
-      (params.status === "SUCCEEDED" ||
-        params.status === "REFUNDED" ||
-        params.status === "FAILED") &&
-      order.delivery?.id
-    ) {
-      await tx.delivery.update({
-        where: { id: order.delivery.id },
-        data: { paymentStatus: params.status },
-      });
+    if (!existing) return null;
+    if (result.status === "REFUNDED" && existing.status === "SUCCEEDED") {
+      await refundCredited(tx, existing);
+      return { paymentId: existing.id };
     }
-
-    let createdReceiptId: string | null = null;
-    if (params.status === "SUCCEEDED") {
-      const receipt = await tx.digitalReceipt.create({
-        data: {
-          restaurantId: order.restaurantId,
-          orderId: order.id,
-          paymentId: payment.id,
-          receiptNumber,
-          recipientEmail,
-          payload: {
-            orderNumber: order.orderNumber,
-            amount: amountToSave,
-            totalPaid: amountToSave,
-            method: "CARD",
-            provider: params.provider.toUpperCase(),
-            providerReference: params.providerReference,
-          },
-        },
-      });
-      createdReceiptId = receipt.id;
-      await settleOrder(tx, order.id);
+    if (result.status === "FAILED" && existing.status === "PENDING") {
+      await tx.payment.update({ where: { id: existing.id }, data: { status: "FAILED" } });
+      if (!(await tx.payment.count({ where: { orderId: order.id, status: "SUCCEEDED" } }))) {
+        await tx.delivery.updateMany({ where: { orderId: order.id }, data: { paymentStatus: "FAILED" } });
+      }
+      return { paymentId: existing.id };
     }
+    return { paymentId: existing.id, repeated: true as const };
+  }, { timeout: 15_000, maxWait: 10_000 });
 
-    return { updated: payment, receiptId: createdReceiptId, duplicate: false };
-  });
-
-  if (duplicate) return { deduplicated: true, paymentId: updated.id };
-
-  if (params.status === "SUCCEEDED") {
-    // Awaited: serverless runtimes may drop work left running after the response.
-    if (receiptId) await emailReceiptAfterPayment(receiptId, recipientEmail);
-
-    void sendWhatsAppAlert(
-      order.restaurantId,
-      `💳 Online Payment Confirmed (${params.provider.toUpperCase()})\nRestaurant: ${order.restaurant.name}\nOrder: ${order.orderNumber}\nAmount: ${order.restaurant.currency} ${amountToSave.toFixed(2)}`,
-      order.restaurant.whatsappAlertPhone || undefined
+  if (!outcome) return { deduplicated: false, skipped: true };
+  if (outcome.repeated) return { deduplicated: true, paymentId: outcome.paymentId };
+  if ("receiptId" in outcome) {
+    const { receiptId, email, amount } = outcome;
+    inBackground("ONLINE_PAYMENT_RECEIPT", () => emailReceiptAfterPayment(receiptId, email));
+    inBackground("ONLINE_PAYMENT_ALERT", () =>
+      sendWhatsAppAlert(
+        order.restaurantId,
+        `💳 Online Payment Confirmed (${result.provider.toUpperCase()})\nRestaurant: ${order.restaurant.name}\nOrder: ${order.orderNumber}\nAmount: ${order.restaurant.currency} ${amount.toFixed(2)}`,
+        order.restaurant.whatsappAlertPhone || undefined
+      )
     );
   }
-
-  return { deduplicated: false, paymentId: updated.id, status: updated.status };
+  return { deduplicated: false, paymentId: outcome.paymentId, status: result.status };
 }

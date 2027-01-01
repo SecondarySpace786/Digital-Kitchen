@@ -1,5 +1,7 @@
 "use client";
 
+import { TicketTimer } from "./TicketTimer";
+import { loadJson } from "@/lib/realtime/load";
 import React, { useEffect, useState } from "react";
 import { useDueTickets } from "./useDueTickets";
 import { useLiveData, useLiveRouterRefresh, useSyncedState } from "@/components/realtime/hooks";
@@ -77,7 +79,7 @@ export function KitchenStationsManager({
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
-    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    const t = setInterval(() => setNowMs(Date.now()), 15_000);
     return () => clearInterval(t);
   }, []);
 
@@ -95,8 +97,7 @@ export function KitchenStationsManager({
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const refreshOrders = useLiveData(TOPICS.kitchen, async () => {
-    const res = await fetch("/api/orders", { cache: "no-store" });
-    if (res.ok) setOrders((await res.json()).orders ?? []);
+    setOrders((await loadJson<{ orders?: LiveOrderRow[] }>("/api/orders")).orders ?? []);
   });
   const { refresh: refreshStations, refreshing: refreshingStations } =
     useLiveRouterRefresh(STATION_TOPICS);
@@ -391,10 +392,6 @@ export function KitchenStationsManager({
                   Math.floor((nowMs - new Date(order.createdAt).getTime()) / 1000)
                 );
                 const mins = Math.floor(elapsedSec / 60);
-                const secs = elapsedSec % 60;
-                const timerText = `${String(mins).padStart(2, "0")}:${String(
-                  secs
-                ).padStart(2, "0")}`;
                 const priorityLabel = (order.priority || "NORMAL").toUpperCase();
 
                 return (
@@ -466,7 +463,7 @@ export function KitchenStationsManager({
                             suppressHydrationWarning
                           >
                             <Clock className="h-3 w-3" />
-                            <span suppressHydrationWarning>{timerText}</span>
+                            <span suppressHydrationWarning><TicketTimer since={order.createdAt} /></span>
                           </div>
                         </div>
                       </div>
