@@ -80,7 +80,7 @@ async function DeliveryContent() {
 
   return (
     <div className="space-y-5">
-      <WorkspaceNoticeBanner title="One database step left" description="The new delivery page needs new tables. Apply prisma/phase08.sql and prisma/realtime.sql, then reload. Until then you can work as before." />
+      <WorkspaceNoticeBanner title="One database step left" description="The new delivery page needs new tables. Run pnpm db:deploy, then reload. Until then you can work as before." />
       <DeliveryManager initialData={data} canManage={canManage} />
     </div>
   );

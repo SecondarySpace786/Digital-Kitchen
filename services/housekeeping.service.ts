@@ -12,7 +12,7 @@ export async function clearOldRequests(now = new Date()) {
     ]);
     return { keys: keys.count, limits: limits.count };
   } catch (error) {
-    // The tables come with prisma/phase09_5.sql, which may not have been run yet.
+    // The database may still be waiting for the update that adds these tables.
     if ((error as { code?: string }).code === "P2021") return null;
     throw error;
   }

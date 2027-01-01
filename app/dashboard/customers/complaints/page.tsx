@@ -13,7 +13,7 @@ async function ComplaintsContent() {
   const session = await requirePageAccess("/dashboard/customers/complaints");
   await connection();
   if (!session.restaurantId) return <WorkspaceNoticeBanner />;
-  if (!(await cxReady())) return <WorkspaceNoticeBanner title="One database step left" description="Complaints need new tables. Apply prisma/phase06.sql, then reload this page." />;
+  if (!(await cxReady())) return <WorkspaceNoticeBanner title="One database step left" description="Complaints need new tables. Run pnpm db:deploy, then reload this page." />;
   const { currency, timezone } = await getRestaurantSettings(session.restaurantId);
   return <ComplaintsWorkspace currency={currency} today={localDay(new Date(), timezone)} mayView={can(session, "complaints.view")} mayManage={can(session, "complaints.manage")} />;
 }

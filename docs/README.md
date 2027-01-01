@@ -62,6 +62,7 @@ Central index for all architecture documents, development phase logs, audit repo
 - [PAYROLL_CALCULATIONS.md](./finance/PAYROLL_CALCULATIONS.md)
 
 ## Database
+- [DATABASE_WORKFLOW.md](./database/DATABASE_WORKFLOW.md) — Checking, updating and undoing database changes
 - [Database Notes](./database/README.md) — `database-check.sql` remains in the project root during the active schema audit.
 
 ## User Guides
@@ -82,5 +83,5 @@ Place every new document under its matching folder instead of the repository roo
 | Testing walkthrough | `docs/testing-guides/` | `<MODULE>_TESTING_GUIDE.md` |
 | Setup / ops runbook | `docs/setup-guides/` | `<TOPIC>_SETUP.md` |
 | Architecture spec | `docs/architecture/` | `<MODULE>_ARCHITECTURE.md` |
-| Database scripts / diffs | `docs/database/` | `YYYY-MM-DD_<description>.sql` or `.md` |
+| Database changes | `prisma/migrations/` | Made with `pnpm db:migrate`, see `docs/database/DATABASE_WORKFLOW.md` |
 | Superseded drafts | `docs/archive/` | Keep original filename |

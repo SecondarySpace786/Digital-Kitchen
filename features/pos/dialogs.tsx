@@ -295,7 +295,7 @@ export function HoldsModal({ data, drafts, onClose, onResume, onDiscard, onResum
   return (
     <Modal open onClose={onClose} title={`Held orders (${data.holds.length + drafts.length})`}>
       <div className="space-y-2 text-xs">
-        {!data.ready && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 font-semibold text-amber-800">Holding orders needs the database update in prisma/phase04.sql.</p>}
+        {!data.ready && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 font-semibold text-amber-800">Holding orders needs a database update (pnpm db:deploy).</p>}
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search reference, guest or staff" aria-label="Search held orders" className={field} />
         {drafts.filter((d) => d.reference.toLowerCase().includes(query.toLowerCase())).map((draft) => (
           <div key={draft.id} className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/50 p-3">

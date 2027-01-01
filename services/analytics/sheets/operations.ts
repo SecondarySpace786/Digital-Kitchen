@@ -236,7 +236,7 @@ export async function staffSheet(scope: Scope, sees: Sees): Promise<Sheet> {
 
 export async function deliverySheet(scope: Scope, sees: Sees): Promise<Sheet> {
   const { restaurantId, window, profile } = scope;
-  if (!(await deliveryReady())) return sheet({ notices: [{ tone: "warning", text: "Delivery analytics needs the delivery database update (prisma/phase08.sql)." }] });
+  if (!(await deliveryReady())) return sheet({ notices: [{ tone: "warning", text: "Delivery analytics needs a database update. Ask the owner to run pnpm db:deploy." }] });
   const [data, old, sales, held] = await Promise.all([
     getAnalytics(restaurantId, { period: "custom", from: window.from, to: window.to }), deliveryFacts(restaurantId, window.previous), salesRows(restaurantId, window, profile.timezone),
     prisma.riderCash.aggregate({ where: { restaurantId }, _sum: { amount: true } }),

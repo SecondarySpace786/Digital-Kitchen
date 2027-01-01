@@ -19,7 +19,7 @@
 ## Apply the database step
 
 ```powershell
-pnpm exec prisma db execute --file prisma/phase10.sql --schema prisma/schema.prisma
+pnpm db:deploy
 ```
 
 **Check:** the query below must return **4**.

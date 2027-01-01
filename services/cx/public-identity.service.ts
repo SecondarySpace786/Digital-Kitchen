@@ -2,12 +2,14 @@ import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import { ForbiddenError, NotFoundError } from "@/lib/errors";
 import { requestCookies } from "@/lib/guest-cookie";
+import { logError } from "@/lib/log";
 import { prisma } from "@/lib/prisma";
 import { assertSharedLimit, clientIp } from "@/lib/rate-limit";
 import { preferenceSchema, verifyContactSchema } from "@/lib/validations/guest";
 import {
   confirmCode, forgetIdentity, identityCookieName, phoneCodesAvailable, readGuestIdentity, savePreference, sendCode, setIdentityCookie,
 } from "./identity.service";
+import { cxReady } from "./ready";
 
 export async function publicRestaurant(slug: string) {
   const restaurant = await prisma.restaurant.findFirst({ where: { slug, isActive: true }, select: { id: true, name: true } });
@@ -19,6 +21,7 @@ export async function publicRestaurant(slug: string) {
 export async function currentIdentity(restaurantId: string, request: NextRequest) {
   const verified = await readGuestIdentity(restaurantId, requestCookies(request));
   return {
+    available: await cxReady(),
     phoneCodes: phoneCodesAvailable(),
     identity: verified && { name: verified.name, channel: verified.channel, contact: verified.contact, remembered: verified.remembered },
   };
@@ -40,7 +43,8 @@ export async function handleIdentity(request: NextRequest, restaurant: { id: str
   }
   const session = await confirmCode(restaurant.id, input);
   setIdentityCookie(response, restaurant.id, session);
-  await onVerified?.(session.customerId);
+  // The code was right, so a problem with older orders must not turn the sign-in into an error.
+  await onVerified?.(session.customerId).catch((error) => logError("IDENTITY_HISTORY", error));
   return response;
 }
 

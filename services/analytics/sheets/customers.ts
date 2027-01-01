@@ -95,10 +95,10 @@ export const benefitRows = (scope: Scope) => prisma.$queryRaw<{ kind: keyof type
   SELECT b.kind, COUNT(DISTINCT o.id)::int AS orders, SUM(b.amount)::float8 AS amount
   FROM "OrderBenefit" b JOIN "Order" o ON o.id = b."orderId" WHERE o."restaurantId" = ${scope.restaurantId} AND b.status = 'USED' AND ${IS_SOLD} AND ${SOLD_AT} >= ${scope.window.start} AND ${SOLD_AT} < ${scope.window.end} GROUP BY 1 ORDER BY 3 DESC`;
 
-const notReady = (name: string, file: string) => sheet({ notices: [{ tone: "warning", text: `${name} needs a database update (prisma/${file}).` }] });
+const notReady = (name: string) => sheet({ notices: [{ tone: "warning", text: `${name} needs a database update. Ask the owner to run pnpm db:deploy.` }] });
 
 export async function loyaltySheet(scope: Scope): Promise<Sheet> {
-  if (!(await loyaltyReady())) return notReady("Loyalty analytics", "phase07.sql");
+  if (!(await loyaltyReady())) return notReady("Loyalty analytics");
   const { window } = scope;
   const [o, benefits] = await Promise.all([getOverview(scope.restaurantId, { period: "custom", from: window.from, to: window.to }, scope.now), benefitRows(scope)]);
   const { current: c, previous: p, charts } = o;
@@ -126,7 +126,7 @@ export async function loyaltySheet(scope: Scope): Promise<Sheet> {
 }
 
 export async function campaignSheet(scope: Scope, sees: Sees): Promise<Sheet> {
-  if (!(await loyaltyReady())) return notReady("Campaign analytics", "phase07.sql");
+  if (!(await loyaltyReady())) return notReady("Campaign analytics");
   const { restaurantId, window, profile } = scope;
   const range = Prisma.sql`c."restaurantId" = ${restaurantId} AND c."startedAt" IS NOT NULL AND c."startedAt" < ${window.end}`;
   const [campaigns, results] = await Promise.all([
@@ -167,7 +167,7 @@ export async function campaignSheet(scope: Scope, sees: Sees): Promise<Sheet> {
 const WHERE_FROM: Record<string, string> = { REVIEW: "Guest review", GUEST_REVIEW: "Guest review", QR_FORM: "Complaint form", IN_PERSON: "In person", PHONE: "Phone", WHATSAPP: "WhatsApp", EMAIL: "Email", DELIVERY: "Delivery", POS: "Till", MANAGER_OBSERVATION: "Noticed by a manager", OTHER: "Other" };
 
 export async function complaintSheet(scope: Scope): Promise<Sheet> {
-  if (!(await cxReady())) return notReady("Complaint analytics", "phase06.sql");
+  if (!(await cxReady())) return notReady("Complaint analytics");
   const { restaurantId, window } = scope;
   const select = { id: true, reviewId: true, source: true, status: true, priority: true, createdAt: true, firstResponseAt: true, resolvedAt: true, reopenedAt: true } as const;
   const where = (range: { start: Date; end: Date }) => ({ restaurantId, onHold: false, createdAt: { gte: range.start, lt: range.end } });

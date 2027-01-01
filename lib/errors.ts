@@ -106,6 +106,12 @@ export function handleApiError(error: unknown) {
     );
   }
 
+  // The database lacks a table or column this version uses.
+  if (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === "P2021" || error.code === "P2022")) {
+    logError("DATABASE_UPDATE_NEEDED", error);
+    return NextResponse.json({ error: { code: "DATABASE_UPDATE_NEEDED", message: "This is not available right now. Please try again later." } }, { status: 503 });
+  }
+
   if (
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === "P2002"

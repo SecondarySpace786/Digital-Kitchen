@@ -91,7 +91,7 @@ BEGIN
     'MarketingMessage',
     'DeliveryConfig', 'DeliveryZone', 'DeliveryJob', 'DeliveryAssignment',
     'DeliveryEvent', 'RiderProfile', 'RiderLocation', 'RiderSettlement',
-    'RiderCash', 'RiderEarning',
+    'RiderCash', 'RiderEarning', 'DemoRides',
     'AnalyticsSettings', 'SavedReport', 'BusinessTarget', 'SavedScenario', 'BusinessAlert', 'ReportSchedule', 'ReportRun'
   ] LOOP
     -- A table added by a later update may not exist here yet.

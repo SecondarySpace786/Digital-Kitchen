@@ -79,4 +79,4 @@ const TONES = {
 };
 export const Pill = ({ tone = "plain", children }: { tone?: keyof typeof TONES; children: React.ReactNode }) => <span className={`${PILL} ${TONES[tone]}`}>{children}</span>;
 
-export const NotReady = () => <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">One database step is left. Saving works after <code>prisma/phase09.sql</code> has been applied. All figures can be read until then.</p>;
+export const NotReady = () => <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">One database step is left. Saving works after <code>pnpm db:deploy</code> has been run. All figures can be read until then.</p>;

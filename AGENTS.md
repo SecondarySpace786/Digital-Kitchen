@@ -8,6 +8,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## Database Changes
+
+1. Follow `docs/database/DATABASE_WORKFLOW.md`. Change the schema only through a migration in `prisma/migrations/`, made with `pnpm db:migrate` on a **local** database.
+2. Migrations only add, and have a `rollback.sql` beside them. Do not write new `prisma/phaseXX.sql` files.
+3. A phase is finished only when `pnpm db:check` passes on a local database and its report holds the commands for the live update.
+4. Updating a shared database needs the owner's approval. Never use `migrate reset`, `--accept-data-loss` or `--force-reset`.
+
 ## Documentation Structure
 
 All project documentation is organized under `docs/` — start at `docs/README.md`.

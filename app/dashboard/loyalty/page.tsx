@@ -12,7 +12,7 @@ async function LoyaltyContent() {
   const session = await requirePageAccess("/dashboard/loyalty");
   await connection();
   if (!session.restaurantId) return <WorkspaceNoticeBanner />;
-  if (!(await loyaltyReady())) return <WorkspaceNoticeBanner title="One database step left" description="Loyalty needs new tables. Apply prisma/phase06.sql if you have not yet, then prisma/phase07.sql, and reload this page. Until then customers keep earning points as before." />;
+  if (!(await loyaltyReady())) return <WorkspaceNoticeBanner title="One database step left" description="Loyalty needs new tables. Run pnpm db:deploy, then reload this page. Until then customers keep earning points as before." />;
   const manage = can(session, "customers.manage");
   return <LoyaltyWorkspace mayManage={can(session, "loyalty.manage")} mayEditMembers={manage && can(session, "customers.loyalty")} mayExport={manage} mayConfigure={can(session, "loyalty.manage") && canVisit(session, SETTINGS_HREF)} />;
 }

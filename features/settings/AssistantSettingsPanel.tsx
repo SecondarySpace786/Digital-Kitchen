@@ -64,7 +64,7 @@ export function AssistantSettingsPanel({ viewer }: { viewer: AccessSubject }) {
       <SettingsCard title="Assistant Settings" description="Language, voice, prepared changes, privacy and limits" icon={Bot} form={form}>
         {settings && (
           <>
-            {usage && !usage.ready && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">One database step is left. Until <code>prisma/phase10.sql</code> is applied, the assistant answers questions but cannot save settings, conversations or prepared changes.</p>}
+            {usage && !usage.ready && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">One database step is left. Until <code>pnpm db:deploy</code> has been run, the assistant answers questions but cannot save settings, conversations or prepared changes.</p>}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <label className={LABEL}>Answer language<select value={settings.language} onChange={(e) => set({ language: e.target.value as AiSettingsData["language"] })} className={SELECT}>{ANSWER_LANGUAGES.map((l) => <option key={l} value={l}>{l === "auto" ? "Same as the question" : LANGUAGE_NAMES[l]}</option>)}</select></label>
               <label className={LABEL}>Keep conversations for<select value={settings.retentionDays} onChange={(e) => set({ retentionDays: Number(e.target.value) as AiSettingsData["retentionDays"] })} className={SELECT}>{RETENTION_DAYS.map((d) => <option key={d} value={d}>{keptFor(d)}</option>)}</select><span className={HINT}>Each person sees only their own.</span></label>

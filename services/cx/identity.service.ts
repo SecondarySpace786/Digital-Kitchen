@@ -4,6 +4,7 @@ import type { NextResponse } from "next/server";
 import { normalizePhone, type Identity } from "@/lib/cx/recognition";
 import { sendEmail } from "@/lib/email";
 import { AppError } from "@/lib/errors";
+import { logError } from "@/lib/log";
 import { prisma } from "@/lib/prisma";
 import type { PreferenceInput, VerifyInput } from "@/lib/validations/guest";
 import { isPhoneCodeConfigured, sendPhoneCode } from "@/lib/whatsapp-code";
@@ -36,9 +37,13 @@ function hashCode(restaurantId: string, contact: string, code: string) {
 export async function readGuestIdentity(restaurantId: string, readCookie: CookieReader) {
   const token = readCookie(identityCookieName(restaurantId));
   if (!token || !(await cxReady())) return null;
+  // Being recognised is optional. When it fails, the guest goes on as an unknown guest and can still order.
   const session = await prisma.customerSession.findUnique({
     where: { tokenHash: hashToken(token) },
     include: { customer: { select: { id: true, name: true, email: true, phone: true, preference: true } } },
+  }).catch((error) => {
+    logError("GUEST_IDENTITY", error);
+    return null;
   });
   if (!session || session.restaurantId !== restaurantId || session.revokedAt || session.expiresAt < new Date()) return null;
   const { customer, channel, contact } = session;

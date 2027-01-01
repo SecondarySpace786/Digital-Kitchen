@@ -19,7 +19,7 @@ export async function marketingRoute(handler: (actor: MarketingActor) => Promise
     if (error instanceof GeminiError) return handleApiError(new AppError(error.message, error.status, error.code));
     if (missingTable(error)) {
       return handleApiError(
-        new AppError("Marketing tables are missing. Apply prisma/phase05_marketing.sql to the database.", 503, "SETUP_REQUIRED"),
+        new AppError("Marketing needs a database update. Ask the owner to run pnpm db:deploy.", 503, "SETUP_REQUIRED"),
       );
     }
     return handleApiError(error);

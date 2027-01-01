@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { REQUEST_KEY_HEADER } from "@/lib/request-key";
 import { tableCheck } from "@/lib/table-check";
 
-const store = tableCheck(["RequestKey"], "prisma/phase09_5.sql", "PERFORMANCE_SETUP_NEEDED");
+const store = tableCheck(["RequestKey"], "PERFORMANCE_SETUP_NEEDED");
 /** Longer than any request may run, so an older unfinished one has certainly died. */
 const STUCK_MS = 5 * 60_000;
 const WAIT_MS = 10_000;

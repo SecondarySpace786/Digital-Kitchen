@@ -43,7 +43,7 @@ export async function saveFavourites(viewer: Viewer, requested: string[]): Promi
       update: { favourites },
     });
   } catch (error) {
-    if (isMissingTable(error)) throw new ConflictError("Favourites need the database update in prisma/navigation_favourites.sql.");
+    if (isMissingTable(error)) throw new ConflictError("Favourites cannot be saved to your account yet. They stay in this browser.");
     throw error;
   }
   return favourites;

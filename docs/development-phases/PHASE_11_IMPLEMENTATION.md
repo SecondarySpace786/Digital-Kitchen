@@ -65,6 +65,8 @@
 2. Without it, orders still get six-digit numbers. Only offline selling stays off.
 3. Undo: `prisma/phase11.rollback.sql`. Send all waiting sales first.
 
+4. To update a shared database, use `pnpm db:deploy`, see [DATABASE_WORKFLOW.md](../database/DATABASE_WORKFLOW.md).
+
 ## 7. Related
 
 - [Audit report](../audit-reports/PHASE_11_AUDIT_REPORT.md)

@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 const RETRY_MS = 60_000;
 
 /** Tells whether the tables of a later database update exist yet, so the rest of the app works without them. */
-export function tableCheck(tables: string[], script: string, code: string) {
+export function tableCheck(tables: string[], code: string) {
   let ready = false;
   let checkedAt = 0;
   let checking: Promise<boolean> | null = null;
@@ -42,8 +42,8 @@ export function tableCheck(tables: string[], script: string, code: string) {
     isReadyIn: async (tx: Prisma.TransactionClient) => (ready ||= await look(tx)),
     require: async () => {
       if (await isReady()) return;
-      // Guests can see this answer, so the file name goes to the log only. Staff pages name it themselves.
-      logError(code, new Error(`Tables are missing. Apply ${script} to the database.`));
+      // Guests can see this answer, so the cause goes to the log only.
+      logError(code, new Error(`Missing tables: ${tables.join(", ")}. Run pnpm db:deploy.`));
       throw new AppError("This is not available right now. Please ask the restaurant.", 503, code);
     },
   };

@@ -14,12 +14,12 @@ export const DEFAULT_SETTINGS: PosSettingsInput = {
   barcodes: {},
 };
 
-/** True when prisma/phase04.sql has not been applied to this database yet. */
+/** True when this database does not have the table yet. */
 export const isMissingTable = (error: unknown) =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2021";
 
 export const setupNeeded = () =>
-  new AppError("Held orders and POS settings need the Phase 04 database update (prisma/phase04.sql).", 503, "SETUP_REQUIRED");
+  new AppError("Held orders and POS settings need a database update. Ask the owner to run pnpm db:deploy.", 503, "SETUP_REQUIRED");
 
 export async function getPosSettings(restaurantId: string): Promise<{ settings: PosSettingsInput; ready: boolean }> {
   try {

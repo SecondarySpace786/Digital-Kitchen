@@ -23,7 +23,7 @@ export function PosSettingsForm({ data, busy, onSave, frame }: {
 
   return frame(
       <div className="space-y-3 text-xs">
-        {!data.ready && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 font-semibold text-amber-800">Saving needs the database update in prisma/phase04.sql.</p>}
+        {!data.ready && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 font-semibold text-amber-800">Saving needs a database update (pnpm db:deploy).</p>}
         <label className="block font-semibold text-zinc-600">
           Default order type
           <select value={settings.defaultOrderType} onChange={(e) => set({ defaultOrderType: e.target.value as PosSettingsInput["defaultOrderType"] })} className={`${field} mt-1`}>

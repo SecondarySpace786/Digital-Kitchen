@@ -24,7 +24,7 @@ async function SectionContent({
     const staff = await requirePageAccess("/dashboard/marketing/campaigns");
     await connection();
     if (!staff.restaurantId) return <WorkspaceNoticeBanner />;
-    return (await loyaltyReady()) ? <CampaignsWorkspace /> : <WorkspaceNoticeBanner title="One database step left" description="Campaigns need new tables. Apply prisma/phase06.sql if you have not yet, then prisma/phase07.sql, and reload this page." />;
+    return (await loyaltyReady()) ? <CampaignsWorkspace /> : <WorkspaceNoticeBanner title="One database step left" description="Campaigns need new tables. Run pnpm db:deploy, then reload this page." />;
   }
   const session = await requirePageAccess("/dashboard/marketing");
   if (IN_SETTINGS[section] && canVisit(session, SETTINGS_HREF)) {

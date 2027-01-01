@@ -28,6 +28,9 @@ pnpm dev                # Start development server
 pnpm build              # Create production build
 pnpm lint               # Run ESLint
 pnpm exec tsc --noEmit  # Run TypeScript type checks
+pnpm db:check           # List what the database lacks (reads only)
+pnpm db:verify          # Check records and totals (reads only)
+pnpm db:deploy          # Show waiting database updates, see docs/database/DATABASE_WORKFLOW.md
 pnpm db:realtime        # Install Postgres real-time triggers
 pnpm db:realtime:rollback
 ```

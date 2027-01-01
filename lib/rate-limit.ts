@@ -7,7 +7,7 @@ import { tableCheck } from "@/lib/table-check";
 
 const MAX_KEYS = 10_000;
 const hits = new Map<string, { count: number; resetAt: number }>();
-const shared = tableCheck(["RateLimit"], "prisma/phase09_5.sql", "PERFORMANCE_SETUP_NEEDED");
+const shared = tableCheck(["RateLimit"], "PERFORMANCE_SETUP_NEEDED");
 
 const tooMany = () => new AppError("Too many requests. Please wait a moment and try again.", 429, "RATE_LIMITED");
 
