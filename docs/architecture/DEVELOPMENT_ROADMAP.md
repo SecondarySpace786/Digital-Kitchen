@@ -11,7 +11,7 @@ Each phase starts only after the owner **approves** the one before it.
 | 02 | Smart inventory and supplier management | **Testing** (awaiting review) |
 | 02.5 | Demo workspace, data generator and live simulation | **Testing** (awaiting review) |
 | 03 | Finance, expenses and profit management | **Testing** (awaiting review) |
-| 04 | Advanced POS and counter billing | In Review: core done, see PHASE_04_AUDIT_REPORT.md |
+| 04 | Advanced POS and counter billing | In Review: core done, see [PHASE_04_AUDIT_REPORT.md](../audit-reports/PHASE_04_AUDIT_REPORT.md) |
 | 05 | Advanced staff and workforce management | Not Started |
 | 06 | Premium customer experience | Not Started |
 | 07 | Loyalty, membership and marketing | Not Started |
@@ -23,7 +23,7 @@ Each phase starts only after the owner **approves** the one before it.
 | 13 | Digital menu customization and branding | Not Started |
 | 14 | SaaS and platform super admin system | Not Started |
 
-Details: [PHASE_01_PROGRESS.md](PHASE_01_PROGRESS.md), [PHASE_02_PROGRESS.md](PHASE_02_PROGRESS.md), [DEMO_SYSTEM_PROGRESS.md](DEMO_SYSTEM_PROGRESS.md), [PHASE_03_PROGRESS.md](PHASE_03_PROGRESS.md).
+Details: [PHASE_01_PROGRESS.md](../development-phases/PHASE_01_PROGRESS.md), [PHASE_02_PROGRESS.md](../development-phases/PHASE_02_PROGRESS.md), [DEMO_SYSTEM_PROGRESS.md](../development-phases/DEMO_SYSTEM_PROGRESS.md), [PHASE_03_PROGRESS.md](../development-phases/PHASE_03_PROGRESS.md).
 
 ## Before starting a new session
 
