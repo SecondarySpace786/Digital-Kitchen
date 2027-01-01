@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { Prisma } from "@prisma/client";
 import { AppError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { tableCheck } from "@/lib/table-check";
@@ -38,7 +39,8 @@ export async function assertSharedLimit(key: string, limit: number, windowMs: nu
     if (!(await shared.isReady())) return;
     // Keys can hold an address or a phone number, so only their hash is stored.
     const id = createHash("sha256").update(key).digest("base64url");
-    const resetAt = new Date(Date.now() + windowMs);
+    // Counted on the database clock in UTC, whatever timezone the database is set to.
+    const resetAt = Prisma.sql`now() AT TIME ZONE 'UTC' + ${windowMs} * interval '1 millisecond'`;
     const [row] = await prisma.$queryRaw<{ count: number }[]>`
       INSERT INTO "RateLimit" AS r ("key", "count", "resetAt") VALUES (${id}, 1, ${resetAt})
       ON CONFLICT ("key") DO UPDATE SET

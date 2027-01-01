@@ -69,3 +69,22 @@ Cloudinary  ──►  poster drawn in the browser (name, price, logo, QR)
 2. **Offline templates** are used only when you choose them, and are labelled.
 3. **Connected** appears only after a real successful call.
 4. **Preserve Original Dish** is an instruction to the AI, not a guarantee. **Generate Background Only** keeps your photo pixel-for-pixel.
+
+## Gemini in the staff assistant
+
+1. **Same key, same model.** The assistant reads `GEMINI_API_KEY` and `GEMINI_TEXT_MODEL`. It needs no variable of its own.
+2. **No key?** The assistant still answers from your records. Only unusual wording and "Explain with Gemini" are missing.
+3. **Limits and privacy** are under **Settings → Marketing & AI → Assistant Settings**.
+4. **Test Gemini connection** is free. It proves the key and the model name, not that the model can answer.
+5. **Backup model:** `gemini-3.1-flash-lite` stops on **May 7, 2027**. Replace it in `lib/marketing/gemini/text.ts` before then.
+
+| Status | Meaning | What to do |
+| --- | --- | --- |
+| **Not Configured** | No key on the server | Set `GEMINI_API_KEY` and redeploy |
+| **Configured** | A key exists, nothing was tested yet | Press the test button |
+| **Connected** | A real request worked | Nothing |
+| **Invalid API Key** | Google refused the key | Create a new key |
+| **Model Unavailable** | The model name is wrong or retired | Correct `GEMINI_TEXT_MODEL` |
+| **Quota Exceeded**, **Rate Limited** | The free or paid limit is used up | Wait, or raise it in Google AI Studio |
+| **Billing Required** | This model needs a paid plan | Choose a free model or switch billing on |
+| **Temporarily Unavailable**, **Connection Failed** | Google is busy or unreachable | Try again later |

@@ -1,65 +1,37 @@
-import { connection, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { handleApiError } from "@/lib/errors";
+import { aiSettingsSchema } from "@/lib/ai/settings";
 import { prisma } from "@/lib/prisma";
-import { requireTenantApiSession } from "@/lib/tenant";
+import { query, route } from "@/lib/route";
+import { requireApiPermission, requireTenantApiSession } from "@/lib/tenant";
+import { deleteAllForRestaurant, keepsHistory } from "@/services/ai/conversations.service";
+import { geminiAvailable } from "@/services/ai/gemini.service";
+import { assistantUsage, saveSettings, settingsOf } from "@/services/ai/settings.service";
 
-const aiSettingsSchema = z.object({
-  aiAssistantEnabled: z.boolean().optional(),
-  aiMenuEnabled: z.boolean().optional(),
+const SWITCHES = { aiAssistantEnabled: true, aiMenuEnabled: true } as const;
+const choices = z.object(Object.fromEntries(Object.entries(aiSettingsSchema.shape).map(([key, rule]) => [key, rule.unwrap()])) as { [K in keyof typeof aiSettingsSchema.shape]: ReturnType<(typeof aiSettingsSchema.shape)[K]["unwrap"]> }).partial();
+const changes = z.object({ aiAssistantEnabled: z.boolean(), aiMenuEnabled: z.boolean() }).partial();
+
+/** What the chat needs to know. `?view=manage` adds the settings and the usage counts for the person who manages them. */
+export const GET = route(async (request) => {
+  if (query(request).view === "manage") {
+    const { restaurantId } = await requireApiPermission("settings.manage");
+    const [settings, usage, switches] = await Promise.all([settingsOf(restaurantId), assistantUsage(restaurantId), prisma.restaurant.findUniqueOrThrow({ where: { id: restaurantId }, select: SWITCHES })]);
+    return { ...switches, settings, usage };
+  }
+  const session = await requireTenantApiSession();
+  const { restaurantId } = session;
+  const [switches, settings, gemini, saved] = await Promise.all([prisma.restaurant.findUniqueOrThrow({ where: { id: restaurantId }, select: SWITCHES }), settingsOf(restaurantId), geminiAvailable(restaurantId), keepsHistory(session)]);
+  return { ...switches, voice: settings.voice, language: settings.language, explains: settings.shareTotals && settings.dailyGemini > 0 && gemini, keepsHistory: saved && settings.retentionDays > 0 };
 });
 
-export async function GET() {
-  await connection();
-  try {
-    const session = await requireTenantApiSession();
-    if (!session.restaurantId) {
-      return NextResponse.json({
-        aiAssistantEnabled: true,
-        aiMenuEnabled: true,
-      });
-    }
-    const restaurant = await prisma.restaurant.findUnique({
-      where: { id: session.restaurantId },
-      select: {
-        aiAssistantEnabled: true,
-        aiMenuEnabled: true,
-      },
-    });
-    return NextResponse.json({
-      aiAssistantEnabled: restaurant?.aiAssistantEnabled ?? true,
-      aiMenuEnabled: restaurant?.aiMenuEnabled ?? true,
-    });
-  } catch (error) {
-    return handleApiError(error);
-  }
-}
+export const PATCH = route(async (request) => {
+  const session = await requireApiPermission("settings.manage");
+  const body = await request.json();
+  const switches = changes.parse(body), assistant = choices.parse(body);
+  const settings = Object.keys(assistant).length ? await saveSettings(session, assistant) : await settingsOf(session.restaurantId);
+  const saved = await prisma.restaurant.update({ where: { id: session.restaurantId }, data: switches, select: SWITCHES });
+  return { ...saved, settings };
+});
 
-export async function PATCH(request: NextRequest) {
-  await connection();
-  try {
-    const session = await requireTenantApiSession(["OWNER", "MANAGER"]);
-    const body = await request.json();
-    const parsed = aiSettingsSchema.parse(body);
-
-    const updated = await prisma.restaurant.update({
-      where: { id: session.restaurantId },
-      data: {
-        ...(parsed.aiAssistantEnabled !== undefined
-          ? { aiAssistantEnabled: parsed.aiAssistantEnabled }
-          : {}),
-        ...(parsed.aiMenuEnabled !== undefined
-          ? { aiMenuEnabled: parsed.aiMenuEnabled }
-          : {}),
-      },
-      select: {
-        aiAssistantEnabled: true,
-        aiMenuEnabled: true,
-      },
-    });
-
-    return NextResponse.json(updated);
-  } catch (error) {
-    return handleApiError(error);
-  }
-}
+/** Clears every conversation of the restaurant. Nobody gets to read them first. */
+export const DELETE = route(async () => deleteAllForRestaurant(await requireApiPermission("settings.manage")));

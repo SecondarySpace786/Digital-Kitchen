@@ -19,7 +19,7 @@ import { AccessWatcher } from "@/components/realtime/AccessWatcher";
 import { PreviewBanner } from "@/components/layout/PreviewBanner";
 import { DemoModeBanner } from "@/components/layout/DemoModeBanner";
 
-const DashboardAiAssistant = dynamic(() => import("@/components/layout/DashboardAiAssistant").then((m) => m.DashboardAiAssistant), { ssr: false });
+const DashboardAiAssistant = dynamic(() => import("@/features/ai/AiAssistant").then((m) => m.AiAssistant), { ssr: false });
 
 interface DashboardShellProps {
   children: React.ReactNode;
@@ -97,7 +97,7 @@ export function DashboardShell({
         )}
       </div>
       {variant === "restaurant" && can(viewer, "ai.use") && (
-        <DashboardAiAssistant restaurantName={restaurantName} />
+        <DashboardAiAssistant key={`${restaurantSlug}:${userId}:${previewLabel ?? ""}`} restaurantName={restaurantName} viewer={viewer} />
       )}
     </div>
     </NavigationProvider>

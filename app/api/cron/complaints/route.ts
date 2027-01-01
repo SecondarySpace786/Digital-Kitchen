@@ -1,6 +1,7 @@
 import { assertCron, cronReply } from "@/lib/cron";
 import { inBackground } from "@/lib/background";
 import { route } from "@/lib/route";
+import { clearOldConversations } from "@/services/ai/conversations.service";
 import { clearOldRequests } from "@/services/housekeeping.service";
 import { runAllEscalations } from "@/services/cx/escalation.service";
 
@@ -10,5 +11,6 @@ export const maxDuration = 120;
 export const GET = route(async (request) => {
   assertCron(request.headers);
   inBackground("HOUSEKEEPING", clearOldRequests);
+  inBackground("AI_RETENTION", clearOldConversations);
   return cronReply(await runAllEscalations());
 });

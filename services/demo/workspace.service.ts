@@ -7,6 +7,7 @@ import { DEMO_EMAIL_DOMAIN, DEMO_RESTAURANT_NAME, demoPhone, isDemoGenerationAll
 import { isDemoRestaurant } from "@/lib/demo/sandbox";
 import { ForbiddenError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { assistantReady } from "@/services/ai/ready";
 import type { TenantSession } from "@/types";
 import { cxReady } from "@/services/cx/ready";
 import { deliveryReady } from "@/services/delivery/ready";
@@ -155,6 +156,7 @@ export async function wipeWorkspace(tx: Prisma.TransactionClient, restaurantId: 
     for (const table of [tx.demoRides, tx.riderLocation, tx.deliveryTrackPoint, tx.deliveryCode] as { deleteMany(args: object): Promise<unknown> }[]) await table.deleteMany({ where: { restaurantId } });
   }
   if (await loyaltyReady()) await tx.loyaltyJob.deleteMany({ where: { restaurantId } });
+  if (await assistantReady()) for (const table of [tx.aiConversation, tx.aiAction] as { deleteMany(args: object): Promise<unknown> }[]) await table.deleteMany({ where: { restaurantId } });
   await applyProfile(tx, restaurantId);
   await ensureAccounts(tx, restaurantId);
 }

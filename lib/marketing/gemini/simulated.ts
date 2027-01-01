@@ -19,6 +19,7 @@ export function createSimulatedGateway(failure: Simulation | null, pick = () => 
   return {
     async generateText({ prompt, schema }) {
       failIfQuota();
+      if (Object.hasOwn((schema?.properties ?? {}) as object, "topic")) return { text: JSON.stringify({ topic: "none" }), usage };
       const facts = {
         restaurantName: line(prompt, "Restaurant") || "Demo restaurant",
         productName: line(prompt, "Product") || "Demo dish",
@@ -32,6 +33,12 @@ export function createSimulatedGateway(failure: Simulation | null, pick = () => 
       const single = Object.hasOwn((schema?.properties ?? {}) as object, "text");
       const sample = `[Sample] ${line(prompt, "Product")}: ${prompt.match(/^Text:\n(.+)$/m)?.[1].replace(/^\[Sample\][^:]*: /, "") ?? ""}`;
       const text = JSON.stringify(single ? { text: sample } : { ...pack, visualDirection: "Warm studio light on a dark stone table." });
+      return { text, usage };
+    },
+    async streamText(_, onText) {
+      failIfQuota();
+      const text = "[Sample] In a live workspace with Gemini switched on, a short explanation of these figures appears here.";
+      for (const piece of text.match(/.{1,24}(?:\s|$)/g) ?? [text]) onText(piece);
       return { text, usage };
     },
     async generateImage() {

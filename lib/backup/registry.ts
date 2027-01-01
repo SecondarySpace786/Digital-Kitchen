@@ -405,6 +405,7 @@ export const ENTITIES: EntitySpec[] = [
     imageFields: ["imageUrl"], omit: ["leaseUntil"],
     // Five attempts is the limit, so a message from a backup can never be sent again.
     restoreAs: (row) => (row.status === "SENT" || row.status === "SUPPRESSED" ? {} : { status: "CANCELLED", statusNote: "Not sent: a backup was restored", attempts: 5 }) },
+  { model: "AiSettings", module: "settings", scope: tenant, naturalKey: () => "settings" },
   { model: "AnalyticsSettings", module: "analytics", scope: tenant, naturalKey: () => "settings" },
   { model: "SavedReport", module: "analytics", scope: tenant, refs: { createdById: "User" }, naturalKey: keyOf("name", "createdAt") },
   { model: "BusinessTarget", module: "analytics", scope: tenant, naturalKey: keyOf("name", "metric", "startDay", "endDay") },
@@ -432,6 +433,8 @@ export const EXCLUDED_MODELS: ModelName[] = [
   "DemoMessage","LoginSession","NavigationPreference",
   "SharedCartItem", "ContactVerification", "CustomerSession", "CustomerRecognition", "StaffAlert", "LoyaltyJob",
   "DemoRides", "RiderLocation", "DeliveryTrackPoint", "DeliveryCode",
+  // Private to the person who wrote them, so they never travel with a restaurant.
+  "AiConversation", "AiMessage", "AiAction",
   "RequestKey", "RateLimit"];
 
 /** Settings travel in settings.json, everything else in database.json. */

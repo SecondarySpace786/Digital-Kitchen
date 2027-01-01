@@ -13,6 +13,7 @@ import { SecurityAndPlanPanel } from "@/features/settings/SecurityAndPlanPanel";
 import { AppearanceSettingsPanel } from "@/features/settings/AppearanceSettingsPanel";
 import { RestaurantSeoSettingsPanel } from "@/features/settings/RestaurantSeoSettingsPanel";
 import { AiSettingsPanel } from "@/features/settings/AiSettingsPanel";
+import { AssistantSettingsPanel } from "@/features/settings/AssistantSettingsPanel";
 import { DataBackupPanel } from "@/features/settings/DataBackupPanel";
 import { MotionSettingsCard } from "@/components/motion/MotionSettingsCard";
 import { SystemExtensionsPanel } from "@/features/settings/SystemExtensionsPanel";
@@ -158,7 +159,7 @@ async function SettingsContent() {
     {
       id: "ai",
       sections: ["marketing"],
-      content: <AiSettingsPanel initialAiAssistantEnabled={settings.aiAssistantEnabled} initialAiMenuEnabled={settings.aiMenuEnabled} />,
+      content: <div className="space-y-6"><AiSettingsPanel initialAiAssistantEnabled={settings.aiAssistantEnabled} initialAiMenuEnabled={settings.aiMenuEnabled} /><AssistantSettingsPanel viewer={session} /></div>,
     },
     { id: "gemini", sections: ["marketing"], view: "gemini", content: <GeminiSettingsPanel /> },
     { id: "ai-usage", sections: ["marketing"], view: "usage", content: <UsagePanel /> },

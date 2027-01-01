@@ -1,7 +1,7 @@
 import type { UserRole } from "@prisma/client";
 import { canVisit, PAGE_RULES } from "@/lib/access";
 import { roleAccess } from "@/lib/viewer";
-import { isFinanceQuestion, periodAsked } from "@/lib/finance/questions";
+import { understand } from "@/lib/ai/understand";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ACCOUNT, CHART_OF_ACCOUNTS } from "../lib/finance/accounts";
@@ -123,10 +123,13 @@ test("planning figures", () => {
 });
 
 test("assistant picks up money questions in three languages", () => {
-  for (const question of ["Profit this month?", "aaj ka kharcha kitna hai", "آج کا منافع"]) assert.ok(isFinanceQuestion(question), question);
-  assert.equal(isFinanceQuestion("which tables are free"), false);
-  assert.equal(periodAsked("aaj ka munafa"), "today");
-  assert.equal(periodAsked("expenses last month"), "last_month");
+  const asked = (question: string) => { const ask = understand(question, { now: date, timeZone: "Asia/Karachi" }); return [ask?.topic, ask?.period?.key]; };
+  assert.deepEqual(asked("Profit this month?"), ["profit", "this_month"]);
+  assert.deepEqual(asked("aaj ka kharcha kitna hai"), ["expenses", "today"]);
+  assert.deepEqual(asked("آج کا منافع"), ["profit", "today"]);
+  assert.deepEqual(asked("aaj ka munafa"), ["profit", "today"]);
+  assert.deepEqual(asked("expenses last month"), ["expenses", "last_month"]);
+  assert.equal(asked("which tables are free")[0], "tables");
 });
 
 test("each role reaches only its own finance pages", () => {

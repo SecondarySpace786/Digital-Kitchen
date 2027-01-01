@@ -21,6 +21,10 @@ export interface TextRequest {
   /** JSON schema the reply must follow. */
   schema?: Record<string, unknown>;
   timeoutMs?: number;
+  /** Ends the request when the person stops it or leaves. */
+  signal?: AbortSignal;
+  /** Counts hidden reasoning as well as the reply. */
+  maxOutputTokens?: number;
 }
 
 export interface ImageRequest {
@@ -32,6 +36,8 @@ export interface ImageRequest {
 
 export interface GeminiGateway {
   generateText(request: TextRequest): Promise<{ text: string; usage: TokenUsage }>;
+  /** Passes each piece of the reply on as it arrives, and returns the whole. */
+  streamText(request: TextRequest, onText: (piece: string) => void): Promise<{ text: string; usage: TokenUsage }>;
   generateImage(request: ImageRequest): Promise<{ image: InlineImage; usage: TokenUsage }>;
   /** Free metadata calls. */
   getModel(model: string): Promise<void>;
@@ -57,10 +63,17 @@ const usageOf = (reply: Interaction): TokenUsage => ({
   outputTokens: (reply.usage?.total_output_tokens ?? 0) + (reply.usage?.total_thought_tokens ?? 0),
 });
 
-const guard = async <T>(call: () => Promise<T>): Promise<T> => {
+/** The person stopped the request, which says nothing about whether Gemini works. */
+export class GeminiCancelled extends Error {
+  readonly code = "CANCELLED";
+  readonly status = 499;
+}
+
+const guard = async <T>(call: () => Promise<T>, signal?: AbortSignal): Promise<T> => {
   try {
     return await call();
   } catch (error) {
+    if (signal?.aborted) throw new GeminiCancelled("The request was stopped.");
     const classified = classifyGeminiError(error);
     // Google's replies never repeat the key; it is masked anyway in case a proxy does.
     console.error("[GEMINI]", classified.code, errorText(error).replace(/AIza[\w-]+/g, "***").slice(0, 600));
@@ -73,7 +86,7 @@ export function createGeminiGateway(apiKey: string, client?: GenAiClient): Gemin
   const ai = client ?? new GoogleGenAI({ apiKey });
 
   return {
-    generateText: ({ model, prompt, schema, timeoutMs = 45_000 }) =>
+    generateText: ({ model, prompt, schema, timeoutMs = 45_000, signal, maxOutputTokens }) =>
       guard(async () => {
         const reply = (await ai.interactions.create(
           {
@@ -81,15 +94,34 @@ export function createGeminiGateway(apiKey: string, client?: GenAiClient): Gemin
             input: prompt,
             store: false,
             // Ad copy needs no long reasoning, and deep thinking makes it time out.
-            generation_config: { thinking_level: "low" },
+            generation_config: { thinking_level: "low", ...(maxOutputTokens && { max_output_tokens: maxOutputTokens }) },
             ...(schema && { response_format: { type: "text" as const, mime_type: "application/json" as const, schema } }),
           },
-          { maxRetries: 0, timeout: timeoutMs },
+          { maxRetries: 0, timeout: timeoutMs, signal },
         )) as Interaction;
         const text = (reply.output_text ?? outputs(reply).map((part) => part.text ?? "").join("")).trim();
         if (!text) throw new GeminiError("EMPTY_RESPONSE");
         return { text, usage: usageOf(reply) };
-      }),
+      }, signal),
+
+    streamText: ({ model, prompt, timeoutMs = 30_000, signal, maxOutputTokens }, onText) =>
+      guard(async () => {
+        const events = await ai.interactions.create(
+          { model, input: prompt, store: false, stream: true, generation_config: { thinking_level: "low", ...(maxOutputTokens && { max_output_tokens: maxOutputTokens }) } },
+          { maxRetries: 0, timeout: timeoutMs, signal },
+        );
+        let text = "";
+        let usage: TokenUsage = { inputTokens: 0, outputTokens: 0 };
+        for await (const event of events) {
+          if (event.event_type === "step.delta" && event.delta.type === "text") {
+            text += event.delta.text;
+            onText(event.delta.text);
+          } else if (event.event_type === "interaction.completed") usage = usageOf(event.interaction as Interaction);
+          else if (event.event_type === "error") throw new GeminiError("TEMPORARILY_UNAVAILABLE");
+        }
+        if (!text.trim()) throw new GeminiError("EMPTY_RESPONSE");
+        return { text: text.trim(), usage };
+      }, signal),
 
     generateImage: ({ model, prompt, aspectRatio, reference }) =>
       guard(async () => {

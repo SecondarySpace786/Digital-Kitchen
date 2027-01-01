@@ -6,6 +6,7 @@ import { recordStaffActivitySafe } from "@/lib/activity";
 import { contactEmail, nextEmployeeId, parseWorkProfile, placeholderEmail } from "@/lib/employee";
 import { AppError, ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { forgetPerson } from "@/services/ai/conversations.service";
 import type { CreateEmployeeInput, UpdateEmployeeInput } from "@/lib/validations/employee";
 import { assertNotOwnPassword, credentialData, sendInvitation } from "@/services/credential.service";
 import { assertMayManage, type Actor } from "@/lib/staff-guard";
@@ -342,6 +343,10 @@ export async function updateStaffMember(actor: Actor, targetUserId: string, inpu
       entityId: targetUserId,
     });
   });
+
+  // A login that moves to another address may now belong to another person.
+  const oldEmail = contactEmail(target.email);
+  if (email && oldEmail && email !== oldEmail.toLowerCase()) await forgetPerson(targetUserId);
 
   // IDs created before they were automatic are filled in on the first edit.
   await ensureEmployeeCode(restaurantId, target);

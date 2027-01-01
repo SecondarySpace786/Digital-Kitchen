@@ -6,6 +6,7 @@ Central index for all architecture documents, development phase logs, audit repo
 - [DEVELOPMENT_ROADMAP.md](./architecture/DEVELOPMENT_ROADMAP.md) — Current 14-phase roadmap
 - [POS_ARCHITECTURE.md](./architecture/POS_ARCHITECTURE.md) — Point of Sale architecture
 - [SEO_ARCHITECTURE.md](./architecture/SEO_ARCHITECTURE.md) — Public pages, visibility, sitemap and structured data
+- [AI_ASSISTANT_ARCHITECTURE.md](./architecture/AI_ASSISTANT_ARCHITECTURE.md) — AI assistant, permissions, privacy and Gemini
 
 ## Development Phases (Progress & Implementation)
 - [PHASE_01_PROGRESS.md](./development-phases/PHASE_01_PROGRESS.md) — System audit, stability & smart dining sessions
@@ -34,8 +35,10 @@ Central index for all architecture documents, development phase logs, audit repo
 - [PHASE_08_AUDIT_REPORT.md](./audit-reports/PHASE_08_AUDIT_REPORT.md)
 - [PHASE_09_AUDIT_REPORT.md](./audit-reports/PHASE_09_AUDIT_REPORT.md)
 - [PHASE_09_5_PRODUCTION_READINESS.md](./audit-reports/PHASE_09_5_PRODUCTION_READINESS.md)
+- [PHASE_10_AUDIT_REPORT.md](./audit-reports/PHASE_10_AUDIT_REPORT.md)
 
 ## Testing Guides
+- [AI_ASSISTANT_TESTING_GUIDE.md](./testing-guides/AI_ASSISTANT_TESTING_GUIDE.md)
 - [DEMO_TESTING_GUIDE.md](./testing-guides/DEMO_TESTING_GUIDE.md)
 - [FINANCE_TESTING_GUIDE.md](./testing-guides/FINANCE_TESTING_GUIDE.md)
 - [POS_TESTING_GUIDE.md](./testing-guides/POS_TESTING_GUIDE.md)
