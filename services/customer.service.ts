@@ -21,6 +21,7 @@ export interface CustomerDirectoryRow {
     orderNumber: string;
     totalAmount: number;
     status: string;
+    orderType: string;
     createdAt: string;
   }>;
 }
@@ -93,7 +94,7 @@ async function describe(restaurantId: string, facts: Fact[]): Promise<CustomerDi
     where: { restaurantId, id: { in: facts.map((f) => f.id) } },
     include: {
       orders: {
-        select: { id: true, orderNumber: true, totalAmount: true, status: true, createdAt: true },
+        select: { id: true, orderNumber: true, totalAmount: true, status: true, orderType: true, createdAt: true },
         orderBy: { createdAt: "desc" },
         take: 15,
       },

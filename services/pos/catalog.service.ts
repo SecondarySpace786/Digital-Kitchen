@@ -11,6 +11,7 @@ import { deliveryReady } from "@/services/delivery/ready";
 import { describeOptions } from "@/lib/order-options";
 import { lineTotal } from "@/lib/pos/totals";
 import type { SlipData } from "@/lib/pos/receipt";
+import { LOCAL_ORDER_NUMBER_RE } from "@/lib/order-number";
 import { prisma } from "@/lib/prisma";
 import { orderScope, tableScope } from "@/lib/scope";
 import { balanceDue, CLOSED_ORDER_STATUSES } from "@/lib/settlement";
@@ -18,7 +19,8 @@ import { LOYALTY_DISCOUNT_PERCENT, LOYALTY_REWARD_THRESHOLD } from "@/services/g
 import { discountLines } from "@/services/loyalty/checkout.service";
 import { cardIn } from "@/services/loyalty/members.service";
 import { loyaltyReady } from "@/services/loyalty/ready";
-import type { PosActor } from "./context";
+import { offlineReady } from "@/services/offline/ready";
+import { isSupervisor, type PosActor } from "./context";
 import { listHolds } from "./hold.service";
 import { getPosSettings } from "./settings.service";
 
@@ -118,6 +120,9 @@ export async function getPosData(actor: PosActor) {
 
   return {
     viewerId: actor.userId,
+    supervisor: isSupervisor(actor),
+    /** Selling without a connection needs somewhere to record the sale later. */
+    offline: await offlineReady(),
     restaurant: {
       ...profile,
       footer: receiptFooterNote,
@@ -206,7 +211,7 @@ const HISTORY_FILTERS: Record<string, Prisma.OrderWhereInput> = {
 };
 
 export async function getHistory(actor: PosActor, query: { q: string; filter: string; page: number; today: boolean }) {
-  const match = { contains: query.q, mode: "insensitive" as const };
+  const match = { contains: query.q.replace(/^#/, ""), mode: "insensitive" as const };
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
   const where: Prisma.OrderWhereInput = {
@@ -216,7 +221,7 @@ export async function getHistory(actor: PosActor, query: { q: string; filter: st
       HISTORY_FILTERS[query.filter] ?? {},
       query.today ? { createdAt: { gte: startOfDay } } : {},
       query.q
-        ? { OR: [{ orderNumber: match }, { guestName: match }, { table: { number: match } }, { receipts: { some: { receiptNumber: match } } }] }
+        ? { OR: [{ orderNumber: match }, ...(LOCAL_ORDER_NUMBER_RE.test(query.q.toUpperCase()) ? [{ notes: { contains: query.q.toUpperCase() } }] : []), { guestName: match }, { table: { number: match } }, { receipts: { some: { receiptNumber: match } } }] }
         : {},
     ],
   };

@@ -37,11 +37,13 @@ Central index for all architecture documents, development phase logs, audit repo
 - [PHASE_09_AUDIT_REPORT.md](./audit-reports/PHASE_09_AUDIT_REPORT.md)
 - [PHASE_09_5_PRODUCTION_READINESS.md](./audit-reports/PHASE_09_5_PRODUCTION_READINESS.md)
 - [PHASE_10_AUDIT_REPORT.md](./audit-reports/PHASE_10_AUDIT_REPORT.md)
+- [PHASE_11_AUDIT_REPORT.md](./audit-reports/PHASE_11_AUDIT_REPORT.md)
 
 ## Testing Guides
 - [AI_ASSISTANT_TESTING_GUIDE.md](./testing-guides/AI_ASSISTANT_TESTING_GUIDE.md)
 - [DEMO_TESTING_GUIDE.md](./testing-guides/DEMO_TESTING_GUIDE.md)
 - [FINANCE_TESTING_GUIDE.md](./testing-guides/FINANCE_TESTING_GUIDE.md)
+- [OFFLINE_TESTING_GUIDE.md](./testing-guides/OFFLINE_TESTING_GUIDE.md)
 - [POS_TESTING_GUIDE.md](./testing-guides/POS_TESTING_GUIDE.md)
 - [SEO_TESTING_GUIDE.md](./testing-guides/SEO_TESTING_GUIDE.md)
 

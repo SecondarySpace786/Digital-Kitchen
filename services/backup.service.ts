@@ -11,6 +11,7 @@ import { ENTITIES, type ModelName } from "@/lib/backup/registry";
 import { DEFAULT_SCHEDULE, isDue, nextRun, scheduleSchema, type Schedule } from "@/lib/backup/schedule";
 import { backupStorageKind, getBackupStorage } from "@/lib/backup/storage";
 import { AppError, NotFoundError } from "@/lib/errors";
+import { placeLabel } from "@/lib/order-place";
 import { prisma } from "@/lib/prisma";
 import { getZonedParts, safeTimeZone } from "@/lib/timezone";
 
@@ -425,7 +426,7 @@ export async function exportOrdersCsv(restaurantId: string) {
     return [
       order.orderNumber,
       order.createdAt.toISOString(),
-      order.table?.number ?? "DELIVERY",
+      placeLabel(order.orderType, order.table?.number),
       order.guestName,
       order.guestEmail,
       order.status,

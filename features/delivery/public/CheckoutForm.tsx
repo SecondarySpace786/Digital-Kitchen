@@ -8,6 +8,7 @@ import { InternationalPhoneInput, normalizePhoneToE164 } from "@/components/ui/I
 import { SmartEmailInput } from "@/components/ui/SmartEmailInput";
 import { useToast } from "@/components/ui/ToastProvider";
 import { call, messageOf, useFetched } from "@/features/complaints/request";
+import { EARLIER_ARRIVED, nextSending, NOT_SENDING, type EarlierOrder, type OrderedItem, type Sending } from "@/lib/cx/unconfirmed-send";
 import { newRequestId } from "@/features/guest/parts";
 import { OfferPicker, OfferRows } from "@/features/rewards/OfferPicker";
 import { isOfferChange, type OfferChoiceState } from "@/features/rewards/useOffers";
@@ -30,7 +31,6 @@ export interface CheckoutLine { menuItemId: string; quantity: number; variantId:
 interface Draft { name: string | null; phone: string; country: CountryCode; email: string; houseNumber: string; street: string; area: string; city: string; landmark: string; instructions: string; point: Point | null; payment: "CASH" | "CARD"; scheduledFor: string | null }
 
 const BLANK: Draft = { name: null, phone: "", country: "PK", email: "", houseNumber: "", street: "", area: "", city: "", landmark: "", instructions: "", point: null, payment: "CASH", scheduledFor: null };
-const NO_REQUEST = { id: "", cart: "" };
 const INPUT = "h-11 w-full min-w-0 rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-900 outline-none focus:border-amber-500";
 
 function Text({ label, ...input }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
@@ -38,15 +38,15 @@ function Text({ label, ...input }: { label: string } & React.InputHTMLAttributes
   return <div className="min-w-0 space-y-1"><label htmlFor={id} className="block text-[11px] font-semibold text-zinc-600">{label}</label><input id={id} {...input} className={INPUT} /></div>;
 }
 
-export function CheckoutForm({ language, menu, live, cart, rewards, offers, verified, knownName, identity, onPlaced }: {
-  language: GuestLanguage; menu: Menu; live: NonNullable<Menu["deliverySettings"]["live"]>; cart: CheckoutLine[]; rewards: Rewards; offers: OfferChoiceState; verified: boolean; knownName: string; identity: React.ReactNode; onPlaced: (order: { orderId: string; orderNumber: string; trackingPath: string }) => void;
+export function CheckoutForm({ language, menu, live, cart, rewards, offers, verified, knownName, identity, onPlaced, onEarlier }: {
+  language: GuestLanguage; menu: Menu; live: NonNullable<Menu["deliverySettings"]["live"]>; cart: CheckoutLine[]; rewards: Rewards; offers: OfferChoiceState; verified: boolean; knownName: string; identity: React.ReactNode; onEarlier: (items: OrderedItem[]) => void; onPlaced: (order: { orderId: string; orderNumber: string; trackingPath: string }) => void;
 }) {
   const { t, lang, clock } = language;
   const { restaurant, deliverySettings } = menu;
   const { slug, currency } = restaurant;
   const { toast } = useToast();
   const [form, setForm, clearForm] = useDraft<Draft>(`delivery-form:${slug}`, BLANK);
-  const [request, setRequest] = useDraft(`delivery-request:${slug}`, NO_REQUEST);
+  const [sent, setSent] = useDraft<Sending>(`delivery-request:${slug}`, NOT_SENDING);
   const [saveAs, setSaveAs] = useState("");
   const [problem, setProblem] = useState<{ where: "phone" | "pin" | "form"; text: string } | null>(null);
   const [sending, setSending] = useState(false);
@@ -76,9 +76,8 @@ export function CheckoutForm({ language, menu, live, cart, rewards, offers, veri
     if (live.requirePin && !form.point) return setProblem({ where: "pin", text: t("dvPinNeeded") });
     if (!live.guestCheckout && !verified) return setProblem({ where: "form", text: t("dvVerifyFirst") });
     // The same cart keeps its number until the server has answered, even after a reload, so it is never ordered twice.
-    const cartKey = JSON.stringify([cart, offers.choice, scheduledFor]);
-    const id = request.cart === cartKey && request.id ? request.id : newRequestId();
-    setRequest({ id, cart: cartKey });
+    const next = nextSending(sent, JSON.stringify([cart, offers.choice, scheduledFor]), newRequestId);
+    setSent(next);
     locked.current = true;
     setSending(true);
     setProblem(null);
@@ -86,18 +85,24 @@ export function CheckoutForm({ language, menu, live, cart, rewards, offers, veri
     try {
       const answer = await fetch(`/api/public/r/${slug}/delivery`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...address, customerName: (form.name ?? knownName).trim(), customerPhone: phone, customerEmail: resolveEmail(form.email), deliveryInstructions: form.instructions.trim(), point: form.point, scheduledFor, paymentMethod: payment, ...offers.choice, expectedDiscount: bill.discount, expectedTotal: bill.totalAmount, requestId: id, items: cart }),
+        body: JSON.stringify({ ...address, customerName: (form.name ?? knownName).trim(), customerPhone: phone, customerEmail: resolveEmail(form.email), deliveryInstructions: form.instructions.trim(), point: form.point, scheduledFor, paymentMethod: payment, ...offers.choice, expectedDiscount: bill.discount, expectedTotal: bill.totalAmount, requestId: next.id, unconfirmedIds: next.earlier, items: cart }),
       });
       const body = await answer.json();
       if (!answer.ok) {
         if (isOfferChange(body?.error?.details) || body?.error?.code === "PRICE_CHANGED") {
           setProblem({ where: "form", text: t("dvPriceChanged") });
           await rewards.refresh();
+        } else if (body?.error?.code === EARLIER_ARRIVED) {
+          const earlier = body.error.details as EarlierOrder;
+          setSent(NOT_SENDING);
+          setProblem({ where: "form", text: t("earlierArrived", { n: earlier.orderNumber }) });
+          onEarlier(earlier.items);
+          return;
         } else setProblem({ where: "form", text: body?.error?.message ?? t("dvNoNet") });
         retry();
         return;
       }
-      setRequest(NO_REQUEST);
+      setSent(NOT_SENDING);
       if (verified && saveAs) await call(`/api/public/r/${slug}/delivery/addresses`, "POST", { ...address, label: saveAs, instructions: form.instructions.trim(), point: form.point }).then(reloadSaved, () => {});
       if (payment === "CARD") {
         const checkout = await call<{ checkoutUrl?: string }>("/api/payments/checkout", "POST", { orderId: body.orderId }).catch(() => null);

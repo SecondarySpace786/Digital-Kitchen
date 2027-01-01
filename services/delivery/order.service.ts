@@ -1,5 +1,4 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
 import type { Delivery } from "@prisma/client";
 import { z } from "zod";
 import { quoteDelivery, type Quote } from "@/lib/delivery/pricing";
@@ -86,4 +85,3 @@ export async function attachPlan(tx: Tx, delivery: Pick<Delivery, "id" | "restau
   await openJob(tx, delivery, { ...plan, point: plan.place.point, ...details }, actor);
 }
 
-export const newOrderCode = () => randomBytes(5).toString("hex").toUpperCase();

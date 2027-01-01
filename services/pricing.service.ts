@@ -24,8 +24,14 @@ export interface PricedLine {
   selectedModifiers?: { id: string; name: string; priceDelta: number }[];
 }
 
-/** Turns cart choices into order lines priced from the menu. Prices sent by a browser are never used. */
-export async function priceItems(db: Prisma.TransactionClient, restaurantId: string, items: CartLine[]) {
+/** A line as it was sold on a device that had no connection. */
+export interface SoldLine { name: string; unitPrice: number }
+
+/**
+ * Turns cart choices into order lines priced from the menu. Prices sent by a browser are never used.
+ * With `sold`, a supervisor accepted a sale that already happened: its names and prices stand, even for a dish that is gone.
+ */
+export async function priceItems(db: Prisma.TransactionClient, restaurantId: string, items: CartLine[], sold?: SoldLine[]) {
   const [dishes, combos] = await Promise.all([
     db.menuItem.findMany({
       where: { restaurantId, id: { in: items.flatMap((i) => i.menuItemId ?? []) } },
@@ -38,8 +44,18 @@ export async function priceItems(db: Prisma.TransactionClient, restaurantId: str
   ]);
   const now = new Date();
 
-  return items.map((item): PricedLine => {
+  return items.map((item, index): PricedLine => {
     const line = { quantity: item.quantity, notes: item.notes || null };
+    if (sold) {
+      const dish = dishes.find((d) => d.id === item.menuItemId);
+      const options = (ids: (string | null | undefined)[], from: { id: string; name: string; priceDelta: Prisma.Decimal }[] = []) =>
+        from.filter((o) => ids.includes(o.id)).map((o) => ({ id: o.id, name: o.name, priceDelta: Number(o.priceDelta) }));
+      const modifiers = options(item.modifierIds ?? [], dish?.modifiers);
+      return {
+        ...line, menuItemId: dish?.id, comboDealId: combos.find((c) => c.id === item.comboDealId)?.id, kitchenStationId: dish?.kitchenStationId,
+        nameSnapshot: sold[index].name, unitPrice: sold[index].unitPrice, selectedVariant: options([item.variantId], dish?.variants)[0], selectedModifiers: modifiers.length ? modifiers : undefined,
+      };
+    }
     if (item.comboDealId) {
       const combo = combos.find((c) => c.id === item.comboDealId);
       if (!combo || (combo.validFrom && combo.validFrom > now) || (combo.validUntil && combo.validUntil < now)) {

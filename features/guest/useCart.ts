@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { addEntry, describeEntry, setQuantity, type CartEntry, type CartLineView } from "@/lib/cx/cart";
+import { nextSending, NOT_SENDING, withoutOrdered, type OrderedItem } from "@/lib/cx/unconfirmed-send";
 import { sumMoney } from "@/lib/finance/money";
 import { lineTotal } from "@/lib/pos/totals";
 import { useGuest } from "./guest-context";
@@ -40,6 +41,7 @@ export function useCart() {
       if (removed) change((current) => addEntry(current, removed));
       setRemoved(null);
     },
+    remove: useCallback((ordered: OrderedItem[]) => change((current) => withoutOrdered(current, ordered)), [change]),
     clear: useCallback(() => {
       setRemoved(null);
       change(() => []);
@@ -48,23 +50,21 @@ export function useCart() {
 }
 export type Cart = ReturnType<typeof useCart>;
 
-const NONE = { content: "", id: "" };
-
 /**
  * One id per thing being sent, kept across a refresh. Sending the same content again after a
  * lost connection reuses the id, so the server recognises the repeat.
  */
 export function useSendId(name: string) {
   const { token } = useGuest();
-  const [pending, store] = useStored(`tableos_send_${name}_${token}`, NONE);
+  const [pending, store] = useStored(`tableos_send_${name}_${token}`, NOT_SENDING);
+  const begin = (content: unknown) => {
+    const sending = nextSending(pending, JSON.stringify(content), newRequestId);
+    store(sending);
+    return { requestId: sending.id, unconfirmedIds: sending.earlier };
+  };
   return {
-    idFor: (content: unknown) => {
-      const text = JSON.stringify(content);
-      if (pending.content === text) return pending.id;
-      const id = newRequestId();
-      store({ content: text, id });
-      return id;
-    },
-    clear: () => store(NONE),
+    begin,
+    idFor: (content: unknown) => begin(content).requestId,
+    clear: () => store(NOT_SENDING),
   };
 }

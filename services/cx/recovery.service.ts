@@ -10,6 +10,8 @@ import { prisma } from "@/lib/prisma";
 import type { PosSettingsInput } from "@/lib/validations/pos";
 import { settleOrder } from "@/services/dining-session.service";
 import { refreshAvailability } from "@/services/inventory/availability.service";
+import { orderIdFor } from "@/lib/order-id";
+import { issueOrderNumber } from "@/services/orders/order-number.service";
 import { syncOrderStock } from "@/services/inventory/order-stock.service";
 import { enroll } from "@/services/loyalty/membership.service";
 import { loyaltyReady, loyaltyReadyIn } from "@/services/loyalty/ready";
@@ -147,9 +149,10 @@ async function serveFreeItem(tx: Tx, recovery: ServiceRecovery) {
     return { status: "APPROVED" };
   }
   const now = new Date();
+  const id = orderIdFor("free", recovery.id);
   const order = await tx.order.create({
     data: {
-      restaurantId: recovery.restaurantId, orderNumber: `FREE-${recovery.id.slice(-8).toUpperCase()}`, orderType: visit ? "DINE_IN" : "TAKEAWAY",
+      id, restaurantId: recovery.restaurantId, orderNumber: await issueOrderNumber(tx, recovery.restaurantId, id), orderType: visit ? "DINE_IN" : "TAKEAWAY",
       tableId: visit?.id ?? null, diningSessionId: visit?.activeSessionId ?? null, customerId: complaint.customerId, guestName: complaint.contactName,
       guestKey: visit ? complaint.guestKey : null, status: "APPROVED", approvedAt: now, subtotal: 0, totalAmount: 0, notes: "Complimentary",
       items: { create: { menuItemId: dish.id, kitchenStationId: dish.kitchenStationId, nameSnapshot: dish.name, unitPrice: 0, quantity: recovery.quantity, notes: "Complimentary" } },

@@ -2,7 +2,7 @@
 
 import { sizedImage } from "@/lib/image-url";
 import { exitMotion } from "@/components/motion/exitMotion";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { SmartEmailInput } from "@/components/ui/SmartEmailInput";
 import { resolveEmail } from "@/lib/email-address";
 import Link from "next/link";
@@ -44,6 +44,7 @@ import {
 } from "@/lib/restaurant-hours";
 import { newRequestId } from "@/features/guest/parts";
 import { useStored } from "@/features/guest/useStored";
+import { EARLIER_ARRIVED, nextSending, NOT_SENDING, withoutOrdered, type EarlierOrder, type Sending } from "@/lib/cx/unconfirmed-send";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { OfferPicker, OfferRows } from "@/features/rewards/OfferPicker";
 import { HappyHourNote, RewardsView } from "@/features/rewards/RewardsView";
@@ -233,8 +234,8 @@ export function PublicDeliveryPage({
   const [deliveryInstructions, setDeliveryInstructions] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "CARD">("CASH");
   const [submitting, setSubmitting] = useState(false);
-  /** Stays the same until an order is saved, so a repeated tap cannot place a second one. */
-  const requestId = useRef<string | null>(null);
+  /** Kept until an order is saved, also across a reload, so a repeated tap cannot place a second one. */
+  const [sending, setSending] = useStored<Sending>(`tableos_delivery_send_${initialData.restaurant.slug}`, NOT_SENDING);
   const [confirmation, setConfirmation] = useState<OrderConfirmation | null>(
     null
   );
@@ -431,6 +432,8 @@ export function PublicDeliveryPage({
       return;
     }
 
+    const next = nextSending(sending, JSON.stringify([cart, offers.choice]), newRequestId);
+    setSending(next);
     setSubmitting(true);
     try {
       const res = await fetch(`/api/public/r/${restaurant.slug}/delivery`, {
@@ -448,7 +451,8 @@ export function PublicDeliveryPage({
           paymentMethod,
           ...offers.choice,
           ...(quote ? { expectedDiscount: quote.discount } : {}),
-          requestId: (requestId.current ??= newRequestId()),
+          requestId: next.id,
+          unconfirmedIds: next.earlier,
           items: cart.map((c) => ({
             menuItemId: c.menuItemId,
             quantity: c.quantity,
@@ -466,6 +470,13 @@ export function PublicDeliveryPage({
           await rewards.refresh();
           return;
         }
+        if (payload?.error?.code === EARLIER_ARRIVED) {
+          const earlier = payload.error.details as EarlierOrder;
+          setSending(NOT_SENDING);
+          setCart(withoutOrdered(cart, earlier.items));
+          toast({ variant: "warning", title: t("earlierArrived", { n: earlier.orderNumber }) });
+          return;
+        }
         toast({
           variant: "error",
           title: "Could not place order",
@@ -475,7 +486,7 @@ export function PublicDeliveryPage({
         return;
       }
 
-      requestId.current = null;
+      setSending(NOT_SENDING);
 
       if (paymentMethod === "CARD" && payload?.orderId) {
         try {
@@ -1259,6 +1270,7 @@ export function PublicDeliveryPage({
                     <CheckoutForm
                       language={language} menu={liveData} live={live} rewards={rewards} offers={offers} verified={!!identity} knownName={identity?.name ?? ""} identity={identityPanel}
                       cart={cart.map(({ menuItemId, quantity, variantId, modifierIds, notes }) => ({ menuItemId, quantity, variantId, modifierIds, notes }))}
+                      onEarlier={(ordered) => setCart(withoutOrdered(cart, ordered))}
                       onPlaced={({ trackingPath }) => { setCart([]); offers.clear(); setCartOpen(false); router.push(trackingPath); }}
                     />
                   ) : (<>

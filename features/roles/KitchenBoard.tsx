@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import type { listRestaurantOrders } from "@/services/operations.service";
 import { useDueTickets } from "@/features/kitchen/useDueTickets";
 import { AttentionBadge } from "@/features/complaints/Attention";
+import { placeLabel } from "@/lib/order-place";
 import { PageHeader, Section, TaskCard, useStaffAction } from "./workspace";
 
 type Ticket = Awaited<ReturnType<typeof listRestaurantOrders>>[number];
@@ -65,7 +66,7 @@ export function KitchenBoard({ tickets: all }: { tickets: Ticket[] }) {
               {queue.map((ticket) => (
                 <TaskCard
                   key={ticket.id}
-                  title={`${ticket.table.number} · ${ticket.orderNumber}`}
+                  title={`${placeLabel(ticket.orderType, ticket.table?.number)} · ${ticket.orderNumber}`}
                   since={ticket.createdAt}
                   lateAfter={lane.next ? DELAYED_AFTER_MINUTES : undefined}
                   urgency={lane.next ? "waiting" : "ready"}

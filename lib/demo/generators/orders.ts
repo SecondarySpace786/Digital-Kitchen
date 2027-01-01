@@ -1,3 +1,4 @@
+import { FIRST_ORDER_NUMBER, ORDER_NUMBER_SPACE, publicOrderNumber } from "@/lib/order-number";
 import type { OrderStatus, OrderType, PaymentMethod } from "@prisma/client";
 import { billTotals } from "@/lib/bill-totals";
 import { DEMO_EMAIL_DOMAIN, demoPhone } from "../config";
@@ -7,6 +8,9 @@ import type { ComboRef, DishRef } from "./menu";
 import { personName, staffOf } from "./setup";
 
 const METHODS: PaymentMethod[] = ["CASH", "CASH", "CASH", "CARD", "CARD", "EASYPAISA", "JAZZCASH", "BANK_TRANSFER"];
+/** Looks random, yet never gives the same number twice: the step has no factor in common with the 900,000 numbers. */
+const scattered = (index: number) => FIRST_ORDER_NUMBER + ((index + 1) * 536_971) % ORDER_NUMBER_SPACE;
+
 const ACTIVE: OrderStatus[] = ["PENDING_APPROVAL", "APPROVED", "PREPARING", "READY", "SERVED"];
 const HOURS: [number, number][] = [[9, 8], [10, 6], [12, 10], [13, 16], [14, 10], [16, 6], [17, 7], [19, 14], [20, 18], [21, 14], [22, 8], [23, 3]];
 const REWARD_POINTS = 50;
@@ -118,7 +122,7 @@ export function orders(ctx: GeneratorContext) {
     }
 
     const id = ctx.id("order");
-    const orderNumber = `DM-${String(index + 1).padStart(6, "0")}`;
+    const orderNumber = publicOrderNumber(scattered(index));
     const lines: OrderLine[] = [];
     let subtotal = 0;
     const kitchen = status === "PREPARING" ? "PREPARING" : status === "READY" ? "READY" : status === "SERVED" || status === "COMPLETED" ? "SERVED" : "PENDING";

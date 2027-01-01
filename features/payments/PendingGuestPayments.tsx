@@ -56,8 +56,7 @@ export function PendingGuestPayments({
         {payments.map((p) => (
           <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
             <div>
-              <span className="font-mono font-bold text-zinc-900">{p.orderNumber}</span> · Table{" "}
-              {p.tableNumber} · {p.method.replaceAll("_", " ")}
+              <span className="font-mono font-bold text-zinc-900">{p.orderNumber}</span> · {p.place} · {p.method.replaceAll("_", " ")}
               <p className="mt-0.5 text-[11px] text-zinc-500"><TimeAgo date={p.createdAt} /></p>
             </div>
             <div className="flex items-center gap-2">

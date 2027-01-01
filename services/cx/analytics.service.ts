@@ -66,7 +66,7 @@ export async function complaintAnalytics(restaurantId: string, range: { from: Da
   const { complaints: settings } = await readExperience(restaurantId);
   const between = { gte: range.from, lt: range.to };
   // Free replacement dishes are part of a recovery, not new business.
-  const eligible: Prisma.OrderWhereInput = { restaurantId, createdAt: between, status: { not: "CANCELLED" }, NOT: { orderNumber: { startsWith: "FREE-" } } };
+  const eligible: Prisma.OrderWhereInput = { restaurantId, createdAt: between, status: { not: "CANCELLED" }, NOT: { OR: [{ id: { startsWith: "free_" } }, { orderNumber: { startsWith: "FREE-" } }] } };
   const [rows, orders, items, stations] = await Promise.all([
     prisma.complaint.findMany({
       where: { restaurantId, createdAt: between, onHold: false },
@@ -90,7 +90,7 @@ export async function complaintAnalytics(restaurantId: string, range: { from: Da
   const byCustomer = new Map<string, Date[]>();
   for (const r of rows) if (r.customerId) byCustomer.set(r.customerId, [...(byCustomer.get(r.customerId) ?? []), r.createdAt]);
   const returned = byCustomer.size
-    ? await prisma.order.findMany({ where: { restaurantId, customerId: { in: [...byCustomer.keys()] }, status: { not: "CANCELLED" }, NOT: { orderNumber: { startsWith: "FREE-" } } }, select: { id: true, customerId: true, createdAt: true } })
+    ? await prisma.order.findMany({ where: { restaurantId, customerId: { in: [...byCustomer.keys()] }, status: { not: "CANCELLED" }, NOT: { OR: [{ id: { startsWith: "free_" } }, { orderNumber: { startsWith: "FREE-" } }] } }, select: { id: true, customerId: true, createdAt: true } })
     : [];
   const complainedOrders = new Set(rows.map((r) => r.orderId));
   const cameBack = [...byCustomer].filter(([id, dates]) => returned.some((o) => o.customerId === id && !complainedOrders.has(o.id) && o.createdAt > dates.reduce((a, b) => (a < b ? a : b))));

@@ -27,7 +27,8 @@ export interface BillSummaryRow {
   status: string;
   guestName: string | null;
   guestEmail: string | null;
-  tableNumber: string;
+  /** "Table T-08", "Delivery" or "Takeaway" */
+  place: string;
   totalAmount: number;
   paidAmount: number;
   remainingAmount: number;
@@ -37,7 +38,7 @@ export interface BillSummaryRow {
 export interface PaymentHistoryRow {
   id: string;
   orderNumber: string;
-  tableNumber: string;
+  place: string;
   amount: number;
   tipAmount: number;
   totalPaid: number;
@@ -189,7 +190,7 @@ export function PaymentsManager({
                     <span className="font-mono font-bold text-zinc-900">
                       {bill.orderNumber}
                     </span>
-                    <Badge variant="warning">Table {bill.tableNumber}</Badge>
+                    <Badge variant="warning">{bill.place}</Badge>
                   </div>
                   <p className="text-zinc-600">
                     Total: {formatCurrency(bill.totalAmount, currency)} · Paid:{" "}
@@ -234,7 +235,7 @@ export function PaymentsManager({
                   <span className="font-mono font-bold text-zinc-900">
                     {p.orderNumber}
                   </span>{" "}
-                  · Table {p.tableNumber} ·{" "}
+                  · {p.place} ·{" "}
                   <Badge variant="success">{p.method.replaceAll("_", " ")}</Badge>
                   {p.status !== "SUCCEEDED" && (
                     <span className="ml-2 font-semibold text-rose-600">{p.status.toLowerCase()}</span>
@@ -259,7 +260,7 @@ export function PaymentsManager({
                   </div>
                   <a
                     href={buildWhatsAppShareUrl(
-                      `Digital Receipt\nOrder: ${p.orderNumber} (Table ${p.tableNumber})\nMethod: ${p.method.replaceAll("_", " ")}\nTotal Paid: ${formatCurrency(p.totalPaid, currency)}`
+                      `Digital Receipt\nOrder: ${p.orderNumber} (${p.place})\nMethod: ${p.method.replaceAll("_", " ")}\nTotal Paid: ${formatCurrency(p.totalPaid, currency)}`
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -332,8 +333,7 @@ export function PaymentsManager({
             className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-2xl"
           >
             <h3 className="text-base font-bold text-zinc-900">
-              Collect Payment · {selectedBill.orderNumber} (Table{" "}
-              {selectedBill.tableNumber})
+              Collect Payment · {selectedBill.orderNumber} ({selectedBill.place})
             </h3>
             <p className="text-xs text-zinc-500">
               Remaining balance:{" "}

@@ -391,6 +391,7 @@ const TEXT = {
   err_NOT_YOUR_TURN: ["Wait for the other table.", "Doosri table ka intezar karein.", "دوسری میز کا انتظار کریں۔"],
   err: ["That did not work", "Yeh nahin ho saka", "یہ نہیں ہو سکا"],
   errNetwork: ["No connection. Check your internet and try again.", "Internet nahin hai. Check kar ke dobara koshish karein.", "انٹرنیٹ نہیں ہے۔ چیک کر کے دوبارہ کوشش کریں۔"],
+  earlierArrived: ["Your earlier order {n} did arrive. Its items were taken out of this cart. Check what is left before you order again.", "Aap ka pehla order {n} pohanch gaya tha. Us ke items cart se nikal diye gaye hain. Dobara order se pehle baqi cheezein dekh lein.", "آپ کا پہلا آرڈر {n} پہنچ گیا تھا۔ اس کی چیزیں کارٹ سے نکال دی گئی ہیں۔ دوبارہ آرڈر سے پہلے باقی چیزیں دیکھ لیں۔"],
   err_RATE_LIMITED: ["Too many tries. Please wait a little.", "Bohat koshishein. Thora intezar karein.", "بہت زیادہ کوششیں۔ تھوڑا انتظار کریں۔"],
   err_VISIT_ENDED: ["Your visit has ended. Scan the QR code again.", "Visit khatam ho gaya. QR code dobara scan karein.", "نشست ختم ہو گئی۔ کیو آر کوڈ دوبارہ اسکین کریں۔"],
   err_GUEST_ORDERING_DISABLED: ["Please order with our staff.", "Order staff ko dein.", "براہ کرم عملے کو آرڈر دیں۔"],

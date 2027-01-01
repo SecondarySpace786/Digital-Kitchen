@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { signOutHere } from "@/lib/offline/sign-out";
 
 const ACTIVITY = ["pointerdown", "keydown", "scroll", "touchstart", "pointermove"] as const;
 const KEY = "tableos_last_activity";
@@ -14,9 +15,8 @@ export function IdleLock({ minutes }: { minutes: number }) {
     ACTIVITY.forEach((name) => window.addEventListener(name, touch, { passive: true, capture: true }));
     const timer = window.setInterval(() => {
       if (Date.now() - Number(window.localStorage.getItem(KEY)) > minutes * 60_000) {
-        // A full load is wanted: it clears every screen's cached data.
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-        window.location.assign("/api/session/end");
+        window.clearInterval(timer);
+        void signOutHere();
       }
     }, 10_000);
     return () => {

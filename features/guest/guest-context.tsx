@@ -20,6 +20,9 @@ export class GuestApiError extends Error {
   }
 }
 
+/** After this the guest hears that there is no answer, instead of watching a spinner. */
+const ANSWER_WITHIN_MS = 30_000;
+
 interface GuestContextValue {
   data: GuestData;
   slug: string;
@@ -80,7 +83,7 @@ export function GuestProvider({ data, slug, token, refresh, children }: {
       let response: Response;
       try {
         const url = `/api/public/r/${slug}/t/${token}${path}`;
-        const init: RequestInit = { method, cache: "no-store" };
+        const init: RequestInit = { method, cache: "no-store", signal: AbortSignal.timeout(ANSWER_WITHIN_MS) };
         if (body !== undefined) Object.assign(init, { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         // A payment that is reported twice would show staff money that was never sent.
         response = await (path === "/payments" && method === "POST" ? fetchOnce(url, { ...init, body: JSON.stringify(body) }) : fetch(url, init));

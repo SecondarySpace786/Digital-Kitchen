@@ -2,8 +2,11 @@ import type { NextConfig } from "next";
 import { HTML_LIMITED_BOT_UA_RE } from "next/dist/shared/lib/router/utils/html-bots";
 import { noindexHeaders } from "./lib/seo/private-paths";
 
+// Build workers read this file again, so the first value is passed on to them.
+process.env.NEXT_PUBLIC_APP_VERSION ??= process.env.VERCEL_DEPLOYMENT_ID ?? process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? Date.now().toString(36);
+
 const nextConfig: NextConfig = {
-  /* config options here */
+  env: { NEXT_PUBLIC_APP_VERSION: process.env.NEXT_PUBLIC_APP_VERSION },
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,

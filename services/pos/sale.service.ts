@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { AppError, ConflictError, NotFoundError } from "@/lib/errors";
 import { allocateTenders, changeDue, OverpaymentError } from "@/lib/pos/payments";
+import { orderIdFor } from "@/lib/order-id";
 import { balanceDue } from "@/lib/settlement";
 import { sumMoney, toMinor } from "@/lib/finance/money";
 import { prisma } from "@/lib/prisma";
@@ -18,21 +19,36 @@ import { deliveryGround } from "@/services/delivery/order.service";
 import { emailReceiptAfterPayment } from "@/services/receipt.service";
 import { syncOrderLoyalty } from "@/services/loyalty/order-loyalty.service";
 import { assertCan, staffId, type PosActor } from "./context";
-import { createOrder, reverseLoyalty } from "./order.service";
+import { createOrder, reverseLoyalty, type OfflineTerms } from "./order.service";
 import { getPosSettings, setupNeeded } from "./settings.service";
 
 type Tx = Prisma.TransactionClient;
 
 const TX = { timeout: 20_000, maxWait: 10_000 };
 
+/** What a sale taken without a connection adds to a normal one. */
+export interface OfflineSaleInput {
+  terms: OfflineTerms;
+  cashier: string;
+  /** Runs in the same transaction before anything is saved. */
+  check: (tx: Tx) => Promise<void>;
+  /** Cash that was already collected, set against what is really owed. */
+  settle?: (due: number) => Pick<SubmitInput, "tenders" | "tip">;
+  saved: (tx: Tx, sale: { orderIds: string[]; orderNumber: string | null }) => Promise<void>;
+}
+
 const reference = (requestId: string) => requestId.replaceAll("-", "").slice(0, 10).toUpperCase();
+const saleId = (restaurantId: string, requestId: string) => orderIdFor("pos", restaurantId, requestId);
+export const lockSale = (tx: Tx, restaurantId: string, requestId: string) =>
+  tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${paymentKey(restaurantId, requestId)}))`;
 const paymentKey = (restaurantId: string, requestId: string) => `pos:${restaurantId}:${requestId}:`;
 
 /** A repeated submit, from a double click or a retry after a lost reply, returns what the first one did. */
-async function alreadyDone(tx: Tx, restaurantId: string, requestId: string) {
+export async function findSale(tx: Tx, restaurantId: string, requestId: string) {
   const [order, payments] = await Promise.all([
-    tx.order.findUnique({
-      where: { restaurantId_orderNumber: { restaurantId, orderNumber: `POS-${reference(requestId)}` } },
+    tx.order.findFirst({
+      // The second part finds sales made before orders had six-digit numbers.
+      where: { restaurantId, OR: [{ id: saleId(restaurantId, requestId) }, { orderNumber: `POS-${reference(requestId)}` }] },
       select: { id: true },
     }),
     tx.payment.findMany({
@@ -83,17 +99,19 @@ async function takePayments(
   input: SubmitInput,
   orderIds: string[],
   settings: PosSettingsInput,
+  offline?: OfflineSaleInput,
 ) {
   assertCan(actor, "payments.process");
   if (input.tenders.some((t) => t.method === "CASH")) await assertDrawerOpen(tx, actor.restaurantId, settings);
 
   const bills = await lockBills(tx, actor, orderIds);
-  if (bills.every((b) => b.due === 0)) throw new ConflictError("This bill is already paid.");
+  if (bills.every((b) => b.due === 0)) throw new AppError("This bill is already paid.", 409, "ALREADY_PAID");
+  if (offline?.settle) input = { ...input, ...offline.settle(sumMoney(bills.map((b) => b.due))) };
   let allocations;
   try {
     allocations = allocateTenders(bills, input.tenders);
   } catch (error) {
-    if (error instanceof OverpaymentError) throw new ConflictError(`The bill changed. ${error.message}`);
+    if (error instanceof OverpaymentError) throw new AppError(`The bill changed. ${error.message}`, 409, "BILL_CHANGED", { due: sumMoney(bills.map((b) => b.due)) });
     throw error;
   }
 
@@ -135,7 +153,8 @@ async function takePayments(
           method: share.method,
           amount: share.amount,
           tipAmount: tip,
-          cashier: actor.name,
+          cashier: offline?.cashier ?? actor.name,
+          ...(offline ? { takenOfflineAt: offline.terms.takenAt.toISOString() } : {}),
           cashReceived: input.cashReceived,
           change,
         },
@@ -177,7 +196,7 @@ async function recognizeSale(restaurantId: string, orderId: string, draft: NonNu
   );
 }
 
-export async function submitSale(actor: PosActor, input: SubmitInput) {
+export async function submitSale(actor: PosActor, input: SubmitInput, offline?: OfflineSaleInput) {
   if (!input.draft && !input.orderIds.length) throw new AppError("Nothing to submit.", 400);
   if (input.tip && !input.tenders.length) throw new AppError("A tip needs a payment.", 400);
   const { settings, ready } = await getPosSettings(actor.restaurantId);
@@ -186,9 +205,13 @@ export async function submitSale(actor: PosActor, input: SubmitInput) {
   const ground = input.draft?.orderType === "DELIVERY" ? await deliveryGround(actor.restaurantId, input.draft.deliveryPoint ?? null) : null;
 
   const result = await prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${paymentKey(actor.restaurantId, input.requestId)}))`;
-    const repeated = await alreadyDone(tx, actor.restaurantId, input.requestId);
-    if (repeated) return repeated;
+    await lockSale(tx, actor.restaurantId, input.requestId);
+    const repeated = await findSale(tx, actor.restaurantId, input.requestId);
+    if (repeated) {
+      await offline?.saved(tx, { orderIds: repeated.orderIds, orderNumber: null });
+      return repeated;
+    }
+    await offline?.check(tx);
 
     if (input.holdId) {
       // Claiming the hold first stops two terminals completing the same cart.
@@ -200,7 +223,8 @@ export async function submitSale(actor: PosActor, input: SubmitInput) {
     let orderNumber: string | null = null;
     if (input.draft) {
       const order = await createOrder(tx, actor, input.draft, {
-        orderNumber: `POS-${reference(input.requestId)}`,
+        id: saleId(actor.restaurantId, input.requestId),
+        offline: offline?.terms,
         actorId,
         settings,
         handOver: input.handOver,
@@ -211,18 +235,19 @@ export async function submitSale(actor: PosActor, input: SubmitInput) {
     }
 
     const paid = input.tenders.length
-      ? await takePayments(tx, actor, input, orderIds, settings)
+      ? await takePayments(tx, actor, input, orderIds, settings, offline)
       : { receiptIds: [], email: null };
 
     await recordStaffActivitySafe(tx, {
       restaurantId: actor.restaurantId,
       userId: actor.userId,
       action: input.tenders.length
-        ? `POS took ${sumMoney(input.tenders.map((t) => t.amount))} for ${orderNumber ?? "open orders"}`
+        ? `POS took ${sumMoney(input.tenders.map((t) => t.amount))}${offline ? ` (collected by ${offline.cashier} without a connection)` : ""} for ${orderNumber ?? "open orders"}`
         : `POS sent ${orderNumber} to the kitchen`,
       entityType: "Order",
       entityId: orderIds.at(-1),
     });
+    await offline?.saved(tx, { orderIds, orderNumber });
     return { orderIds, ...paid, repeated: false };
   }, TX);
 

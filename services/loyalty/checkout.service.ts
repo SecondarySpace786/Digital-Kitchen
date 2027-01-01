@@ -7,7 +7,7 @@ import type { Channel, ProgramSettings } from "@/lib/loyalty/program";
 import { daysUntil } from "@/lib/loyalty/segments";
 import { getZonedParts } from "@/lib/timezone";
 import { prisma } from "@/lib/prisma";
-import { priceItems, type CartLine, type PricedLine } from "@/services/pricing.service";
+import { type SoldLine, priceItems, type CartLine, type PricedLine } from "@/services/pricing.service";
 import { holdPoints, lockCustomer, readProgram, type Tx } from "./ledger.service";
 import { loyaltyReadyIn } from "./ready";
 
@@ -31,7 +31,7 @@ export interface CheckoutInput {
 
 export interface Checkout extends BenefitResult { shopper: Shopper; settings: ProgramSettings | null }
 
-const NOTHING = (input: Pick<CheckoutInput, "deliveryFee">): Checkout =>
+export const NOTHING = (input: Pick<CheckoutInput, "deliveryFee">): Checkout =>
   ({ benefits: [], discount: 0, deliveryFee: input.deliveryFee, pointsUsed: 0, problems: [], shopper: GUEST, settings: null });
 
 export function clockAt(at: Date, timezone: string): Clock {
@@ -145,7 +145,8 @@ export async function withFreeDishes(tx: Tx, restaurantId: string, customerId: s
 }
 
 /** Prices a cart including free dishes. The caller's lines come first and in the same order. */
-export async function priceCart(tx: Tx, restaurantId: string, customerId: string | null, voucherIds: string[] | undefined, items: CartLine[]) {
+export async function priceCart(tx: Tx, restaurantId: string, customerId: string | null, voucherIds: string[] | undefined, items: CartLine[], sold?: SoldLine[]) {
+  if (sold) return { lines: await priceItems(tx, restaurantId, items, sold), added: 0 };
   const { added } = await withFreeDishes(tx, restaurantId, customerId, voucherIds, items);
   return { lines: await priceItems(tx, restaurantId, [...items, ...added]), added: added.length };
 }

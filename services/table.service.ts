@@ -5,10 +5,17 @@ import { prisma } from "@/lib/prisma";
 import { endVisit, ensureSession } from "@/services/dining-session.service";
 import { AppError, ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
 import { canSetTableStatus } from "@/lib/access";
+import { isTableName } from "@/lib/order-place";
 import { tableScope } from "@/lib/scope";
 import type { TableStatus } from "@prisma/client";
 import type { TenantSession } from "@/types";
 import type { FloorLayoutSaveInput, TableInput } from "@/lib/validations/restaurant";
+
+function requireTableName(number: string) {
+  if (isTableName(number)) return;
+  const message = "This name is for orders without a table. Please give the table its own number.";
+  throw new AppError(message, 422, "VALIDATION_ERROR", { number: [message] });
+}
 
 function generateQrToken() {
   return `tbl_${crypto.randomBytes(8).toString("hex")}`;
@@ -45,6 +52,7 @@ export async function createTable(
   userId: string,
   input: TableInput
 ) {
+  requireTableName(input.number);
   const existing = await prisma.table.findUnique({
     where: {
       restaurantId_number: {
@@ -134,6 +142,7 @@ export async function updateTable(
   }
 
   if (input.number !== existing.number) {
+    requireTableName(input.number);
     const conflict = await prisma.table.findUnique({
       where: {
         restaurantId_number: { restaurantId, number: input.number },

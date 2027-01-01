@@ -1,4 +1,5 @@
 import { sumMoney } from "@/lib/finance/money";
+import { placeLabel } from "@/lib/order-place";
 import { formatCurrency } from "@/lib/utils";
 
 export interface SlipData {
@@ -12,6 +13,8 @@ export interface SlipData {
   };
   currency: string;
   receiptNumber: string | null;
+  /** The reference of a sale the server has not confirmed. */
+  provisional?: string;
   orderNumber: string;
   orderType: string;
   tableNumber: string | null;
@@ -82,9 +85,10 @@ export function slipHtml(slip: SlipData, width: PaperWidth, duplicate = false): 
 <div class="center"><div class="strong">${escapeHtml(slip.restaurant.name)}</div>
 ${line(slip.restaurant.address)}${line(slip.restaurant.phone)}
 ${line(slip.restaurant.taxRegistrationNumber && `Tax reg: ${slip.restaurant.taxRegistrationNumber}`)}
-${duplicate ? '<div class="strong">*** DUPLICATE COPY ***</div>' : ""}</div><hr>
-${line(slip.receiptNumber && `Receipt: ${slip.receiptNumber}`)}${line(`Order: ${slip.orderNumber}`)}
-${line(slip.orderType.replaceAll("_", " ") + (slip.tableNumber ? ` - Table ${slip.tableNumber}` : ""))}
+${duplicate ? '<div class="strong">*** DUPLICATE COPY ***</div>' : ""}
+${slip.provisional ? '<div class="strong">*** PROVISIONAL ***</div><div>Recorded without a connection. The final receipt follows.</div>' : ""}</div><hr>
+${line(slip.receiptNumber && `Receipt: ${slip.receiptNumber}`)}${line(slip.provisional ? `Reference: ${slip.provisional}` : `Order: ${slip.orderNumber}`)}${line(slip.provisional && slip.orderNumber !== slip.provisional ? `For: ${slip.orderNumber}` : null)}
+${line(placeLabel(slip.orderType, slip.tableNumber))}
 ${line(slip.date)}${line(slip.cashier && `Cashier: ${slip.cashier}`)}${line(slip.customer && `Customer: ${slip.customer}`)}
 <hr><table>${items}</table><hr>
 <table>
@@ -101,5 +105,21 @@ ${slip.change ? row("Change", money(slip.change), true) : ""}
 ${slip.balance ? row("BALANCE DUE", money(slip.balance), true) : ""}
 </table><hr>
 <div class="center">${escapeHtml(slip.restaurant.footer ?? "Thank you!")}</div>
+</body></html>`;
+}
+
+/** For the kitchen when its screen cannot get the order: dishes and notes, no prices. */
+export function kitchenSlipHtml(slip: SlipData, width: PaperWidth): string {
+  const line = (text: string | null | undefined, tag = "div") => (text ? `<${tag}>${escapeHtml(text)}</${tag}>` : "");
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Kitchen ${escapeHtml(slip.orderNumber)}</title>
+<style>
+  @page { size: ${width}mm auto; margin: 2mm; }
+  body { width: ${width - 6}mm; margin: 0 auto; font: 700 ${width === 58 ? 12 : 15}px/1.4 "Courier New", monospace; color: #000; background: #fff; }
+  hr { border: 0; border-top: 1px dashed #000; }
+  p { margin: 4px 0; } small { display: block; padding-left: 12px; font-weight: 400; }
+</style></head><body>
+<div>KITCHEN - PAPER TICKET</div>${line(slip.orderNumber)}${line(placeLabel(slip.orderType, slip.tableNumber))}${line(slip.date)}<hr>
+${slip.items.map((item) => `<p>${item.quantity} x ${escapeHtml(item.name)}${line(item.options, "small")}${line(item.notes, "small")}</p>`).join("")}<hr>
+<div>Cook from this paper. The same order appears on the screen later with this reference: do not cook it twice.</div>
 </body></html>`;
 }

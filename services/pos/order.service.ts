@@ -1,12 +1,15 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { AppError, ConflictError, NotFoundError } from "@/lib/errors";
+import { toMinor } from "@/lib/finance/money";
 import { posTotals } from "@/lib/pos/totals";
 import { tableScope } from "@/lib/scope";
 import type { PosDraft, PosSettingsInput } from "@/lib/validations/pos";
 import { ensureSession } from "@/services/dining-session.service";
 import { LOYALTY_DISCOUNT_PERCENT, LOYALTY_REWARD_THRESHOLD } from "@/services/guest.service";
-import { assertChosen, holdBenefits, priceBenefits, priceCart, staffBenefit } from "@/services/loyalty/checkout.service";
+import type { SoldLine } from "@/services/pricing.service";
+import { issueOrderNumber } from "@/services/orders/order-number.service";
+import { assertChosen, holdBenefits, NOTHING, priceBenefits, priceCart, staffBenefit } from "@/services/loyalty/checkout.service";
 import { loyaltyReadyIn } from "@/services/loyalty/ready";
 import { syncOrderStock } from "@/services/inventory/order-stock.service";
 import { attachPlan, planDelivery, type DeliveryPlan } from "@/services/delivery/order.service";
@@ -58,12 +61,34 @@ async function resolveTable(tx: Tx, actor: PosActor, tableId: string | null | un
   return { tableId, diningSessionId: visit.id };
 }
 
+/** How a sale was agreed on a device that had no connection. */
+export interface OfflineTerms {
+  /** The bill the customer saw. A different one is refused, never charged quietly. */
+  total: number;
+  /** Prices, tax and fees as sold. Set only when a supervisor accepted them. */
+  asSold?: { lines: SoldLine[]; taxRate: number; serviceRate: number; deliveryFee: number };
+  takenAt: Date;
+  /** Offers need the server, so a sale without them is billed without them. */
+  withOffers: boolean;
+  note: string;
+  acceptTotal?: boolean;
+}
+
+/** Nobody who sat down after the sale may find it on their bill. */
+async function tableAtSale(tx: Tx, actor: PosActor, tableId: string | null | undefined, terms: OfflineTerms) {
+  const table = tableId ? await tx.table.findFirst({ where: { id: tableId, restaurantId: actor.restaurantId, isActive: true }, select: { number: true, activeSession: { select: { openedAt: true } } } }) : null;
+  const moved = !table || (table.activeSession && table.activeSession.openedAt > terms.takenAt);
+  if (!moved) return true;
+  if (terms.asSold) return false;
+  throw new AppError(table ? `Other guests are now sitting at table ${table.number}.` : "This table is no longer in use.", 409, "TABLE_CHANGED", { table: table?.number ?? null });
+}
+
 /** Creates the order, routes it to the kitchen and reserves its stock, all in the caller's transaction. */
 export async function createOrder(
   tx: Tx,
   actor: PosActor,
   draft: PosDraft,
-  context: { orderNumber: string; actorId: string | null; settings: PosSettingsInput; handOver: boolean; ground: Ground | null },
+  context: { id: string; actorId: string | null; settings: PosSettingsInput; handOver: boolean; ground: Ground | null; offline?: OfflineTerms },
 ) {
   assertCan(actor, "orders.create");
   const restaurantId = actor.restaurantId;
@@ -83,7 +108,8 @@ export async function createOrder(
     if (!customer) throw new AppError("Choose a customer to use rewards.", 400);
     if (!draft.identityChecked) throw new AppError(`Check that this is ${customer.name ?? "the customer"} before using their rewards.`, 403, "IDENTITY_NOT_CHECKED");
   }
-  const { lines } = await priceCart(tx, restaurantId, customer?.id ?? null, draft.voucherIds, draft.items);
+  const asSold = context.offline?.asSold;
+  const { lines } = await priceCart(tx, restaurantId, customer?.id ?? null, draft.voucherIds, draft.items, asSold?.lines);
 
   if (draft.redeemReward && usesLedger) throw new AppError("Please refresh this screen to use rewards.", 409, "OUTDATED_SCREEN");
   if (draft.redeemReward) {
@@ -103,40 +129,47 @@ export async function createOrder(
   }
   const subtotal = posTotals({ lines, taxRate: 0, serviceRate: 0 }).subtotal;
   const delivery = isDelivery ? await deliveryCharge(tx, restaurantId, subtotal, draft, actor.name ?? "Staff", context.ground) : null;
-  const checkout = await priceBenefits(tx, {
-    restaurantId, timezone: restaurant.timezone, channel: draft.orderType, customerId: customer?.id ?? null, lines, deliveryFee: delivery?.fee ?? 0, choice: draft,
-  }, { lock: true });
+  const priced = { restaurantId, timezone: restaurant.timezone, channel: draft.orderType, customerId: customer?.id ?? null, lines, deliveryFee: asSold?.deliveryFee ?? delivery?.fee ?? 0, choice: draft };
+  const checkout = context.offline && !context.offline.withOffers ? NOTHING(priced) : await priceBenefits(tx, priced, { lock: true });
   assertChosen(checkout, draft.expectedDiscount);
   const totals = posTotals({
     lines,
     ...(usesLedger ? { benefitDiscount: checkout.discount } : {}),
     discount: draft.discount,
     loyaltyPercent: draft.redeemReward ? LOYALTY_DISCOUNT_PERCENT : 0,
-    taxRate: Number(restaurant.taxRate),
-    serviceRate: draft.orderType !== "DINE_IN" ? 0 : Number(restaurant.serviceChargeRate),
+    taxRate: asSold?.taxRate ?? Number(restaurant.taxRate),
+    serviceRate: draft.orderType !== "DINE_IN" ? 0 : asSold?.serviceRate ?? Number(restaurant.serviceChargeRate),
     deliveryFee: checkout.deliveryFee,
   });
   if (totals.manualDiscount > 0) {
     assertDiscountAllowed(actor, context.settings, totals.subtotal, totals.manualDiscount, draft.discount?.reason ?? "");
   }
 
+  if (context.offline && !context.offline.acceptTotal && toMinor(totals.total) !== toMinor(context.offline.total)) {
+    throw new AppError(`The bill is ${totals.total} now, and it was ${context.offline.total} when the order was taken.`, 409, "PRICE_CHANGED", {
+      was: context.offline.total, now: totals.total, lines: lines.map((line) => ({ name: line.nameSnapshot, quantity: line.quantity, unitPrice: line.unitPrice })),
+    });
+  }
+
   const seat =
-    draft.orderType === "DINE_IN"
+    draft.orderType === "DINE_IN" && (!context.offline || (await tableAtSale(tx, actor, draft.tableId, context.offline)))
       ? await resolveTable(tx, actor, draft.tableId, context.actorId)
       : { tableId: null, diningSessionId: null };
   const now = new Date();
   const served = context.handOver && draft.orderType === "TAKEAWAY";
   const guestName = draft.guestName || customer?.name || "Walk-in Guest";
-  const notes = [draft.notes, totals.manualDiscount > 0 ? `Discount: ${draft.discount!.reason}` : ""]
+  const notes = [context.offline?.note, draft.notes, totals.manualDiscount > 0 ? `Discount: ${draft.discount!.reason}` : ""]
     .filter(Boolean)
     .join(" | ");
 
+  const orderNumber = await issueOrderNumber(tx, restaurantId, context.id);
   const order = await tx.order.create({
     data: {
+      id: context.id,
       ...seat,
       restaurantId,
       customerId: customer?.id ?? null,
-      orderNumber: context.orderNumber,
+      orderNumber,
       orderType: draft.orderType,
       guestName,
       guestEmail: draft.guestEmail || customer?.email || null,
@@ -158,7 +191,7 @@ export async function createOrder(
   });
 
   if (delivery) {
-    const code = `DEL-${context.orderNumber.slice(4)}`;
+    const code = `DEL-${orderNumber.slice(4)}`;
     const created = await tx.delivery.create({
       data: {
         restaurantId,

@@ -42,11 +42,14 @@ test("real faults still become a JSON answer", async () => {
   assert.equal(logged.length, 2);
 });
 
+/** Reads no data, and has to be built so that it also works while the database does not. */
+const BUILT_ON_PURPOSE = path.join("sw.js", "route.ts");
+
 /** The build runs every route file that has GET as its only method, so those must wait for a real request first. */
 test("routes that only have GET wait for a request", () => {
   const app = path.join(process.cwd(), "app");
   const unsafe = readdirSync(app, { recursive: true, encoding: "utf8" })
-    .filter((file) => path.basename(file) === "route.ts")
+    .filter((file) => path.basename(file) === "route.ts" && file !== BUILT_ON_PURPOSE)
     .filter((file) => {
       const source = readFileSync(path.join(app, file), "utf8");
       const exports = (methods: string) => new RegExp(`export (async function|const) (${methods})\\b`).test(source);

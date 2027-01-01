@@ -97,7 +97,9 @@ export function handleApiError(error: unknown) {
         error: {
           code: "DATABASE_UNAVAILABLE",
           message:
-            'Database server is unreachable. Start PostgreSQL (or run "pnpm db:dev") and try again.',
+            process.env.NODE_ENV === "development"
+              ? 'Database server is unreachable. Start PostgreSQL (or run "pnpm db:dev") and try again.'
+              : "The service is not available right now. Please try again in a moment.",
         },
       },
       { status: 503 }

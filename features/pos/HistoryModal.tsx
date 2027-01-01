@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { methodLabel } from "@/lib/pos/receipt";
 import { printThermalKot } from "@/lib/thermal-print";
+import { orderStatusLabel, placeLabel } from "@/lib/order-place";
 import { formatCurrency } from "@/lib/utils";
 import type { LiveOrderRow } from "@/features/orders/LiveOrdersManager";
 import type { PosData, PosHistory } from "@/services/pos/catalog.service";
@@ -22,7 +23,8 @@ const kitchenTicket = (order: Row, restaurant: string) =>
       priority: "NORMAL",
       guestName: order.customer,
       notes: null,
-      table: { number: order.tableNumber ?? order.orderType.replace("_", " "), zone: "Counter" },
+      orderType: order.orderType,
+      table: order.tableNumber ? { number: order.tableNumber, zone: "-" } : null,
       items: order.items.map((item) => ({
         nameSnapshot: item.options ? `${item.name} (${item.options})` : item.name,
         quantity: item.quantity,
@@ -90,10 +92,10 @@ export function HistoryModal({ data, busy, onClose, onReceipt, onReorder, onRefu
           <article key={order.id} className="rounded-xl border border-zinc-200 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-bold text-zinc-900">
-                {order.orderNumber} · {order.customer}{order.tableNumber && ` · ${order.tableNumber}`}
+                {order.orderNumber} · {placeLabel(order.orderType, order.tableNumber)} · {order.customer}
               </p>
               <span className="flex items-center gap-2">
-                <Badge variant={order.status === "COMPLETED" ? "success" : order.status === "CANCELLED" ? "danger" : "neutral"}>{order.status.replaceAll("_", " ")}</Badge>
+                <Badge variant={order.status === "COMPLETED" ? "success" : order.status === "CANCELLED" ? "danger" : "neutral"}>{orderStatusLabel(order.status, order.orderType)}</Badge>
                 {order.balance > 0 && <Badge variant="warning">{money(order.balance)} unpaid</Badge>}
                 <span className="font-extrabold text-zinc-900">{money(order.total)}</span>
               </span>

@@ -70,6 +70,7 @@ const SERVICE: NavEntry[] = [
   { label: "Overview", href: "/dashboard", section: "quick", icon: "dashboard", loader: "sequence", keywords: "home dashboard today revenue" },
   { label: "Point of Sale", href: "/dashboard/pos", section: "quick", icon: "bag", loader: "pulse", keywords: "pos billing counter checkout terminal receipt" },
   { label: "Orders", href: "/dashboard/orders", section: "quick", icon: "clipboard", loader: "draw", keywords: "live orders tickets queue approve" },
+  { label: "Sync Center", href: "/dashboard/sync", parent: "/dashboard/orders", section: "quick", icon: "sync", loader: "spin", keywords: "offline connection waiting sales conflicts install app update device" },
   { label: "Manager Hub", href: "/dashboard/manager", section: "quick", icon: "briefcase", loader: "breathe", keywords: "operations manager dashboard", home: "MANAGER" },
   { label: "Waiter Hub", href: "/dashboard/waiter", section: "quick", icon: "bell", loader: "swing", keywords: "tables calls serve waiter", home: "WAITER" },
   { label: "Cashier Counter", href: "/dashboard/cashier", section: "quick", icon: "card", loader: "pulse", keywords: "billing cashier shift counter", home: "CASHIER" },

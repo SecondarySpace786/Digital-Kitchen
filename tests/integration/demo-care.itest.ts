@@ -36,7 +36,7 @@ const teams = async (contextId: string) => new Set((await alertsFor(contextId)).
 const EXPECT: Record<string, () => Promise<void>> = {
   "care-group-join": async () => assert.equal(await prisma.guestParticipant.count({ where: { restaurantId, name: "Bilal", guestKey: { not: null } } }), 1),
   "care-group-submit": async () => {
-    const order = await newest(prisma.order.findFirst({ where: { restaurantId, orderNumber: { not: { startsWith: "DM-" } }, itemShares: { some: {} } }, include: { itemShares: true } }));
+    const order = await newest(prisma.order.findFirst({ where: { restaurantId, id: { startsWith: "qr_" }, itemShares: { some: {} } }, include: { itemShares: true } }));
     assert.equal(order.itemShares.length, 3);
     assert.equal(order.itemShares.filter((s) => s.isShared).length, 1);
     assert.equal(await prisma.sharedCartItem.count({ where: { restaurantId } }), 0);

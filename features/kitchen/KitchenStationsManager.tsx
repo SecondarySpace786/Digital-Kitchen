@@ -28,6 +28,7 @@ import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { ThermalRestaurantMeta } from "@/lib/thermal-print";
 import { AttentionBadge } from "@/features/complaints/Attention";
+import { placeLabel, servedAction } from "@/lib/order-place";
 import { cn, formatRelativeTime } from "@/lib/utils";
 import type { LiveOrderRow } from "@/features/orders/LiveOrdersManager";
 
@@ -412,11 +413,13 @@ export function KitchenStationsManager({
                         <div>
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="text-base font-extrabold text-zinc-900">
-                              Table {order.table.number}
+                              {placeLabel(order.orderType, order.table?.number)}
                             </span>
-                            <span className="text-xs text-zinc-400">
-                              ({order.table.zone})
-                            </span>
+                            {order.table && (
+                              <span className="text-xs text-zinc-400">
+                                ({order.table.zone})
+                              </span>
+                            )}
                             <Badge
                               variant={
                                 priorityLabel === "RUSH" ||
@@ -547,7 +550,7 @@ export function KitchenStationsManager({
                           Mark Ready
                         </Button>
                       )}
-                      {isReady && (
+                      {isReady && servedAction(order.orderType) && (
                         <Button
                           size="sm"
                           variant="outline"
@@ -559,7 +562,7 @@ export function KitchenStationsManager({
                           }
                           leftIcon={<CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />}
                         >
-                          Mark Served
+                          {servedAction(order.orderType)}
                         </Button>
                       )}
                     </div>

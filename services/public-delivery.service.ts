@@ -1,7 +1,7 @@
 import "server-only";
 import { cachedMenu } from "@/services/menu-cache.service";
 import { inBackground } from "@/lib/background";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import type { Delivery, PaymentMethod, Prisma } from "@prisma/client";
 import { sumMoney } from "@/lib/finance/money";
 import { lineTotal } from "@/lib/pos/totals";
@@ -15,6 +15,10 @@ import { billTotals } from "@/lib/bill-totals";
 import { isValidPhoneNumber, parsePhoneNumber } from "libphonenumber-js";
 import { z } from "zod";
 import { AppError, NotFoundError } from "@/lib/errors";
+import { orderIdFor } from "@/lib/order-id";
+import { refuseIfEarlierArrived } from "@/services/orders/earlier-order.service";
+import { issueOrderNumber } from "@/services/orders/order-number.service";
+import { normalizeOrderSearchQuery } from "@/lib/order-number";
 import { prisma } from "@/lib/prisma";
 import { sendOrderConfirmationEmail } from "@/lib/email";
 import { isOnlinePaymentConfigured } from "@/lib/payments";
@@ -211,6 +215,8 @@ export const createPublicDeliveryOrderSchema = benefitChoiceSchema.extend(placeI
   deliveryInstructions: z.string().trim().max(300).optional().or(z.literal("")),
   paymentMethod: z.enum(["CASH", "CARD"]).default("CASH"),
   requestId: z.string().trim().min(16).max(64).optional(),
+  /** Orders this browser sent before that were never answered. */
+  unconfirmedIds: z.array(z.string().min(16).max(64)).max(5).default([]),
   /** What the customer saw, so a price that changed meanwhile is shown again instead of charged. */
   expectedTotal: z.number().min(0).max(100_000_000).optional(),
   items: z
@@ -267,14 +273,15 @@ export async function createPublicDeliveryOrder(
     );
   }
 
-  const orderNumber = `ORD-${createHash("sha256").update(`${restaurant.id}:${input.requestId ?? randomUUID()}`).digest("hex").slice(0, 10).toUpperCase()}`;
+  const orderId = orderIdFor("web", restaurant.id, input.requestId ?? randomUUID());
   const placedBefore = async (db: Prisma.TransactionClient) => {
     if (!input.requestId) return null;
-    const order = await db.order.findFirst({ where: { restaurantId: restaurant.id, orderNumber }, include: { items: true, delivery: true } });
+    const order = await db.order.findFirst({ where: { id: orderId, restaurantId: restaurant.id }, include: { items: true, delivery: true } });
     return order?.delivery ? { order, delivery: order.delivery } : null;
   };
   const earlier = await placedBefore(prisma);
   if (earlier) return summarize(earlier);
+  await refuseIfEarlierArrived(restaurant.id, input.unconfirmedIds.map((id) => orderIdFor("web", restaurant.id, id)));
 
   const verified = await readGuestIdentity(restaurant.id, readCookie);
   const customerProven = verified?.customerId ?? null;
@@ -322,12 +329,11 @@ export async function createPublicDeliveryOrder(
     .filter(Boolean)
     .join(", ");
 
-  const deliveryCode = `DEL-${orderNumber.slice(4)}`;
   const estimatedMinutes = plan?.minutes ?? ds?.estimatedMinutes ?? 35;
   const now = new Date();
 
   const created = await prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${orderNumber}))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${orderId}))`;
     const repeated = await placedBefore(tx);
     if (repeated) return { ...repeated, repeated: true };
     const checkout = await priceBenefits(tx, {
@@ -343,8 +349,10 @@ export async function createPublicDeliveryOrder(
     if (plan) assertPayment(plan, input.paymentMethod, chosen, totalAmount);
     const customerId = verified?.customerId ?? await linkCustomer(tx, restaurant.id, { name: input.customerName, phone: input.customerPhone, email: input.customerEmail });
 
+    const orderNumber = await issueOrderNumber(tx, restaurant.id, orderId);
     const order = await tx.order.create({
       data: {
+        id: orderId,
         restaurantId: restaurant.id,
         tableId: null,
         customerId,
@@ -374,7 +382,7 @@ export async function createPublicDeliveryOrder(
       data: {
         restaurantId: restaurant.id,
         orderId: order.id,
-        deliveryCode,
+        deliveryCode: `DEL-${orderNumber.slice(4)}`,
         customerName: input.customerName,
         customerPhone: input.customerPhone,
         deliveryAddress: fullAddress,
@@ -417,7 +425,7 @@ export async function createPublicDeliveryOrder(
   if (restaurant.alertNewOrder) {
     inBackground("DELIVERY_ALERT", () => sendWhatsAppAlert(
       restaurant.id,
-      `🛵 New Online Delivery Order at ${restaurant.name}\nOrder: ${orderNumber} (${deliveryCode})\nCustomer: ${input.customerName} (${input.customerPhone})\nAddress: ${fullAddress}\nTotal: ${restaurant.currency} ${totalAmount.toFixed(
+      `🛵 New Online Delivery Order at ${restaurant.name}\nOrder: ${created.order.orderNumber} (${created.delivery.deliveryCode})\nCustomer: ${input.customerName} (${input.customerPhone})\nAddress: ${fullAddress}\nTotal: ${restaurant.currency} ${totalAmount.toFixed(
         2
       )}`,
       restaurant.whatsappAlertPhone || undefined
@@ -487,7 +495,7 @@ export const findOrderSchema = z.object({ number: z.string().trim().min(4, "Ente
 
 /** An order number alone is easy to guess, so the phone number must match too. */
 export async function findOwnDelivery(slug: string, input: z.infer<typeof findOrderSchema>) {
-  const same = { equals: input.number, mode: "insensitive" as const };
+  const same = { equals: normalizeOrderSearchQuery(input.number), mode: "insensitive" as const };
   const phone = normalizePhoneToE164(input.phone);
   const found = await prisma.delivery.findMany({ where: { restaurant: { slug, isActive: true }, OR: [{ deliveryCode: same }, { order: { orderNumber: same } }] }, select: { orderId: true, customerPhone: true }, take: 5 });
   const own = phone ? found.find((d) => (normalizePhoneToE164(d.customerPhone) ?? d.customerPhone) === phone) : undefined;

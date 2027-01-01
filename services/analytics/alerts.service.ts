@@ -13,7 +13,7 @@ import { deliveryReady } from "@/services/delivery/ready";
 import { loyaltyReady } from "@/services/loyalty/ready";
 import { daysBetween } from "@/lib/analytics/buckets";
 import { act, id, profileOf, READERS, text, type Actor, type Resource } from "./context";
-import { salesRows, zoned } from "./facts.service";
+import { IS_FREE, IS_ORDER, salesRows, zoned } from "./facts.service";
 import { readSettings } from "./settings.service";
 import { analyticsReady, requireAnalytics } from "./ready";
 
@@ -31,8 +31,8 @@ export async function alertFacts(restaurantId: string, now = new Date()): Promis
   const [sales, placed, stock, points, drawers, expenses, payments, riders, spentNow, spentBefore] = await Promise.all([
     salesRows(restaurantId, { start, end: now }, timezone),
     prisma.$queryRaw<{ day: string; placed: number; cancelled: number; free: number }[]>`
-      SELECT ${day('o."createdAt"')} AS day, COUNT(*) FILTER (WHERE o."orderNumber" NOT LIKE 'FREE-%')::int AS placed, COUNT(*) FILTER (WHERE o."orderNumber" NOT LIKE 'FREE-%' AND o.status = 'CANCELLED')::int AS cancelled,
-        COALESCE(SUM((SELECT SUM(i.quantity) FROM "OrderItem" i WHERE i."orderId" = o.id AND (i."unitPrice" = 0 OR o."orderNumber" LIKE 'FREE-%'))) FILTER (WHERE o.status <> 'CANCELLED'), 0)::int AS free
+      SELECT ${day('o."createdAt"')} AS day, COUNT(*) FILTER (WHERE ${IS_ORDER})::int AS placed, COUNT(*) FILTER (WHERE ${IS_ORDER} AND o.status = 'CANCELLED')::int AS cancelled,
+        COALESCE(SUM((SELECT SUM(i.quantity) FROM "OrderItem" i WHERE i."orderId" = o.id AND (i."unitPrice" = 0 OR ${IS_FREE}))) FILTER (WHERE o.status <> 'CANCELLED'), 0)::int AS free
       FROM "Order" o WHERE o."restaurantId" = ${restaurantId} AND o."createdAt" >= ${start} AND o."createdAt" <= ${now} GROUP BY 1`,
     prisma.$queryRaw<{ day: string; waste: number; counted: number }[]>`
       SELECT ${day('s."createdAt"')} AS day, COALESCE(SUM(s.cost) FILTER (WHERE s.type = 'WASTAGE'), 0)::float8 AS waste, COALESCE(SUM(s.cost) FILTER (WHERE s.type = 'CORRECTION'), 0)::float8 AS counted

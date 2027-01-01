@@ -29,7 +29,7 @@ export async function customerSheet(scope: Scope, sees: Sees): Promise<Sheet> {
       SELECT DISTINCT ON (x.id) x.id, x.dish FROM (SELECT o."customerId" AS id, i."nameSnapshot" AS dish, SUM(i.quantity) AS n FROM "Order" o JOIN "OrderItem" i ON i."orderId" = o.id WHERE o."restaurantId" = ${restaurantId} AND o."customerId" IS NOT NULL AND ${IS_SOLD} AND ${IS_ORDER} AND ${SOLD_AT} < ${window.end} GROUP BY 1, 2) x ORDER BY x.id, x.n DESC, x.dish`,
     prisma.$queryRaw<{ day: string; fresh: number; known: number; guests: number }[]>`
       SELECT to_char(${zoned(SOLD_AT, profile.timezone)}, 'YYYY-MM-DD') AS day, COUNT(*) FILTER (WHERE o."customerId" IS NULL)::int AS guests,
-        COUNT(*) FILTER (WHERE o."customerId" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "Order" p WHERE p."customerId" = o."customerId" AND p.id <> o.id AND p.status IN ('SERVED', 'COMPLETED') AND p."orderNumber" NOT LIKE 'FREE-%' AND COALESCE(p."servedAt", p."completedAt", p."updatedAt") < ${SOLD_AT}))::int AS fresh,
+        COUNT(*) FILTER (WHERE o."customerId" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "Order" p WHERE p."customerId" = o."customerId" AND p.id <> o.id AND p.status IN ('SERVED', 'COMPLETED') AND p."orderNumber" NOT LIKE 'FREE-%' AND NOT starts_with(p.id, 'free_') AND COALESCE(p."servedAt", p."completedAt", p."updatedAt") < ${SOLD_AT}))::int AS fresh,
         COUNT(o."customerId")::int AS known
       FROM "Order" o WHERE o."restaurantId" = ${restaurantId} AND ${IS_SOLD} AND ${IS_ORDER} AND ${SOLD_AT} >= ${window.start} AND ${SOLD_AT} < ${window.end} GROUP BY 1`,
   ]);

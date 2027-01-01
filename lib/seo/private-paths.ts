@@ -19,6 +19,7 @@ export const PRIVATE_PATHS = [
   "/rider/:path*",
   "/staff/:path*",
   "/pos/:path*",
+  "/offline/:path*",
 ];
 
 const NOINDEX = { key: "X-Robots-Tag", value: "noindex, nofollow" };

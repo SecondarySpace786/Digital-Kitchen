@@ -49,21 +49,23 @@ export const settingsSchema = z.object({
   barcodes: z.record(z.string().trim().min(1).max(64), id).default({}),
 });
 
+export const submitSchema = z.object({
+  action: z.literal("submit"),
+  requestId: z.uuid(),
+  draft: draftSchema.nullish(),
+  orderIds: z.array(id).max(50).default([]),
+  holdId: id.nullish(),
+  handOver: z.boolean().default(false),
+  tip: money.default(0),
+  tenders: z
+    .array(z.object({ method: z.enum(PAYMENT_METHODS), amount: money.positive(), label: text(40).nullish() }))
+    .max(20)
+    .default([]),
+  cashReceived: money.default(0),
+});
+
 export const posActionSchema = z.discriminatedUnion("action", [
-  z.object({
-    action: z.literal("submit"),
-    requestId: z.uuid(),
-    draft: draftSchema.nullish(),
-    orderIds: z.array(id).max(50).default([]),
-    holdId: id.nullish(),
-    handOver: z.boolean().default(false),
-    tip: money.default(0),
-    tenders: z
-      .array(z.object({ method: z.enum(PAYMENT_METHODS), amount: money.positive(), label: text(40).nullish() }))
-      .max(20)
-      .default([]),
-    cashReceived: money.default(0),
-  }),
+  submitSchema,
   z.object({ action: z.literal("hold"), holdId: id.nullish(), reference: text(80).default(""), total: money, draft: draftSchema }),
   z.object({ action: z.literal("discard_hold"), holdId: id }),
   z.object({ action: z.literal("approve_order"), orderId: id }),

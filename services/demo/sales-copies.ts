@@ -4,8 +4,10 @@ import { Prisma } from "@prisma/client";
 import { AppError } from "@/lib/errors";
 import { allocate } from "@/lib/inventory/rules";
 import { round } from "@/lib/inventory/units";
+import { originOf } from "@/lib/order-id";
 import { prisma } from "@/lib/prisma";
 import { lockIngredients, receiveStock, stockOf } from "@/services/inventory/stock.service";
+import { issueOrderNumbers } from "@/services/orders/order-number.service";
 import type { DemoEnv } from "./events";
 
 const MOST = 150;
@@ -64,10 +66,10 @@ export async function sellAgain(env: DemoEnv, copies: Copy[]) {
   const visits = new Map<string, number>();
 
   for (const { source, at } of copies) {
-    const id = randomUUID();
+    const id = `${originOf(source.id)}${randomUUID()}`;
     const moved = (date: Date | null) => (date ? new Date(Math.min(now, date.getTime() - source.createdAt.getTime() + at.getTime())) : null);
     const { items: sold, payments: paid, ...order } = source;
-    orders.push({ ...order, id, orderNumber: `SIM-${id.slice(0, 8).toUpperCase()}`, diningSessionId: null, guestKey: null, createdAt: at, updatedAt: at, approvedAt: moved(order.approvedAt), readyAt: moved(order.readyAt), servedAt: moved(order.servedAt), completedAt: moved(order.completedAt) } as Prisma.OrderCreateManyInput);
+    orders.push({ ...order, id, diningSessionId: null, guestKey: null, createdAt: at, updatedAt: at, approvedAt: moved(order.approvedAt), readyAt: moved(order.readyAt), servedAt: moved(order.servedAt), completedAt: moved(order.completedAt) } as Prisma.OrderCreateManyInput);
     if (order.customerId) visits.set(order.customerId, (visits.get(order.customerId) ?? 0) + 1);
     for (const item of sold) {
       const itemId = randomUUID();
@@ -86,7 +88,8 @@ export async function sellAgain(env: DemoEnv, copies: Copy[]) {
 
   await prisma.$transaction(async (tx) => {
     const cost = await useStock(tx, env, needs);
-    await tx.order.createMany({ data: orders });
+    const numbers = await issueOrderNumbers(tx, restaurantId, orders.map((o) => o.id!));
+    await tx.order.createMany({ data: orders.map((order, i) => ({ ...order, orderNumber: numbers[i] })) });
     await tx.orderItem.createMany({ data: items });
     await tx.payment.createMany({ data: payments });
     await tx.orderStock.createMany({ data: used.map(({ at, ...u }) => ({ ...u, restaurantId, state: "CONSUMED" as const, cost: round(u.lines.reduce((sum, l) => sum + l.quantity * (cost.get(l.ingredientId) ?? 0), 0), 2), createdAt: at })) });

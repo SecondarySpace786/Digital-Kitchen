@@ -175,6 +175,8 @@ model Restaurant {
   aiSettings             AiSettings?
   aiConversations        AiConversation[]
   aiActions              AiAction[]
+  issuedOrderNumbers     IssuedOrderNumber[]
+  offlineSales           OfflineSale[]
   savedReports           SavedReport[]
   businessTargets        BusinessTarget[]
   savedScenarios         SavedScenario[]
@@ -3430,4 +3432,50 @@ model AiAction {
   @@index([restaurantId, userId, createdAt])
   @@index([userId])
   @@index([createdAt])
+}
+
+/// Every public order number ever given out. A row stays when its order is deleted, so no number is used twice.
+model IssuedOrderNumber {
+  restaurantId String
+  value        Int
+  orderId      String
+  createdAt    DateTime   @default(now())
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@id([restaurantId, value])
+}
+
+/// What became of a sale that was taken without a connection. The id is made on the device and never changes.
+model OfflineSale {
+  restaurantId   String
+  id             String
+  /// SYNCED, REVIEW or DISCARDED.
+  status         String
+  localReference String
+  takenById      String
+  takenByName    String
+  sentById       String
+  sentByName     String
+  deviceId       String
+  takenAt        DateTime
+  /// The bill and the cash as the cashier saw them.
+  total          Decimal    @db.Decimal(12, 2)
+  cash           Decimal    @default(0) @db.Decimal(12, 2)
+  orderIds       String[]
+  orderNumber    String?
+  syncedAt       DateTime?
+  problem        String?
+  message        String?
+  facts          Json?
+  /// What a supervisor chose, and why.
+  decision       Json?
+  decidedByName  String?
+  decidedAt      DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  restaurant     Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@id([restaurantId, id])
+  @@index([restaurantId, status, createdAt])
+  @@index([restaurantId, localReference])
 }

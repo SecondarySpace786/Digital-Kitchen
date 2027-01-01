@@ -1,6 +1,7 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { AppError } from "@/lib/errors";
+import { logError } from "@/lib/log";
 import { prisma } from "@/lib/prisma";
 
 const RETRY_MS = 60_000;
@@ -41,7 +42,9 @@ export function tableCheck(tables: string[], script: string, code: string) {
     isReadyIn: async (tx: Prisma.TransactionClient) => (ready ||= await look(tx)),
     require: async () => {
       if (await isReady()) return;
-      throw new AppError(`This feature needs a database update (${script}). Ask the owner to apply it.`, 503, code);
+      // Guests can see this answer, so the file name goes to the log only. Staff pages name it themselves.
+      logError(code, new Error(`Tables are missing. Apply ${script} to the database.`));
+      throw new AppError("This is not available right now. Please ask the restaurant.", 503, code);
     },
   };
 }

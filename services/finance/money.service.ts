@@ -10,6 +10,7 @@ import { startOfDay } from "@/lib/finance/period";
 import { prisma } from "@/lib/prisma";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { action, id, optionalDate, periodOf, positive, profileOf, text, type Actor, type Resource } from "./context";
+import { offlineCashWaiting } from "@/services/offline/waiting.service";
 import { balances, inLedger, insertEntries, reversalOf, settingsOf, syncLedger } from "./ledger.service";
 
 /** Each kind states which account gains (debit) and which gives (credit). `from`/`to` are chosen by the user. */
@@ -153,7 +154,7 @@ export const drawerResource: Resource = {
         mine: s.cashierId === actor.userId,
       };
     }));
-    return { open: rows.find((r) => !r.closedAt) ?? null, sessions: rows.filter((r) => r.closedAt) };
+    return { open: rows.find((r) => !r.closedAt) ?? null, sessions: rows.filter((r) => r.closedAt), restaurantId: actor.restaurantId, offlineCash: await offlineCashWaiting(actor.restaurantId) };
   },
   actions: {
     open: action("finance.drawer", z.object({ openingFloat: z.coerce.number().min(0).max(10_000_000) }), async (actor, input) => {

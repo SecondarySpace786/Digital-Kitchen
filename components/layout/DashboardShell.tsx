@@ -16,6 +16,8 @@ import { DashboardFooter } from "@/components/layout/DashboardFooter";
 import dynamic from "next/dynamic";
 
 import { AccessWatcher } from "@/components/realtime/AccessWatcher";
+import { AppUpdateNotice } from "@/features/sync/AppUpdateNotice";
+import { OfflineRuntime } from "@/features/sync/OfflineRuntime";
 import { PreviewBanner } from "@/components/layout/PreviewBanner";
 import { DemoModeBanner } from "@/components/layout/DemoModeBanner";
 
@@ -26,8 +28,11 @@ interface DashboardShellProps {
   userName: string;
   userEmail: string;
   userId: string;
+  restaurantId?: string | null;
   viewer: AccessSubject;
   previewLabel?: string;
+  /** Stands for what this person may see now. */
+  accessKey?: string;
   restaurantName: string | null;
   restaurantSlug: string | null;
   variant?: "restaurant" | "admin";
@@ -42,8 +47,10 @@ export function DashboardShell({
   userName,
   userEmail,
   userId,
+  restaurantId = null,
   viewer,
   previewLabel,
+  accessKey,
   restaurantName,
   restaurantSlug,
   variant = "restaurant",
@@ -73,7 +80,9 @@ export function DashboardShell({
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {variant === "restaurant" && <AccessWatcher />}
+        {accessKey && <AccessWatcher accessKey={accessKey} />}
+        {variant === "restaurant" && <OfflineRuntime userId={userId} restaurantId={previewLabel ? null : restaurantId} role={viewer.role} />}
+        <AppUpdateNotice />
         {variant === "restaurant" && <DemoModeBanner restaurantSlug={restaurantSlug} />}
         {previewLabel && <PreviewBanner label={previewLabel} />}
         <Header

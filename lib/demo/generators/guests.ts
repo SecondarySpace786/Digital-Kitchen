@@ -95,7 +95,7 @@ export function deliveries(ctx: GeneratorContext) {
       restaurantId,
       orderId: order.id,
       riderId: unassigned ? null : riders[i % 5],
-      deliveryCode: `DEL-${order.orderNumber}`,
+      deliveryCode: order.orderNumber.replace("ORD-", "DEL-"),
       customerName: order.customerName,
       customerPhone: order.customerPhone,
       deliveryAddress: address,

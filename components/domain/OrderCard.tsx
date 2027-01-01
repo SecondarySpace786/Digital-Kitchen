@@ -3,11 +3,13 @@ import React from "react";
 import { Clock, Check } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { orderStatusLabel, placeLabel } from "@/lib/order-place";
 import { cn, formatCurrency } from "@/lib/utils";
 
 export interface OrderCardProps {
   orderNumber: string;
-  tableNumber: string;
+  tableNumber?: string | null;
+  orderType?: string;
   status:
     | "PENDING_APPROVAL"
     | "APPROVED"
@@ -42,6 +44,7 @@ const statusVariantMap: Record<
 export function OrderCard({
   orderNumber,
   tableNumber,
+  orderType,
   status,
   priority = "NORMAL",
   totalAmount,
@@ -65,7 +68,7 @@ export function OrderCard({
             <span className="font-mono text-sm font-bold text-zinc-900">
               {orderNumber}
             </span>
-            <Badge variant="neutral">Table {tableNumber}</Badge>
+            <Badge variant="neutral">{placeLabel(orderType, tableNumber)}</Badge>
             {priority !== "NORMAL" && (
               <Badge variant="danger">{priority}</Badge>
             )}
@@ -76,7 +79,7 @@ export function OrderCard({
           </p>
         </div>
         <Badge variant={statusVariantMap[status]}>
-          {status.replace("_", " ")}
+          {orderStatusLabel(status, orderType)}
         </Badge>
       </div>
 

@@ -29,6 +29,8 @@ interface CheckoutProps {
   canHandOver: boolean;
   busy: boolean;
   unconfirmed: boolean;
+  /** Without a connection only cash can be recorded. */
+  cashOnly: boolean;
   onClose: () => void;
   onPay: (payment: Payment) => void;
 }
@@ -36,7 +38,7 @@ interface CheckoutProps {
 const NOTES = [10, 20, 50, 100, 500, 1000, 5000];
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "back"];
 
-export function CheckoutModal({ currency, due, email: initialEmail, canHandOver, busy, unconfirmed, onClose, onPay }: CheckoutProps) {
+export function CheckoutModal({ currency, due, email: initialEmail, canHandOver, busy, unconfirmed, cashOnly, onClose, onPay }: CheckoutProps) {
   const money = (value: number) => formatCurrency(value, currency);
   const [shares, setShares] = useState<{ method: Method; amount: string }[]>([{ method: "CASH", amount: String(due) }]);
   const [tip, setTip] = useState("");
@@ -54,7 +56,8 @@ export function CheckoutModal({ currency, due, email: initialEmail, canHandOver,
   ]);
   const cash = Number(received) || 0;
   const problem =
-    remaining < 0 ? `That is ${money(-remaining)} more than the bill.`
+    cashOnly && shares.some((s) => s.method !== "CASH") ? "Without a connection only cash can be taken."
+    : remaining < 0 ? `That is ${money(-remaining)} more than the bill.`
     : shares.some((s) => !(Number(s.amount) > 0)) ? "Every payment needs an amount."
     : cash > 0 && cash < cashOwed ? `Cash received is ${money(sumMoney([cashOwed, -cash]))} short.`
     : "";
@@ -92,15 +95,20 @@ export function CheckoutModal({ currency, due, email: initialEmail, canHandOver,
           {problem && <p className="mr-auto text-xs font-semibold text-rose-600">{problem}</p>}
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button variant="secondary" isLoading={busy} disabled={Boolean(problem)} leftIcon={<CheckCircle2 className="h-4 w-4" />} onClick={pay}>
-            {unconfirmed ? "Check and complete" : `Take ${money(sumMoney([paying, tipValue]))}`}
+            {unconfirmed && !cashOnly ? "Check and complete" : `Take ${money(sumMoney([paying, tipValue]))}`}
           </Button>
         </>
       }
     >
       <div className="space-y-4">
-        {unconfirmed && (
+        {unconfirmed && !cashOnly && (
           <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-800">
             The server did not reply, so this payment is not confirmed. Press the button again: it cannot charge twice.
+          </p>
+        )}
+        {cashOnly && (
+          <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-800">
+            No connection. Cash is recorded on this device and counts once the server has it. Card and wallet payments need a connection.
           </p>
         )}
         <div className="flex flex-wrap items-center gap-1.5">
@@ -120,7 +128,7 @@ export function CheckoutModal({ currency, due, email: initialEmail, canHandOver,
             </div>
             <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
               {PAYMENT_METHODS.map((method) => (
-                <button key={method} type="button" aria-pressed={share.method === method} onClick={() => patch(index, { method })} className={choice(share.method === method)}>
+                <button key={method} type="button" aria-pressed={share.method === method} disabled={cashOnly && method !== "CASH"} title={cashOnly && method !== "CASH" ? "Needs a connection" : undefined} onClick={() => patch(index, { method })} className={choice(share.method === method)}>
                   {methodLabel(method)}
                 </button>
               ))}

@@ -1,6 +1,9 @@
+import { accessKey } from "@/lib/access-key";
 import { contactEmail } from "@/lib/employee";
 import React, { Suspense } from "react";
+import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import { appMetadata, appViewport } from "@/lib/offline/app-metadata";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { requireTenantPageSession } from "@/lib/tenant";
 import { SIDEBAR_COOKIE } from "@/lib/navigation/sidebar-cookie";
@@ -8,6 +11,9 @@ import { prisma } from "@/lib/prisma";
 import { readFavourites } from "@/services/navigation.service";
 import { IdleLock } from "@/features/security/IdleLock";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
+
+export const metadata: Metadata = appMetadata;
+export const viewport = appViewport;
 
 function DashboardShellSkeleton() {
   return (
@@ -55,8 +61,10 @@ async function AuthenticatedDashboardLayout({
       userName={session.name}
       userEmail={contactEmail(session.email)}
       userId={session.userId}
+      restaurantId={session.restaurantId}
       viewer={{ role: session.role, permissions: session.permissions }}
       previewLabel={session.previewLabel}
+      accessKey={accessKey(session)}
       restaurantName={session.restaurantName}
       restaurantSlug={session.restaurantSlug}
       title="Restaurant Operations"

@@ -3,6 +3,7 @@ import { REAL_REQUEST } from "@/lib/cx/service-requests";
 import type { Prisma } from "@prisma/client";
 import { can } from "@/lib/access";
 import { RIDER_CASH } from "@/services/delivery/cash.service";
+import { orderStatusLabel, placeLabel } from "@/lib/order-place";
 import { prisma } from "@/lib/prisma";
 import { orderScope, tableScope } from "@/lib/scope";
 import { startOfZonedDay, safeTimeZone } from "@/lib/timezone";
@@ -26,10 +27,7 @@ async function getVenue(restaurantId: string) {
 }
 
 /** Where an order belongs, for card titles. */
-function placeName(order: { table: { number: string } | null; orderType: string }) {
-  if (order.table) return `Table ${order.table.number}`;
-  return order.orderType === "DELIVERY" ? "Delivery" : "Takeaway";
-}
+const placeName = (order: { table: { number: string } | null; orderType: string }) => placeLabel(order.orderType, order.table?.number);
 
 const orderSummarySelect = {
   id: true,
@@ -48,6 +46,7 @@ function toOrderSummary(
   return {
     id: order.id,
     status: order.status,
+    statusLabel: orderStatusLabel(order.status, order.orderType),
     place: placeName(order),
     summary: order.items.map((i) => `${i.quantity} × ${i.nameSnapshot}`).join(", "),
     since: (order.status === "READY" && order.readyAt ? order.readyAt : order.createdAt).toISOString(),
@@ -175,6 +174,7 @@ export async function getCashierDashboardData(restaurantId: string) {
         orderNumber: order.orderNumber,
         place: placeName(order),
         status: order.status,
+        statusLabel: orderStatusLabel(order.status, order.orderType).toLowerCase(),
         paid,
         remaining: Math.max(0, Number((Number(order.totalAmount) - paid).toFixed(2))),
       };

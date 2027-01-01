@@ -11,7 +11,7 @@ async function PosContent() {
     return <WorkspaceNoticeBanner />;
   }
   const data = await getPosData({ ...session, restaurantId: session.restaurantId });
-  return <PosWorkspace initialData={data} />;
+  return <PosWorkspace initialData={data} preview={Boolean(session.previewLabel)} />;
 }
 
 export default function PosPage() {

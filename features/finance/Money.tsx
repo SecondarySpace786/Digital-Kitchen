@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/Button";
 import { FormModal, type FormSpec, type Values } from "@/features/inventory/FormModal";
 import { day, PageShell, RecordTable, Status } from "@/features/inventory/parts";
 import type { ScreenProps } from "@/features/inventory/screen";
+import { useQueue } from "@/features/sync/hooks";
+import { sumMoney } from "@/lib/finance/money";
+import { isWaiting } from "@/lib/offline/records";
 import { formatCurrency } from "@/lib/utils";
 import { Lines, Panel, today, useFinance, usePeriod } from "./shared";
 
@@ -108,14 +111,18 @@ const NOTES = [5000, 1000, 500, 100, 75, 50, 20, 10];
 const counted = (values: Values) => NOTES.reduce((sum, note) => sum + note * Number(values[`n${note}`] || 0), Number(values.coins || 0));
 
 export function DrawerScreen({ can, currency }: ScreenProps) {
-  const { data, error, refresh, run } = useFinance<{ open: Session | null; sessions: Session[] }>("drawer");
+  const { data, error, refresh, run } = useFinance<{ open: Session | null; sessions: Session[]; restaurantId: string; offlineCash: { count: number; cash: number } }>("drawer");
   const [form, setForm] = useState<FormSpec | null>(null);
   const money = (value: number) => formatCurrency(value, currency);
   const open = data?.open;
+  const { sales } = useQueue();
+  // Sales that need a decision are already counted by the server.
+  const here = sales.filter((s) => s.restaurantId === data?.restaurantId && isWaiting(s) && s.status !== "REVIEW" && s.cash > 0);
+  const unsent = { count: here.length + (data?.offlineCash.count ?? 0), cash: sumMoney([...here.map((s) => s.cash), data?.offlineCash.cash ?? 0]) };
 
   const closeSpec: FormSpec = {
     title: "Close drawer",
-    description: "Count the notes and coins in the drawer.",
+    description: `Count the notes and coins in the drawer.${unsent.count ? ` ${money(unsent.cash)} of it was taken offline and is not in the expected amount. Send or decide those sales first, or name them as the reason.` : ""}`,
     submitLabel: "Close shift",
     fields: [
       ...NOTES.map((note) => ({ name: `n${note}`, label: `${note} notes`, type: "number" as const })),
@@ -150,6 +157,11 @@ export function DrawerScreen({ can, currency }: ScreenProps) {
             <Lines currency={currency} rows={[["Opening cash", open.openingFloat], ["Cash received", open.cashIn], ["Cash paid out", open.cashOut], ["Expected in drawer", open.expected, true]]} />
           </Panel>
         ) : <p className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-500">The drawer is closed.</p>}
+        {unsent.count > 0 && (
+          <p role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-900">
+            {money(unsent.cash)} from {unsent.count} offline {unsent.count === 1 ? "sale is" : "sales are"} not in these amounts yet. <a href="/dashboard/sync" className="underline">Open the Sync Center</a>
+          </p>
+        )}
         <RecordTable name="Drawer history" rows={data.sessions} empty="No closed shifts yet."
           columns={[
             { header: "Opened", value: (s) => day(s.openedAt) },

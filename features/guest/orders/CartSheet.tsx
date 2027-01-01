@@ -10,6 +10,7 @@ import { formatAllergyKitchenNote } from "@/lib/cx/allergens";
 import type { CartEntry } from "@/lib/cx/cart";
 import type { TextKey } from "@/lib/cx/i18n";
 import { buildDishRecommendations } from "@/lib/cx/recommendations";
+import { EARLIER_ARRIVED, type EarlierOrder } from "@/lib/cx/unconfirmed-send";
 import { resolveEmail } from "@/lib/email-address";
 import { sumMoney } from "@/lib/finance/money";
 import { lineTotal } from "@/lib/pos/totals";
@@ -125,7 +126,13 @@ export function CartSheet({ cart, loyalty, rewards, offers, onEdit, name, setNam
       notes: [allergy, notes.trim()].filter(Boolean).join(" · ").slice(0, 300), redeemReward: discount > 0,
     };
     await attempt(() => guard(async () => {
-      const { order } = await api<{ order: { orderNumber: string } }>("/orders", "POST", { ...body, ...fields, requestId: send.idFor(body) });
+      const { order } = await api<{ order: { orderNumber: string } }>("/orders", "POST", { ...body, ...fields, ...send.begin(body) }).catch((error) => {
+        if (!(error instanceof GuestApiError) || error.code !== EARLIER_ARRIVED) throw error;
+        const earlier = error.details as EarlierOrder;
+        send.clear();
+        cart.remove(earlier.items);
+        throw new GuestApiError(t("earlierArrived", { n: earlier.orderNumber }), EARLIER_ARRIVED);
+      });
       send.clear();
       cart.clear();
       offers.clear();

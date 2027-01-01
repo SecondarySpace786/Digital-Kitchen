@@ -101,6 +101,7 @@ describe("navigation list", () => {
     assert.deepEqual(tabs("/dashboard/workforce/attendance"), ["Attendance", "Duty Schedule", "Shift History"]);
     assert.deepEqual(tabs("/dashboard/marketing"), ["Create Post", "My Designs", "Templates"]);
     assert.deepEqual(tabs("/dashboard/pos"), []);
+    assert.deepEqual(tabs("/dashboard/orders"), ["Orders", "Sync Center"]);
   });
 });
 

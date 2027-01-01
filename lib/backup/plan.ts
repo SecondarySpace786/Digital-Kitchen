@@ -12,6 +12,7 @@ import {
   type ModuleId,
   type Row,
 } from "@/lib/backup/registry";
+import { originOf } from "@/lib/order-id";
 import { replaceSharePicture, restoreSettings } from "@/lib/seo/backup";
 
 export type RestoreMode = "merge" | "complete" | "selective" | "migrate";
@@ -197,7 +198,7 @@ function matchRecords(input: PlanInput, ids: Map<string, string>, warnings: stri
       }
 
       const free = (row: Row | undefined) => (row && !claimed.has(row) ? row : undefined);
-      const derived = derivedId(input.restaurantId, spec.model, sourceId);
+      const derived = (spec.model === "Order" ? originOf(sourceId) : "") + derivedId(input.restaurantId, spec.model, sourceId);
       const key = spec.naturalKey?.(row);
       const match =
         spec.model === "Restaurant"

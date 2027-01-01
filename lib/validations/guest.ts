@@ -49,6 +49,8 @@ export const guestOrderSchema = benefitChoiceSchema.extend({
     .or(z.literal("")),
   guestPhone,
   requestId: requestId.optional(),
+  /** Orders this browser sent before that were never answered. */
+  unconfirmedIds: z.array(z.string().min(16).max(64)).max(5).default([]),
   notes: z.string().trim().max(300).optional().or(z.literal("")),
   redeemReward: z.boolean().optional().default(false),
 });

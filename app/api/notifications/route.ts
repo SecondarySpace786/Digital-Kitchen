@@ -2,6 +2,7 @@ import { inBackground } from "@/lib/background";
 import { connection, NextResponse } from "next/server";
 import { can } from "@/lib/access";
 import { handleApiError } from "@/lib/errors";
+import { placeLabel } from "@/lib/order-place";
 import { prisma } from "@/lib/prisma";
 import { kindOfType, REAL_REQUEST, REQUEST_KIND_META, type RequestKind } from "@/lib/cx/service-requests";
 import { listAlerts } from "@/services/cx/alert.service";
@@ -98,6 +99,7 @@ export async function GET() {
           order: {
             select: {
               orderNumber: true,
+              orderType: true,
               table: { select: { number: true } },
             },
           },
@@ -114,8 +116,8 @@ export async function GET() {
           id: `order:${order.id}:${order.status}`,
           kind: isPending ? ("NEW_ORDER" as const) : ("ORDER_READY" as const),
           title: isPending
-            ? `New Order · ${order.table ? `Table ${order.table.number}` : "Delivery"}`
-            : `Order Ready · ${order.table ? `Table ${order.table.number}` : "Delivery"}`,
+            ? `New Order · ${placeLabel(order.orderType, order.table?.number)}`
+            : `Order Ready · ${placeLabel(order.orderType, order.table?.number)}`,
           message: isPending
             ? `${order.orderNumber} needs staff approval`
             : `${order.orderNumber} is ready to serve`,
@@ -155,7 +157,7 @@ export async function GET() {
         id: `pay:${pay.id}`,
         kind: "PAYMENT" as const,
         title: `Payment Received · ${
-          pay.order.table ? `Table ${pay.order.table.number}` : "Delivery"
+          placeLabel(pay.order.orderType, pay.order.table?.number)
         }`,
         message: `${pay.order.orderNumber} paid via ${pay.method.replaceAll("_", " ")}`,
         href: "/dashboard/payments",

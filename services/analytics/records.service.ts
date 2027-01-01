@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import type { PermissionKey } from "@/lib/rbac";
 import { loyaltyReady } from "@/services/loyalty/ready";
 import { READERS, scopeOf, type Actor, type Resource, type Scope } from "./context";
-import { IS_ORDER, salesEvents, zoned, type Range } from "./facts.service";
+import { IS_FREE, IS_ORDER, salesEvents, zoned, type Range } from "./facts.service";
 
 const PAGE = 50;
 interface Page { rows: Row[]; count: number; total?: Record<string, number> }
@@ -108,8 +108,8 @@ const LISTS: Record<string, List> = {
   free: {
     title: "Free dishes", any: READERS, columns: [col("at", "Ordered"), col("number", "Order"), col("name", "Dish"), count("quantity", "Portions"), col("why", "Kind")],
     load: ({ restaurantId, profile }, range, _, skip) => paged(Prisma.sql`
-      SELECT i.id, ${at(Prisma.sql`o."createdAt"`, profile.timezone)} AS at, o."orderNumber" AS number, i."nameSnapshot" AS name, i.quantity, CASE WHEN o."orderNumber" LIKE 'FREE-%' THEN 'After a complaint' ELSE 'Free on the bill' END AS why FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId"
-      WHERE o."restaurantId" = ${restaurantId} AND o.status <> 'CANCELLED' AND (i."unitPrice" = 0 OR o."orderNumber" LIKE 'FREE-%') AND o."createdAt" >= ${range.start} AND o."createdAt" < ${range.end}`, ["quantity"], "at DESC, id", skip),
+      SELECT i.id, ${at(Prisma.sql`o."createdAt"`, profile.timezone)} AS at, o."orderNumber" AS number, i."nameSnapshot" AS name, i.quantity, CASE WHEN ${IS_FREE} THEN 'After a complaint' ELSE 'Free on the bill' END AS why FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId"
+      WHERE o."restaurantId" = ${restaurantId} AND o.status <> 'CANCELLED' AND (i."unitPrice" = 0 OR ${IS_FREE}) AND o."createdAt" >= ${range.start} AND o."createdAt" < ${range.end}`, ["quantity"], "at DESC, id", skip),
   },
   late: {
     title: "Late orders", any: ["reports.view"], columns: [col("at", "Ready"), col("number", "Order"), col("minutes", "Took", "MINUTES"), col("planned", "Planned", "MINUTES")],

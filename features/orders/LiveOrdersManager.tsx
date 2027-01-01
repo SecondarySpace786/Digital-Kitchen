@@ -19,7 +19,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
+import { Badge, type BadgeProps } from "@/components/ui/Badge";
 import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
 import { AnimatedList } from "@/components/motion/AnimatedList";
 import { AttentionBadge } from "@/features/complaints/Attention";
@@ -31,7 +31,8 @@ import {
   type ThermalRestaurantMeta,
 } from "@/lib/thermal-print";
 import { cn, formatCurrency } from "@/lib/utils";
-import { formatOrderLocation } from "@/lib/order-number";
+import { LOCAL_ORDER_NUMBER_RE, normalizeOrderSearchQuery } from "@/lib/order-number";
+import { orderPlace, orderStatusLabel, servedAction } from "@/lib/order-place";
 
 export interface LiveOrderRow {
   heldUntil?: string | null;
@@ -48,12 +49,15 @@ export interface LiveOrderRow {
   totalAmount: number;
   notes: string | null;
   createdAt: string;
+  orderType: string;
+  /** How far the rider is, for a delivery. */
+  deliveryStatus?: string | null;
   table: {
     id: string;
     number: string;
     name: string | null;
     zone: string;
-  };
+  } | null;
   items: Array<{
     id: string;
     nameSnapshot: string;
@@ -71,18 +75,20 @@ export interface LiveOrderRow {
   paidTotal: number;
 }
 
-const STATUS_BADGE: Record<
-  string,
-  { label: string; variant: "warning" | "info" | "success" | "neutral" | "danger" }
-> = {
-  PENDING_APPROVAL: { label: "Pending Approval", variant: "warning" },
-  APPROVED: { label: "Approved", variant: "info" },
-  PREPARING: { label: "Preparing", variant: "warning" },
-  READY: { label: "Ready", variant: "success" },
-  SERVED: { label: "Served", variant: "neutral" },
-  COMPLETED: { label: "Completed", variant: "success" },
-  CANCELLED: { label: "Cancelled", variant: "danger" },
+const STATUS_VARIANT: Record<string, BadgeProps["variant"]> = {
+  PENDING_APPROVAL: "warning", APPROVED: "info", PREPARING: "warning", READY: "success", SERVED: "neutral", COMPLETED: "success", CANCELLED: "danger",
 };
+
+const badgeOf = (order: LiveOrderRow) => ({
+  label: orderStatusLabel(order.status, order.orderType, order.deliveryStatus),
+  variant: STATUS_VARIANT[order.status] ?? "neutral",
+});
+
+/** An exact number, or the reference on a ticket that was printed without a connection. */
+function matchesSearch(order: LiveOrderRow, search: string) {
+  const wanted = normalizeOrderSearchQuery(search);
+  return LOCAL_ORDER_NUMBER_RE.test(wanted) ? Boolean(order.notes?.includes(wanted)) : order.orderNumber.toUpperCase() === wanted;
+}
 
 type OrderFilter = "ACTIVE" | "PENDING_APPROVAL" | "READY" | "ALL";
 
@@ -162,7 +168,7 @@ export function LiveOrdersManager({
   };
 
   const visibleOrders = orders.filter((o) => {
-    if (linkedOrder) return o.orderNumber === linkedOrder;
+    if (linkedOrder) return matchesSearch(o, linkedOrder);
     if (filter === "PENDING_APPROVAL" || filter === "READY") return o.status === filter;
     if (filter === "ACTIVE") {
       return !["COMPLETED", "CANCELLED"].includes(o.status);
@@ -330,10 +336,7 @@ export function LiveOrdersManager({
             </thead>
             <AnimatedList as="tbody" resetKey={`${filter}:${safePage}`} className="motion-stagger divide-y divide-zinc-100">
               {paginatedOrders.map((order) => {
-                const badge = STATUS_BADGE[order.status] ?? {
-                  label: order.status,
-                  variant: "neutral" as const,
-                };
+                const badge = badgeOf(order);
                 return (
                   <tr key={order.id} data-state={order.status} className="hover:bg-zinc-50/70">
                     <td className="px-4 py-2.5 font-mono font-bold text-zinc-900 whitespace-nowrap">
@@ -344,7 +347,7 @@ export function LiveOrdersManager({
                     </td>
                     <td className="px-4 py-2.5 whitespace-nowrap">
                       {(() => {
-                        const loc = formatOrderLocation({ tableNumber: order.table.number });
+                        const loc = orderPlace({ orderType: order.orderType, tableNumber: order.table?.number });
                         return (
                           <span className={cn("inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-semibold", loc.badgeClass)}>
                             {loc.label}
@@ -428,7 +431,7 @@ export function LiveOrdersManager({
                             Ready
                           </Button>
                         )}
-                        {order.status === "READY" && (
+                        {order.status === "READY" && servedAction(order.orderType) && (
                           <Button
                             size="sm"
                             className="h-7 px-2 text-[11px]"
@@ -436,7 +439,7 @@ export function LiveOrdersManager({
                             disabled={updatingId !== null}
                             onClick={() => void changeStatus(order.id, "SERVED")}
                           >
-                            Served
+                            {servedAction(order.orderType)}
                           </Button>
                         )}
                       </div>
@@ -460,10 +463,7 @@ export function LiveOrdersManager({
           )}
         >
           {paginatedOrders.map((order) => {
-            const badge = STATUS_BADGE[order.status] ?? {
-              label: order.status,
-              variant: "neutral" as const,
-            };
+            const badge = badgeOf(order);
             return (
               <div
                 key={order.id}
@@ -482,7 +482,7 @@ export function LiveOrdersManager({
                         {order.orderNumber}
                       </span>
                       {(() => {
-                        const loc = formatOrderLocation({ tableNumber: order.table.number });
+                        const loc = orderPlace({ orderType: order.orderType, tableNumber: order.table?.number });
                         return (
                           <span className={cn("inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-semibold", loc.badgeClass)}>
                             {loc.label}
@@ -621,17 +621,17 @@ export function LiveOrdersManager({
                         Mark Ready
                       </Button>
                     )}
-                    {order.status === "READY" && (
+                    {order.status === "READY" && servedAction(order.orderType) && (
                       <Button
                         size="sm"
                         isLoading={updatingId === order.id}
                         disabled={updatingId !== null}
                         onClick={() => void changeStatus(order.id, "SERVED")}
                       >
-                        Mark Served
+                        {servedAction(order.orderType)}
                       </Button>
                     )}
-                    {order.status === "SERVED" && (
+                    {order.status === "SERVED" && order.orderType !== "DELIVERY" && (
                       <Button
                         size="sm"
                         variant="outline"

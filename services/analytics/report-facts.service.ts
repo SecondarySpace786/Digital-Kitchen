@@ -16,7 +16,7 @@ import { loyaltyReady } from "@/services/loyalty/ready";
 import { CLOSED_COMPLAINTS } from "@/lib/cx/complaints";
 import { accountsOf, bookRows, dailyProfit } from "./books.service";
 import type { Scope } from "./context";
-import { IS_ORDER, IS_SOLD, salesRows, SOLD_AT, zoned } from "./facts.service";
+import { IS_ORDER, IS_SOLD, salesRows, SOLD_AT, SOURCE, zoned } from "./facts.service";
 
 type Loader = (scope: Scope) => Promise<FactRow[]>;
 type Raw = Record<string, string | number | null> & { day: string };
@@ -41,7 +41,7 @@ const LOADERS: Record<DataSetKey, Loader> = {
   orders: async (scope) => {
     const zone = scope.profile.timezone, at = Prisma.sql`o."createdAt"`;
     const rows = await prisma.$queryRaw<Raw[]>`
-      SELECT ${day(at, zone)} AS day, ${hour(at, zone)} AS hour, o."orderType"::text AS channel, CASE WHEN o."orderNumber" LIKE 'POS-%' THEN 'POS' WHEN o."orderType" = 'DELIVERY' THEN 'DELIVERY' WHEN o."guestKey" IS NOT NULL THEN 'QR' ELSE 'STAFF' END AS source, t.zone AS area,
+      SELECT ${day(at, zone)} AS day, ${hour(at, zone)} AS hour, o."orderType"::text AS channel, ${SOURCE} AS source, t.zone AS area,
         COUNT(*)::int AS placed, COUNT(*) FILTER (WHERE ${IS_SOLD})::int AS completed, COUNT(*) FILTER (WHERE o.status = 'CANCELLED')::int AS cancelled, COALESCE(SUM((SELECT SUM(i.quantity) FROM "OrderItem" i WHERE i."orderId" = o.id)), 0)::int AS items
       FROM "Order" o LEFT JOIN "Table" t ON t.id = o."tableId" WHERE o."restaurantId" = ${scope.restaurantId} AND ${IS_ORDER} AND ${within(at, scope)} GROUP BY 1, 2, 3, 4, 5`;
     return rowsOf(rows, ["channel", "source", "area"], ["placed", "completed", "cancelled", "items"]).map((r) => ({ ...r, is: { channel: CHANNELS[r.is.channel as Channel], source: SOURCES[r.is.source as Source], area: r.is.area || "No table" } }));
@@ -82,7 +82,7 @@ const LOADERS: Record<DataSetKey, Loader> = {
     const rows = await prisma.$queryRaw<Raw[]>`
       SELECT day, channel, customer, orders, spend, CASE WHEN first >= day THEN 'New' ELSE 'Returning' END AS guest FROM (
         SELECT ${day(SOLD_AT, zone)} AS day, o."orderType"::text AS channel, o."customerId" AS customer, COUNT(*)::int AS orders, SUM(o."totalAmount" - o."taxAmount")::float8 AS spend,
-          (SELECT to_char(MIN(${zoned(Prisma.sql`COALESCE(p."servedAt", p."completedAt", p."updatedAt")`, zone)}), 'YYYY-MM-DD') FROM "Order" p WHERE p."customerId" = o."customerId" AND p.status IN ('SERVED', 'COMPLETED') AND p."orderNumber" NOT LIKE 'FREE-%') AS first
+          (SELECT to_char(MIN(${zoned(Prisma.sql`COALESCE(p."servedAt", p."completedAt", p."updatedAt")`, zone)}), 'YYYY-MM-DD') FROM "Order" p WHERE p."customerId" = o."customerId" AND p.status IN ('SERVED', 'COMPLETED') AND p."orderNumber" NOT LIKE 'FREE-%' AND NOT starts_with(p.id, 'free_')) AS first
         FROM "Order" o WHERE o."restaurantId" = ${scope.restaurantId} AND o."customerId" IS NOT NULL AND ${IS_ORDER} AND ${sold(scope)} GROUP BY 1, 2, 3
       ) x`;
     return rowsOf(rows, ["channel", "guest"], ["orders", "spend"], ["customer"]).map((r) => ({ ...r, is: { ...r.is, channel: CHANNELS[r.is.channel as Channel] } }));

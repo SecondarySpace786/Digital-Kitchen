@@ -13,8 +13,10 @@ export interface Range { start: Date; end: Date }
 export const SOLD_AT = Prisma.sql`COALESCE(o."servedAt", o."completedAt", o."updatedAt")`;
 export const IS_SOLD = Prisma.sql`o.status IN ('SERVED', 'COMPLETED')`;
 /** Free replacement dishes settle a complaint. They cost food but are not a customer's order. */
-export const IS_ORDER = Prisma.sql`o."orderNumber" NOT LIKE 'FREE-%'`;
-const SOURCE = Prisma.sql`CASE WHEN o."orderNumber" LIKE 'POS-%' THEN 'POS' WHEN o."orderType" = 'DELIVERY' THEN 'DELIVERY' WHEN o."guestKey" IS NOT NULL THEN 'QR' ELSE 'STAFF' END`;
+export const IS_FREE = Prisma.sql`(starts_with(o.id, 'free_') OR o."orderNumber" LIKE 'FREE-%')`;
+export const IS_ORDER = Prisma.sql`NOT ${IS_FREE}`;
+/** Older orders carry their origin in the number, newer ones in the id. */
+export const SOURCE = Prisma.sql`CASE WHEN starts_with(o.id, 'pos_') OR o."orderNumber" LIKE 'POS-%' THEN 'POS' WHEN o."orderType" = 'DELIVERY' THEN 'DELIVERY' WHEN o."guestKey" IS NOT NULL THEN 'QR' ELSE 'STAFF' END`;
 
 export const zoned = (at: Prisma.Sql, timeZone: string) => Prisma.sql`((${at} AT TIME ZONE 'UTC') AT TIME ZONE ${timeZone})`;
 

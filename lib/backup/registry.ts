@@ -435,6 +435,8 @@ export const EXCLUDED_MODELS: ModelName[] = [
   "DemoRides", "RiderLocation", "DeliveryTrackPoint", "DeliveryCode",
   // Private to the person who wrote them, so they never travel with a restaurant.
   "AiConversation", "AiMessage", "AiAction",
+  // They describe this database and its devices. The orders and payments themselves are backed up.
+  "IssuedOrderNumber", "OfflineSale",
   "RequestKey", "RateLimit"];
 
 /** Settings travel in settings.json, everything else in database.json. */

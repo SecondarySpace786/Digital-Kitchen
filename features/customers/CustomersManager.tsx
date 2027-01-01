@@ -31,6 +31,7 @@ import { Modal } from "@/components/ui/Modal";
 import { AttentionBadge } from "@/features/complaints/Attention";
 import { customerCode } from "@/lib/cx/customer-code";
 import { CustomerTimeline } from "./CustomerTimeline";
+import { orderStatusLabel } from "@/lib/order-place";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { CustomerDirectory, CustomerDirectoryRow } from "@/services/customer.service";
 
@@ -510,7 +511,7 @@ export function CustomersManager({
                           {formatCurrency(ord.totalAmount, currency)}
                         </p>
                         <span className="text-[10px] font-semibold text-zinc-500">
-                          {ord.status.replaceAll("_", " ")}
+                          {orderStatusLabel(ord.status, ord.orderType)}
                         </span>
                       </div>
                     </div>

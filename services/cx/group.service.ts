@@ -138,7 +138,7 @@ async function submit(slug: string, token: string, input: Extract<GroupAction, {
     return { rows: cart, me: person };
   });
   const order: GuestOrderInput = {
-    requestId: input.requestId, guestName: me.name, notes: input.notes ?? "", redeemReward: false,
+    requestId: input.requestId, unconfirmedIds: [], guestName: me.name, notes: input.notes ?? "", redeemReward: false,
     couponCode: input.couponCode, voucherIds: input.voucherIds, points: input.points, expectedDiscount: input.expectedDiscount,
     items: rows.map((row) => ({ ...(row.selection as unknown as Selection), quantity: row.quantity })),
   };

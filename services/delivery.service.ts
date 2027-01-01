@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { inBackground } from "@/lib/background";
 import { billTotals } from "@/lib/bill-totals";
 import { sumMoney } from "@/lib/finance/money";
@@ -25,9 +26,10 @@ import { z } from "zod";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { PIN_DEV_USER_ID } from "@/lib/auth-mode";
 import { AppError, ConflictError, NotFoundError } from "@/lib/errors";
+import { issueOrderNumber } from "@/services/orders/order-number.service";
 import { prisma } from "@/lib/prisma";
 import { sendWhatsAppAlert } from "@/lib/whatsapp";
-import { assertPayment, attachPlan, feeChangeInput, newOrderCode, placeInput, planDelivery } from "@/services/delivery/order.service";
+import { assertPayment, attachPlan, feeChangeInput, placeInput, planDelivery } from "@/services/delivery/order.service";
 import { deliveryReady } from "@/services/delivery/ready";
 import { deliverySoon } from "@/services/delivery/soon";
 
@@ -498,9 +500,6 @@ export async function createDeliveryOrder(
     where: { id: restaurantId },
     select: { taxRate: true, timezone: true },
   });
-  const codeSuffix = newOrderCode();
-  const orderNumber = `ORD-${codeSuffix}`;
-  const deliveryCode = `DEL-${codeSuffix}`;
   const validStaffId = await resolveStaffUserId(prisma, userId);
   const now = new Date();
 
@@ -530,8 +529,11 @@ export async function createDeliveryOrder(
       ? "ASSIGNED"
       : "PENDING";
 
+    const orderId = randomUUID();
+    const orderNumber = await issueOrderNumber(tx, restaurantId, orderId);
     const order = await tx.order.create({
       data: {
+        id: orderId,
         restaurantId,
         tableId: null,
         customerId,
@@ -577,7 +579,7 @@ export async function createDeliveryOrder(
         restaurantId,
         orderId: order.id,
         riderId: assignedRiderId,
-        deliveryCode,
+        deliveryCode: `DEL-${orderNumber.slice(4)}`,
         customerName: input.customerName,
         customerPhone: input.customerPhone,
         deliveryAddress: input.deliveryAddress,
@@ -624,7 +626,7 @@ export async function createDeliveryOrder(
     await recordStaffActivitySafe(tx, {
       restaurantId,
       userId,
-      action: `Created delivery order ${orderNumber} (${deliveryCode})`,
+      action: `Created delivery order ${orderNumber} (${delivery.deliveryCode})`,
       entityType: "Delivery",
       entityId: delivery.id,
     });

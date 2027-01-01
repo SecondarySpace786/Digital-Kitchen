@@ -1,4 +1,5 @@
 import type { LiveOrderRow } from "@/features/orders/LiveOrdersManager";
+import { orderStatusLabel, placeLabel } from "@/lib/order-place";
 import { formatCurrency } from "@/lib/utils";
 import { formatRestaurantTimings, type RestaurantHoursInfo } from "@/lib/restaurant-hours";
 
@@ -157,10 +158,10 @@ export function printThermalKot(order: LiveOrderRow, restaurantName = "TableOS K
     <div class="double-divider"></div>
     <div class="row bold">
       <span>ORDER: ${escapeHtml(order.orderNumber)}</span>
-      <span>TABLE: ${escapeHtml(order.table.number)}</span>
+      <span>${escapeHtml(placeLabel(order.orderType, order.table?.number).toUpperCase())}</span>
     </div>
     <div class="row subtitle">
-      <span>ZONE: ${escapeHtml(order.table.zone)}</span>
+      <span>${order.table ? `ZONE: ${escapeHtml(order.table.zone)}` : ""}</span>
       <span>${escapeHtml(created)}</span>
     </div>
     ${order.guestName ? `<div class="subtitle">GUEST: ${escapeHtml(order.guestName)}</div>` : ""}
@@ -222,10 +223,10 @@ export function printThermalCustomerBill(
     <div class="divider"></div>
     <div class="row">
       <span>Order: <span class="bold">${escapeHtml(order.orderNumber)}</span></span>
-      <span>Table: <span class="bold">${escapeHtml(order.table.number)}</span></span>
+      <span class="bold">${escapeHtml(placeLabel(order.orderType, order.table?.number))}</span>
     </div>
     <div class="row subtitle">
-      <span>Status: ${escapeHtml(order.status)}</span>
+      <span>Status: ${escapeHtml(orderStatusLabel(order.status, order.orderType, order.deliveryStatus))}</span>
       <span>${escapeHtml(created)}</span>
     </div>
     ${order.guestName ? `<div class="subtitle">Guest: ${escapeHtml(order.guestName)}</div>` : ""}

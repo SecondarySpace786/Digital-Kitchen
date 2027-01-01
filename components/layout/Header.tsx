@@ -23,7 +23,8 @@ import { Dropdown, type DropdownItem } from "@/components/ui/Dropdown";
 import { GlobalHeaderSearch } from "@/components/layout/GlobalHeaderSearch";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import { ShiftStatusBadge } from "@/components/layout/ShiftStatusBadge";
-import { ConnectionIndicator } from "@/components/offline/ConnectionIndicator";
+import { ConnectionIndicator } from "@/features/sync/ConnectionIndicator";
+import { signOutHere, waitingHere } from "@/lib/offline/sign-out";
 import { Breadcrumbs } from "@/components/navigation/Breadcrumbs";
 import { useNavigation } from "@/components/navigation/NavigationProvider";
 import { mayLeave } from "@/components/navigation/unsaved";
@@ -122,11 +123,15 @@ export function Header({
           icon: <LogOut className="h-4 w-4" />,
           danger: true,
           separatorBefore: true,
-          // An API route that needs a full page load, not a client navigation.
-          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-          onClick: () => window.location.assign("/api/session/end"),
+          onClick: () => void signOut(),
         },
   ];
+
+  const signOut = async () => {
+    const waiting = await waitingHere();
+    const question = `${waiting} ${waiting === 1 ? "sale on this device has" : "sales on this device have"} not reached the server. They stay saved here, and are sent when the same person or a supervisor signs in on this device. Sign out?`;
+    if (!waiting || window.confirm(question)) await signOutHere();
+  };
 
   const initials = userName
     .split(" ")

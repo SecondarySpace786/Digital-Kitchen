@@ -15,6 +15,7 @@ import {
   Prisma,
   ServiceRequestStatus,
 } from "@prisma/client";
+import { placeLabel } from "@/lib/order-place";
 import { prisma } from "@/lib/prisma";
 import { AppError, ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
 import { describeOptions } from "@/lib/order-options";
@@ -71,6 +72,7 @@ export async function listRestaurantOrders(restaurantId: string, viewer?: Tenant
     orderBy: { createdAt: "desc" },
     include: {
       table: { select: { id: true, number: true, name: true, zone: true } },
+      delivery: { select: { status: true } },
       items: {
         where: itemScope,
         orderBy: { createdAt: "asc" },
@@ -109,12 +111,9 @@ export async function listRestaurantOrders(restaurantId: string, viewer?: Tenant
     createdAt: order.createdAt.toISOString(),
     /** Scheduled for later: the kitchen starts it at this time. */
     heldUntil: held.get(order.id) ?? null,
-    table: order.table ?? {
-      id: "delivery",
-      number: order.orderType === "TAKEAWAY" ? "TAKEAWAY" : "DELIVERY",
-      name: order.orderType === "TAKEAWAY" ? "Takeaway" : "Delivery Order",
-      zone: "Delivery",
-    },
+    orderType: order.orderType,
+    deliveryStatus: order.delivery?.status ?? null,
+    table: order.table,
     items: order.items.map((item) => ({
       id: item.id,
       nameSnapshot: item.nameSnapshot,
@@ -501,6 +500,7 @@ export async function listPaymentsAndBills(restaurantId: string, viewer?: Tenant
           select: {
             id: true,
             orderNumber: true,
+            orderType: true,
             table: { select: { number: true } },
           },
         },
@@ -522,7 +522,8 @@ export async function listPaymentsAndBills(restaurantId: string, viewer?: Tenant
         status: o.status,
         guestName: o.guestName,
         guestEmail: o.guestEmail,
-        tableNumber: o.table?.number ?? "DELIVERY",
+        orderType: o.orderType,
+        place: placeLabel(o.orderType, o.table?.number),
         totalAmount,
         paidAmount,
         remainingAmount: Math.max(0, Number((totalAmount - paidAmount).toFixed(2))),
@@ -532,7 +533,7 @@ export async function listPaymentsAndBills(restaurantId: string, viewer?: Tenant
     payments: payments.map((p) => ({
       id: p.id,
       orderNumber: p.order.orderNumber,
-      tableNumber: p.order.table?.number ?? "DELIVERY",
+      place: placeLabel(p.order.orderType, p.order.table?.number),
       amount: Number(p.amount),
       tipAmount: Number(p.tipAmount),
       totalPaid: Number(p.totalPaid),

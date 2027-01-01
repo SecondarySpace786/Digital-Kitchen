@@ -1,4 +1,5 @@
 import "server-only";
+import { placeLabel } from "@/lib/order-place";
 import { getEmailProvider } from "@/lib/mail";
 import { holdForDemo } from "@/lib/demo/sandbox";
 import type { EmailSendResult, OutgoingEmail } from "@/lib/mail/types";
@@ -217,7 +218,7 @@ export function renderReservationConfirmationEmail(
     }).format(new Date(params.reservedFor));
     rows.push(["Date & time", reservedFor]);
   }
-  if (params.tableNumber) rows.push(["Table", `Table ${params.tableNumber}`]);
+  if (params.tableNumber) rows.push(["Table", placeLabel("DINE_IN", params.tableNumber)]);
   if (typeof params.queuePosition === "number") {
     rows.push(["Queue position", `#${params.queuePosition}`]);
   }

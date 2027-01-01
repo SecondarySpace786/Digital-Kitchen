@@ -1,10 +1,16 @@
 import React, { Suspense } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
+import { appMetadata, appViewport } from "@/lib/offline/app-metadata";
 import { connection } from "next/server";
 import { ArrowRight, Sparkles, Utensils } from "lucide-react";
 import { getDevPinLength, isPinAuthMode } from "@/lib/auth-mode";
 import { UnifiedLoginTabs } from "@/features/auth/UnifiedLoginTabs";
+import { SignedOut } from "@/features/sync/SignedOut";
 import { PinLoginForm } from "@/features/auth/PinLoginForm";
+
+export const metadata: Metadata = appMetadata;
+export const viewport = appViewport;
 
 async function LoginCardContent() {
   await connection();
@@ -61,6 +67,7 @@ async function LoginCardContent() {
 export default function LoginPage() {
   return (
     <div className="flex min-h-screen flex-col justify-center bg-[#f8f7f4] px-4 py-10 sm:px-6">
+      <SignedOut />
       <div className="mx-auto w-full max-w-md">
         <Link
           href="/"

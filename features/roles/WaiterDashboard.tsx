@@ -92,7 +92,7 @@ export function WaiterDashboard({ data }: { data: WaiterData }) {
           <TaskCard
             key={order.id}
             title={`${order.place}`}
-            detail={`${order.summary} · ${order.status.replaceAll("_", " ").toLowerCase()}`}
+            detail={`${order.summary} · ${order.statusLabel.toLowerCase()}`}
             since={order.since}
             lateAfter={20}
             urgency="calm"

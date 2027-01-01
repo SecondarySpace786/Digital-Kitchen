@@ -9,6 +9,9 @@ import { Modal } from "@/components/ui/Modal";
 import { OptionError, priceDish } from "@/lib/pos/pricing";
 import { cn, formatCurrency } from "@/lib/utils";
 import { NO_REWARDS } from "@/lib/validations/pos";
+import { orderStatusLabel, placeLabel } from "@/lib/order-place";
+import type { LocalDraft } from "@/lib/offline/till";
+import type { TillTable } from "./local-sale";
 import type { PosData } from "@/services/pos/catalog.service";
 import type { Dish } from "./Catalog";
 import type { Cart, Customer, Line } from "./cart";
@@ -104,10 +107,10 @@ export function CustomizeModal({ dish, initial, currency, onClose, onSave }: {
   );
 }
 
-type TableRow = PosData["tables"][number];
+type TableRow = TillTable;
 
-export function TablesModal({ data, selected, busy, onClose, onSelect, onSettle, onApprove, onCancel }: {
-  data: PosData; selected?: string | null; busy: boolean; onClose: () => void; onSelect: (id: string) => void;
+export function TablesModal({ data, selected, busy, local, onClose, onSelect, onSettle, onApprove, onCancel }: {
+  data: Omit<PosData, "tables"> & { tables: TillTable[] }; /** Without a connection only cash can be taken and nothing approved or cancelled. */ local: boolean; selected?: string | null; busy: boolean; onClose: () => void; onSelect: (id: string) => void;
   onSettle: (table: TableRow) => void; onApprove: (orderId: string) => void; onCancel: (orderId: string) => void;
 }) {
   const money = (value: number) => formatCurrency(value, data.restaurant.currency);
@@ -145,14 +148,14 @@ export function TablesModal({ data, selected, busy, onClose, onSelect, onSettle,
               {table.orders.map((order) => (
                 <div key={order.id} className="rounded-xl bg-zinc-50 p-2">
                   <div className="flex justify-between gap-2">
-                    <span className="font-semibold text-zinc-800">{order.orderNumber}{order.fromGuest && " (QR)"}</span>
+                    <span className="font-semibold text-zinc-800">{order.orderNumber}{order.fromGuest && " (QR)"}{order.localId && " (not sent)"}</span>
                     <span className="font-bold">{money(order.balance)}</span>
                   </div>
                   <div className="mt-1 flex items-center justify-between gap-1">
-                    <span className="text-[10px] text-zinc-500">{order.status.replaceAll("_", " ")}{order.awaitingReview && " · payment to review"}</span>
+                    <span className="text-[10px] text-zinc-500">{orderStatusLabel(order.status)}{order.awaitingReview && " · payment to review"}</span>
                     <span className="flex gap-1">
-                      {order.status === "PENDING_APPROVAL" && data.permissions.approve && <Button size="sm" variant="secondary" disabled={busy} onClick={() => onApprove(order.id)}>Approve</Button>}
-                      {data.permissions.cancel && <Button size="sm" variant="outline" disabled={busy} aria-label={`Cancel ${order.orderNumber}`} onClick={() => onCancel(order.id)}><Trash2 className="h-3 w-3 text-rose-500" /></Button>}
+                      {order.status === "PENDING_APPROVAL" && data.permissions.approve && <Button size="sm" variant="secondary" disabled={busy || local} title={local ? "Needs a connection" : undefined} onClick={() => onApprove(order.id)}>Approve</Button>}
+                      {data.permissions.cancel && !order.localId && <Button size="sm" variant="outline" disabled={busy || local} title={local ? "Needs a connection" : undefined} aria-label={`Cancel ${order.orderNumber}`} onClick={() => onCancel(order.id)}><Trash2 className="h-3 w-3 text-rose-500" /></Button>}
                     </span>
                   </div>
                 </div>
@@ -176,8 +179,8 @@ export function TablesModal({ data, selected, busy, onClose, onSelect, onSettle,
   );
 }
 
-export function CustomerModal({ data, cart, onClose, onChange, onCreate }: {
-  data: PosData; cart: Cart; onClose: () => void; onChange: (patch: Partial<Cart>) => void;
+export function CustomerModal({ data, cart, local, onClose, onChange, onCreate }: {
+  data: PosData; cart: Cart; local: boolean; onClose: () => void; onChange: (patch: Partial<Cart>) => void;
   onCreate: (input: { name: string; phone: string }) => Promise<Customer | null>;
 }) {
   const [query, setQuery] = useState("");
@@ -185,6 +188,7 @@ export function CustomerModal({ data, cart, onClose, onChange, onCreate }: {
   const [adding, setAdding] = useState({ name: "", phone: "" });
 
   useEffect(() => {
+    if (local) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       fetch(`/api/pos?view=customers&q=${encodeURIComponent(query)}`, { signal: controller.signal, cache: "no-store" })
@@ -196,7 +200,7 @@ export function CustomerModal({ data, cart, onClose, onChange, onCreate }: {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [query, local]);
 
   const choose = (customer: Customer | null) => {
     onChange({ customer, guestName: customer?.name ?? "", guestEmail: customer?.email ?? "", ...NO_REWARDS, couponCode: cart.couponCode,
@@ -226,7 +230,8 @@ export function CustomerModal({ data, cart, onClose, onChange, onCreate }: {
             <input value={cart.guestName} onChange={(e) => onChange({ guestName: e.target.value })} placeholder="For the ticket" className={`${field} mt-1`} />
           </label>
         )}
-        {data.permissions.customers && (
+        {local && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 font-semibold text-amber-800">Finding or adding a customer needs a connection. A guest name works without one.</p>}
+        {data.permissions.customers && !local && (
           <>
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={data.loyalty.offers ? "Search, or scan a member card" : "Search by name, phone or email"} aria-label="Search customers" className={field} />
             <ul className="max-h-48 divide-y divide-zinc-100 overflow-y-auto rounded-xl border border-zinc-200">
@@ -280,24 +285,36 @@ export function DiscountModal({ currency, discount, maxPercent, onClose, onApply
   );
 }
 
-export function HoldsModal({ data, onClose, onResume, onDiscard }: {
-  data: PosData; onClose: () => void; onResume: (hold: PosData["holds"][number]) => void; onDiscard: (id: string) => void;
+export function HoldsModal({ data, drafts, onClose, onResume, onDiscard, onResumeDraft, onDiscardDraft }: {
+  data: PosData; drafts: LocalDraft[]; onResumeDraft: (draft: LocalDraft) => void; onDiscardDraft: (id: string) => void; onClose: () => void; onResume: (hold: PosData["holds"][number]) => void; onDiscard: (id: string) => void;
 }) {
   const [query, setQuery] = useState("");
   const holds = data.holds.filter((h) => `${h.reference} ${h.by} ${h.draft.guestName}`.toLowerCase().includes(query.toLowerCase()));
   const tableNumber = (id?: string | null) => data.tables.find((t) => t.id === id)?.number;
 
   return (
-    <Modal open onClose={onClose} title={`Held orders (${data.holds.length})`}>
+    <Modal open onClose={onClose} title={`Held orders (${data.holds.length + drafts.length})`}>
       <div className="space-y-2 text-xs">
         {!data.ready && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 font-semibold text-amber-800">Holding orders needs the database update in prisma/phase04.sql.</p>}
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search reference, guest or staff" aria-label="Search held orders" className={field} />
+        {drafts.filter((d) => d.reference.toLowerCase().includes(query.toLowerCase())).map((draft) => (
+          <div key={draft.id} className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/50 p-3">
+            <div className="min-w-0">
+              <p className="truncate font-bold text-zinc-900">{draft.reference}</p>
+              <p className="text-[11px] text-zinc-500">Only on this device · {placeLabel(draft.draft.orderType, tableNumber(draft.draft.tableId))} · {draft.draft.items.length} lines · {formatCurrency(draft.total, data.restaurant.currency)}</p>
+            </div>
+            <div className="flex shrink-0 gap-1.5">
+              <Button size="sm" variant="secondary" onClick={() => onResumeDraft(draft)}>Resume</Button>
+              <Button size="sm" variant="outline" aria-label={`Remove ${draft.reference}`} onClick={() => onDiscardDraft(draft.id)}><Trash2 className="h-3.5 w-3.5 text-rose-500" /></Button>
+            </div>
+          </div>
+        ))}
         {holds.map((hold) => (
           <div key={hold.id} className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 p-3">
             <div className="min-w-0">
               <p className="truncate font-bold text-zinc-900">{hold.reference}</p>
               <p className="text-[11px] text-zinc-500">
-                {hold.draft.orderType.replace("_", " ")}{tableNumber(hold.draft.tableId) && ` · ${tableNumber(hold.draft.tableId)}`} · {hold.draft.items.length} lines ·{" "}
+                {placeLabel(hold.draft.orderType, tableNumber(hold.draft.tableId))} · {hold.draft.items.length} lines ·{" "}
                 {formatCurrency(hold.total, data.restaurant.currency)} · {hold.by} · {new Date(hold.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
               </p>
             </div>
@@ -307,7 +324,7 @@ export function HoldsModal({ data, onClose, onResume, onDiscard }: {
             </div>
           </div>
         ))}
-        {!holds.length && <p className="text-zinc-500">No held orders.</p>}
+        {!holds.length && !drafts.length && <p className="text-zinc-500">No held orders.</p>}
       </div>
     </Modal>
   );

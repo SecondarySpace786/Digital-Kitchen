@@ -1,10 +1,9 @@
 "use client";
 
 import { loadJson } from "@/lib/realtime/load";
-import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
-import { History, Keyboard, Maximize2, Minimize2, Monitor, PauseCircle, Settings, ShoppingBag, Wifi, WifiOff } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { History, Keyboard, Maximize2, Minimize2, Monitor, PauseCircle, Settings, ShoppingBag } from "lucide-react";
 import { useLiveData } from "@/components/realtime/hooks";
-import { RealtimeContext } from "@/components/realtime/RealtimeProvider";
 import { RefreshButton } from "@/components/realtime/RefreshButton";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -27,13 +26,20 @@ import { SettingsModal } from "./SettingsModal";
 import { newRequestId } from "@/features/marketing/api";
 import { SlipModal } from "./SlipModal";
 import { DISPLAY_KEY, useInBrowser, useStored, writeStored } from "./storage";
+import { ConnectionBadge } from "@/features/sync/ConnectionBadge";
+import { useConnection, useQueue, useSyncState } from "@/features/sync/hooks";
+import { saveSales } from "@/lib/offline/queue";
+import { isWaiting, type LocalSale } from "@/lib/offline/records";
+import { deviceId, menuAge, readDrafts, removeDraft, saveDraft, saveTill, type LocalDraft } from "@/lib/offline/till";
+import { isCashOnly, localSettlement, newLocalSale, NO_CASH, offlineProblem, withLocalSales, type CashTaken, type OpenOrder } from "./local-sale";
+import { TillNotice } from "./TillNotice";
 import { usePosActions } from "./usePosActions";
 import { useQuote } from "./useQuote";
 
 type Dialog =
   | { name: "tables" | "customer" | "discount" | "holds" | "history" | "settings" | "shortcuts" | "cart" | "rewards" }
   | { name: "customize"; dish: Dish; line?: Line }
-  | { name: "checkout"; settle?: string[]; due?: number }
+  | { name: "checkout"; settle?: OpenOrder[]; due?: number; table?: string }
   | { name: "receipt"; slip: SlipData; duplicate: boolean };
 
 const SHORTCUTS = [
@@ -41,12 +47,20 @@ const SHORTCUTS = [
   ["F8", "Send to kitchen"], ["F9", "Checkout"], ["F10", "Last receipt"], ["Esc", "Close window"],
 ];
 
-export function PosWorkspace({ initialData }: { initialData: PosData }) {
-  // The cart lives in this browser, so it is drawn only there.
-  return useInBrowser() ? <Terminal initialData={initialData} /> : <PageSkeleton />;
+interface TillProps {
+  initialData: PosData;
+  /** When the menu was saved, if this till was opened from the copy on this device. */
+  copiedAt?: number;
+  /** A role preview only looks, so it leaves nothing on the device. */
+  preview?: boolean;
 }
 
-function Terminal({ initialData }: { initialData: PosData }) {
+export function PosWorkspace(props: TillProps) {
+  // The cart lives in this browser, so it is drawn only there.
+  return useInBrowser() ? <Terminal {...props} /> : <PageSkeleton />;
+}
+
+function Terminal({ initialData, copiedAt, preview }: TillProps) {
   const { toast } = useToast();
   const [data, setData] = useState(initialData);
   const restaurantId = data.restaurant.id;
@@ -58,12 +72,27 @@ function Terminal({ initialData }: { initialData: PosData }) {
   const [focused, setFocused] = useState(false);
   const [lastSale, setLastSale] = useState<string[]>([]);
   const searchRef = useRef<HTMLInputElement>(null);
-  const connection = useContext(RealtimeContext);
-  const [online, setOnline] = useState(() => navigator.onLine);
+  const { reachable } = useConnection();
+  /** Sales go to this device instead of the server. */
+  const local = copiedAt !== undefined || !reachable;
+  const queue = useQueue();
+  const { pause } = useSyncState();
+  const [drafts, setDrafts] = useState<LocalDraft[]>([]);
+  const [loadedAt, setLoadedAt] = useState(() => copiedAt ?? Date.now());
+  const offlineReady = data.offline && !preview;
 
   const load = useCallback(async () => {
+    if (copiedAt !== undefined) return;
     setData(await loadJson<PosData>("/api/pos"));
-  }, []);
+    setLoadedAt(Date.now());
+  }, [copiedAt]);
+  useEffect(() => {
+    // Keeps this device ready for the next lost connection. A full disk only costs that.
+    if (copiedAt === undefined && offlineReady) void saveTill(data, loadedAt).catch(() => {});
+  }, [copiedAt, data, loadedAt, offlineReady]);
+  const viewerId = data.viewerId;
+  const loadDrafts = useCallback(() => readDrafts({ restaurantId, userId: viewerId }).then(setDrafts, () => {}), [restaurantId, viewerId]);
+  useEffect(() => void Promise.resolve().then(loadDrafts), [loadDrafts]);
   useEffect(() => {
     // Links such as "New delivery order" open the till with the order type already chosen.
     const type = new URLSearchParams(window.location.search).get("type");
@@ -72,20 +101,26 @@ function Terminal({ initialData }: { initialData: PosData }) {
     void Promise.resolve().then(() => setCart((current) => ({ ...current, orderType: type })));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const refresh = useLiveData(TOPICS.pos, load);
-  const { busy, unconfirmed, send, submit } = usePosActions(restaurantId, () => refresh().catch(() => {}));
+  const { busy: sending, unconfirmed, send, submit } = usePosActions(restaurantId, () => refresh().catch(() => {}));
 
-  useEffect(() => {
-    const update = () => setOnline(navigator.onLine);
-    window.addEventListener("online", update);
-    window.addEventListener("offline", update);
-    return () => {
-      window.removeEventListener("online", update);
-      window.removeEventListener("offline", update);
-    };
-  }, []);
+  const [saving, setSaving] = useState(false);
+  const busy = sending || saving;
+  const savingRef = useRef(false);
+  /** A second tap while the first is being written must not make a second sale. */
+  const once = async (work: () => Promise<unknown>) => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      await work();
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
 
   const lines = describeLines(cart.lines, data);
-  const offers = useQuote(cart, data, lines.length > 0 && !lines.some((l) => l.problem));
+  const offers = useQuote(cart, data, !local && lines.length > 0 && !lines.some((l) => l.problem));
   const { quote } = offers;
   const billed = [...lines, ...(quote?.freeDishes ?? [])];
   const totals = posTotals({
@@ -146,8 +181,48 @@ function Terminal({ initialData }: { initialData: PosData }) {
       return { ...current, lines: rest.some((l) => lineKey(l) === lineKey(next)) ? addLine(rest, next) : current.lines.with(at, next) };
     });
 
+  const mine = queue.sales.filter((s) => s.restaurantId === restaurantId);
+  const tables = withLocalSales(data.tables, mine);
+  const waiting = mine.filter(isWaiting);
+  const age = menuAge(loadedAt);
+  const seller = (id?: string) => ({ data, deviceId: deviceId(), id });
+
+  /** Shows why this device cannot take the order on its own. */
+  const offlineRefused = (reason = offlineProblem(cart, data, totals.subtotal)) => {
+    const problem = !offlineReady ? "Selling without a connection is not switched on for this restaurant yet."
+      : age.expired ? "The saved menu is more than three days old. Connect once to refresh it."
+      : reason;
+    if (problem) toast({ variant: "error", title: "This needs a connection", description: problem });
+    return Boolean(problem);
+  };
+  /** True only when the browser has written the sales to disk. */
+  const keepHere = async (sales: LocalSale[]) => {
+    try {
+      await saveSales(sales);
+    } catch (error) {
+      toast({ variant: "error", title: "Not saved", description: `${(error as Error).message} Nothing was recorded.` });
+      return false;
+    }
+    toast({ variant: "success", title: `Saved on this device as ${sales.map((s) => s.localReference).join(", ")}`, description: "It is sent to the server when the connection returns." });
+    return true;
+  };
+  const cartSale = (payment: CashTaken, email: string, id?: string) =>
+    newLocalSale(seller(id), {
+      cart, lines, totals, payment, withOffers: Boolean(quote), discounts: quote?.benefits.filter((b) => b.amount > 0).map((b) => ({ label: b.label, amount: b.amount })), extraItems: quote?.freeDishes,
+      draft: { ...(quote ? sale() : toDraft(cart)), guestEmail: email },
+    });
+  const keepCart = async (payment: CashTaken, email: string, id?: string) => {
+    const kept = cartSale(payment, email, id);
+    if (!(await keepHere([kept]))) return false;
+    close();
+    clear();
+    setDialog({ name: "receipt", slip: kept.slip, duplicate: false });
+    return true;
+  };
+
   const ready = () => {
     if (!cart.lines.length || lines.some((l) => l.problem)) return false;
+    if (local && offlineRefused()) return false;
     if (offers.waiting || offers.error || quote?.problems.length) {
       toast({ variant: "info", title: offers.waiting ? "Checking offers. Try again in a moment." : "Check the offers on this order first" });
       return false;
@@ -181,7 +256,8 @@ function Terminal({ initialData }: { initialData: PosData }) {
 
   const sendToKitchen = async () => {
     if (!data.permissions.create || !ready()) return;
-    const outcome = await submit({ draft: sale(), holdId: cart.holdId }, "Sent to the kitchen");
+    if (local) return void (await once(() => keepCart(NO_CASH, cart.guestEmail)));
+    const outcome = await submit({ draft: sale(), holdId: cart.holdId }, "Sent to the kitchen", offlineReady ? (id) => keepCart(NO_CASH, cart.guestEmail, id) : undefined);
     if (outcome.ok) {
       clear();
       close();
@@ -196,11 +272,23 @@ function Terminal({ initialData }: { initialData: PosData }) {
   const pay = async ({ email, handOver, ...payment }: Payment) => {
     if (dialog?.name !== "checkout") return;
     const settling = dialog.settle;
+    const cash = { ...payment, handOver };
+    const settleHere = async (id?: string) => {
+      const sales = localSettlement(seller(id), settling!, cash, { orderType: "DINE_IN", tableNumber: dialog.table ?? null });
+      if (!sales.length || !(await keepHere(sales))) return false;
+      setDialog({ name: "receipt", slip: sales[0].slip, duplicate: false });
+      return true;
+    };
+    if (local || settling?.some((o) => o.localId)) {
+      if (!isCashOnly(payment) || (settling && offlineRefused(""))) return;
+      return void (await once(() => (settling ? settleHere() : keepCart(cash, email))));
+    }
     const outcome = await submit(
       settling
-        ? { orderIds: settling, ...payment }
+        ? { orderIds: settling.map((o) => o.id), ...payment }
         : { draft: { ...sale(), guestEmail: email }, holdId: cart.holdId, handOver, ...payment },
       "Payment recorded",
+      offlineReady && isCashOnly(payment) ? (id) => (settling ? settleHere(id) : keepCart(cash, email, id)) : undefined,
     );
     if (!outcome.ok) return;
     // Closed before the cart empties, so a blank checkout never shows.
@@ -213,8 +301,19 @@ function Terminal({ initialData }: { initialData: PosData }) {
   const hold = async () => {
     if (!data.permissions.create || !cart.lines.length) return;
     const table = data.tables.find((t) => t.id === cart.tableId);
+    const reference = cart.guestName || (table ? `Table ${table.number}` : "");
+    if (local) {
+      try {
+        await saveDraft({ id: crypto.randomUUID(), restaurantId, userId: data.viewerId, by: data.user.name ?? "", createdAt: new Date().toISOString(), reference: reference || `Order of ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`, total: totals.total, draft: toDraft(cart) });
+      } catch (error) {
+        return toast({ variant: "error", title: "Not saved", description: (error as Error).message });
+      }
+      toast({ variant: "success", title: "Held on this device", description: "Only this device can open it." });
+      await loadDrafts();
+      return clear();
+    }
     const outcome = await send(
-      { action: "hold", holdId: cart.holdId, reference: cart.guestName || (table ? `Table ${table.number}` : ""), total: totals.total, draft: toDraft(cart) },
+      { action: "hold", holdId: cart.holdId, reference, total: totals.total, draft: toDraft(cart) },
       "Order held",
     );
     if (outcome.ok) clear();
@@ -229,6 +328,15 @@ function Terminal({ initialData }: { initialData: PosData }) {
     }
     setCart(fromDraft(held.draft, held.id, customer));
     close();
+  };
+
+  const resumeDraft = async (draft: LocalDraft) => {
+    if (cart.lines.length) return toast({ variant: "info", title: "Hold or clear the current cart first" });
+    // The cart is stored before the draft goes, so a crash in between leaves a copy, never nothing.
+    setCart({ ...fromDraft(draft.draft, "", null), holdId: null });
+    close();
+    await removeDraft(draft.id).catch(() => {});
+    await loadDrafts();
   };
 
   const reorder = (order: PosHistory["orders"][number]) => {
@@ -274,7 +382,6 @@ function Terminal({ initialData }: { initialData: PosData }) {
 
   const inCart = new Map<string, number>();
   for (const line of cart.lines) if (line.menuItemId) inCart.set(line.menuItemId, (inCart.get(line.menuItemId) ?? 0) + line.quantity);
-  const connected = online && connection?.getStatus() !== "disconnected";
   const due = dialog?.name === "checkout" ? dialog.due ?? totals.total : totals.total;
 
   const panel = (className: string) => (
@@ -290,26 +397,24 @@ function Terminal({ initialData }: { initialData: PosData }) {
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs">
           <h1 className="text-base font-bold text-zinc-900">Point of Sale</h1>
-          <span className={cn("inline-flex items-center gap-1 font-semibold", connected ? "text-emerald-600" : "text-rose-600")}>
-            {connected ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-            <span className="hidden sm:inline">{connected ? "Online" : "Offline"}</span>
-          </span>
+          <ConnectionBadge />
           <span className="hidden text-zinc-500 md:inline">
-            {data.user.name} · {data.drawerCashier ? `Drawer: ${data.drawerCashier}` : "Drawer closed"}
+            {data.user.name} · {local ? "Saving on this device" : data.drawerCashier ? `Drawer: ${data.drawerCashier}` : "Drawer closed"}
           </span>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          <Button size="sm" variant="outline" onClick={() => setDialog({ name: "holds" })} leftIcon={<PauseCircle className="h-3.5 w-3.5" />}>Held ({data.holds.length})</Button>
-          <Button size="sm" variant="outline" onClick={() => setDialog({ name: "history" })} leftIcon={<History className="h-3.5 w-3.5" />}>Orders</Button>
+          <Button size="sm" variant="outline" onClick={() => setDialog({ name: "holds" })} leftIcon={<PauseCircle className="h-3.5 w-3.5" />}>Held ({data.holds.length + drafts.length})</Button>
+          <Button size="sm" variant="outline" disabled={local} title={local ? "Past orders need a connection" : undefined} onClick={() => setDialog({ name: "history" })} leftIcon={<History className="h-3.5 w-3.5" />}>Orders</Button>
           <Button size="sm" variant="outline" aria-label="Customer screen" title="Customer screen" onClick={() => window.open("/pos/display", "tableos-customer", "width=900,height=700")}><Monitor className="h-3.5 w-3.5" /></Button>
-          {data.permissions.settings && <Button size="sm" variant="outline" aria-label="POS settings" title="POS settings" onClick={() => setDialog({ name: "settings" })}><Settings className="h-3.5 w-3.5" /></Button>}
+          {data.permissions.settings && !local && <Button size="sm" variant="outline" aria-label="POS settings" title="POS settings" onClick={() => setDialog({ name: "settings" })}><Settings className="h-3.5 w-3.5" /></Button>}
           <Button size="sm" variant="outline" aria-label="Keyboard shortcuts" title="Keyboard shortcuts" className="hidden sm:inline-flex" onClick={() => setDialog({ name: "shortcuts" })}><Keyboard className="h-3.5 w-3.5" /></Button>
           <Button size="sm" variant="outline" aria-label={focused ? "Exit full screen" : "Full screen"} title="Full screen" onClick={toggleFocus}>
             {focused ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
           </Button>
-          <RefreshButton onRefresh={refresh} label="" />
+          {copiedAt === undefined && <RefreshButton onRefresh={refresh} label="" />}
         </div>
       </div>
+      <TillNotice local={local} copied={copiedAt !== undefined} reachable={reachable} ready={offlineReady} age={age} waiting={waiting.length} cash={waiting.reduce((sum, s) => sumMoney([sum, s.cash]), 0)} currency={currency} storageError={queue.error} pause={pause} />
 
       <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_26rem]">
         <Catalog
@@ -329,14 +434,14 @@ function Terminal({ initialData }: { initialData: PosData }) {
           onSave={(line) => { if (dialog.line) replaceLine(dialog.line, line); else add(line); close(); }} />
       )}
       {dialog?.name === "tables" && (
-        <TablesModal data={data} selected={cart.tableId} busy={busy} onClose={close}
+        <TablesModal data={{ ...data, tables }} local={local} selected={cart.tableId} busy={busy} onClose={close}
           onSelect={(tableId) => { patch({ tableId, orderType: "DINE_IN" }); close(); }}
-          onSettle={(table) => setDialog({ name: "checkout", settle: table.orders.filter((o) => o.balance > 0).map((o) => o.id), due: sumMoney(table.orders.map((o) => o.balance)) })}
+          onSettle={(table) => setDialog({ name: "checkout", table: table.number, settle: table.orders.filter((o) => o.balance > 0), due: sumMoney(table.orders.map((o) => o.balance)) })}
           onApprove={(orderId) => void send({ action: "approve_order", orderId }, "Order approved")}
           onCancel={(orderId) => window.confirm("Cancel this order? The kitchen stops it and its stock is released.") && void send({ action: "cancel_order", orderId }, "Order cancelled")} />
       )}
       {dialog?.name === "customer" && (
-        <CustomerModal data={data} cart={cart} onClose={close} onChange={patch}
+        <CustomerModal data={data} cart={cart} local={local} onClose={close} onChange={patch}
           onCreate={async (input) => {
             const outcome = await send<Customer>({ action: "create_customer", ...input }, "Customer added");
             return outcome.ok ? outcome.reply : null;
@@ -354,10 +459,10 @@ function Terminal({ initialData }: { initialData: PosData }) {
       )}
       {dialog?.name === "checkout" && (
         <CheckoutModal key={due} currency={currency} due={due} email={dialog.settle ? "" : cart.guestEmail}
-          canHandOver={!dialog.settle && cart.orderType === "TAKEAWAY"} busy={busy} unconfirmed={unconfirmed} onClose={close} onPay={(payment) => void pay(payment)} />
+          canHandOver={!dialog.settle && cart.orderType === "TAKEAWAY"} busy={busy} unconfirmed={unconfirmed} cashOnly={local || Boolean(dialog.settle?.some((o) => o.localId))} onClose={close} onPay={(payment) => void pay(payment)} />
       )}
       {dialog?.name === "holds" && (
-        <HoldsModal data={data} onClose={close} onResume={(held) => void resume(held)}
+        <HoldsModal data={data} drafts={drafts} onResumeDraft={(draft) => void resumeDraft(draft)} onDiscardDraft={(id) => window.confirm("Remove this held order?") && void removeDraft(id).then(loadDrafts)} onClose={close} onResume={(held) => void resume(held)}
           onDiscard={(holdId) => window.confirm("Remove this held order?") && void send({ action: "discard_hold", holdId }, "Held order removed").then((o) => o.ok && cart.holdId === holdId && patch({ holdId: null }))} />
       )}
       {dialog?.name === "history" && (

@@ -61,7 +61,7 @@ export function CashierDashboard({ data }: { data: CashierData }) {
           <TaskCard
             key={b.id}
             title={`${b.place} · ${money(b.remaining)}`}
-            detail={`${b.orderNumber} · ${b.status.toLowerCase()}${b.paid ? ` · ${money(b.paid)} paid` : ""}`}
+            detail={`${b.orderNumber} · ${b.statusLabel}${b.paid ? ` · ${money(b.paid)} paid` : ""}`}
             urgency={b.status === "SERVED" ? "waiting" : "calm"}
           >
             <Button size="sm" variant="secondary" className="flex-1" onClick={() => setBill(b)}>

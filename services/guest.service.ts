@@ -13,6 +13,9 @@ import { lineTotal } from "@/lib/pos/totals";
 import { prisma } from "@/lib/prisma";
 import { sendWhatsAppAlert } from "@/lib/whatsapp";
 import { AppError, ConflictError, NotFoundError } from "@/lib/errors";
+import { orderIdFor } from "@/lib/order-id";
+import { refuseIfEarlierArrived } from "@/services/orders/earlier-order.service";
+import { issueOrderNumber } from "@/services/orders/order-number.service";
 import { createGuestPass, guestAccessState, guestCookieName, readGuestPass } from "@/lib/guest-access";
 import { balanceDue, CLOSED_ORDER_STATUSES } from "@/lib/settlement";
 import { linkCustomer } from "@/services/cx/customer-link.service";
@@ -682,9 +685,6 @@ export interface GroupLines {
   claim: (tx: Prisma.TransactionClient) => Promise<void>;
 }
 
-const orderNumberFor = (tableId: string, requestId: string) =>
-  `ORD-${createHash("sha256").update(`${tableId}:${requestId}`).digest("hex").slice(0, 10).toUpperCase()}`;
-
 /**
  * Places a table order priced by the server. Sending the same requestId again
  * returns the first order instead of creating another.
@@ -697,13 +697,13 @@ export async function placeGuestOrder(
   group?: GroupLines
 ) {
   const { restaurant, table, session, access, guestKey, cx } = await resolveGuest(slug, qrToken, readCookie);
-  const orderNumber = orderNumberFor(table.id, input.requestId ?? randomUUID());
+  const orderId = orderIdFor("qr", table.id, input.requestId ?? randomUUID());
   const cxTables = await cxReady();
 
   const placedBefore = async (db: Prisma.TransactionClient) => {
     const order = input.requestId
       ? await db.order.findFirst({
-          where: { restaurantId: restaurant.id, orderNumber },
+          where: { id: orderId, restaurantId: restaurant.id },
           include: { items: { include: { menuItem: { select: { prepTimeMinutes: true } } } } },
         })
       : null;
@@ -720,6 +720,7 @@ export async function placeGuestOrder(
   };
   const earlier = await placedBefore(prisma);
   if (earlier) return earlier;
+  await refuseIfEarlierArrived(restaurant.id, input.unconfirmedIds.map((id) => orderIdFor("qr", table.id, id)));
 
   assertGuestAccess(access);
   if (!cx.guestOrderingEnabled) {
@@ -741,7 +742,7 @@ export async function placeGuestOrder(
 
   const result = await prisma.$transaction(
     async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${orderNumber}))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${orderId}))`;
       const repeated = await placedBefore(tx);
       if (repeated) return repeated;
       await group?.claim(tx);
@@ -799,8 +800,10 @@ export async function placeGuestOrder(
       if (access === "MEMBER" && visit.id !== session!.id) assertGuestAccess("ENDED");
       const pass = createGuestPass(visit.id, table.id, guestKey);
 
+      const orderNumber = await issueOrderNumber(tx, restaurant.id, orderId);
       const order = await tx.order.create({
         data: {
+          id: orderId,
           diningSessionId: visit.id,
           guestKey: pass.guestKey,
           restaurantId: restaurant.id,

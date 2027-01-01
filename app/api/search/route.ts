@@ -1,6 +1,8 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { canVisit } from "@/lib/access";
 import { handleApiError } from "@/lib/errors";
+import { LOCAL_ORDER_NUMBER_RE } from "@/lib/order-number";
+import { orderStatusLabel, placeLabel } from "@/lib/order-place";
 import { prisma } from "@/lib/prisma";
 import { orderScope, tableScope } from "@/lib/scope";
 import { requireTenantApiSession } from "@/lib/tenant";
@@ -57,6 +59,7 @@ export async function GET(request: NextRequest) {
           OR: [
             { orderNumber: { contains: q, mode: "insensitive" } },
             { guestName: { contains: q, mode: "insensitive" } },
+            ...(LOCAL_ORDER_NUMBER_RE.test(q.toUpperCase()) ? [{ notes: { contains: q.toUpperCase() } }] : []),
             { table: { number: { contains: q, mode: "insensitive" } } },
           ],
         },
@@ -65,6 +68,7 @@ export async function GET(request: NextRequest) {
           orderNumber: true,
           guestName: true,
           status: true,
+          orderType: true,
           table: { select: { number: true } },
         },
         orderBy: { createdAt: "desc" },
@@ -127,11 +131,11 @@ export async function GET(request: NextRequest) {
         id: `ord-${o.id}`,
         category: "ORDER" as const,
         title: o.orderNumber,
-        subtitle: `${o.table ? `Table ${o.table.number}` : "Walk-in"}${
+        subtitle: `${placeLabel(o.orderType, o.table?.number)}${
           o.guestName ? ` · ${o.guestName}` : ""
         }`,
-        badge: o.status.replaceAll("_", " "),
-        href: "/dashboard/orders",
+        badge: orderStatusLabel(o.status, o.orderType),
+        href: `/dashboard/orders?q=${encodeURIComponent(o.orderNumber)}`,
       })),
       ...deliveries.map((d) => ({
         id: `dlv-${d.id}`,
