@@ -23,6 +23,7 @@ import { Dropdown, type DropdownItem } from "@/components/ui/Dropdown";
 import { GlobalHeaderSearch } from "@/components/layout/GlobalHeaderSearch";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import { ShiftStatusBadge } from "@/components/layout/ShiftStatusBadge";
+import { ConnectionIndicator } from "@/components/offline/ConnectionIndicator";
 import { Breadcrumbs } from "@/components/navigation/Breadcrumbs";
 import { useNavigation } from "@/components/navigation/NavigationProvider";
 import { mayLeave } from "@/components/navigation/unsaved";
@@ -165,6 +166,7 @@ export function Header({
             />
           )}
 
+          {variant === "restaurant" && <ConnectionIndicator />}
           {variant === "restaurant" && <NotificationBell />}
 
           <button
