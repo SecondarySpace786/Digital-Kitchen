@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
       headers: [
         { key: "Content-Security-Policy", value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'" },
         { key: "X-Content-Type-Options", value: "nosniff" },
-        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "Referrer-Policy", value: "strict-origin" },
         { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(self), payment=(self)" },
         { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
       ],

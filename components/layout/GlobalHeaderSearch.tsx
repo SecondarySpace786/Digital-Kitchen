@@ -56,6 +56,9 @@ interface SearchEntry {
 
 const noSubscription = () => () => {};
 
+/** Speed statistics name the element that was clicked, so its id must not contain a record number. */
+const optionId = (index: number) => `global-search-option-${index}`;
+
 /** Command palette (Ctrl/⌘+K): jump to any page or find live records. */
 export function GlobalHeaderSearch() {
   const { items: navItems, links, variant } = useNavigation();
@@ -181,7 +184,7 @@ export function GlobalHeaderSearch() {
             role="combobox"
             aria-expanded={open}
             aria-controls="global-search-results"
-            aria-activedescendant={entries[safeIndex]?.id}
+            aria-activedescendant={entries[safeIndex] && optionId(safeIndex)}
             value={query}
             onKeyDown={onInputKeyDown}
             onChange={(e) => {
@@ -223,7 +226,7 @@ export function GlobalHeaderSearch() {
                   </p>
                 )}
                 <button
-                  id={entry.id}
+                  id={optionId(index)}
                   type="button"
                   role="option"
                   aria-selected={isActive}
