@@ -1,44 +1,58 @@
 /**
- * The only pages that visitor and speed statistics may mention, always by this fixed name.
- * Pages with a token or code in their address, and screens about money, people or a
- * restaurant's figures, are left out on purpose. A page that is not listed is never reported.
+ * The only pages that statistics may mention, always by these fixed names. A page that is not
+ * listed is never reported. Sign-in, password, payment, finance, customer and staff pages are
+ * left out on purpose.
  */
-export const REPORTED_PAGES = [
+
+/** Visitor counts: public pages only. */
+export const VISITOR_PAGES = ["/", "/book/[slug]", "/delivery/[slug]", "/reviews/[slug]"];
+
+/** Loading and response times: pages that guests open. */
+const GUEST_SPEED_PAGES = ["/book/[slug]", "/delivery/[slug]", "/reviews/[slug]", "/r/[slug]/t/[token]"];
+
+/** Loading and response times: the start page, and the screens a shift depends on. */
+const STAFF_SPEED_PAGES = [
   "/",
-  "/login",
-  "/register",
-  "/book/[slug]",
-  "/delivery/[slug]",
-  "/reviews/[slug]",
   "/dashboard",
-  "/dashboard/about",
   "/dashboard/cleaning",
-  "/dashboard/faq",
+  "/dashboard/delivery",
   "/dashboard/floor-map",
   "/dashboard/kitchen",
-  "/dashboard/marketing",
   "/dashboard/menu",
   "/dashboard/orders",
+  "/dashboard/pos",
   "/dashboard/tables",
   "/dashboard/waiter",
-] as const;
+];
 
-const matchers = REPORTED_PAGES.map((page) => ({
-  page,
-  matches: new RegExp(`^${page.replace(/\[slug\]/g, "[^/]+")}$`),
-}));
+export const SPEED_PAGES = [...GUEST_SPEED_PAGES, ...STAFF_SPEED_PAGES];
 
-/** The fixed name of a page, or null when it must not be reported. */
-export function reportedPage(pathname: string): string | null {
-  const path = pathname.replace(/\/+$/, "") || "/";
-  return matchers.find(({ matches }) => matches.test(path))?.page ?? null;
+/**
+ * Share of page loads that are measured. Staff stay signed in and move through many screens
+ * in one load, so a small share of them already gives many measurements.
+ */
+const GUEST_SAMPLE_RATE = 0.25;
+const STAFF_SAMPLE_RATE = 0.05;
+
+/** The fixed name of a page, or null when it is not in the list. */
+export function pageName(pathname: string, pages: readonly string[]): string | null {
+  const parts = (pathname.replace(/\/+$/, "") || "/").split("/");
+  return pages.find((page) => {
+    const names = page.split("/");
+    return names.length === parts.length && names.every((name, i) => (name.startsWith("[") ? parts[i] !== "" : name === parts[i]));
+  }) ?? null;
 }
 
-/** Runs before anything is sent: keeps page views and speed measurements of listed pages, without names, codes or search terms. */
-export function keepPrivate<E extends { type: string; url: string }>(event: E): E | null {
-  if (event.type !== "pageview" && event.type !== "vital") return null;
-  if (!URL.canParse(event.url)) return null;
-  const { origin, pathname } = new URL(event.url);
-  const page = reportedPage(pathname);
-  return page ? { ...event, url: origin + page } : null;
-}
+export const speedSampleRate = (page: string) => (GUEST_SPEED_PAGES.includes(page) ? GUEST_SAMPLE_RATE : STAFF_SAMPLE_RATE);
+
+/** Runs before anything is sent: only the wanted kind of message, only listed pages, and only their fixed names. */
+const filterFor = (type: string, pages: readonly string[]) =>
+  <E extends { type: string; url: string }>(event: E): E | null => {
+    if (event.type !== type || !URL.canParse(event.url)) return null;
+    const { origin, pathname } = new URL(event.url);
+    const page = pageName(pathname, pages);
+    return page ? { ...event, url: origin + page } : null;
+  };
+
+export const filterVisit = filterFor("pageview", VISITOR_PAGES);
+export const filterSpeed = filterFor("vital", SPEED_PAGES);
