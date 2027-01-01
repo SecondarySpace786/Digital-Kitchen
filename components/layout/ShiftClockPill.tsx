@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Clock, LogIn, LogOut } from "lucide-react";
 import { useToast } from "@/components/ui/ToastProvider";
 
@@ -15,36 +15,39 @@ function formatDuration(minutes: number): string {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
+/** The running shift, null when off shift, or undefined when it could not be read. */
+async function loadActiveShift(): Promise<ActiveShift | null | undefined> {
+  try {
+    const res = await fetch("/api/staff/shifts", { cache: "no-store" });
+    return res.ok ? ((await res.json()).activeShift ?? null) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function ShiftClockPill({ disabled }: { disabled?: boolean }) {
   const { toast } = useToast();
   const [activeShift, setActiveShift] = useState<ActiveShift | null>(null);
   const [loading, setLoading] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  const fetchShift = useCallback(async () => {
-    try {
-      const res = await fetch("/api/staff/shifts", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        setActiveShift(data.activeShift ?? null);
-      }
-    } catch {
-      // Ignore transient poll errors
-    }
-  }, []);
-
   useEffect(() => {
     if (disabled) return;
-    void fetchShift();
+    let active = true;
+    const refresh = () =>
+      void loadActiveShift().then((shift) => {
+        if (active && shift !== undefined) setActiveShift(shift);
+      });
+    refresh();
 
-    const onShiftUpdated = () => void fetchShift();
-    window.addEventListener("tableos-shift-updated", onShiftUpdated);
+    window.addEventListener("tableos-shift-updated", refresh);
     const tick = setInterval(() => setNowMs(Date.now()), 30000);
     return () => {
-      window.removeEventListener("tableos-shift-updated", onShiftUpdated);
+      active = false;
+      window.removeEventListener("tableos-shift-updated", refresh);
       clearInterval(tick);
     };
-  }, [disabled, fetchShift]);
+  }, [disabled]);
 
   if (disabled) return null;
 

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { connection, NextRequest, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { CLOSED_COMPLAINTS } from "@/lib/cx/complaints";
@@ -7,6 +7,7 @@ import { cxReady } from "@/services/cx/ready";
 import { requireApiPermission } from "@/lib/tenant";
 
 export async function GET(request: NextRequest) {
+  await connection();
   try {
     const session = await requireApiPermission("customers.view");
     const daysParam = Number(request.nextUrl.searchParams.get("days") ?? 30);

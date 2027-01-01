@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Bot, Sparkles } from "lucide-react";
 import { useToast } from "@/components/ui/ToastProvider";
 import { cn } from "@/lib/utils";
@@ -19,10 +19,16 @@ export function AiSettingsPanel({
   const [aiMenuEnabled, setAiMenuEnabled] = useState(initialAiMenuEnabled);
   const [savingKey, setSavingKey] = useState<string | null>(null);
 
-  useEffect(() => {
+  // Follow the saved settings when the page reloads them.
+  const [saved, setSaved] = useState({ initialAiAssistantEnabled, initialAiMenuEnabled });
+  if (
+    saved.initialAiAssistantEnabled !== initialAiAssistantEnabled ||
+    saved.initialAiMenuEnabled !== initialAiMenuEnabled
+  ) {
+    setSaved({ initialAiAssistantEnabled, initialAiMenuEnabled });
     setAiAssistantEnabled(initialAiAssistantEnabled);
     setAiMenuEnabled(initialAiMenuEnabled);
-  }, [initialAiAssistantEnabled, initialAiMenuEnabled]);
+  }
 
   const updateToggle = async (
     key: "aiAssistantEnabled" | "aiMenuEnabled",

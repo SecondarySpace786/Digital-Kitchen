@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getRoleLandingRoute } from "@/lib/rbac";
 
 export async function GET() {
+  await connection();
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ authenticated: false }, { status: 401 });

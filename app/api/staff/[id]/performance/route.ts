@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { connection, NextRequest, NextResponse } from "next/server";
 import { handleApiError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { requireApiPermission } from "@/lib/tenant";
@@ -7,6 +7,7 @@ export async function GET(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  await connection();
   try {
     const session = await requireApiPermission("staff.view");
     const { id } = await context.params;

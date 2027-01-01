@@ -46,19 +46,19 @@ export class NotFoundError extends AppError {
   }
 }
 
+const NEXT_SIGNAL = /^(NEXT_|HANGING_PROMISE_REJECTION$|DYNAMIC_SERVER_USAGE$|BAILOUT_TO_CLIENT_SIDE_RENDERING$)/;
+
+/** Redirects, not-found and prerender signals belong to Next.js and must reach it; they are not faults. */
+function isNextSignal(error: unknown) {
+  const digest = error && typeof error === "object" && "digest" in error ? error.digest : undefined;
+  return typeof digest === "string" && NEXT_SIGNAL.test(digest);
+}
+
 /**
  * Converts known errors into a consistent JSON API error response.
  */
 export function handleApiError(error: unknown) {
-  if (
-    error &&
-    typeof error === "object" &&
-    "digest" in error &&
-    typeof (error as { digest?: unknown }).digest === "string" &&
-    (error as { digest: string }).digest.startsWith("NEXT_")
-  ) {
-    throw error;
-  }
+  if (isNextSignal(error)) throw error;
 
   if (error instanceof AppError) {
     return NextResponse.json(
