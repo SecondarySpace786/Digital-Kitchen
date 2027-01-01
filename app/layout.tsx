@@ -19,10 +19,35 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+import { getSiteUrl } from "@/lib/seo/engine";
+
+const SITE_URL = getSiteUrl();
+
 export const metadata: Metadata = {
-  title: "TableOS — Smart Restaurant Operating System",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "TableOS — Smart Restaurant Operating System",
+    template: "%s | TableOS",
+  },
   description:
-    "Multi-tenant Smart Restaurant Management & Digital Dining Platform with QR ordering, KDS, live floor maps, and flexible payments.",
+    "Multi-tenant Smart Restaurant Management & Digital Dining Platform with QR ordering, POS billing, KDS, inventory, accounting, delivery tracking, and analytics.",
+  openGraph: {
+    type: "website",
+    siteName: "TableOS",
+    title: "TableOS — Smart Restaurant Operating System",
+    description:
+      "All-in-one restaurant management software with QR ordering, POS, kitchen display, inventory, accounting, delivery, loyalty, and business intelligence.",
+    url: SITE_URL,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "TableOS — Smart Restaurant Operating System",
+    description:
+      "All-in-one restaurant management software with QR ordering, POS, kitchen display, inventory, accounting, delivery, loyalty, and business intelligence.",
+  },
+  verification: process.env.GOOGLE_SITE_VERIFICATION
+    ? { google: process.env.GOOGLE_SITE_VERIFICATION }
+    : undefined,
 };
 
 export default function RootLayout({

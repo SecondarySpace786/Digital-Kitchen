@@ -11,6 +11,7 @@ import { RestaurantSettingsForm } from "@/features/settings/RestaurantSettingsFo
 import { OperationsSettingsPanels } from "@/features/settings/OperationsSettingsPanels";
 import { SecurityAndPlanPanel } from "@/features/settings/SecurityAndPlanPanel";
 import { AppearanceSettingsPanel } from "@/features/settings/AppearanceSettingsPanel";
+import { RestaurantSeoSettingsPanel } from "@/features/settings/RestaurantSeoSettingsPanel";
 import { AiSettingsPanel } from "@/features/settings/AiSettingsPanel";
 import { DataBackupPanel } from "@/features/settings/DataBackupPanel";
 import { MotionSettingsCard } from "@/components/motion/MotionSettingsCard";
@@ -144,7 +145,7 @@ async function SettingsContent() {
         />
       ),
     },
-    { id: "appearance", sections: ["general"], content: <div className="space-y-6"><AppearanceSettingsPanel /><MotionSettingsCard /></div> },
+    { id: "appearance", sections: ["general"], content: <div className="space-y-6"><AppearanceSettingsPanel /><MotionSettingsCard /><RestaurantSeoSettingsPanel /></div> },
     { id: "tables", sections: ["orders"], content: <TableSessionSettings /> },
     ...(can(session, "delivery.approve") ? [{ id: "delivery", sections: ["delivery"], content: (await deliveryReady()) ? <DeliverySettingsPanel /> : <WorkspaceNoticeBanner title="One database step left" description="Delivery settings need new tables. Apply prisma/phase08.sql and prisma/realtime.sql, then reload this page." /> }] : []),
     { id: "experience", sections: ["experience"], content: <div className="space-y-6"><CustomerExperienceSettingsPanel /><ComplaintRecoverySettingsPanel /></div> },

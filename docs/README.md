@@ -41,6 +41,7 @@ Central index for all architecture documents, development phase logs, audit repo
 - [AI_PROVIDER_SETUP.md](./setup-guides/AI_PROVIDER_SETUP.md) — Google Gemini provider configuration
 - [POS_HARDWARE_SETUP.md](./setup-guides/POS_HARDWARE_SETUP.md) — Thermal printers & counter displays
 - [BACKUP.md](./setup-guides/BACKUP.md) — Encrypted backup & restore workflows
+- [SEO_AND_SEARCH_CONSOLE.md](./setup-guides/SEO_AND_SEARCH_CONSOLE.md) — SEO env vars, sitemap, and Google Search Console setup
 
 ## Integrations
 - [INTEGRATIONS.md](./integrations/INTEGRATIONS.md) — Cloudinary, Resend/SMTP, WhatsApp Cloud API, Stripe
