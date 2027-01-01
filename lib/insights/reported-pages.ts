@@ -4,11 +4,14 @@
  * left out on purpose.
  */
 
+/** Pages made to be found through search engines. */
+const SEARCH_PAGES = ["/features", "/features/[slug]", "/restaurants/[slug]", "/restaurants/[slug]/menu/[dish]"];
+
 /** Visitor counts: public pages only. */
-export const VISITOR_PAGES = ["/", "/book/[slug]", "/delivery/[slug]", "/reviews/[slug]"];
+export const VISITOR_PAGES = ["/", "/book/[slug]", "/delivery/[slug]", "/reviews/[slug]", ...SEARCH_PAGES];
 
 /** Loading and response times: pages that guests open. */
-const GUEST_SPEED_PAGES = ["/book/[slug]", "/delivery/[slug]", "/reviews/[slug]", "/r/[slug]/t/[token]"];
+const GUEST_SPEED_PAGES = ["/book/[slug]", "/delivery/[slug]", "/reviews/[slug]", "/r/[slug]/t/[token]", ...SEARCH_PAGES];
 
 /** Loading and response times: the start page, and the screens a shift depends on. */
 const STAFF_SPEED_PAGES = [

@@ -1,9 +1,14 @@
+import type { Metadata } from "next";
 import { RealtimeProvider } from "@/components/realtime/RealtimeProvider";
 import React, { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getPublicDeliveryMenu } from "@/services/public-delivery.service";
 import { PublicDeliveryPage } from "@/features/delivery/PublicDeliveryPage";
+import { ProfileLink } from "@/features/public-site/parts";
+import { NOT_LISTED, restaurantMetadata } from "@/lib/seo/metadata";
+import { searchablePages } from "@/lib/seo/visibility";
+import { getPublicVenue } from "@/services/seo/public-profile.service";
 
 async function PublicDeliveryContent({
   params,
@@ -20,9 +25,23 @@ async function PublicDeliveryContent({
     notFound();
   }
 
-  return <RealtimeProvider url={`/api/realtime?${new URLSearchParams({ slug })}`} closeWhenHidden>
-      <PublicDeliveryPage initialData={data} />
-    </RealtimeProvider>;
+  const venue = await getPublicVenue(slug);
+  return (
+    <>
+      <main>
+        <RealtimeProvider url={`/api/realtime?${new URLSearchParams({ slug })}`} closeWhenHidden>
+          <PublicDeliveryPage initialData={data} />
+        </RealtimeProvider>
+      </main>
+      <ProfileLink venue={venue} />
+    </>
+  );
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  await connection();
+  const venue = await getPublicVenue((await params).slug);
+  return venue ? restaurantMetadata("delivery", venue, searchablePages(venue.facts).delivery) : NOT_LISTED;
 }
 
 export default function PublicDeliveryRoute({

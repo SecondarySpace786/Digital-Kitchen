@@ -12,6 +12,7 @@ import {
   type ModuleId,
   type Row,
 } from "@/lib/backup/registry";
+import { replaceSharePicture, restoreSettings } from "@/lib/seo/backup";
 
 export type RestoreMode = "merge" | "complete" | "selective" | "migrate";
 
@@ -123,6 +124,7 @@ function mapImages(spec: EntitySpec, row: Row, resolve: PlanInput["resolveImage"
   for (const field of spec.imageFields ?? []) {
     if (typeof row[field] === "string") row[field] = resolve(row[field] as string);
   }
+  if (spec.model === "Restaurant") row.alertThresholds = replaceSharePicture(row.alertThresholds, resolve);
   if (spec.model === "Restaurant" && Array.isArray(row.guestGuideImages)) {
     row.guestGuideImages = (row.guestGuideImages as Row[]).flatMap((image) => {
       const url = typeof image?.url === "string" ? resolve(image.url) : null;
@@ -304,6 +306,7 @@ export function planRestore(input: PlanInput): RestorePlan {
         unchanged += 1;
         continue;
       }
+      if (spec.model === "Restaurant") row.alertThresholds = restoreSettings(row.alertThresholds, match.alertThresholds);
       const data = updateData(input, spec, fields, row, match, wanted, withImages, usedValues);
       if (!Object.keys(data).length) {
         unchanged += 1;

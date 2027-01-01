@@ -12,11 +12,13 @@ Each phase starts only after the owner **approves** the one before it.
 | 02.5 | Demo workspace, data generator and live simulation | **Testing** (awaiting review) |
 | 03 | Finance, expenses and profit management | **Testing** (awaiting review) |
 | 04 | Advanced POS and counter billing | In Review: core done, see [PHASE_04_AUDIT_REPORT.md](../audit-reports/PHASE_04_AUDIT_REPORT.md) |
-| 05 | Advanced staff and workforce management | Not Started |
-| 06 | Premium customer experience | Not Started |
-| 07 | Loyalty, membership and marketing | Not Started |
-| 08 | Advanced delivery management | Not Started |
-| 09 | Business intelligence and analytics | Not Started |
+| 05 | Advanced staff and workforce management | Implemented, see [PHASE_05_PROGRESS.md](../development-phases/PHASE_05_PROGRESS.md) |
+| 06 | Premium customer experience | Implemented, see [PHASE_06_AUDIT_REPORT.md](../audit-reports/PHASE_06_AUDIT_REPORT.md) |
+| 07 | Loyalty, membership and marketing | Implemented, see [PHASE_07_AUDIT_REPORT.md](../audit-reports/PHASE_07_AUDIT_REPORT.md) |
+| 08 | Advanced delivery management | Implemented, see [PHASE_08_AUDIT_REPORT.md](../audit-reports/PHASE_08_AUDIT_REPORT.md) |
+| 09 | Business intelligence and analytics | Implemented, see [PHASE_09_AUDIT_REPORT.md](../audit-reports/PHASE_09_AUDIT_REPORT.md) |
+| 09.5 | Production readiness | Implemented, see [PHASE_09_5_PRODUCTION_READINESS.md](../audit-reports/PHASE_09_5_PRODUCTION_READINESS.md) |
+| 09.7 | SEO and Google search visibility | Implemented and tested locally, see [PHASE_09_7_IMPLEMENTATION.md](../development-phases/PHASE_09_7_IMPLEMENTATION.md) |
 | 10 | Advanced AI business assistant | Not Started |
 | 11 | PWA and offline support | Not Started |
 | 12 | Multi-branch management | Not Started |
@@ -31,4 +33,6 @@ Details: [PHASE_01_PROGRESS.md](../development-phases/PHASE_01_PROGRESS.md), [PH
 2. Check `git status` and keep uncommitted work.
 3. Never test against the live database in `.env`.
 
-**Next task:** owner review of Phases 01 to 03, then close their open items.
+**Open before production use of Phases 06 to 09:** the live database lacks the tables these phases need. See [PHASE_09_5_PRODUCTION_READINESS.md](../audit-reports/PHASE_09_5_PRODUCTION_READINESS.md).
+
+**Next task:** owner review of the phases above, then close their open items.

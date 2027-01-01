@@ -64,6 +64,9 @@ test("speed is reported by fixed page names only", () => {
 test("visitor counts cover public pages only, and never the table menu or a staff screen", () => {
   assert.equal(visit(`/book/synthetic-cafe?phone=03001234567`)?.url, `${SITE}/book/[slug]`);
   assert.equal(visit(`/reviews/synthetic-cafe?token=${SECRET}`)?.url, `${SITE}/reviews/[slug]`);
+  assert.equal(visit(`/restaurants/synthetic-cafe?from=${SECRET}`)?.url, `${SITE}/restaurants/[slug]`);
+  assert.equal(visit(`/restaurants/synthetic-cafe/menu/karahi-${SECRET}`)?.url, `${SITE}/restaurants/[slug]/menu/[dish]`);
+  assert.equal(visit(`/features/restaurant-pos?utm_source=${SECRET}`)?.url, `${SITE}/features/[slug]`);
   assert.equal(visit(`/?ref=${SECRET}#${SECRET}`)?.url, `${SITE}/`);
   for (const address of [`/r/synthetic-cafe/t/${SECRET}`, "/dashboard", "/dashboard/pos"]) assert.equal(visit(address), null, address);
 });
@@ -108,7 +111,7 @@ test("statistics are switched on in one place, each with its own filter", () => 
 
 /** Speed statistics name the element a delay happened on by its id, which the address filter cannot see. */
 test("element ids contain no record numbers", () => {
-  const allowed = ["`${id}-note`", "`caption-${f.id}`", "`tab-${tab.id}`"];
+  const allowed = ["`${id}-note`", "`caption-${f.id}`", "`tab-${tab.id}`", "`menu-${i + 1}`"];
   const found = ["app", "components", "features"].flatMap((folder) =>
     readdirSync(folder, { recursive: true, encoding: "utf8" })
       .filter((file) => file.endsWith(".tsx"))

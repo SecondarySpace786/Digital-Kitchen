@@ -40,6 +40,9 @@ export async function demoScope(session: TenantSession & { restaurantId: string 
   return { inDemo: false, ownerId: session.userId, workspace };
 }
 
+/** Something to practise with on the SEO screen: a few checks are left open on purpose. */
+const DEMO_SEO = { cuisines: ["Pakistani", "BBQ", "Fast Food"], city: "Gujrat", area: "Demo Town" };
+
 /** Restaurant profile and module settings, restored on every reset. */
 async function applyProfile(tx: Prisma.TransactionClient, restaurantId: string) {
   await tx.restaurant.update({
@@ -72,7 +75,7 @@ async function applyProfile(tx: Prisma.TransactionClient, restaurantId: string) 
       maxBookingPartySize: 12,
       onlineBookingEnabled: true,
       waitlistEnabled: true,
-      alertThresholds: {},
+      alertThresholds: { seo: DEMO_SEO },
     },
   });
   const delivery = { isEnabled: true, defaultFee: 150, minOrderAmount: 500, freeDeliveryThreshold: 2500, estimatedMinutes: 35, availableHours: "9:00 AM - 11:59 PM" };

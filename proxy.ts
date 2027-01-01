@@ -2,6 +2,7 @@ import NextAuth from "next-auth";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { authConfig } from "@/lib/auth.config";
 import { PREVIEW_COOKIE } from "@/lib/preview";
+import { readPublicPath, type PublicPath } from "@/lib/seo/addresses";
 
 const { auth } = NextAuth(authConfig);
 const pageGuard = auth as unknown as (
@@ -27,10 +28,39 @@ function blockPreviewWrites(request: NextRequest) {
     : NextResponse.next();
 }
 
-export function proxy(request: NextRequest, event: NextFetchEvent) {
-  return request.nextUrl.pathname.startsWith("/api/")
-    ? blockPreviewWrites(request)
-    : pageGuard(request, event);
+const LOOKUP_LIMIT_MS = 2_000;
+/** No page has this address, so Next.js answers with the "Page not found" screen and a real 404. */
+const NOWHERE = "/page-not-found/restaurant";
+
+/**
+ * A page starts to be sent before its data is read, and by then its status is already 200. So unknown
+ * restaurants and former addresses are answered here. When the database does not answer, the page decides.
+ */
+async function answerAddress(request: NextRequest, path: PublicPath) {
+  try {
+    const { findAddress } = await import("@/services/seo/address.service");
+    const answer = await Promise.race([
+      findAddress(path),
+      new Promise<null>((resolve) => setTimeout(resolve, LOOKUP_LIMIT_MS, null)),
+    ]);
+    if (!answer || answer.kind === "found") return null;
+    const url = request.nextUrl.clone();
+    url.pathname = answer.kind === "moved" ? answer.path : NOWHERE;
+    return path.api || answer.kind === "missing" ? NextResponse.rewrite(url) : NextResponse.redirect(url, 308);
+  } catch (error) {
+    console.error("[PUBLIC_ADDRESS]", error instanceof Error ? error.name : "unknown");
+    return null;
+  }
+}
+
+export async function proxy(request: NextRequest, event: NextFetchEvent) {
+  const { pathname } = request.nextUrl;
+  const isApi = pathname.startsWith("/api/");
+  const path = readPublicPath(pathname);
+  if (!path) return isApi ? blockPreviewWrites(request) : pageGuard(request, event);
+  const blocked = isApi ? blockPreviewWrites(request) : null;
+  if (blocked?.status === 403) return blocked;
+  return (await answerAddress(request, path)) ?? NextResponse.next();
 }
 
 /*
@@ -83,6 +113,54 @@ export const config = {
     },
     {
       source: "/register",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "next-router-segment-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+    {
+      source: "/restaurants/:path*",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "next-router-segment-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+    {
+      source: "/delivery/:path*",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "next-router-segment-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+    {
+      source: "/book/:path*",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "next-router-segment-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+    {
+      source: "/reviews/:path*",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "next-router-segment-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+    {
+      source: "/staff/:path*",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "next-router-segment-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+    {
+      source: "/r/:path*",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "next-router-segment-prefetch" },

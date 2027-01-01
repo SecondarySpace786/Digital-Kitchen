@@ -2,6 +2,8 @@ import "server-only";
 import bcrypt from "bcryptjs";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { prisma } from "@/lib/prisma";
+import { claimAddress, isAddressFree } from "@/services/seo/address.service";
+import { isReserved } from "@/lib/seo/addresses";
 import { ConflictError, NotFoundError } from "@/lib/errors";
 import { slugify } from "@/lib/utils";
 import type { RegisterRestaurantInput } from "@/lib/validations/auth";
@@ -47,6 +49,7 @@ export async function registerRestaurantTenant(input: RegisterRestaurantInput) {
   const passwordHash = await bcrypt.hash(input.password, 12);
 
   const created = await prisma.$transaction(async (tx) => {
+    await claimAddress(tx, baseSlug);
     const restaurant = await tx.restaurant.create({
       data: {
         name: input.restaurantName.trim(),
@@ -116,11 +119,7 @@ export async function isRestaurantSlugAvailable(rawSlug: string) {
   if (slug.length < 2) {
     return { slug, available: false };
   }
-  const existing = await prisma.restaurant.findUnique({
-    where: { slug },
-    select: { id: true },
-  });
-  return { slug, available: !existing };
+  return { slug, available: !isReserved(slug) && (await isAddressFree(slug)) };
 }
 
 /**

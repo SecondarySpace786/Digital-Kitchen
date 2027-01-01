@@ -6,6 +6,7 @@ import path from "node:path";
 import type { AssetEntry, BackupData } from "@/lib/backup/archive";
 import { sha256 } from "@/lib/backup/crypto";
 import { ENTITIES, type ModelName, type Row } from "@/lib/backup/registry";
+import { sharePictureIn } from "@/lib/seo/backup";
 
 const MAX_ASSET_BYTES = 10 * 1024 * 1024;
 const MAX_REDIRECTS = 3;
@@ -34,6 +35,7 @@ export function imageReferences(data: BackupData) {
   for (const spec of ENTITIES) {
     for (const row of data[spec.model] ?? []) {
       const urls = (spec.imageFields ?? []).map((field) => row[field]);
+      if (spec.model === "Restaurant") urls.push(sharePictureIn(row.alertThresholds));
       if (spec.model === "Restaurant" && Array.isArray(row.guestGuideImages)) {
         urls.push(...(row.guestGuideImages as Row[]).map((image) => image?.url));
       }

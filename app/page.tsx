@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import React, { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -14,6 +15,14 @@ import {
 } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { isPinAuthMode } from "@/lib/auth-mode";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { SiteFooter } from "@/features/public-site/SiteFrame";
+import { platformJsonLd } from "@/lib/seo/json-ld";
+import { pageMetadata } from "@/lib/seo/metadata";
+
+const DESCRIPTION = "Run your restaurant in one system: QR table ordering, POS, kitchen display, inventory, accounting, delivery, loyalty and reports. Works on any device.";
+
+export const metadata: Metadata = pageMetadata({ title: "TableOS | Restaurant Management Software and POS", description: DESCRIPTION, path: "/" });
 
 const PLATFORM_PILLARS = [
   {
@@ -51,6 +60,7 @@ async function HomeEntryResolver() {
 
   return (
     <div className="min-h-screen bg-[#f8f7f4] text-zinc-900">
+      <JsonLd data={platformJsonLd(DESCRIPTION)} />
       {/* Top Navbar */}
       <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-[#f8f7f4]/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
@@ -171,6 +181,7 @@ async function HomeEntryResolver() {
           </Link>
         </section>
       </main>
+      <SiteFooter />
     </div>
   );
 }

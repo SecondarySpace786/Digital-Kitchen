@@ -1,7 +1,7 @@
 import {
   AlarmClock, Archive, ArrowLeftRight, BarChart3, Bell, Bike, Boxes, Briefcase, Building2, CalendarCheck, CalendarOff,
   ChartColumn, ChefHat, ClipboardCheck, ClipboardList, Cog, ConciergeBell, CookingPot, CreditCard, Factory, FlaskConical,
-  Gift, HandCoins, HeartHandshake, HelpCircle, Info, Landmark, Layers, LayoutDashboard, ListChecks, Map, MessageSquareHeart, Package,
+  Gift, Globe, HandCoins, HeartHandshake, HelpCircle, Info, Landmark, Layers, LayoutDashboard, ListChecks, Map, MessageSquareHeart, Package,
   QrCode, Receipt, Recycle, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Star, Truck, UserCheck, Users,
   UtensilsCrossed, Vault, Wallet, Warehouse,
 } from "lucide-react";
@@ -14,7 +14,7 @@ const ICONS: Record<string, NavIcon> = {
   bike: Bike, boxes: Boxes, briefcase: Briefcase, building: Building2, calendar: CalendarCheck, card: CreditCard,
   chart: BarChart3, checklist: ListChecks, chef: ChefHat, clipboard: ClipboardList, clipboardCheck: ClipboardCheck,
   cog: Cog, coins: HandCoins, columns: ChartColumn, customer: UserCheck, dashboard: LayoutDashboard, drawer: Vault,
-  heart: HeartHandshake, factory: Factory, flask: FlaskConical, gift: Gift, help: HelpCircle, info: Info, layers: Layers, leave: CalendarOff,
+  heart: HeartHandshake, factory: Factory, flask: FlaskConical, gift: Gift, globe: Globe, help: HelpCircle, info: Info, layers: Layers, leave: CalendarOff,
   map: Map, package: Package, pot: CookingPot, qr: QrCode, receipt: Receipt, recycle: Recycle, review: MessageSquareHeart,
   shield: ShieldCheck, sliders: SlidersHorizontal, sparkles: Sparkles, truck: Truck, users: Users, utensils: UtensilsCrossed,
   wallet: Wallet, warehouse: Warehouse,

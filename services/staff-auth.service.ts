@@ -6,6 +6,7 @@ import { entryBinding } from "@/lib/demo/tokens";
 import { readToken } from "@/lib/signed-token";
 import { afterFailedAttempt, isLocked, MAX_ATTEMPTS } from "@/lib/login-guard";
 import { prisma } from "@/lib/prisma";
+import { currentSlug } from "@/services/seo/address.service";
 import { assertSharedLimit, clientIp } from "@/lib/rate-limit";
 import { isTrustedDevice } from "@/lib/trusted-device";
 import { recordFailedLogin, startLogin } from "@/services/login-session.service";
@@ -133,9 +134,10 @@ export async function verifyStaffLogin(
   context: LoginContext
 ) {
   const cookieHeader = context.headers.get("cookie") ?? "";
-  const slug = input.restaurantCode.trim().toLowerCase();
+  const code = input.restaurantCode.trim().toLowerCase();
   const identifier = input.identifier.trim();
-  if (!slug || !identifier || !input.secret) return null;
+  if (!code || !identifier || !input.secret) return null;
+  const slug = await currentSlug(code);
 
   const user = await prisma.user.findFirst({
     where: {

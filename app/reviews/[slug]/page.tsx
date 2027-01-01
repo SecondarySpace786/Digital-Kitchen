@@ -1,9 +1,14 @@
+import type { Metadata } from "next";
 import { RealtimeProvider } from "@/components/realtime/RealtimeProvider";
 import React, { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getPublicRestaurantReviews } from "@/services/reviews.service";
 import { PublicReviewsPage } from "@/features/reviews/PublicReviewsPage";
+import { ProfileLink } from "@/features/public-site/parts";
+import { NOT_LISTED, restaurantMetadata } from "@/lib/seo/metadata";
+import { searchablePages } from "@/lib/seo/visibility";
+import { getPublicVenue } from "@/services/seo/public-profile.service";
 
 async function ReviewsContent({
   params,
@@ -22,17 +27,29 @@ async function ReviewsContent({
     notFound();
   }
 
+  const venue = await getPublicVenue(slug);
   return (
-    <RealtimeProvider url={`/api/realtime?${new URLSearchParams({ slug })}`} closeWhenHidden>
-      <PublicReviewsPage
-        restaurant={data.restaurant}
-        stats={data.stats}
-        reviews={data.reviews}
-        backFrom={query.from}
-        backToken={query.token}
-      />
-    </RealtimeProvider>
+    <>
+      <main>
+        <RealtimeProvider url={`/api/realtime?${new URLSearchParams({ slug })}`} closeWhenHidden>
+          <PublicReviewsPage
+            restaurant={data.restaurant}
+            stats={data.stats}
+            reviews={data.reviews}
+            backFrom={query.from}
+            backToken={query.token}
+          />
+        </RealtimeProvider>
+      </main>
+      <ProfileLink venue={venue} />
+    </>
   );
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  await connection();
+  const venue = await getPublicVenue((await params).slug);
+  return venue ? restaurantMetadata("reviews", venue, searchablePages(venue.facts).reviews) : NOT_LISTED;
 }
 
 export default function RestaurantReviewsRoute({

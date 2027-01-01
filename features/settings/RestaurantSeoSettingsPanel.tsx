@@ -1,193 +1,218 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { CheckCircle2, Circle, Globe, Save, Search } from "lucide-react";
+import React, { useState } from "react";
+import Link from "next/link";
+import { CheckCircle2, Circle, ExternalLink, Eye, EyeOff, Globe, Link2 } from "lucide-react";
+import { useUnsaved } from "@/components/navigation/unsaved";
 import { Button } from "@/components/ui/Button";
+import { ImageUploadField } from "@/components/ui/ImageUploadField";
 import { useToast } from "@/components/ui/ToastProvider";
-import {
-  DEFAULT_RESTAURANT_SEO_SETTINGS,
-  type RestaurantSeoSettings,
-} from "@/lib/seo/engine";
+import { Field, FIELD, Section } from "@/features/complaints/parts";
+import { call, messageOf } from "@/features/complaints/request";
+import { sharePicture } from "@/lib/image-url";
+import { slugProblem } from "@/lib/seo/addresses";
+import { languageOf } from "@/lib/seo/language";
+import { restaurantPageWords, restaurantPicture } from "@/lib/seo/metadata";
+import type { RestaurantSeoSettings } from "@/lib/seo/settings";
+import { DESCRIPTION_LIMIT, MAX_CUISINES, TITLE_LIMIT } from "@/lib/seo/text";
+import { slugify } from "@/lib/utils";
+import type { SeoSettingsView } from "@/services/seo/settings.service";
+import { SettingsCard, Toggle, useSettingsForm } from "./parts";
 
-interface HealthCheck {
-  id: string;
-  label: string;
-  passed: boolean;
-  tip: string;
+type Settings = RestaurantSeoSettings & { description: string };
+type Form = ReturnType<typeof useSettingsForm<Settings, SeoSettingsView>>;
+type View = SeoSettingsView;
+
+const URL_KEY = "/api/restaurant/seo-settings";
+const DESCRIPTION_MAX = 500;
+const PAGE_NAMES: Record<View["pages"][number]["page"], string> = { profile: "Profile and menu", delivery: "Online ordering", book: "Table booking", reviews: "Reviews" };
+const count = (text: string, max: number) => `${text.length} of ${max} letters`;
+
+export function RestaurantSeoSettingsPanel({ mayRename }: { mayRename: boolean }) {
+  const form = useSettingsForm<Settings, View>(URL_KEY);
+  useUnsaved(form.changed);
+  const { data, settings } = form;
+  return (
+    <div className="space-y-6">
+      <SettingsCard title="SEO & Search Visibility" description="What people find on Google and see when your link is shared." icon={Globe} form={form}>
+        {data && settings && <SeoFields form={form} data={data} settings={settings} />}
+      </SettingsCard>
+      {data && <AddressCard data={data} mayRename={mayRename} refresh={form.refresh} />}
+      {data && <HealthCard health={data.health} unsaved={form.changed} />}
+    </div>
+  );
 }
 
-export function RestaurantSeoSettingsPanel() {
-  const { toast } = useToast();
-  const [seo, setSeo] = useState<RestaurantSeoSettings>(DEFAULT_RESTAURANT_SEO_SETTINGS);
-  const [restaurantName, setRestaurantName] = useState("My Restaurant");
-  const [slug, setSlug] = useState("my-restaurant");
-  const [cuisinesInput, setCuisinesInput] = useState("");
-  const [health, setHealth] = useState<{ checklistScore: number; checks: HealthCheck[] } | null>(null);
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    fetch("/api/restaurant/seo-settings", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!data) return;
-        setSeo(data.seo);
-        setRestaurantName(data.restaurant.name);
-        setSlug(data.restaurant.slug);
-        setCuisinesInput((data.seo.cuisines ?? []).join(", "));
-        setHealth(data.health);
-      })
-      .catch(() => undefined);
-  }, []);
-
-  const save = async () => {
-    setSaving(true);
-    try {
-      const cuisines = cuisinesInput
-        .split(",")
-        .map((c) => c.trim())
-        .filter(Boolean)
-        .slice(0, 8);
-      const res = await fetch("/api/restaurant/seo-settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...seo, cuisines }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to save SEO settings");
-      setSeo(data.seo);
-      setHealth(data.health);
-      toast({ variant: "success", title: "SEO & search visibility settings saved" });
-    } catch (err) {
-      toast({ variant: "error", title: err instanceof Error ? err.message : "Error saving SEO" });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const previewTitle =
-    !seo.autoGenerate && seo.customTitle
-      ? seo.customTitle
-      : `${restaurantName}${seo.city ? ` ${seo.city}` : ""} | Menu, Prices and Online Ordering`;
-  const previewDesc =
-    !seo.autoGenerate && seo.customDescription
-      ? seo.customDescription
-      : `Explore ${restaurantName}${seo.city ? ` in ${seo.city}` : ""}, discover the latest menu, check prices, book a table, and order online.`;
-
+function SeoFields({ form: { set }, data, settings }: { form: Form; data: View; settings: Settings }) {
+  const input = (p: object, key: "customTitle" | "city" | "area" | "googleMapsUrl" | "instagramUrl" | "facebookUrl", max: number, extra: React.InputHTMLAttributes<HTMLInputElement>) =>
+    <input {...p} {...extra} maxLength={max} value={settings[key]} onChange={(event) => set({ [key]: event.target.value })} className={FIELD} />;
   return (
-    <div className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
-            <Globe className="h-4.5 w-4.5" />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-              SEO &amp; Search Visibility
-            </h3>
-            <p className="text-xs text-zinc-500">
-              Control Google indexing, automatic metadata, cuisine tags, and social link previews.
-            </p>
-          </div>
+    <>
+      {data.restaurant.isDemo && <p className="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs text-sky-900">This is the demo. You can try everything here, but the demo is never shown to search engines.</p>}
+      <Section title="Visibility">
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          <Toggle label="Public profile" hint="A page with your menu, prices, hours and contact details." checked={settings.publicProfileEnabled} onChange={(on) => set({ publicProfileEnabled: on })} />
+          <Toggle label="Show in search engines" hint="Off: pages keep working for people with the link, but search engines are asked not to list them." checked={settings.allowIndexing} onChange={(on) => set({ allowIndexing: on })} />
         </div>
-        <Button size="sm" onClick={() => void save()} isLoading={saving}>
-          <Save className="mr-1.5 h-3.5 w-3.5" /> Save SEO
-        </Button>
-      </div>
+        <ul className="grid gap-1.5 sm:grid-cols-2">
+          {data.pages.map(({ page, path, searchable }) => (
+            <li key={page} className="flex min-h-10 items-center justify-between gap-2 rounded-xl bg-zinc-50 px-3 text-xs">
+              <span className="flex min-w-0 items-center gap-1.5 text-zinc-700">
+                {searchable ? <Eye aria-hidden className="h-3.5 w-3.5 shrink-0 text-emerald-600" /> : <EyeOff aria-hidden className="h-3.5 w-3.5 shrink-0 text-zinc-500" />}
+                <span><span className="font-semibold">{PAGE_NAMES[page]}</span>: {searchable ? "may be listed" : "not listed"}</span>
+              </span>
+              {(page !== "profile" || settings.publicProfileEnabled) && <a href={path} target="_blank" rel="noopener noreferrer" aria-label={`Open ${PAGE_NAMES[page]}`} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"><ExternalLink className="h-3.5 w-3.5" /></a>}
+            </li>
+          ))}
+        </ul>
+      </Section>
 
-      {/* Google-Style Preview */}
-      <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-800/40">
-        <p className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-          <Search className="h-3 w-3" /> Search Preview (Estimate)
-        </p>
-        <p className="text-xs text-zinc-500">tableos.app › delivery › {slug}</p>
-        <p className="mt-0.5 text-base font-medium text-blue-700 dark:text-blue-400">{previewTitle}</p>
-        <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-300">{previewDesc}</p>
-      </div>
+      <Section title="About your restaurant">
+        <Field label="Description" hint={`Shown on your public pages. ${count(settings.description, DESCRIPTION_MAX)}`}>
+          {(p) => <textarea {...p} {...languageOf(settings.description)} rows={3} maxLength={DESCRIPTION_MAX} value={settings.description} onChange={(event) => set({ description: event.target.value })} className={FIELD} />}
+        </Field>
+        <CuisineField value={settings.cuisines} onChange={(cuisines) => set({ cuisines })} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="City">{(p) => input(p, "city", 60, { placeholder: "e.g. Gujrat" })}</Field>
+          <Field label="Area">{(p) => input(p, "area", 80, { placeholder: "e.g. Model Town" })}</Field>
+        </div>
+        <p className="text-[11px] text-zinc-500">Name, address, phone and opening hours are changed under <Link href="/dashboard/settings?section=general" className="font-semibold underline">General &amp; Restaurant Profile</Link>.</p>
+      </Section>
 
-      {/* Toggles */}
-      <div className="grid gap-2 sm:grid-cols-3">
-        {(
-          [
-            ["publicProfileEnabled", "Enable Public Profile"],
-            ["allowIndexing", "Allow Search Indexing"],
-            ["autoGenerate", "Auto-Generate Metadata"],
-          ] as const
-        ).map(([key, label]) => (
-          <label key={key} className="flex cursor-pointer items-center justify-between rounded-xl border border-zinc-100 bg-zinc-50/70 px-3 py-2 text-xs dark:border-zinc-800 dark:bg-zinc-800/40">
-            <span className="font-medium">{label}</span>
-            <input
-              type="checkbox"
-              checked={seo[key]}
-              onChange={(e) => setSeo({ ...seo, [key]: e.target.checked })}
-              className="h-4 w-4 accent-amber-600"
-            />
-          </label>
-        ))}
-      </div>
-
-      {/* Fields */}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="space-y-1 text-xs">
-          <span className="font-semibold">City</span>
-          <input value={seo.city} onChange={(e) => setSeo({ ...seo, city: e.target.value })} placeholder="e.g. Gujrat" className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 text-xs dark:border-zinc-700 dark:bg-zinc-800" />
-        </label>
-        <label className="space-y-1 text-xs">
-          <span className="font-semibold">Area / Locality</span>
-          <input value={seo.area} onChange={(e) => setSeo({ ...seo, area: e.target.value })} placeholder="e.g. Model Town" className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 text-xs dark:border-zinc-700 dark:bg-zinc-800" />
-        </label>
-        <label className="space-y-1 text-xs sm:col-span-2">
-          <span className="font-semibold">Cuisine Categories (comma-separated)</span>
-          <input value={cuisinesInput} onChange={(e) => setCuisinesInput(e.target.value)} placeholder="Pakistani, BBQ, Fast Food, Burgers" className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 text-xs dark:border-zinc-700 dark:bg-zinc-800" />
-        </label>
-        {!seo.autoGenerate && (
+      <Section title="Title and description in search results">
+        <Toggle label="Write them for me" hint="Made from your name, city, kind of food and description, and kept up to date." checked={settings.autoGenerate} onChange={(on) => set({ autoGenerate: on })} />
+        {!settings.autoGenerate && (
           <>
-            <label className="space-y-1 text-xs sm:col-span-2">
-              <span className="flex justify-between font-semibold">
-                <span>Custom SEO Title</span>
-                <span className="text-zinc-400">{seo.customTitle.length}/70</span>
-              </span>
-              <input maxLength={70} value={seo.customTitle} onChange={(e) => setSeo({ ...seo, customTitle: e.target.value })} className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 text-xs dark:border-zinc-700 dark:bg-zinc-800" />
-            </label>
-            <label className="space-y-1 text-xs sm:col-span-2">
-              <span className="flex justify-between font-semibold">
-                <span>Custom Meta Description</span>
-                <span className="text-zinc-400">{seo.customDescription.length}/170</span>
-              </span>
-              <textarea maxLength={170} rows={2} value={seo.customDescription} onChange={(e) => setSeo({ ...seo, customDescription: e.target.value })} className="w-full rounded-xl border border-zinc-200 bg-white p-2.5 text-xs dark:border-zinc-700 dark:bg-zinc-800" />
-            </label>
+            <Field label="Title" hint={`Empty: the automatic title is used. ${count(settings.customTitle, TITLE_LIMIT)}`}>{(p) => input(p, "customTitle", TITLE_LIMIT, { placeholder: data.auto.title })}</Field>
+            <Field label="Description for search results" hint={`Empty: the automatic one is used. ${count(settings.customDescription, DESCRIPTION_LIMIT)}`}>
+              {(p) => <textarea {...p} rows={2} maxLength={DESCRIPTION_LIMIT} placeholder={data.auto.description} value={settings.customDescription} onChange={(event) => set({ customDescription: event.target.value })} className={FIELD} />}
+            </Field>
           </>
         )}
-      </div>
+      </Section>
 
-      {/* SEO Health Checklist */}
-      {health && (
-        <div className="space-y-2 border-t border-zinc-100 pt-4 dark:border-zinc-800">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-bold">Internal Completeness Checklist</span>
-            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-bold text-amber-800">
-              {health.checklistScore}% Complete
-            </span>
-          </div>
-          <p className="text-[10px] text-zinc-400">
-            Internal metadata checklist only — not an official Google ranking score.
-          </p>
-          <div className="grid gap-1.5 sm:grid-cols-2">
-            {health.checks.map((c) => (
-              <div key={c.id} className="flex items-start gap-2 rounded-lg bg-zinc-50 px-2.5 py-2 text-[11px] dark:bg-zinc-800/40">
-                {c.passed ? (
-                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                ) : (
-                  <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-400" />
-                )}
-                <div>
-                  <p className="font-semibold text-zinc-800 dark:text-zinc-200">{c.label}</p>
-                  {!c.passed && <p className="text-[10px] text-zinc-500">{c.tip}</p>}
-                </div>
-              </div>
-            ))}
-          </div>
+      <Section title="Links and sharing">
+        <ImageUploadField label="Picture for shared links" folder="branding" value={settings.socialImageUrl} onChange={(socialImageUrl) => set({ socialImageUrl })} placeholder="Empty: your cover or logo is used" />
+        <p className="text-[11px] text-zinc-500">Best as JPG or PNG, 1200 × 630.</p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Google Maps link">{(p) => input(p, "googleMapsUrl", 500, { type: "url", placeholder: "https://maps.app.goo.gl/…" })}</Field>
+          <Field label="Instagram">{(p) => input(p, "instagramUrl", 200, { type: "url", placeholder: "https://instagram.com/…" })}</Field>
+          <Field label="Facebook">{(p) => input(p, "facebookUrl", 200, { type: "url", placeholder: "https://facebook.com/…" })}</Field>
         </div>
-      )}
-    </div>
+      </Section>
+
+      <Previews data={data} settings={settings} />
+    </>
+  );
+}
+
+/** Keeps the words as typed, so that a comma or a space does not disappear while writing. */
+function CuisineField({ value, onChange }: { value: string[]; onChange: (value: string[]) => void }) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const read = (text: string) => text.split(/[,،]/).map((name) => name.trim().slice(0, 40)).filter(Boolean).slice(0, MAX_CUISINES);
+  const same = typed !== null && read(typed).join() === value.join();
+  return (
+    <Field label="Kind of food" hint={`Separate with commas, up to ${MAX_CUISINES}.`}>
+      {(p) => <input {...p} value={same ? typed : value.join(", ")} placeholder="Pakistani, BBQ, Fast Food" onChange={(event) => { setTyped(event.target.value); onChange(read(event.target.value)); }} className={FIELD} />}
+    </Field>
+  );
+}
+
+function Previews({ data, settings }: { data: View; settings: Settings }) {
+  const facts = { ...data.restaurant, ...data.branding, description: settings.description, seo: settings };
+  const { title, description } = restaurantPageWords("profile", facts);
+  const picture = restaurantPicture(facts)?.url;
+  const host = data.restaurant.siteUrl.replace(/^https?:\/\//, "");
+  const hidden = !settings.publicProfileEnabled || !settings.allowIndexing || data.restaurant.isDemo;
+  return (
+    <Section title="Preview">
+      <div className="grid gap-3 md:grid-cols-2">
+        <figure className="min-w-0 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4">
+          <figcaption className="text-[11px] font-semibold text-zinc-500">Search result, roughly</figcaption>
+          {hidden
+            ? <p className="mt-2 text-xs text-zinc-600">Nothing: search engines are asked not to list this restaurant.</p>
+            : <div className="mt-2 min-w-0"><p className="truncate text-xs text-zinc-600">{host} › restaurants › {data.restaurant.slug}</p><p {...languageOf(title)} className="mt-0.5 line-clamp-2 break-words text-base font-medium text-blue-700">{title}</p><p {...languageOf(description)} className="mt-0.5 line-clamp-3 break-words text-xs text-zinc-700">{description}</p></div>}
+        </figure>
+        <figure className="min-w-0 overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50/70">
+          <figcaption className="px-4 pt-4 text-[11px] font-semibold text-zinc-500">Shared on WhatsApp or Facebook, roughly</figcaption>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={picture ? sharePicture(picture, { width: 600, height: 315 }) : "/og/tableos.png"} alt="" className="mt-2 aspect-[1200/630] w-full bg-zinc-100 object-cover" />
+          <div className="p-3"><p {...languageOf(title)} className="line-clamp-1 break-words text-xs font-bold text-zinc-900">{title}</p><p {...languageOf(description)} className="line-clamp-2 break-words text-[11px] text-zinc-600">{description}</p></div>
+        </figure>
+      </div>
+    </Section>
+  );
+}
+
+function AddressCard({ data, mayRename, refresh }: { data: View; mayRename: boolean; refresh: () => Promise<unknown> | void }) {
+  const { toast } = useToast();
+  const [typed, setTyped] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const { slug, siteUrl, formerSlugs, isDemo } = data.restaurant;
+  const wanted = slugify(typed ?? slug);
+  const problem = typed === null || wanted === slug ? null : slugProblem(wanted);
+  const changed = typed !== null && wanted !== slug;
+  const editable = mayRename && !isDemo;
+
+  const rename = async () => {
+    setSaving(true);
+    try {
+      const saved = await call<{ slug: string }>("/api/restaurant/address", "POST", { slug: wanted });
+      await refresh();
+      setTyped(null);
+      setAsking(false);
+      toast({ variant: "success", title: `Your address is now ${saved.slug}` });
+    } catch (error) {
+      toast({ variant: "error", title: messageOf(error) });
+    }
+    setSaving(false);
+  };
+
+  return (
+    <form onSubmit={(event) => { event.preventDefault(); setAsking(true); }} className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
+      <div className="flex items-center gap-2.5">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700"><Link2 className="h-4.5 w-4.5" /></div>
+        <div className="min-w-0"><h3 className="text-sm font-bold text-zinc-900">Public web address</h3><p className="break-all text-xs text-zinc-500">{siteUrl}/restaurants/{wanted || slug}</p></div>
+      </div>
+      {editable ? (
+        <>
+          <Field label="Name in your address" error={problem ?? undefined} hint="English letters, numbers and dashes.">
+            {(p) => <input {...p} value={typed ?? slug} maxLength={60} autoCapitalize="none" spellCheck={false} onChange={(event) => { setTyped(event.target.value); setAsking(false); }} className={FIELD} />}
+          </Field>
+          {asking && changed && !problem ? (
+            <div role="alert" className="space-y-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950">
+              <p>Change <b>{slug}</b> to <b>{wanted}</b>? Printed QR codes and shared links with the old name keep working. Search engines need some time to show the new address.</p>
+              <div className="flex flex-wrap gap-2"><Button size="sm" isLoading={saving} onClick={() => void rename()}>Change address</Button><Button size="sm" variant="outline" disabled={saving} onClick={() => setAsking(false)}>Keep the old one</Button></div>
+            </div>
+          ) : <Button type="submit" size="sm" variant="outline" disabled={!changed || Boolean(problem)}>Change address</Button>}
+        </>
+      ) : <p className="text-xs text-zinc-600">{isDemo ? "The demo keeps its own address." : "Only the owner can change the address."}</p>}
+      {formerSlugs.length > 0 && <p className="text-[11px] text-zinc-500">Earlier names that still lead here: {formerSlugs.join(", ")}</p>}
+    </form>
+  );
+}
+
+function HealthCard({ health, unsaved }: { health: View["health"]; unsaved: boolean }) {
+  return (
+    <section aria-labelledby="seo-health" className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id="seo-health" className="text-sm font-bold text-zinc-900">SEO health</h3>
+        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">{health.passed} of {health.total} done</span>
+      </div>
+      <div role="progressbar" aria-labelledby="seo-health" aria-valuemin={0} aria-valuemax={health.total} aria-valuenow={health.passed} className="h-2 overflow-hidden rounded-full bg-zinc-100"><div className="h-full rounded-full bg-amber-500" style={{ width: `${health.score}%` }} /></div>
+      <p className="text-[11px] text-zinc-500">Each check counts the same. This measures how complete your information is, not your position on Google.{unsaved && " Save your changes to check them."}</p>
+      <ul className="grid gap-1.5 sm:grid-cols-2">
+        {health.checks.map((check) => (
+          <li key={check.id} className="flex items-start gap-2 rounded-xl bg-zinc-50 px-3 py-2.5 text-xs">
+            {check.passed ? <CheckCircle2 aria-label="Done" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" /> : <Circle aria-label="Missing" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-500" />}
+            <div className="min-w-0">
+              <p className="font-semibold text-zinc-800">{check.label}{check.required && !check.passed && <span className="ml-1.5 rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">Needed</span>}</p>
+              {!check.passed && <p className="text-[11px] text-zinc-600">{check.tip}{check.href && <> <Link href={check.href} className="font-semibold text-amber-700 underline">Open</Link></>}</p>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

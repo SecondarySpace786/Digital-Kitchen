@@ -206,6 +206,7 @@ const CONFIGURATION: NavEntry[] = [
   inSettings("Marketing & AI", "marketing", "sparkles", "ai assistant smart menu"),
   { label: "Gemini Integration", href: `${settingsHref("marketing")}&view=gemini`, parent: settingsHref("marketing"), rule: MARKETING, section: "settings", icon: "sparkles", keywords: "ai key marketing settings limits" },
   { label: "AI Usage", href: `${settingsHref("marketing")}&view=usage`, parent: settingsHref("marketing"), rule: MARKETING, section: "settings", icon: "columns", keywords: "gemini tokens cost spend marketing analytics" },
+  inSettings("SEO & Search Visibility", "seo", "globe", "google search engine index public profile title description cuisine city social preview whatsapp facebook instagram link address slug url"),
   inSettings("Notifications & Integrations", "notifications", "bell", "whatsapp gmail smtp email sound webhooks printer hardware audit log"),
   inSettings("Security", "security", "shield", "password two-factor devices sign out idle lock"),
   inSettings("Backup & Restore", "backup", "archive", "export import data copy"),

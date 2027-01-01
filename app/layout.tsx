@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Geist_Mono, Poppins } from "next/font/google";
 import { AppProviders } from "@/components/providers/AppProviders";
 import { VisitorInsights } from "@/components/insights/VisitorInsights";
+import { getSiteUrl } from "@/lib/seo/site";
 import "./globals.css";
 import "./motion.css";
 import { BOOT_SCRIPT } from "@/lib/motion/boot-script";
@@ -19,35 +20,15 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-import { getSiteUrl } from "@/lib/seo/engine";
+const DESCRIPTION = "Restaurant management software for QR ordering, POS, kitchen display, inventory, accounting, delivery, loyalty and reports, in one system.";
 
-const SITE_URL = getSiteUrl();
-
+/** Only defaults: each public page sets its own, and private pages are marked "noindex" in next.config.ts. */
 export const metadata: Metadata = {
-  metadataBase: new URL(SITE_URL),
-  title: {
-    default: "TableOS — Smart Restaurant Operating System",
-    template: "%s | TableOS",
-  },
-  description:
-    "Multi-tenant Smart Restaurant Management & Digital Dining Platform with QR ordering, POS billing, KDS, inventory, accounting, delivery tracking, and analytics.",
-  openGraph: {
-    type: "website",
-    siteName: "TableOS",
-    title: "TableOS — Smart Restaurant Operating System",
-    description:
-      "All-in-one restaurant management software with QR ordering, POS, kitchen display, inventory, accounting, delivery, loyalty, and business intelligence.",
-    url: SITE_URL,
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "TableOS — Smart Restaurant Operating System",
-    description:
-      "All-in-one restaurant management software with QR ordering, POS, kitchen display, inventory, accounting, delivery, loyalty, and business intelligence.",
-  },
-  verification: process.env.GOOGLE_SITE_VERIFICATION
-    ? { google: process.env.GOOGLE_SITE_VERIFICATION }
-    : undefined,
+  metadataBase: new URL(getSiteUrl()),
+  title: { default: "TableOS, Restaurant Management Software", template: "%s | TableOS" },
+  description: DESCRIPTION,
+  applicationName: "TableOS",
+  verification: process.env.GOOGLE_SITE_VERIFICATION?.trim() ? { google: process.env.GOOGLE_SITE_VERIFICATION.trim() } : undefined,
 };
 
 export default function RootLayout({

@@ -145,7 +145,8 @@ async function SettingsContent() {
         />
       ),
     },
-    { id: "appearance", sections: ["general"], content: <div className="space-y-6"><AppearanceSettingsPanel /><MotionSettingsCard /><RestaurantSeoSettingsPanel /></div> },
+    { id: "appearance", sections: ["general"], content: <div className="space-y-6"><AppearanceSettingsPanel /><MotionSettingsCard /></div> },
+    { id: "seo", sections: ["seo"], content: <RestaurantSeoSettingsPanel mayRename={session.role === "OWNER"} /> },
     { id: "tables", sections: ["orders"], content: <TableSessionSettings /> },
     ...(can(session, "delivery.approve") ? [{ id: "delivery", sections: ["delivery"], content: (await deliveryReady()) ? <DeliverySettingsPanel /> : <WorkspaceNoticeBanner title="One database step left" description="Delivery settings need new tables. Apply prisma/phase08.sql and prisma/realtime.sql, then reload this page." /> }] : []),
     { id: "experience", sections: ["experience"], content: <div className="space-y-6"><CustomerExperienceSettingsPanel /><ComplaintRecoverySettingsPanel /></div> },

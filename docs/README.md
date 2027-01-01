@@ -5,6 +5,7 @@ Central index for all architecture documents, development phase logs, audit repo
 ## Architecture & Roadmaps
 - [DEVELOPMENT_ROADMAP.md](./architecture/DEVELOPMENT_ROADMAP.md) — Current 14-phase roadmap
 - [POS_ARCHITECTURE.md](./architecture/POS_ARCHITECTURE.md) — Point of Sale architecture
+- [SEO_ARCHITECTURE.md](./architecture/SEO_ARCHITECTURE.md) — Public pages, visibility, sitemap and structured data
 
 ## Development Phases (Progress & Implementation)
 - [PHASE_01_PROGRESS.md](./development-phases/PHASE_01_PROGRESS.md) — System audit, stability & smart dining sessions
@@ -19,6 +20,7 @@ Central index for all architecture documents, development phase logs, audit repo
 - [PHASE_07_IMPLEMENTATION.md](./development-phases/PHASE_07_IMPLEMENTATION.md) — Loyalty & marketing automation
 - [PHASE_08_IMPLEMENTATION.md](./development-phases/PHASE_08_IMPLEMENTATION.md) — Advanced delivery management & live tracking
 - [PHASE_09_IMPLEMENTATION.md](./development-phases/PHASE_09_IMPLEMENTATION.md) — Business intelligence & analytics
+- [PHASE_09_7_IMPLEMENTATION.md](./development-phases/PHASE_09_7_IMPLEMENTATION.md) — SEO & Google search visibility
 - [ANALYTICS_METRICS.md](./development-phases/ANALYTICS_METRICS.md) — Analytics metric definitions & formulas
 
 ## Audit Reports
@@ -36,6 +38,7 @@ Central index for all architecture documents, development phase logs, audit repo
 - [DEMO_TESTING_GUIDE.md](./testing-guides/DEMO_TESTING_GUIDE.md)
 - [FINANCE_TESTING_GUIDE.md](./testing-guides/FINANCE_TESTING_GUIDE.md)
 - [POS_TESTING_GUIDE.md](./testing-guides/POS_TESTING_GUIDE.md)
+- [SEO_TESTING_GUIDE.md](./testing-guides/SEO_TESTING_GUIDE.md)
 
 ## Setup & Operations Guides
 - [AI_PROVIDER_SETUP.md](./setup-guides/AI_PROVIDER_SETUP.md) — Google Gemini provider configuration

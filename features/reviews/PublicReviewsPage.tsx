@@ -217,7 +217,7 @@ export function PublicReviewsPage({
     if (backFrom === "feedback") {
       return backToken ? (
         <Link
-          href={`/r/${restaurant.slug}/${backToken}`}
+          href={`/r/${restaurant.slug}/t/${backToken}`}
           className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-700 shadow-2xs hover:bg-zinc-50 transition-colors"
         >
           <ArrowLeft className="h-3.5 w-3.5" />

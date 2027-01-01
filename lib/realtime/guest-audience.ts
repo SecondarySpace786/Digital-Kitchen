@@ -1,6 +1,7 @@
 import "server-only";
 import { NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { currentSlug } from "@/services/seo/address.service";
 import type { ChangeEvent } from "@/lib/realtime/change-feed";
 import { TOPICS, type Topic } from "@/lib/realtime/topics";
 import { readGuestIdentity } from "@/services/cx/identity.service";
@@ -22,12 +23,12 @@ async function ownRewards(restaurantId: string, readCookie: CookieReader) {
 }
 
 export async function guestTableAudience(slug: string, token: string, readCookie: CookieReader): Promise<Audience> {
-  const find = () =>
+  const find = (restaurant: { slug: string } | { id: string }) =>
     prisma.table.findFirst({
-      where: { qrCodeToken: token, isActive: true, restaurant: { slug, isActive: true } },
+      where: { qrCodeToken: token, isActive: true, restaurant: { ...restaurant, isActive: true } },
       select: { id: true, restaurantId: true },
     });
-  const table = await find();
+  const table = await find({ slug: await currentSlug(slug) });
   if (!table) throw new NotFoundError("This table QR code is invalid or no longer active.");
 
   const venueWide: Topic[] = [...TOPICS.publicMenu, ...TOPICS.guestOffers, "GameSession"];
@@ -40,14 +41,15 @@ export async function guestTableAudience(slug: string, token: string, readCookie
     affectsAccess: (e) =>
       e.restaurantId === table.restaurantId &&
       (e.topic === "Restaurant" || (e.topic === "Table" && e.keys.includes(table.id))),
-    stillAllowed: async () => !!(await find()),
+    // By id, because the restaurant's public address may change during the visit.
+    stillAllowed: async () => !!(await find({ id: table.restaurantId })),
   };
 }
 
 /** Anonymous visitors of a restaurant's public pages: menu, booking and review changes. */
 export async function venueAudience(slug: string, readCookie: CookieReader): Promise<Audience> {
   const restaurant = await prisma.restaurant.findFirst({
-    where: { slug, isActive: true },
+    where: { slug: await currentSlug(slug), isActive: true },
     select: { id: true },
   });
   if (!restaurant) throw new NotFoundError("Restaurant not found or currently inactive.");

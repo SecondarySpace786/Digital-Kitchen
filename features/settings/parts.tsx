@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Save, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -9,32 +9,37 @@ import { call, messageOf, useFetched } from "@/features/complaints/request";
 import { TOPICS } from "@/lib/realtime/topics";
 
 /** Loads one group of settings, keeps unsaved edits, and sends back only what changed. */
-export function useSettingsForm<T extends object>(url: string) {
+export function useSettingsForm<T extends object, Extra extends object = object>(url: string) {
   const { toast } = useToast();
-  const { data, error, refresh } = useFetched<{ settings: T }>(url, TOPICS.settings);
+  const { data, error, refresh } = useFetched<{ settings: T } & Extra>(url, TOPICS.settings);
   const [edits, setEdits] = useState<Partial<T>>({});
   const [saving, setSaving] = useState(false);
+  const busy = useRef(false);
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (busy.current) return;
+    busy.current = true;
     setSaving(true);
     try {
       await call(url, "PATCH", edits);
       await refresh();
-      setEdits({});
+      // What was typed while saving is kept for the next save.
+      setEdits((current) => Object.fromEntries(Object.entries(current).filter(([key, value]) => edits[key as keyof T] !== value)) as Partial<T>);
       toast({ variant: "success", title: "Settings saved" });
     } catch (problem) {
       toast({ variant: "error", title: messageOf(problem) });
     }
+    busy.current = false;
     setSaving(false);
   };
   return {
-    settings: data && { ...data.settings, ...edits }, error, refresh, save, saving, changed: Object.keys(edits).length > 0,
+    data, settings: data && { ...data.settings, ...edits }, error, refresh, save, saving, changed: Object.keys(edits).length > 0,
     set: (change: Partial<T>) => setEdits((current) => ({ ...current, ...change })),
   };
 }
 
 export function SettingsCard({ title, description, icon: Icon, form, children }: {
-  title: string; description: string; icon: LucideIcon; form: Omit<ReturnType<typeof useSettingsForm>, "set" | "settings"> & { settings: object | null }; children: React.ReactNode;
+  title: string; description: string; icon: LucideIcon; form: Omit<ReturnType<typeof useSettingsForm>, "set" | "settings" | "data"> & { settings: object | null }; children: React.ReactNode;
 }) {
   return (
     <form onSubmit={(event) => void form.save(event)} className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
