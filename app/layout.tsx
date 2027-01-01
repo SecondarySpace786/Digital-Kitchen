@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Poppins } from "next/font/google";
 import { AppProviders } from "@/components/providers/AppProviders";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 import "./motion.css";
 import { BOOT_SCRIPT } from "@/lib/motion/boot-script";
@@ -39,6 +40,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-full bg-[#f8f7f4] font-sans text-zinc-900">
         <AppProviders>{children}</AppProviders>
+        <SpeedInsights />
       </body>
     </html>
   );
