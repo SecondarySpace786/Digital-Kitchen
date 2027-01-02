@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { type SoldLine, priceItems, type CartLine, type PricedLine } from "@/services/pricing.service";
 import { holdPoints, lockCustomer, readProgram, type Tx } from "./ledger.service";
 import { loyaltyReadyIn } from "./ready";
-import { gather, usableVouchers, walletOf } from "./wallet.service";
+import { gather, lockWallet, usableVouchers, walletOf } from "./wallet.service";
 
 export interface BenefitChoice {
   couponCode?: string | null;
@@ -49,16 +49,31 @@ export const offerRule = (offer: LoyaltyOffer, used = 0, usedByCustomer = 0): Of
 
 const LIVE = { status: { in: ["HELD", "USED"] } };
 
+/** How often a person used the same head office coupon in the other branches that share their points. */
+async function usesElsewhere(tx: Tx, offerIds: string[], customerId: string | null) {
+  const others = customerId && offerIds.length ? (await walletOf(tx, customerId)).others.map((o) => o.customerId) : [];
+  if (!others.length) return [];
+  return tx.$queryRaw<{ refId: string; _count: number }[]>`
+    SELECT mine."offerId" AS "refId", COUNT(DISTINCT b.id)::int AS "_count"
+    FROM "Campaign" mine
+    JOIN "SharedRecord" a ON a.kind = 'CAMPAIGN' AND a."targetId" = mine.id
+    JOIN "SharedRecord" z ON z.kind = 'CAMPAIGN' AND z."sourceId" = a."sourceId" AND z."targetId" <> a."targetId"
+    JOIN "Campaign" other ON other.id = z."targetId"
+    JOIN "OrderBenefit" b ON b."refId" = other."offerId" AND b.kind = 'COUPON' AND b.status IN ('HELD', 'USED') AND b."customerId" = ANY(${others}::text[])
+    WHERE mine."offerId" = ANY(${offerIds}::text[]) GROUP BY 1`;
+}
+
 async function countUses(tx: Tx, restaurantId: string, offers: LoyaltyOffer[], customerId: string | null) {
   const limited = offers.filter((o) => o.usageLimit !== null || o.perCustomer !== null).map((o) => o.id);
   if (!limited.length) return offers.map((o) => offerRule(o));
   const where: Prisma.OrderBenefitWhereInput = { restaurantId, kind: { in: ["COUPON", "HAPPY_HOUR"] }, refId: { in: limited }, ...LIVE };
-  const [all, own] = await Promise.all([
+  const [all, own, elsewhere] = await Promise.all([
     tx.orderBenefit.groupBy({ by: ["refId"], where, _count: true }),
     customerId ? tx.orderBenefit.groupBy({ by: ["refId"], where: { ...where, customerId }, _count: true }) : [],
+    usesElsewhere(tx, offers.filter((o) => o.kind === "COUPON" && o.perCustomer !== null).map((o) => o.id), customerId),
   ]);
   const count = (rows: { refId: string; _count: number }[], id: string) => rows.find((r) => r.refId === id)?._count ?? 0;
-  return offers.map((o) => offerRule(o, count(all, o.id), count(own, o.id)));
+  return offers.map((o) => offerRule(o, count(all, o.id), count(own, o.id) + count(elsewhere, o.id)));
 }
 
 async function shopperFor(tx: Tx, restaurantId: string, customerId: string | null, timezone: string, now: Date): Promise<Shopper & { active: boolean }> {
@@ -99,6 +114,8 @@ export async function priceBenefits(tx: Tx, input: CheckoutInput, options: { loc
   const settings = await readProgram(tx, restaurantId);
   const spends = !!customerId && (voucherIds.length > 0 || !!choice.points);
   if (spends && options.lock) await gather(tx, restaurantId, customerId, { points: choice.points, voucherIds });
+  // A coupon can be limited per person, and the same person may be ordering in another branch right now.
+  if (code && customerId && options.lock) await lockWallet(tx, customerId);
   const wallet = spends ? await walletOf(tx, customerId) : null;
   const customer = customerId
     ? options.lock ? await lockCustomer(tx, restaurantId, customerId) : await tx.customer.findFirst({ where: { id: customerId, restaurantId }, select: { loyaltyPoints: true } })

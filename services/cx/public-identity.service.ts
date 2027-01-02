@@ -41,7 +41,8 @@ export async function handleIdentity(request: NextRequest, restaurant: { id: str
     response.cookies.delete(identityCookieName(restaurant.id));
     return response;
   }
-  const session = await confirmCode(restaurant.id, input);
+  const before = await readGuestIdentity(restaurant.id, requestCookies(request));
+  const session = await confirmCode(restaurant.id, input, before?.customerId);
   setIdentityCookie(response, restaurant.id, session);
   // The code was right, so a problem with older orders must not turn the sign-in into an error.
   await onVerified?.(session.customerId).catch((error) => logError("IDENTITY_HISTORY", error));

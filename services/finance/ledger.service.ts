@@ -5,7 +5,7 @@ import { ACCOUNT, CHART_OF_ACCOUNTS } from "@/lib/finance/accounts";
 import { roundMoney } from "@/lib/finance/money";
 import {
   cancelledRefund, expenseBill, expensePayment, POSTABLE_MOVEMENTS, receipt, refund, reverse, sale, stockMovement, supplierOpening,
-  supplierPayment, type Line, type Posting, lateDiscount, partRefund, riderCash, riderEarning, riderPayout, branchValue } from "@/lib/finance/posting";
+  supplierPayment, type Line, type Posting, lateDiscount, partRefund, riderCash, riderEarning, riderPayout, branchOpening, branchValue } from "@/lib/finance/posting";
 import { organizationReady, organizationReadyIn, organizationReadyNow } from "@/services/organization/ready";
 import { cxReady, cxReadyNow } from "@/services/cx/ready";
 import { deliveryReadyIn } from "@/services/delivery/ready";
@@ -111,14 +111,19 @@ export async function pendingPostings(db: Db, restaurantId: string, since: Date)
   const discounted = await db.order.findMany({ where: { id: { in: lateDiscounts.flatMap((r) => r.orderId ?? []) } }, select: { id: true, orderNumber: true } });
 
   const between = (await organizationReadyIn(db))
-    ? await db.branchEntry.findMany({ where: await find("BRANCH", "BranchEntry", Prisma.sql`s."createdAt" >= ${since}`) })
+    ? await db.branchEntry.findMany({ where: await find("BRANCH", "BranchEntry", Prisma.sql`TRUE`) })
     : [];
+  // A restored backup can bring back a list of accounts without the one that was used.
+  const codes = new Set(between.some((e) => e.accountCode) ? (await db.financeAccount.findMany({ where: { restaurantId }, select: { code: true } })).map((a) => a.code) : []);
 
   const riders = await riderPostings(db, find, payments.map((p) => p.id), since);
 
   return [
     ...riders.postings,
-    ...between.flatMap((e) => branchValue({ ...e, date: e.createdAt }) ?? []),
+    ...between.flatMap((e) => {
+      const entry = { ...e, accountCode: e.accountCode && codes.has(e.accountCode) ? e.accountCode : null };
+      return (e.createdAt < since ? branchOpening({ ...entry, date: since }) : branchValue({ ...entry, date: e.createdAt })) ?? [];
+    }),
     ...(await cancelledRefunds(db, restaurantId)).map(cancelledRefund),
     ...orders.map((o) => sale({ ...o, date: o.servedAt ?? o.completedAt ?? o.updatedAt })),
     ...payments.map((p) => receipt({ ...p, date: p.createdAt, orderNumber: p.order.orderNumber, withRider: riders.held.has(p.id) })),

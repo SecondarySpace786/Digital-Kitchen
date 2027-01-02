@@ -14,6 +14,8 @@ type Db = Prisma.TransactionClient;
 const TX = { timeout: 30_000, maxWait: 15_000 };
 const HREF = "/dashboard/organization/funds";
 
+const STANDARD = new Set(CHART_OF_ACCOUNTS.filter((a) => a.isCash).map((a) => a.code));
+
 /** Cash and bank accounts money can move through: the standard ones and those a branch added. */
 async function cashAccounts(db: Db, ids: string[]) {
   const own = await db.financeAccount.findMany({ where: { restaurantId: { in: ids }, isCash: true, isActive: true }, select: { restaurantId: true, code: true, name: true }, orderBy: { code: "asc" } });
@@ -78,7 +80,8 @@ export const fundsResource = {
     const nameOf = (branchId: string) => actor.branches.find((b) => b.id === branchId)?.name ?? "—";
     const accountName = (branchId: string, code: string) => accounts.get(branchId)?.find((a) => a.code === code)?.name ?? code;
     return {
-      branches: open.map((b) => ({ id: b.id, name: b.name, code: b.code, accounts: accounts.get(b.id)! })),
+      // The names of another branch's own bank accounts stay there. The standard accounts are the same everywhere.
+      branches: open.map((b) => ({ id: b.id, name: b.name, code: b.code, accounts: mine.includes(b.id) ? accounts.get(b.id)! : accounts.get(b.id)!.filter((a) => STANDARD.has(a.code)) })),
       moving: sumMoney(rows.filter((r) => r.status === "SENT" || r.status === "DISPUTED").map((r) => Number(r.amount) - Number(r.received))),
       rows: rows.map((r) => ({
         ...r, amount: Number(r.amount), received: Number(r.received), from: nameOf(r.fromId), to: nameOf(r.toId), fromAccountName: accountName(r.fromId, r.fromAccount), toAccountName: accountName(r.toId, r.toAccount),

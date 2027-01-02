@@ -89,7 +89,7 @@ test("one sale the server cannot save does not hold up the others; a refusal wai
 });
 
 test("an ended session or another account pauses everything and changes nothing", async () => {
-  for (const [answer, pause] of [[{ kind: "refused", status: 401, code: "UNAUTHORIZED", message: "" }, "SIGNED_OUT"], [{ kind: "refused", status: 403, code: "OTHER_PERSON", message: "" }, "OTHER_ACCOUNT"]] as [Answer, string][]) {
+  for (const [answer, pause] of [[{ kind: "refused", status: 401, code: "UNAUTHORIZED", message: "" }, "SIGNED_OUT"], [{ kind: "refused", status: 403, code: "OTHER_PERSON", message: "" }, "OTHER_ACCOUNT"], [{ kind: "refused", status: 403, code: "OTHER_RESTAURANT", message: "" }, "OTHER_BRANCH"], [{ kind: "refused", status: 403, code: "BRANCH_CLOSED_TO_YOU", message: "" }, "OTHER_BRANCH"]] as [Answer, string][]) {
     const sales = [order(1), order(2)];
     const d = device(sales, () => answer);
     assert.equal((await d.run()).pause, pause);

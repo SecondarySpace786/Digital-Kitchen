@@ -2,7 +2,7 @@ import "server-only";
 import { Prisma, type AccountType } from "@prisma/client";
 import { daysBetween } from "@/lib/analytics/buckets";
 import { col, count, kpi, money, share, sheet, type Column, type Row, type Sheet } from "@/lib/analytics/sheet";
-import { ACCOUNT } from "@/lib/finance/accounts";
+import { ACCOUNT, CHART_OF_ACCOUNTS } from "@/lib/finance/accounts";
 import { percent, roundMoney, sumMoney } from "@/lib/finance/money";
 import { localDay, startOfDay } from "@/lib/finance/period";
 import { cashFlow, type Balance, type CashMove } from "@/lib/finance/statements";
@@ -74,6 +74,9 @@ export async function profitSheet(scope: OrgScope): Promise<Sheet> {
   });
 }
 
+/** Branches number their own bank accounts alike, so those are told apart by their name as well. */
+const STANDARD = new Set(CHART_OF_ACCOUNTS.map((a) => a.code));
+
 type Totals = { id: string; code: string; name: string; type: AccountType; isCash: boolean; debit: number; credit: number };
 const balancesOf = (ids: string[], before: Date) => prisma.$queryRaw<Totals[]>`
   SELECT e."restaurantId" AS id, a.code, a.name, a.type::text AS type, a."isCash", SUM(l.debit)::float8 AS debit, SUM(l.credit)::float8 AS credit
@@ -89,7 +92,7 @@ export async function balancesSheet(scope: OrgScope): Promise<Sheet> {
   const rows = (await Promise.all([...Map.groupBy(open, (b) => b.timezone)].map(([timezone, own]) =>
     balancesOf(own.map((b) => b.id), asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? new Date(startOfDay(asked, timezone).getTime() + 86_400_000) : new Date(now.getTime() + 1))))).flat();
   const per = Map.groupBy(rows, (r) => r.id);
-  const lists = open.map((b) => ({ branchId: b.id, balances: (per.get(b.id) ?? []).map(({ id, ...x }): Balance => { void id; return x; }) }));
+  const lists = open.map((b) => ({ branchId: b.id, balances: (per.get(b.id) ?? []).map(({ id, ...x }): Balance => { void id; return { ...x, code: STANDARD.has(x.code) ? x.code : `${x.code} ${x.name}` }; }) }));
   const whole = consolidate(lists);
   const each = new Map(lists.map((l) => [l.branchId, consolidate([l]).sheet]));
   const { columns, values } = sideBySide(open, (id) => each.get(id)!.totalAssets);
@@ -182,7 +185,7 @@ export async function payrollSheet(scope: OrgScope): Promise<Sheet> {
   const today = localDay(now, actor.organization.timezone);
   const days = daysBetween(window.from, window.to < today ? window.to : today);
   const [people, work, moves, riders] = await Promise.all([
-    prisma.user.findMany({ where: { restaurantId: { in: everyone }, role: { not: "SUPER_ADMIN" }, OR: [{ isActive: true }, { shifts: { some: { clockInAt: { gte: window.start, lt: window.end } } } }] }, select: { id: true, name: true, role: true, employeeCode: true, restaurantId: true, joinedAt: true }, orderBy: { name: "asc" } }),
+    prisma.user.findMany({ where: { restaurantId: { in: everyone }, role: { not: "SUPER_ADMIN" }, OR: [{ isActive: true }, { shifts: { some: { clockInAt: { gte: window.start, lt: window.end } } } }] }, select: { id: true, name: true, role: true, employeeCode: true, restaurantId: true, joinedAt: true, isActive: true }, orderBy: { name: "asc" } }),
     Promise.all(clocksOf(actor.branches, scope.asked).map((c) => prisma.$queryRaw<(WorkDay & { userId: string })[]>`
       SELECT s."userId", s."restaurantId" AS "branchId", to_char((s."clockInAt" AT TIME ZONE 'UTC') AT TIME ZONE ${c.timezone}, 'YYYY-MM-DD') AS day,
         SUM(COALESCE(s."totalMinutes", GREATEST(0, EXTRACT(EPOCH FROM COALESCE(s."clockOutAt", ${now}) - s."clockInAt") / 60)))::float8 AS minutes
@@ -203,7 +206,9 @@ export async function payrollSheet(scope: OrgScope): Promise<Sheet> {
   const rows = people.flatMap((p) => {
     const own = shifts.get(p.id) ?? [];
     const first = p.joinedAt ? localDay(p.joinedAt, actor.organization.timezone) : "";
-    const there = days.filter((d) => d >= first);
+    // Somebody who left is counted up to the last day they worked.
+    const last = p.isActive ? "9999" : own.reduce((day, w) => (w.day > day ? w.day : day), "");
+    const there = days.filter((d) => d >= first && d <= last);
     // A month is paid as a whole, so a period is the share of its days in a month of 30.
     const due = roundMoney((monthly(p) * Math.min(there.length, window.days >= 28 && window.days <= 31 && there.length === window.days ? 30 : there.length)) / 30);
     const parts = payrollShares(due, own, there, p.restaurantId ?? "", moves.filter((m) => m.userId === p.id).map((m) => ({ at: localDay(m.doneAt ?? m.effectiveOn, actor.organization.timezone), fromId: m.fromId, toId: m.toId })));

@@ -9,6 +9,7 @@ import { getZonedParts } from "@/lib/timezone";
 import { raiseAlerts } from "@/services/cx/alert.service";
 import type { Staff } from "@/services/loyalty/catalog.service";
 import { expiryFor, lockCustomer, openLedger, post, readProgram, type Tx } from "@/services/loyalty/ledger.service";
+import { lockWallet } from "@/services/loyalty/wallet.service";
 import { couponVoucher } from "@/services/loyalty/members.service";
 import { reaches } from "@/services/loyalty/membership.service";
 import { grantReward } from "@/services/loyalty/voucher.service";
@@ -210,8 +211,9 @@ export async function giveOccasionGifts(restaurantId: string, now = new Date()) 
       const points = rule.points + (occasion === "birthday" ? (levels.find((l) => l.id === member.levelId)?.birthdayPoints ?? 0) : 0);
       gifts += Number(await prisma.$transaction(async (tx) => {
         await openLedger(tx, restaurantId);
-        await lockCustomer(tx, restaurantId, member.customerId);
-        if (await tx.membershipEvent.count({ where: { customerId: member.customerId, kind: "GIFT", reason: key } })) return false;
+        // One gift per person, also when they are a member in several branches.
+        const { ids } = await lockWallet(tx, member.customerId);
+        if (await tx.membershipEvent.count({ where: { customerId: { in: ids }, kind: "GIFT", reason: { in: ids.map((id) => `${occasion}:${id}:${year}`) } } })) return false;
         const presents: string[] = [];
         if (points) {
           await post(tx, { restaurantId, customerId: member.customerId, type: occasion === "birthday" ? "BIRTHDAY_BONUS" : "CAMPAIGN_BONUS", points, key, reason: occasion === "birthday" ? "Happy birthday" : "Happy anniversary", expiresAt: expiryFor(settings, now) });

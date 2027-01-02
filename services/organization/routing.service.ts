@@ -24,8 +24,10 @@ import { publicOrganization } from "./public.service";
 export const findInput = z.object({ mode: z.enum(["DELIVERY", "TAKEAWAY", "VISIT"]).default("DELIVERY"), area: placeInput.shape.area, point: placeInput.shape.point });
 export type FindInput = z.infer<typeof findInput>;
 
-/** Every branch priced for one address reads its zones, so far-away ones are left out first. */
-const MOST_PRICED = 8;
+/** Every branch priced for one address reads its zones. With a location on the map the nearest ones are enough. */
+const MOST_PRICED = 12;
+/** So many branches are looked at together, to leave database connections for everybody else. */
+const TOGETHER = 8;
 const WAITING: OrderStatus[] = ["APPROVED", "PREPARING"];
 
 /** Where somebody can order, collect or book. Figures such as waiting orders only shape the time; they are never sent. */
@@ -44,7 +46,7 @@ export async function findBranches(slug: string, input: FindInput, now = new Dat
     return { branch, at, km: at && input.point ? Math.round(straightKm(at, input.point) * 10) / 10 : null };
   }).sort((a, b) => (a.km ?? Infinity) - (b.km ?? Infinity) || 0);
 
-  const rows = await Promise.all(placed.map(async ({ branch, at, km }, index) => {
+  const look = async ({ branch, at, km }: (typeof placed)[number], index: number) => {
     const r = branch.restaurant;
     const local = localTime(now, r.timezone);
     const hours = branchHours(r);
@@ -58,7 +60,7 @@ export async function findBranches(slug: string, input: FindInput, now = new Dat
     if (input.mode !== "VISIT" && routing.maxWaiting > 0 && load.waiting >= routing.maxWaiting) problem ??= "The kitchen is full at the moment.";
     if (input.mode === "DELIVERY") {
       if (!delivers) problem ??= r.deliverySettings?.isEnabled === false ? "Delivery is paused at the moment." : null;
-      else if (index < MOST_PRICED) {
+      else if (km === null || index < MOST_PRICED) {
         const rules = await readRules(r.id);
         const pickup = rules.pickup ?? at;
         // An estimate is enough to compare branches. The order page measures the road again.
@@ -68,7 +70,7 @@ export async function findBranches(slug: string, input: FindInput, now = new Dat
         problem ??= quote.problems[0]?.message ?? null;
         fee = regular.fee; minOrder = regular.minOrder;
         minutes = quote.minutes?.max ?? (trip ? rules.settings.prepMinutes + trip.minutes : rules.fallbackMinutes);
-      } else problem ??= "Too far from this address.";
+      } else problem ??= "Other branches are closer to this address.";
     }
     const seo = parseSeoSettings(r.alertThresholds);
     return {
@@ -76,7 +78,9 @@ export async function findBranches(slug: string, input: FindInput, now = new Dat
       hours: describeHours(hours), open, ok: !problem, problem, km, fee, minOrder, minutes: waitMinutes(minutes, load, input.mode === "DELIVERY"),
       booking: branch.status === "ACTIVE" && r.onlineBookingEnabled, reviews: r.publicReviewsEnabled, profile: seo.publicProfileEnabled, listed: seo.publicProfileEnabled && seo.allowIndexing && !r.demoWorkspace,
     };
-  }));
+  };
+  const rows: Awaited<ReturnType<typeof look>>[] = [];
+  for (let i = 0; i < placed.length; i += TOGETHER) rows.push(...(await Promise.all(placed.slice(i, i + TOGETHER).map((p, n) => look(p, i + n)))));
   const recommended = input.mode === "VISIT" ? null : input.point || input.area || input.mode === "TAKEAWAY" ? recommend(rows, routing.by) : null;
   return {
     organization: { name: organization.name, slug: organization.slug, logoUrl: organization.logoUrl, currency: organization.currency },
@@ -142,7 +146,7 @@ export const routingResource: OrgResource = {
       const address = (delivery.job?.address ?? {}) as Address;
       const { quote } = await quoteFor(to.id, { point: pointOf(delivery.job?.lat, delivery.job?.lng), area: address.area ?? "", subtotal: Number(delivery.order.subtotal), payment: delivery.paymentMethod, scheduledFor: delivery.job?.scheduledFor ?? null });
       const dishes = missing.length ? [] : await prisma.menuItem.findMany({ where: { id: { in: lines.map((l) => l.menuItemId) } }, select: { id: true, name: true, basePrice: true } });
-      return { branch: to.name, fee: quote.fee, km: quote.distanceKm, problems: quote.problems.map((p) => p.message), missing, before: Number(delivery.order.totalAmount), dishes: dishes.map((d) => ({ name: d.name, price: Number(d.basePrice) })) };
+      return { branch: to.name, fee: quote.fee, km: quote.distanceKm, problems: quote.problems.map((p) => p.message), missing, before: Number(delivery.order.totalAmount), discount: Number(delivery.order.discountAmount), dishes: dishes.map((d) => ({ name: d.name, price: Number(d.basePrice) })) };
     }),
     /** Opens the same order in another branch and cancels it here, after the customer agreed. */
     move: orgAction([], moveSchema, async (actor, input) => {

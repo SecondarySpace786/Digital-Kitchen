@@ -7,6 +7,7 @@ import { startSync } from "@/lib/offline/sync";
 import { keepHub } from "@/lib/local-hub/browser";
 import { followSales } from "@/lib/local-hub/sales";
 import { readTill, type TillCopy } from "@/lib/offline/till";
+import { lastTabBranch, setTabBranch } from "@/lib/organization/tab-branch";
 
 /** What the offline pages know: the copy of the till, and whoever used it last. */
 export function useTillCopy() {
@@ -14,7 +15,10 @@ export function useTillCopy() {
   useEffect(() => {
     startAppWorker();
     void checkConnection();
-    void readTill().then((till) => setState({ loaded: true, till }), () => setState({ loaded: true, till: null }));
+    void readTill(lastTabBranch()).then((till) => {
+      if (till) setTabBranch(till.scope.restaurantId);
+      setState({ loaded: true, till });
+    }, () => setState({ loaded: true, till: null }));
   }, []);
   const scope = state.till?.scope;
   useEffect(() => (scope ? startSync(scope) : undefined), [scope]);

@@ -13,7 +13,7 @@ import { ConflictError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { orderScope, tableScope } from "@/lib/scope";
 import { CLOSED_ORDER_STATUSES } from "@/lib/settlement";
-import { careDays, linkedForCare, type Linked } from "@/services/organization/people.service";
+import { careDays, careNetwork, linkedForCare, type Linked } from "@/services/organization/people.service";
 import type { TenantSession } from "@/types";
 import { endAlerts, raiseAlerts, type NewAlert } from "./alert.service";
 import { cxReady } from "./ready";
@@ -69,6 +69,27 @@ async function complaintsOf(restaurantId: string, customerIds: string[], linked:
   return { onHold: false, OR: [here, { customerId: { in: elsewhere }, createdAt: { gte: since } }] };
 }
 
+/** Which of these customers have a complaint that counts here. */
+async function withComplaints(restaurantId: string, customerIds: string[]) {
+  if (!customerIds.length) return new Set<string>();
+  const linked = await linkedForCare(prisma, customerIds);
+  const rows = await prisma.complaint.findMany({ where: await complaintsOf(restaurantId, customerIds, linked), select: { customerId: true }, distinct: ["customerId"] });
+  return new Set(customerIds.filter((id) => ownAndLinked(rows, id, linked).length));
+}
+
+/** Customers of this branch who are known to have complained in another one. */
+async function complainersElsewhere(restaurantId: string) {
+  const network = await careNetwork(restaurantId);
+  if (!network) return [];
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT DISTINCT mine."customerId" AS id
+    FROM "OrganizationCustomerLink" mine
+    JOIN "OrganizationCustomerLink" other ON other."organizationCustomerId" = mine."organizationCustomerId" AND other."customerId" <> mine."customerId"
+    JOIN "Complaint" c ON c."customerId" = other."customerId" AND NOT c."onHold" AND c."createdAt" >= ${new Date(Date.now() - network.days * 86_400_000)}
+    WHERE mine."restaurantId" = ${restaurantId}`;
+  return rows.map((r) => r.id);
+}
+
 const ownAndLinked = <T extends { customerId: string | null }>(rows: T[], id: string, linked: Map<string, Linked[]>): (T & { branch?: string })[] =>
   rows.flatMap((row) => {
     if (row.customerId === id) return [row];
@@ -103,6 +124,12 @@ const TEAMS: Record<Channel, { audience: Audience; href: string }[]> = {
   BOOKING: [{ audience: "RECEPTION", href: "/dashboard/bookings" }],
   WAITLIST: [{ audience: "RECEPTION", href: "/dashboard/bookings" }],
   CHECK_IN: [{ audience: "FLOOR", href: "/dashboard/floor-map" }, { audience: "RECEPTION", href: "/dashboard/bookings" }],
+};
+
+/** Where a manager finds the visit itself. */
+const PLACE: Record<Channel, string> = {
+  QR_TABLE: "/dashboard/floor-map", GROUP: "/dashboard/floor-map", ONLINE_DELIVERY: "/dashboard/delivery", TAKEAWAY: "/dashboard/orders", POS: "/dashboard/orders",
+  BOOKING: "/dashboard/bookings", WAITLIST: "/dashboard/bookings", CHECK_IN: "/dashboard/bookings",
 };
 
 const RETURNING = "/dashboard/customers/complaints?tab=returning";
@@ -149,7 +176,8 @@ const VISIT_PREFIX = "returning:";
 export async function endReturningAlerts(restaurantId: string, customerId: string, settings: ComplaintSettings, elsewhere = true) {
   const attention = (await attentionForCustomers(restaurantId, [customerId], settings)).get(customerId);
   if (attention && needsAttention(attention.state)) return;
-  await prisma.staffAlert.updateMany({ where: { restaurantId, endedAt: null, dedupeKey: { startsWith: `${VISIT_PREFIX}${customerId}:` } }, data: { endedAt: new Date() } });
+  // Another branch can hold a notice about this very record, when only a typed contact matched.
+  await prisma.staffAlert.updateMany({ where: { endedAt: null, dedupeKey: { startsWith: `${VISIT_PREFIX}${customerId}:` } }, data: { endedAt: new Date() } });
   // Other branches may have been told about the same complaint.
   if (!elsewhere) return;
   for (const other of (await linkedForCare(prisma, [customerId])).get(customerId) ?? []) {
@@ -168,13 +196,41 @@ async function raiseForVisit(restaurantId: string, customerId: string, alerts: N
   });
 }
 
+/**
+ * Tells managers that a phone number or email typed here belongs to a complaint in another branch.
+ * A typed contact proves nothing, so nobody is joined, no other team hears of it and no history is shown.
+ */
+async function alertUnproven(restaurantId: string, context: RecognitionContext, identity: Identity, customerId: string | null, settings: ComplaintSettings) {
+  const network = settings.returningAlertsEnabled ? await careNetwork(restaurantId) : null;
+  if (!network) return;
+  const own = customerId ? await prisma.customer.findUnique({ where: { id: customerId }, select: { phone: true, email: true } }) : null;
+  const phone = normalizePhone(identity.phone || own?.phone), email = normalizeEmail(identity.verifiedEmail || identity.email || own?.email);
+  if (!phone && !email) return;
+  const found = await prisma.$queryRaw<{ id: string; phone: string | null; email: string | null; branch: string }[]>`
+    SELECT DISTINCT c.id, c.phone, c.email, r.name AS branch
+    FROM "Complaint" k JOIN "Customer" c ON c.id = k."customerId" JOIN "Branch" b ON b."restaurantId" = k."restaurantId" JOIN "Restaurant" r ON r.id = k."restaurantId"
+    WHERE b."organizationId" = ${network.organizationId} AND k."restaurantId" <> ${restaurantId} AND NOT k."onHold" AND k."createdAt" >= ${new Date(Date.now() - network.days * 86_400_000)}
+      AND ((${phone} <> '' AND right(regexp_replace(coalesce(c.phone, ''), '\\D', '', 'g'), 9) = ${phone.slice(-9)}) OR (${email} <> '' AND lower(c.email) = ${email}))`;
+  const linked = customerId ? (await linkedForCare(prisma, [customerId])).get(customerId) ?? [] : [];
+  const others = found.filter((c) => (normalizePhone(c.phone) === phone || normalizeEmail(c.email) === email) && !linked.some((l) => l.customerId === c.id));
+  if (!others.length) return;
+  const complaints = await prisma.complaint.findMany({ where: { customerId: { in: others.map((c) => c.id) }, onHold: false }, select: COMPLAINT_FACTS });
+  for (const other of others) {
+    const attention = attentionOf(complaints.filter((c) => c.customerId === other.id), settings.attentionDays, new Date());
+    if (!needsAttention(attention.state)) continue;
+    await raiseForVisit(restaurantId, other.id, [{
+      key: "POSSIBLE", audience: ["OWNER", "MANAGEMENT"], contextId: context.contextId, href: PLACE[context.channel],
+      title: "Possible returning guest",
+      message: `${context.label || "A guest"} is here ${CHANNEL_LABEL[context.channel]}. The same contact had a complaint at ${other.branch}. Confirm who they are before mentioning it.`,
+    }]);
+  }
+}
+
 async function alertTeams(row: CustomerRecognition, settings: ComplaintSettings) {
   if (!settings.staffAlertsEnabled && !settings.returningAlertsEnabled) return;
   if (row.confidence === "UNCERTAIN") {
-    const known = await prisma.complaint.count({
-      where: { restaurantId: row.restaurantId, customerId: { in: row.candidates as string[] }, onHold: false },
-    });
-    if (!known || !settings.returningAlertsEnabled) return;
+    const known = await withComplaints(row.restaurantId, row.candidates as string[]);
+    if (!known.size || !settings.returningAlertsEnabled) return;
     await raiseAlerts(row.restaurantId, [{
       key: `recognition:${row.id}:confirm`, audience: ["MANAGEMENT"], contextId: row.id, href: RETURNING,
       title: "Possible returning customer",
@@ -245,6 +301,7 @@ export async function recognize(restaurantId: string, context: RecognitionContex
     const { complaints: settings } = await readExperience(restaurantId);
     if (!settings.enabled || !settings.recognitionEnabled) return;
     const match = matchCustomer(identity, await findKnownCustomers(restaurantId, identity));
+    await alertUnproven(restaurantId, context, identity, match.customerId, settings);
     if (match.confidence === "NONE") return;
 
     const { contextType, contextId, ...links } = context;
@@ -390,11 +447,7 @@ export async function activeAttention(viewer: Viewer): Promise<AttentionView[]> 
       })
     : [];
   const suspects = manager ? rows.filter((r) => r.confidence === "UNCERTAIN").flatMap((r) => r.candidates as string[]) : [];
-  const withHistory = new Set(
-    suspects.length
-      ? (await prisma.complaint.findMany({ where: { restaurantId, customerId: { in: suspects } }, select: { customerId: true }, distinct: ["customerId"] })).map((c) => c.customerId)
-      : [],
-  );
+  const withHistory = await withComplaints(restaurantId, suspects);
   const histories = manager ? await historyOf(restaurantId, customerIds, states) : new Map<string, History>();
   const kitchenOnly = audiences.every((a) => a === "KITCHEN");
 
@@ -439,7 +492,7 @@ export async function listReturning(viewer: Viewer, page: number, size = 20) {
   const { restaurantId } = viewer;
   const { complaints: settings } = await readExperience(restaurantId);
   const complainers = await prisma.complaint.findMany({ where: { restaurantId, customerId: { not: null } }, select: { customerId: true }, distinct: ["customerId"] });
-  const ids = complainers.map((c) => c.customerId!);
+  const ids = [...new Set([...complainers.map((c) => c.customerId!), ...(await complainersElsewhere(restaurantId))])];
   const suspects = ids.map((id) => ({ candidates: { array_contains: [id] } }));
   const where: Prisma.CustomerRecognitionWhereInput = {
     restaurantId,

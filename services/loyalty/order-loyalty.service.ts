@@ -11,6 +11,7 @@ import { expiryFor, lockCustomer, openLedger, post, readProgram, returnHold, spe
 import { enroll, levelRule, recordEvent, reviewLevel } from "./membership.service";
 import { loyaltyReadyIn } from "./ready";
 import { holdFor, issueVoucher } from "./voucher.service";
+import { gather, lockWallet } from "./wallet.service";
 
 const orderInclude = {
   items: { select: { id: true, menuItemId: true, quantity: true, unitPrice: true, menuItem: { select: { categoryId: true } } } },
@@ -90,6 +91,7 @@ async function ownersOf(tx: Tx, order: LoadedOrder): Promise<Map<string, string[
 
 async function settleCustomer(tx: Tx, order: LoadedOrder, customerId: string, people: Map<string, string[]>, settings: ProgramSettings, state: { undone: boolean; kept: number }) {
   const { restaurantId } = order;
+  const wallet = await lockWallet(tx, customerId);
   const customer = await lockCustomer(tx, restaurantId, customerId);
   const where = { orderId_customerId: { orderId: order.id, customerId } };
   const before = await tx.loyaltyPurchase.findUnique({ where });
@@ -121,6 +123,7 @@ async function settleCustomer(tx: Tx, order: LoadedOrder, customerId: string, pe
   const move = { restaurantId, customerId, orderId: order.id, source: { type: "ORDER", id: order.id } };
   if (change > 0) await post(tx, { ...move, type: "EARNED", points: change, key: `earn:${order.id}:${customerId}:${step}`, reason: `Earned on order ${order.orderNumber}`, expiresAt: expiryFor(settings, now) });
   if (change < 0) {
+    await bringBack(tx, restaurantId, customerId, -change);
     const earned = await tx.loyaltyEntry.findFirst({ where: { customerId, orderId: order.id, type: "EARNED" }, select: { id: true } });
     await post(tx, { ...move, type: "REVERSED", points: change, key: `reverse:${order.id}:${customerId}:${step}`, reason: `Taken back from ${order.orderNumber}: ${order.status === "CANCELLED" ? "cancelled" : "refunded"}`, upToBalance: true, fromEntry: earned?.id });
   }
@@ -129,7 +132,16 @@ async function settleCustomer(tx: Tx, order: LoadedOrder, customerId: string, pe
   await syncReferral(tx, order, customerId, settings, state.undone, amount);
   const lowered = !!before && (state.undone || toMinor(amount) < toMinor(before.amount));
   await reviewLevel(tx, restaurantId, customerId, settings, { refunded: lowered });
+  // Spending in one branch counts for the level in every branch that shares the points.
+  for (const other of wallet.others) await reviewLevel(tx, other.restaurantId, other.customerId, await readProgram(tx, other.restaurantId), { refunded: lowered });
   if (!state.undone && !before) await recordPurchase(tx, order, customerId, amount);
+}
+
+/** Points that are taken back can have moved to another branch in the meantime. */
+async function bringBack(tx: Tx, restaurantId: string, customerId: string, points: number) {
+  const { elsewhere } = await lockWallet(tx, customerId);
+  const { loyaltyPoints } = await tx.customer.findUniqueOrThrow({ where: { id: customerId }, select: { loyaltyPoints: true } });
+  await gather(tx, restaurantId, customerId, { points: Math.min(points, loyaltyPoints + elsewhere) });
 }
 
 async function newPoints(tx: Tx, order: LoadedOrder, customerId: string, balance: number, eligible: number, settings: ProgramSettings) {
@@ -216,6 +228,7 @@ async function syncReferral(tx: Tx, order: LoadedOrder, customerId: string, sett
   if (referral.status === "QUALIFIED" && referral.orderId === order.id && (undone || toMinor(spent) < toMinor(settings.referral.minOrder))) {
     await tx.referral.update({ where: { id: referral.id }, data: { status: "JOINED", orderId: null, qualifiedAt: null } });
     const given = await tx.loyaltyEntry.findUnique({ where: { restaurantId_key: { restaurantId, key: `referral:${referral.id}:${order.id}` } }, include: { transaction: true } });
+    if (given) await bringBack(tx, restaurantId, referral.referrerId, given.transaction.pointsDelta);
     if (given) await post(tx, { ...bonus, type: "REVERSED", points: -given.transaction.pointsDelta, key: `referral-back:${referral.id}:${order.id}`, reason: "An invited friend's order was refunded", upToBalance: true, fromEntry: given.id });
     return;
   }

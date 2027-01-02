@@ -9,6 +9,7 @@ import { forecast } from "@/lib/finance/planning";
 import { balanceSheet, cashFlow, natural, profitAndLoss, trialBalance } from "@/lib/finance/statements";
 import { recoveryAction } from "@/lib/cx/complaints";
 import { prisma } from "@/lib/prisma";
+import { seesPay } from "@/lib/access";
 import { action, optionalDate, periodOf, profileOf, type Actor, type Resource } from "./context";
 import { CHANNELS } from "@/lib/analytics/channels";
 import { salesRows } from "@/services/analytics/facts.service";
@@ -404,8 +405,9 @@ export const reportsResource: Resource = {
   async read(actor, query) {
     await syncLedger(actor.restaurantId);
     const { period, profile } = await periodOf(actor, query);
-    const list = Object.entries(REPORTS).map(([value, r]) => ({ value, label: r.title }));
-    const chosen = REPORTS[query.get("report") ?? ""] ?? REPORTS.profit_loss;
+    const open = Object.entries(REPORTS).filter(([key]) => key !== "salary" || seesPay(actor));
+    const list = open.map(([value, r]) => ({ value, label: r.title }));
+    const chosen = open.find(([key]) => key === query.get("report"))?.[1] ?? REPORTS.profit_loss;
     const table = await chosen.build({ restaurantId: actor.restaurantId, start: period.start, end: period.end, timezone: profile.timezone });
     return { list, title: chosen.title, name: profile.name, currency: profile.currency, period: { from: period.from, to: period.to }, generatedAt: new Date(), ...table };
   },

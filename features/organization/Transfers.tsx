@@ -80,14 +80,14 @@ const LISTS = { OPEN: "Open", "": "All", REQUESTED: "Waiting for approval", DISP
 export function TransfersScreen({ currency, timezone, permissions, organization }: ScreenProps & { organization: string }) {
   const { params, go } = useUrlState();
   const [status, branch, openId] = [params.get("status") ?? "OPEN", params.get("branch") ?? "", params.get("open")];
-  const { data, error, refresh, run } = useOffice<Data>("transfers", new URLSearchParams({ ...(status && status !== "ALL" && { status }), ...(branch && { branch }) }).toString());
+  const { data, error, stale, refresh, run } = useOffice<Data>("transfers", new URLSearchParams({ ...(status && status !== "ALL" && { status }), ...(branch && { branch }) }).toString());
   const [asking, setAsking] = useState(!!params.get("from"));
   const [form, setForm] = useState<FormSpec | null>(null);
   const open = data?.rows.find((r) => r.id === openId);
   const mine = data?.branches.filter((b) => b.mine) ?? [];
   const closeForm = () => { setAsking(false); if (params.get("from")) go({ from: null, to: null, item: null, quantity: null }); };
   return (
-    <PageShell title="Stock Transfers" description="Goods between branches and the warehouse. Stock is counted in one place at a time." onRefresh={refresh} error={data ? null : error} loading={!data}
+    <PageShell title="Stock Transfers" description="Goods between branches and the warehouse. Stock is counted in one place at a time." onRefresh={refresh} error={data ? null : error} stale={stale} loading={!data}
       actions={data && mine.length > 0 && data.branches.length > 1 && permissions.includes("transfers.request") && <Button size="sm" variant="secondary" leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={() => setAsking(true)}>Ask for stock</Button>}>
       {data && <>
         <div className="grid grid-cols-3 gap-3"><Stat title="Waiting for approval" value={data.counts.waiting} /><Stat title="On the way" value={data.counts.moving} /><Stat title="Differences to settle" value={data.counts.disputed} /></div>

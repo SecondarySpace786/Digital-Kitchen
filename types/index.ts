@@ -13,6 +13,8 @@ export interface StaffAccess {
   zones: string[];
   stationIds: string[];
   riderCode: string | null;
+  /** Oversees the branch without the right to see salaries. */
+  payHidden?: boolean;
 }
 
 export interface TenantSession extends StaffAccess {

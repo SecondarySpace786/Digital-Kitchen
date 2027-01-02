@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { NotFoundError } from "@/lib/errors";
+import { ForbiddenError, NotFoundError } from "@/lib/errors";
 import type { HubHealth } from "@/lib/local-hub/cloud-protocol";
 import { HEALTH, healthOf, type Health, type Limits } from "@/lib/organization/health";
 import { parseOrganizationSettings, type OrganizationSettings } from "@/lib/organization/settings";
@@ -27,7 +27,10 @@ export async function branchHealth(branches: OrgBranch[], limits: Limits, now = 
   const [contact, hubRows, hubReview, saleReview, devices, stations, complaints, transfers, shifts, stock, demo] = await Promise.all([
     prisma.$queryRaw<{ id: string; at: Date | null }[]>`
       SELECT r.id, GREATEST(
-        (SELECT MAX(l."lastSeenAt") FROM "LoginSession" l JOIN "User" u ON u.id = l."userId" WHERE u."restaurantId" = r.id AND l.success AND l."createdAt" > ${new Date(now.getTime() - 60 * 86_400_000)}),
+        (SELECT MAX(l."lastSeenAt") FROM "LoginSession" l JOIN "User" u ON u.id = l."userId" WHERE u."restaurantId" = r.id AND l.success AND l."createdAt" > ${new Date(now.getTime() - 60 * 86_400_000)}
+          -- Somebody with work in other branches may have been there instead.
+          AND NOT EXISTS (SELECT 1 FROM "OrganizationGrant" g WHERE g."userId" = u.id AND g."revokedAt" IS NULL AND NOT (g.scope = 'BRANCHES' AND g."branchIds" = ARRAY[r.id]))),
+        (SELECT a."createdAt" FROM "StaffActivityLog" a WHERE a."restaurantId" = r.id ORDER BY a."createdAt" DESC LIMIT 1),
         (SELECT o."createdAt" FROM "Order" o WHERE o."restaurantId" = r.id AND o."guestKey" IS NULL ORDER BY o."createdAt" DESC LIMIT 1)) AS at
       FROM "Restaurant" r WHERE r.id = ANY(${ids}::text[])`,
     hubs ? prisma.localHub.findMany({ where: { activeFor: { in: ids } }, select: { id: true, restaurantId: true, name: true, version: true, lastSeenAt: true, health: true } }) : [],
@@ -147,6 +150,10 @@ export async function openAlerts(actor: OrgActor, branches: OrgBranch[]) {
   ];
 }
 
+function assertMayAnswer(actor: OrgActor) {
+  if (!actor.mayChange("org.health")) throw new ForbiddenError("Your role can look at everything here, but not change it.");
+}
+
 const limitsSchema = z.object({ quietMinutes: z.coerce.number().int().min(5).max(1440), waitingOperations: z.coerce.number().int().min(1).max(1000), alerts: z.boolean() });
 
 async function saveLimits(actor: OrgActor, health: OrganizationSettings["health"]) {
@@ -168,10 +175,14 @@ export const healthResource = {
   },
   actions: {
     seen: orgAction(["org.health"], z.object({ id }), async (actor, input) => {
+      assertMayAnswer(actor);
       const { count } = await prisma.organizationAlert.updateMany({ where: { id: input.id, organizationId: actor.organization.id, branchId: { in: actor.where("org.health").map((b) => b.id) }, seenAt: null }, data: { seenAt: new Date(), seenBy: actor.name } });
       if (!count) throw new NotFoundError("This alert was answered already.");
     }),
-    check: orgAction(["org.health"], z.object({}), async (actor) => ({ raised: await checkOrganization(actor.organization.id) })),
+    check: orgAction(["org.health"], z.object({}), async (actor) => {
+      assertMayAnswer(actor);
+      return { raised: await checkOrganization(actor.organization.id) };
+    }),
     limits: orgAction(["org.health"], limitsSchema, saveLimits),
   },
 } satisfies OrgResource;

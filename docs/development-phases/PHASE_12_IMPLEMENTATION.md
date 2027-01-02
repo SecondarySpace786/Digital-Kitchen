@@ -1,6 +1,7 @@
 # Phase 12: Multi-Branch Management & Head Office
 
-**State:** built and tested **locally**. **Not** committed, deployed or applied to the live database.
+**State:** built and tested **locally**. **Not** deployed or applied to the live database.
+**Audited afterwards:** 53 faults were found and repaired, see [PHASE_12_AUDIT_REPORT.md](../audit-reports/PHASE_12_AUDIT_REPORT.md). Its numbers replace those in section 4.
 How it is built: [MULTI_BRANCH_ARCHITECTURE.md](../architecture/MULTI_BRANCH_ARCHITECTURE.md).
 
 ## 1. Stages
@@ -142,7 +143,7 @@ Remove-Item before.json
 7. Sign in, open **Head Office, Branches** and check that your restaurant is the main branch.
 8. Add **one** branch, make one small test order there, and compare the overview.
 
-If Phase 11.5 is still waiting, step 2 lists **both** updates and step 4 applies them in order.
+The live database is still at **Phase 11**, so step 2 lists **both** updates and step 4 applies them in order. It runs PostgreSQL **18**: rehearse on a Neon branch first, see section 15 of the audit report.
 
 ## 7. Going back
 

@@ -28,6 +28,9 @@ export const readBranches = async (organizationId: string, db: Prisma.Transactio
   (await db.branch.findMany({ where: { organizationId }, select: branchSelect, orderBy: [{ isMain: "desc" }, { code: "asc" }] }))
     .map(({ restaurant, restaurantId, ...branch }) => ({ ...branch, ...restaurant, id: restaurantId }));
 
+/** A role for some branches never ranks with the people responsible for all of them. */
+const BELOW_HEAD_OFFICE = ORG_ROLES.REGIONAL_MANAGER.rank;
+
 /** Somebody working for the organization, with what they may do in each of its branches. */
 export interface OrgActor {
   userId: string;
@@ -45,6 +48,8 @@ export interface OrgActor {
   can: (...keys: OrgPermission[]) => boolean;
   /** Every branch, present and future, gives this permission. */
   canEverywhere: (key: OrgPermission) => boolean;
+  /** At least one role that may also change things gives this permission. */
+  mayChange: (key: OrgPermission) => boolean;
   /** Branches where the permission is held. */
   where: (...keys: OrgPermission[]) => OrgBranch[];
   /** The branch, or an error when it is missing, belongs to another organization or is not theirs. */
@@ -71,7 +76,7 @@ export async function organizationActor(session: TenantSession & { restaurantId:
     name: session.name,
     seatId: session.restaurantId,
     authAt: session.authAt,
-    rank: Math.max(0, ...own.map((g) => orgRole(g.role)?.rank ?? 0)),
+    rank: Math.max(0, ...own.map((g) => Math.min(orgRole(g.role)?.rank ?? 0, g.scope === "ALL" ? Infinity : BELOW_HEAD_OFFICE))),
     organization: { ...organization, settings: parseOrganizationSettings(organization.settings) },
     branches,
     permissionsAt: (branchId) => held.get(branchId) ?? [],
@@ -80,6 +85,7 @@ export async function organizationActor(session: TenantSession & { restaurantId:
       const changes = g.permissions as Partial<Record<OrgPermission, boolean>>;
       return changes[key] ?? orgRole(g.role)?.org.includes(key) ?? false;
     }),
+    mayChange: (key) => own.some((g) => !orgRole(g.role)?.readOnly && ((g.permissions as Partial<Record<OrgPermission, boolean>>)[key] ?? orgRole(g.role)?.org.includes(key))),
     where: (...keys) => branches.filter((b) => has(b.id, keys)),
     at: (branchId, ...keys) => {
       const branch = branches.find((b) => b.id === branchId);

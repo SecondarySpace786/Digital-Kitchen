@@ -197,6 +197,12 @@ export const reverse = (entryLines: Line[]): Line[] => entryLines.map((l) => ({ 
 export interface BranchValueSource { id: string; kind: string; date: Date; value: Amount; refNumber: string; accountCode: string | null }
 
 /** Stock or money moving between branches of one organization. It is never a sale or a purchase. */
+/** The same entry from before the books of this branch were opened. Stock and money are part of the opening balances already, so only what the branches owe each other is added. */
+export function branchOpening(entry: BranchValueSource): Posting | null {
+  const normal = branchValue(entry);
+  return normal && { ...normal, description: `Before the books were opened. ${normal.description}`, lines: normal.lines.map((l) => (l.account === ACCOUNT.interbranch ? l : { ...l, account: ACCOUNT.openingEquity })) };
+}
+
 export function branchValue(entry: BranchValueSource): Posting | null {
   const value = fromMinor(toMinor(entry.value));
   const money = entry.accountCode ?? ACCOUNT.bank;

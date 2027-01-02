@@ -237,7 +237,9 @@ export async function requireSuperAdminPageSession(): Promise<TenantSession> {
  * Enforces authentication and strict tenant isolation inside API Route Handlers.
  */
 export async function requireTenantApiSession(
-  allowedRoles?: UserRole[]
+  allowedRoles?: UserRole[],
+  /** For a POST that changes only the person's own account or view, or changes nothing. */
+  { readOnlyMayPost = false } = {}
 ): Promise<TenantSession & { restaurantId: string }> {
   const viewer = await resolveViewer();
   const pinMode = isPinAuthMode();
@@ -257,7 +259,7 @@ export async function requireTenantApiSession(
     throw new ForbiddenError();
   }
   // A request whose method is unknown counts as a change.
-  if (session.readOnly && !READ_METHODS.has((await headers()).get(METHOD_HEADER) ?? "")) {
+  if (session.readOnly && !readOnlyMayPost && !READ_METHODS.has((await headers()).get(METHOD_HEADER) ?? "")) {
     throw new ForbiddenError("Your role can look at everything here, but not change it.");
   }
 

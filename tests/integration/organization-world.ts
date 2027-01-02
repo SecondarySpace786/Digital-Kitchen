@@ -1,7 +1,9 @@
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import type { UserRole } from "@prisma/client";
+import { normalizePhone } from "@/lib/cx/recognition";
 import { prisma } from "@/lib/prisma";
 import { loadStaff } from "@/lib/viewer";
+import { confirmCode } from "@/services/cx/identity.service";
 import { RESOURCES } from "@/services/organization";
 import { resolveSeat } from "@/services/organization/access.service";
 import { organizationActor, type OrgActor } from "@/services/organization/context";
@@ -55,6 +57,14 @@ export async function clearOrgs() {
   await prisma.organization.deleteMany({ where: { id: { in: made.organizations } } });
   for (const id of made.restaurants) await removeWorkspace(prisma, id);
   await prisma.restaurant.deleteMany({ where: { id: { in: made.restaurants } } });
+}
+
+/** Types the code that was sent to this phone or email. `signedInAs` is the customer this browser is signed in as already. */
+export async function prove(restaurantId: string, channel: "PHONE" | "EMAIL", contact: string, signedInAs?: string) {
+  const clean = channel === "PHONE" ? normalizePhone(contact) : contact;
+  const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET!;
+  await prisma.contactVerification.create({ data: { restaurantId, channel, contact: clean, codeHash: createHmac("sha256", secret).update(`${restaurantId}:${clean}:123456`).digest("hex"), expiresAt: new Date(Date.now() + 60_000) } });
+  return confirmCode(restaurantId, { action: "confirm", channel, contact: clean, code: "123456", remember: true }, signedInAs);
 }
 
 export interface Sale { total: number; at?: Date; dish?: { id: string; name: string }; customerId?: string; discount?: number; type?: "DINE_IN" | "TAKEAWAY" | "DELIVERY"; status?: "COMPLETED" | "CANCELLED" | "PREPARING"; kitchenMinutes?: number }

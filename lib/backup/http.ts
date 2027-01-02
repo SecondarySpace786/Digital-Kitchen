@@ -2,22 +2,18 @@ import "server-only";
 import { logError } from "@/lib/log";
 import { AppError, ForbiddenError } from "@/lib/errors";
 import { isPinAuthMode } from "@/lib/auth-mode";
-import { prisma } from "@/lib/prisma";
 import { requireTenantApiSession } from "@/lib/tenant";
+import { mayBackUp } from "@/services/backup.service";
 import type { Progress } from "@/lib/backup/database";
 
 /**
  * Backups hold the whole business, so the session token alone is not trusted:
- * the account must still be an active owner of this workspace.
+ * the account must still be an active owner of this workspace or of its whole organization.
  */
 export async function requireBackupOwner() {
   const session = await requireTenantApiSession(["OWNER"]);
   if (!isPinAuthMode()) {
-    const owner = await prisma.user.findFirst({
-      where: { id: session.userId, restaurantId: session.restaurantId, role: "OWNER", isActive: true },
-      select: { id: true },
-    });
-    if (!owner) throw new ForbiddenError("Only the restaurant owner can manage backups.");
+    if (!(await mayBackUp(session.userId, session.restaurantId))) throw new ForbiddenError("Only the restaurant owner can manage backups.");
   }
   return session;
 }

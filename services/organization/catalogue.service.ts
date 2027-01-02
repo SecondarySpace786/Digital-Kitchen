@@ -9,26 +9,28 @@ const same = (a: string | null, b: string | null) => !!a && !!b && a.trim().toLo
 
 /**
  * Finds the same ingredient in another branch and creates it there when it is missing: without stock, and with the same units.
- * An existing ingredient is matched by an earlier link, then its SKU, then its name, and only when it is counted in the same unit.
+ * An existing ingredient is matched by an earlier link, then its name, then its SKU, and only when it is counted in the same unit.
  */
 export async function shareIngredients(tx: Db, organizationId: string, sourceId: string, targetId: string, ids: string[]) {
   const result = new Map<string, string>();
   if (!ids.length) return result;
   const [sources, existing, links] = await Promise.all([
     tx.ingredient.findMany({ where: { id: { in: ids }, restaurantId: sourceId }, include: { category: true } }),
-    tx.ingredient.findMany({ where: { restaurantId: targetId }, select: { id: true, name: true, sku: true, baseUnit: true } }),
+    tx.ingredient.findMany({ where: { restaurantId: targetId }, select: { id: true, name: true, sku: true, baseUnit: true, isActive: true }, orderBy: [{ isActive: "desc" }, { createdAt: "asc" }] }),
     linksBetween(tx, "INGREDIENT", targetId, ids),
   ]);
   const categories = new Map((await tx.inventoryCategory.findMany({ where: { restaurantId: targetId } })).map((c) => [c.name.toLowerCase(), c.id]));
   const records: Prisma.SharedRecordCreateManyInput[] = [];
   for (const source of sources) {
     const linked = existing.find((e) => e.id === links.get(source.id));
-    const match = linked ?? existing.find((e) => same(e.sku, source.sku)) ?? existing.find((e) => same(e.name, source.name));
+    const match = linked ?? existing.find((e) => same(e.name, source.name)) ?? existing.find((e) => same(e.sku, source.sku));
     if (match && match.baseUnit !== source.baseUnit) {
       throw new ConflictError(`${source.name} is counted in ${source.baseUnit} here and in ${match.baseUnit} there. Use the same unit in both branches first.`);
     }
     const id = match?.id ?? (await copyIngredient(tx, source, targetId, categories)).id;
-    if (!match) existing.push({ id, name: source.name, sku: source.sku, baseUnit: source.baseUnit });
+    if (!match) existing.push({ id, name: source.name, sku: source.sku, baseUnit: source.baseUnit, isActive: true });
+    // Goods must not disappear in an ingredient that nobody can see.
+    if (match && !match.isActive) await tx.ingredient.update({ where: { id }, data: { isActive: true } });
     result.set(source.id, id);
     if (!linked) records.push({ organizationId, kind: "INGREDIENT", sourceId: source.id, restaurantId: targetId, targetId: id, published: { name: source.name, baseUnit: source.baseUnit } });
   }

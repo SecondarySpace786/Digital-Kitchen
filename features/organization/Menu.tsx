@@ -101,7 +101,7 @@ function UpdateDetails({ id, onClose }: { id: string; onClose: () => void }) {
 }
 
 export function MenuScreen({ currency }: ScreenProps) {
-  const { data, error, refresh, run } = useOffice<Data>("menu");
+  const { data, error, stale, refresh, run } = useOffice<Data>("menu");
   const [picked, setPicked] = useState<string[]>([]);
   const [find, setFind] = useState("");
   const [only, setOnly] = useState("");
@@ -121,11 +121,11 @@ export function MenuScreen({ currency }: ScreenProps) {
   });
 
   return (
-    <PageShell title="Menus of All Branches" description={data ? `The menu of ${data.main.name} is the head office menu` : "One menu for every branch"} onRefresh={refresh} error={data ? null : error} loading={!data}
+    <PageShell title="Menus of All Branches" description={data ? `The menu of ${data.main.name} is the head office menu` : "One menu for every branch"} onRefresh={refresh} error={data ? null : error} stale={stale} loading={!data}
       actions={data && others.length > 0 && <>{data.can.publish && <Button size="sm" variant="secondary" onClick={() => setUpdate("PUBLISH")}>{picked.length ? `Publish ${picked.length}` : "Publish the menu"}</Button>}{data.can.price && <Button size="sm" variant="outline" disabled={!picked.length} onClick={() => setUpdate("PRICE")}>Change prices</Button>}{data.can.publish && <Button size="sm" variant="outline" disabled={!picked.length} onClick={() => setUpdate("RESTORE")}>Restore</Button>}</>}>
       {data && (others.length === 0 ? <p className="rounded-xl border border-dashed border-zinc-200 px-4 py-8 text-center text-xs text-zinc-500">Add a second branch to share the menu with it.</p> : <>
         <div className="flex flex-wrap items-center gap-2">
-          <input aria-label="Search dishes" placeholder="Search dishes" value={find} onChange={(e) => setFind(e.target.value)} className="h-9 min-w-0 flex-1 rounded-xl border border-zinc-200 bg-white px-3 text-sm sm:max-w-xs" />
+          <input aria-label="Search dishes" placeholder="Search dishes" value={find} onChange={(e) => setFind(e.target.value)} className="h-9 min-w-40 flex-1 rounded-xl border border-zinc-200 bg-white px-3 text-sm sm:max-w-xs" />
           <select aria-label="Show" value={only} onChange={(e) => setOnly(e.target.value)} className="h-9 rounded-xl border border-zinc-200 bg-white px-3 text-xs"><option value="">All dishes</option><option value="changed">Changed by a branch</option><option value="waiting">Not up to date in a branch</option><option value="missing">Missing in a branch</option></select>
           <span className="text-xs text-zinc-500">{picked.length ? `${picked.length} chosen` : `${dishes.length} dishes`}</span>{picked.length > 0 && <Button size="sm" variant="ghost" onClick={() => setPicked([])}>Clear</Button>}
         </div>
@@ -140,7 +140,7 @@ export function MenuScreen({ currency }: ScreenProps) {
           {!dishes.length && <p className="px-4 py-8 text-center text-xs text-zinc-500">No dish matches.</p>}</div>
         {dishes.length > limit && <div className="text-center"><Button size="sm" variant="outline" onClick={() => setLimit(limit + 50)}>Show more</Button></div>}
         {data.local.length > 0 && <Panel title="Only in one branch" note="Dishes a branch added itself. They are never touched by an update."><p className="text-xs text-zinc-700">{data.local.map((d) => `${d.name} (${data.branches.find((b) => b.id === d.branchId)?.name ?? "branch"})`).join(", ")}</p></Panel>}
-        <Panel title="Updates">{data.updates.length ? <ul className="divide-y divide-zinc-100">{data.updates.map((u) => <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"><div><p className="font-semibold text-zinc-900">{u.title}</p><p className="text-zinc-500">{at(u.applyAt)} · {u.branchIds.length} {u.branchIds.length === 1 ? "branch" : "branches"} · {u.count} changes · {u.createdBy}</p></div><div className="flex items-center gap-2"><Status value={u.status} /><Button size="sm" variant="ghost" onClick={() => setDetails(u.id)}>Details</Button>{u.status === "SCHEDULED" && data.can.publish && <Button size="sm" variant="outline" onClick={() => run("cancel", { id: u.id }, "Update cancelled")}>Cancel</Button>}</div></li>)}</ul> : <p className="py-4 text-center text-xs text-zinc-500">Nothing was published yet.</p>}</Panel>
+        <Panel title="Updates">{data.updates.length ? <ul className="divide-y divide-zinc-100">{data.updates.map((u) => <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"><div><p className="font-semibold text-zinc-900">{u.title}</p><p className="text-zinc-500">{at(u.applyAt)} · {u.branchIds.length} {u.branchIds.length === 1 ? "branch" : "branches"} · {u.status === "SCHEDULED" ? "not applied yet" : `${u.count} ${u.count === 1 ? "change" : "changes"}`} · {u.createdBy}</p>{u.status === "FAILED" && <p className="font-semibold text-rose-700">Nothing was changed: {u.error}</p>}</div><div className="flex items-center gap-2"><Status value={u.status} /><Button size="sm" variant="ghost" onClick={() => setDetails(u.id)}>Details</Button>{u.status === "SCHEDULED" && data.can.publish && <Button size="sm" variant="outline" onClick={() => run("cancel", { id: u.id }, "Update cancelled")}>Cancel</Button>}</div></li>)}</ul> : <p className="py-4 text-center text-xs text-zinc-500">Nothing was published yet.</p>}</Panel>
       </>)}
       {update && data && <UpdateForm kind={update} data={data} dishIds={picked} run={run} onClose={() => setUpdate(null)} />}
       {details && <UpdateDetails id={details} onClose={() => setDetails(null)} />}

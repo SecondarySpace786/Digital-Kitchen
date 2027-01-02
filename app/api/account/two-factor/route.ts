@@ -15,7 +15,7 @@ const schema = z.discriminatedUnion("action", [
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await requireTenantApiSession();
+    const session = await requireTenantApiSession(undefined, { readOnlyMayPost: true });
     await assertSharedLimit(`2fa:${session.userId}`, 10, 10 * 60_000);
     const input = schema.parse(await request.json());
 

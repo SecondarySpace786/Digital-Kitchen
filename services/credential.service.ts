@@ -9,7 +9,7 @@ import { AppError, ForbiddenError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { createToken, readToken } from "@/lib/signed-token";
 import { endLogins } from "@/services/login-session.service";
-import { assertMayManage, type Actor } from "@/lib/staff-guard";
+import { assertMayManageAccount, type Actor } from "@/lib/staff-guard";
 import type { CredentialInput } from "@/lib/validations/employee";
 
 const HASH_ROUNDS = 12;
@@ -38,7 +38,7 @@ export async function assertNotOwnPassword(actor: Actor, password: string) {
 async function findTarget(actor: Actor, id: string) {
   const target = await prisma.user.findFirst({ where: { id, restaurantId: actor.restaurantId } });
   if (!target) throw new NotFoundError("Staff member not found.");
-  if (target.id !== actor.userId) assertMayManage(actor, target);
+  if (target.id !== actor.userId) await assertMayManageAccount(actor, target);
   return target;
 }
 

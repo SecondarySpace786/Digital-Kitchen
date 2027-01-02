@@ -11,12 +11,14 @@ import { DataTable } from "@/components/ui/DataTable";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
 import { downloadCsv, downloadXlsx, type Cell } from "./export";
 
-export function PageShell({ title, description, onRefresh, actions, error, loading, children }: {
+export function PageShell({ title, description, onRefresh, actions, error, stale, loading, children }: {
   title: string;
   description: string;
   onRefresh: () => Promise<unknown>;
   actions?: React.ReactNode;
   error?: string | null;
+  /** Why the newest data could not be loaded, while older data is still shown. */
+  stale?: string | null;
   loading: boolean;
   children: React.ReactNode;
 }) {
@@ -32,6 +34,7 @@ export function PageShell({ title, description, onRefresh, actions, error, loadi
           {actions}
         </div>
       </div>
+      {stale && !error && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">This page may be out of date. {stale}</p>}
       {error ? (
         <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</p>
       ) : loading ? (

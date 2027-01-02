@@ -148,9 +148,14 @@ const approve = (actor: OrgActor, input: z.infer<typeof approveSchema>) => take(
 });
 
 const simpleSchema = z.object(keyed);
+/** Goods that will not arrive after all: the purchase request they were meant for waits for another answer. */
+async function reopenRequests(tx: Db, transferId: string) {
+  await tx.purchaseRequest.updateMany({ where: { transferId, purchaseOrderId: null }, data: { transferId: null, status: "APPROVED" } });
+  await tx.purchaseRequest.updateMany({ where: { transferId }, data: { transferId: null, status: "ORDERED" } });
+}
 const stop = (step: "reject" | "cancel", status: TransferStatus) => (actor: OrgActor, input: z.infer<typeof simpleSchema>) => take(actor, input.id, step, input.requestKey, input.note, async ({ tx, transfer }) => {
   await reserve(tx, transfer, release(transfer));
-  await tx.purchaseRequest.updateMany({ where: { transferId: transfer.id }, data: { transferId: null } });
+  await reopenRequests(tx, transfer.id);
   return { status, stockChanged: [transfer.fromId] };
 });
 
@@ -217,8 +222,10 @@ const takeBack = (actor: OrgActor, input: z.infer<typeof simpleSchema>) => take(
   const value = await unload(context, transfer.fromId, back, `${transfer.number} came back`);
   for (const { item, quantity: amount } of back) await tx.stockTransferItem.update({ where: { id: item.id }, data: { returned: { increment: amount } } });
   const after = (await tx.stockTransferItem.findMany({ where: { transferId: transfer.id } })).map(numbers);
+  const status = statusAfterReceipt(after);
+  if (status === "RETURNED") await reopenRequests(tx, transfer.id);
   return {
-    status: statusAfterReceipt(after), stockChanged: [transfer.fromId],
+    status, stockChanged: [transfer.fromId],
     details: back.map(({ item, quantity: amount }) => ({ name: item.name, unit: item.unit, returned: amount })),
     entries: [{ restaurantId: transfer.fromId, counterpartId: transfer.toId, kind: "STOCK_IN", key: `${eventId}:back`, value }],
   };
@@ -253,6 +260,8 @@ const settle = (actor: OrgActor, input: z.infer<typeof settleSchema>) => take(ac
     const settledBefore = round(line.received + line.returned);
     const parts = [row.arrived, row.returned, lost];
     const worth = parts.map((part, i) => valueOfPart(line.unitCost, round(settledBefore + parts.slice(0, i).reduce((s, p) => s + p, 0)), part));
+    const bears = row.lossAt === "from" ? transfer.fromId : transfer.toId;
+    if (lost && !actor.permissionsAt(bears).includes(TRANSFER_STEPS.settle.needs)) throw new ForbiddenError(`Only somebody who approves transfers of ${actor.branches.find((b) => b.id === bears)?.name ?? "that branch"} can accept its loss.`);
     loss[row.lossAt] += worth[2];
     details.push({ name: item.name, unit: item.unit, arrived: row.arrived, returned: row.returned, lost, lossAt: row.lossAt });
     await tx.stockTransferItem.update({ where: { id: item.id }, data: { received: { increment: row.arrived }, returned: { increment: row.returned }, missing: lostMissing, damaged: round(lost - lostMissing) } });

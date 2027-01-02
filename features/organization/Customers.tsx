@@ -59,16 +59,16 @@ export function CustomersScreen({ currency }: ScreenProps) {
   const { params, go } = useUrlState();
   const query = new URLSearchParams();
   for (const key of ["q", "branch", "show", "sort", "page"]) { const value = params.get(key); if (value) query.set(key, value); }
-  const { data, error, refresh, run } = useOffice<Directory>("customers", query.toString());
+  const { data, error, stale, refresh, run } = useOffice<Directory>("customers", query.toString());
   const [find, setFind] = useState(params.get("q") ?? "");
   const person = params.get("person");
   const money = (value: number) => formatCurrency(value, currency);
   return (
-    <PageShell title="Customers of All Branches" description={data?.shared === false ? "Each branch knows its own guests. Joining records is off." : "Guests are one person only when they proved the same contact in both branches"} onRefresh={refresh} error={data ? null : error} loading={!data}>
+    <PageShell title="Customers of All Branches" description={data?.shared === false ? "Each branch knows its own guests. Joining records is off." : "Guests are one person only when they proved the same contact in both branches"} onRefresh={refresh} error={data ? null : error} stale={stale} loading={!data}>
       {data && <>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><Stat title="People" value={data.summary.people} /><Stat title="Visited several branches" value={data.summary.several} /><Stat title="Came back" value={data.summary.repeat} /><Stat title="Spent" value={money(data.summary.spent)} /></div>
         <form className="flex flex-wrap gap-2" role="search" onSubmit={(e) => { e.preventDefault(); go({ q: find.trim() || null, page: null }); }}>
-          <input aria-label="Search customers" placeholder="Name, phone or email" value={find} onChange={(e) => setFind(e.target.value)} className="h-9 min-w-0 flex-1 rounded-xl border border-zinc-200 bg-white px-3 text-sm sm:max-w-xs" /><Button type="submit" size="sm" variant="outline">Search</Button>
+          <input aria-label="Search customers" placeholder="Name, phone or email" value={find} onChange={(e) => setFind(e.target.value)} className="h-9 min-w-40 flex-1 rounded-xl border border-zinc-200 bg-white px-3 text-sm sm:max-w-xs" /><Button type="submit" size="sm" variant="outline">Search</Button>
           <select aria-label="Branch" className={BOX} value={params.get("branch") ?? ""} onChange={(e) => go({ branch: e.target.value || null, page: null })}><option value="">Every branch</option>{data.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
           <select aria-label="Show" className={BOX} value={params.get("show") ?? "ALL"} onChange={(e) => go({ show: e.target.value === "ALL" ? null : e.target.value, page: null })}>{Object.entries(SHOW).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
           <select aria-label="Sort by" className={BOX} value={params.get("sort") ?? "RECENT"} onChange={(e) => go({ sort: e.target.value === "RECENT" ? null : e.target.value, page: null })}>{Object.entries(SORT).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>

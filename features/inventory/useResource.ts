@@ -19,11 +19,14 @@ export function useResource<T>(name: string, query = "", { base, topics } = INVE
   const { toast } = useToast();
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [unreachable, setUnreachable] = useState(false);
 
   const asked = useRef(query);
   useLayoutEffect(() => { asked.current = query; }, [query]);
   const load = useCallback(async () => {
-    const res = await fetch(`${base}/${name}${query ? `?${query}` : ""}`, { cache: "no-store", signal: AbortSignal.timeout(LOAD_TIMEOUT_MS * 2) });
+    const res = await fetch(`${base}/${name}${query ? `?${query}` : ""}`, { cache: "no-store", signal: AbortSignal.timeout(LOAD_TIMEOUT_MS * 2) })
+      .catch((failure) => { setUnreachable(true); throw failure; });
+    setUnreachable(false);
     const body = await res.json().catch(() => null);
     if (asked.current !== query) return;
     if (!res.ok) return setError(body?.error?.message ?? "Could not load this page.");
@@ -51,5 +54,7 @@ export function useResource<T>(name: string, query = "", { base, topics } = INVE
     [base, name, refresh, toast]
   );
 
-  return { data, error, refresh, run };
+  /** Why the data on the screen may be old, or null. */
+  const stale = data ? error ?? (unreachable ? "The server could not be reached." : null) : null;
+  return { data, error, stale, refresh, run };
 }

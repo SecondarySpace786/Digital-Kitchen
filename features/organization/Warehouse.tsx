@@ -18,12 +18,12 @@ const LINK = "inline-flex h-8 items-center rounded-lg border border-zinc-200 px-
 const worst = (row: Row) => (["OUT", "LOW", "OVER", "FINE"] as const).find((s) => row.places.some((p) => p.state === s)) ?? "FINE";
 
 export function WarehouseScreen({ currency, permissions }: ScreenProps) {
-  const { data, error, refresh } = useOffice<Data>("stock");
+  const { data, error, stale, refresh } = useOffice<Data>("stock");
   const [openId, setOpenId] = useState<string | null>(null);
   const open = data?.rows.find((r) => r.id === openId);
   const money = (value: number) => formatCurrency(value, currency);
   return (
-    <PageShell title="Central Warehouse" description="Stock of every branch and warehouse in one list" onRefresh={refresh} error={data ? null : error} loading={!data}
+    <PageShell title="Central Warehouse" description="Stock of every branch and warehouse in one list" onRefresh={refresh} error={data ? null : error} stale={stale} loading={!data}
       actions={data && permissions.includes("transfers.request") && data.branches.length > 1 && <Link className={LINK} href={`${OFFICE}/transfers`}>Stock transfers</Link>}>
       {data && <>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6"><Stat title="Stock value" value={money(data.totals.value)} /><Stat title="On the way" value={money(data.totals.moving)} /><Stat title="Low" value={data.totals.low} /><Stat title="Out of stock" value={data.totals.out} /><Stat title="Expiring soon" value={money(data.totals.near)} /><Stat title="Not used lately" value={money(data.totals.dead)} /></div>

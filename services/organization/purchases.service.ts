@@ -118,7 +118,8 @@ async function order(actor: OrgActor, input: z.infer<typeof orderSchema>) {
       supplierId: input.supplierId, expectedAt: input.expectedAt?.toISOString().slice(0, 10), notes: [input.notes, "For:", ...instructions].filter(Boolean).join("\n").slice(0, 500), transport: input.transport, tax: input.tax, discount: input.discount,
       items: lines.map((l) => {
         const { unit, factor } = LARGE[units.get(l.ingredientId)!.baseUnit];
-        return { ingredientId: l.ingredientId, quantity: round(l.quantity / factor), unit, unitPrice: input.prices.find((p) => l.parts.some((part) => part.itemId === p.itemId))?.price ?? 0 };
+        // Rounded up, so that every share can be handed on.
+        return { ingredientId: l.ingredientId, quantity: Math.ceil(round(l.quantity / factor, 6) * 1000) / 1000, unit, unitPrice: input.prices.find((p) => l.parts.some((part) => part.itemId === p.itemId))?.price ?? 0 };
       }),
     }), true);
     const saved = await tx.purchaseOrder.findUniqueOrThrow({ where: { id: purchase.id }, include: { items: true } });
@@ -135,19 +136,26 @@ async function distribute(actor: OrgActor, input: { id: string }) {
     await lockOrganization(tx, actor.organization.id);
     const [row] = await lockRequests(tx, actor, [input.id], ["ORDERED"]);
     const items = row.items.filter((i) => Number(i.approved) > 0);
+    const purchase = row.purchaseOrderId ? await tx.purchaseOrder.findUnique({ where: { id: row.purchaseOrderId }, select: { status: true } }) : null;
     const lines = new Map((await tx.purchaseOrderItem.findMany({ where: { id: { in: items.flatMap((i) => i.purchaseOrderItemId ?? []) } } })).map((l) => [l.id, l]));
     const shares = await tx.purchaseRequestItem.findMany({ where: { purchaseOrderItemId: { in: [...lines.keys()] }, request: { status: "FULFILLED" } }, select: { purchaseOrderItemId: true, approved: true } });
+    const shared: { ingredientId: string; quantity: number; note: null }[] = [];
     for (const item of items) {
       const line = lines.get(item.purchaseOrderItemId ?? "");
       const arrived = line ? round((Number(line.received) - Number(line.returned)) * Number(line.unitFactor)) : 0;
       const left = shareLeft(arrived, shares.filter((s) => s.purchaseOrderItemId === item.purchaseOrderItemId).map((s) => Number(s.approved)));
-      if (left < Number(item.approved)) throw new ConflictError(`${item.name}: ${formatQuantity(left, item.unit)} of this order can be handed on, and ${formatQuantity(Number(item.approved), item.unit)} are needed. Receive the goods first.`);
+      const quantity = Math.min(left, Number(item.approved));
+      // No more goods follow once the buyer has closed the order.
+      if (quantity < Number(item.approved) && purchase?.status !== "CLOSED") throw new ConflictError(`${item.name}: ${formatQuantity(left, item.unit)} of this order can be handed on, and ${formatQuantity(Number(item.approved), item.unit)} are needed. Receive the goods first, or close the order in Inventory to hand on what arrived.`);
+      if (quantity < Number(item.approved)) await tx.purchaseRequestItem.update({ where: { id: item.id }, data: { approved: quantity } });
+      if (quantity > 0) shared.push({ ingredientId: line!.ingredientId, quantity, note: null });
     }
+    if (!shared.length) throw new ConflictError("Nothing of this order is left to hand on.");
     const transfer = row.buyerId === row.restaurantId ? null : await requestTransfer(actor, {
-      fromId: row.buyerId!, toId: row.restaurantId, reason: `Purchase request ${row.number}`, notes: null, neededBy: row.neededBy, items: items.map((i) => ({ ingredientId: lines.get(i.purchaseOrderItemId!)!.ingredientId, quantity: Number(i.approved), note: null })),
+      fromId: row.buyerId!, toId: row.restaurantId, reason: `Purchase request ${row.number}`, notes: null, neededBy: row.neededBy, items: shared,
     }, tx);
     await tx.purchaseRequest.update({ where: { id: row.id }, data: { status: "FULFILLED", transferId: transfer?.id ?? null } });
-    await logOrganization(tx, actor, { branchId: row.restaurantId, kind: "PURCHASE", action: `Handed on ${row.number}`, refId: row.id, details: { transfer: transfer?.number ?? null } });
+    await logOrganization(tx, actor, { branchId: row.restaurantId, kind: "PURCHASE", action: `Handed on ${row.number}`, refId: row.id, details: { transfer: transfer?.number ?? null, items: items.map((i) => ({ name: i.name, unit: i.unit, approved: Number(i.approved), handedOn: shared.find((s) => s.ingredientId === lines.get(i.purchaseOrderItemId ?? "")?.ingredientId)?.quantity ?? 0 })) } });
     return transfer;
   }, TX);
 }

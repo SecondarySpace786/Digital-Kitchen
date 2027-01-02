@@ -2,11 +2,13 @@
 
 import { readSales } from "@/lib/offline/queue";
 import { isWaiting } from "@/lib/offline/records";
-import { hasUnsaved } from "@/components/navigation/unsaved";
+import { TAB_BRANCH_KEY } from "@/lib/organization/tab-branch";
+import { forgetUnsaved, hasUnsaved } from "@/components/navigation/unsaved";
 import { readStored } from "@/features/pos/storage";
 import { requestJson } from "@/features/staff/request";
 
-const SEEN_KEY = "tableos_tab_branch";
+/** Somebody else signing in on this tab is not a change of branch. */
+const seen = (userId: string, branchId: string) => `${userId}:${branchId}`;
 const recentKey = (userId: string) => `tableos_recent_branches:${userId}`;
 const MAX_RECENT = 4;
 
@@ -26,7 +28,7 @@ export const readRecent = (userId: string) => readStored<string[]>(recentKey(use
 function remember(userId: string, branchId: string) {
   try {
     localStorage.setItem(recentKey(userId), JSON.stringify([branchId, ...readRecent(userId).filter((id) => id !== branchId)].slice(0, MAX_RECENT)));
-    sessionStorage.setItem(SEEN_KEY, branchId);
+    sessionStorage.setItem(TAB_BRANCH_KEY, seen(userId, branchId));
   } catch {
     // Without storage the list of recent branches stays empty.
   }
@@ -36,15 +38,17 @@ function remember(userId: string, branchId: string) {
 export async function openBranch(userId: string, branchId: string, href?: string) {
   const reply = await requestJson<{ href: string }>("/api/branches", "POST", { branchId });
   remember(userId, branchId);
+  // They have just agreed to leave, so the browser does not ask again.
+  forgetUnsaved();
   window.location.assign(href ?? reply.href);
 }
 
 /** True when this tab showed another branch before it was reloaded. */
-export function tabMoved(branchId: string) {
+export function tabMoved(userId: string, branchId: string) {
   try {
-    const before = sessionStorage.getItem(SEEN_KEY);
-    sessionStorage.setItem(SEEN_KEY, branchId);
-    return !!before && before !== branchId;
+    const before = sessionStorage.getItem(TAB_BRANCH_KEY);
+    sessionStorage.setItem(TAB_BRANCH_KEY, seen(userId, branchId));
+    return !!before?.startsWith(seen(userId, "")) && before !== seen(userId, branchId);
   } catch {
     return false;
   }

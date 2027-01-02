@@ -60,7 +60,7 @@ function ShareSupplier({ data, supplier, run, onClose }: { data: Data; supplier:
 
 export function PurchasesScreen({ currency, permissions }: ScreenProps) {
   const { params, go } = useUrlState();
-  const { data, error, refresh, run } = useOffice<Data>("purchases");
+  const { data, error, stale, refresh, run } = useOffice<Data>("purchases");
   const [asking, setAsking] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [ordering, setOrdering] = useState(false);
@@ -89,7 +89,7 @@ export function PurchasesScreen({ currency, permissions }: ScreenProps) {
   const STEP: Record<string, string> = { decide: "Decide", order: "Order", supply: "From stock", reopen: "Order again", distribute: "Hand out", cancel: "Cancel" };
 
   return (
-    <PageShell title="Purchasing for All Branches" description="Branches ask, head office approves and buys together" onRefresh={refresh} error={data ? null : error} loading={!data}
+    <PageShell title="Purchasing for All Branches" description="Branches ask, head office approves and buys together" onRefresh={refresh} error={data ? null : error} stale={stale} loading={!data}
       actions={data && <>{chosen.length > 1 && <Button size="sm" variant="secondary" leftIcon={<ShoppingCart className="h-3.5 w-3.5" />} onClick={() => setOrdering(true)}>Order {chosen.length} together</Button>}{data.branches.some((b) => b.mayRequest) && <Button size="sm" variant={chosen.length > 1 ? "outline" : "secondary"} leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={() => setAsking(true)}>Ask for goods</Button>}</>}>
       {data && <>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><Stat title="Waiting for approval" value={data.counts.pending} /><Stat title="Approved, not ordered" value={data.counts.approved} /><Stat title="Ordered" value={data.counts.ordered} />{may && <Stat title="Owed to suppliers" value={money(data.counts.owed)} />}</div>

@@ -24,7 +24,7 @@ const HELP: Record<Kind, string> = { ORGANIZATION: "Every branch, and what belon
 
 export function BackupScreen() {
   const { toast } = useToast();
-  const { data, error, refresh } = useOffice<Data>("backup");
+  const { data, error, stale, refresh } = useOffice<Data>("backup");
   const [kind, setKind] = useState<Kind>("ORGANIZATION");
   const [ids, setIds] = useState<string[]>([]);
   const [progress, setProgress] = useState<Set | null>(null);
@@ -47,7 +47,7 @@ export function BackupScreen() {
   const kinds = data ? (Object.keys(data.kinds) as Kind[]).filter((k) => k === "BRANCHES" || data.everywhere) : [];
   const chosen = kinds.includes(kind) ? kind : kinds[0];
   return (
-    <PageShell title="Organization Backup" description="Copies of every branch and of head office. Automatic backups of each branch keep running as before." onRefresh={refresh} error={data ? null : error} loading={!data}>
+    <PageShell title="Organization Backup" description="Copies of every branch and of head office. Automatic backups of each branch keep running as before." onRefresh={refresh} error={data ? null : error} stale={stale} loading={!data}>
       {data && <>
         <Panel title="New backup"><div className="space-y-3">
           <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="What to save">{kinds.map((k) => <button key={k} type="button" role="radio" aria-checked={chosen === k} onClick={() => setKind(k)} className={`cursor-pointer rounded-xl border p-3 text-left text-xs ${chosen === k ? "border-amber-500 bg-amber-50" : "border-zinc-200 hover:bg-zinc-50"}`}><b className="block text-sm text-zinc-900">{data.kinds[k]}</b><span className="text-zinc-600">{HELP[k]}</span></button>)}</div>

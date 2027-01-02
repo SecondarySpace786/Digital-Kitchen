@@ -14,6 +14,7 @@ import { AppError, NotFoundError } from "@/lib/errors";
 import { placeLabel } from "@/lib/order-place";
 import { prisma } from "@/lib/prisma";
 import { getZonedParts, safeTimeZone } from "@/lib/timezone";
+import { ownsOrganizationOf } from "@/services/organization/access.service";
 
 export type BackupKind = "manual" | "automatic" | "safety";
 export type BackupFormat = "zip" | "json";
@@ -53,6 +54,13 @@ export async function listBackups(restaurantId: string): Promise<BackupEntry[]> 
   return objects
     .flatMap(({ key, size }) => toEntry(key, size) ?? [])
     .sort((a, b) => b.id.localeCompare(a.id));
+}
+
+/** An owner of this restaurant, or of every branch of its organization. Branches opened by head office have no owner of their own. */
+export async function mayBackUp(userId: string, restaurantId: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { isActive: true, role: true, restaurantId: true } });
+  if (!user?.isActive) return false;
+  return (user.role === "OWNER" && user.restaurantId === restaurantId) || ownsOrganizationOf(userId, restaurantId);
 }
 
 function assertEntryId(id: string) {

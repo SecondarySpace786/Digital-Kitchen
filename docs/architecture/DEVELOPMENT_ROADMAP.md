@@ -21,7 +21,7 @@ Each phase starts only after the owner **approves** the one before it.
 | 09.7 | SEO and Google search visibility | Implemented and tested locally, see [PHASE_09_7_IMPLEMENTATION.md](../development-phases/PHASE_09_7_IMPLEMENTATION.md) |
 | 10 | Advanced AI business assistant | Implemented and tested locally, see [PHASE_10_AUDIT_REPORT.md](../audit-reports/PHASE_10_AUDIT_REPORT.md) |
 | 11 | PWA and offline support | Implemented and tested locally, see [PHASE_11_AUDIT_REPORT.md](../audit-reports/PHASE_11_AUDIT_REPORT.md) |
-| 12 | Multi-branch management | Implemented and tested locally, see [PHASE_12_IMPLEMENTATION.md](../development-phases/PHASE_12_IMPLEMENTATION.md) |
+| 12 | Multi-branch management | Implemented, audited and repaired locally, ready for a pilot, see [PHASE_12_AUDIT_REPORT.md](../audit-reports/PHASE_12_AUDIT_REPORT.md) |
 | 13 | Digital menu customization and branding | Not Started |
 | 14 | SaaS and platform super admin system | Not Started |
 

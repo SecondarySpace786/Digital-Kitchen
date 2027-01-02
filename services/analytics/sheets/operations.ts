@@ -20,7 +20,7 @@ import { IS_ORDER, IS_SOLD, salesRows, SOLD_AT, type Range } from "../facts.serv
 import type { Scope, Sees } from "../context";
 
 const signed = Prisma.sql`SIGN(s.quantity) * s.cost`;
-const VALUED = Prisma.sql`s.type NOT IN ('RESERVATION', 'RELEASE', 'TRANSFER')`;
+const VALUED = Prisma.sql`s.type NOT IN ('RESERVATION', 'RELEASE')`;
 
 /** Stock value now, and at an earlier moment by undoing every movement since then. */
 export async function stockValues(restaurantId: string, at: Date) {

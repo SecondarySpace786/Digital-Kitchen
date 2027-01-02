@@ -12,6 +12,7 @@ export function TillNotice({ viaHub, local, copied, reachable, ready, age, waiti
   const text = storageError ? `Sales cannot be saved on this device: ${storageError}`
     : reachable && waiting > 0 && pause === "SIGNED_OUT" ? "The connection is back, but your session ended. Sign in to send these sales. They are safe here."
     : reachable && waiting > 0 && pause === "OTHER_ACCOUNT" ? "These sales were taken by someone else. They, or a supervisor, must sign in here to send them."
+    : reachable && waiting > 0 && pause === "OTHER_BRANCH" ? "You cannot open the branch where these sales were taken. Somebody who works there must sign in here to send them. They are safe here."
     : copied && reachable ? "The connection is back."
     : local && !ready ? "No connection. Selling without one is not switched on for this restaurant yet, so the cart waits here."
     : local && age.expired ? "No connection, and the saved menu is more than three days old. Connect once to sell again."

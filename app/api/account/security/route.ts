@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
     const session =
       input.action === "idleLock"
         ? await requireApiPermission("settings.manage")
-        : await requireTenantApiSession();
+        : await requireTenantApiSession(undefined, { readOnlyMayPost: true });
 
     if (input.action === "idleLock") {
       await prisma.restaurant.update({

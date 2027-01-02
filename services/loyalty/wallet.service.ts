@@ -33,16 +33,20 @@ export const walletOf = async (db: Tx, customerId: string) => (await walletsOf(d
 export const usableVouchers = (customerId: string, wallet: Wallet) =>
   ({ OR: [{ customerId }, ...(wallet.others.length ? [{ customerId: { in: wallet.ids }, source: "ORGANIZATION" }] : [])] });
 
+/** Holds every record of a person, always in the same order, so two branches never wait for each other. */
+export async function lockWallet(tx: Tx, customerId: string): Promise<Wallet> {
+  const { ids } = await walletOf(tx, customerId);
+  await tx.$queryRaw`SELECT id FROM "Customer" WHERE id = ANY(${ids}::text[]) ORDER BY id FOR UPDATE`;
+  return walletOf(tx, customerId);
+}
+
 /**
  * Brings what somebody is about to spend into this branch. Every record of the person is held until the
  * transaction ends, so the same points or voucher cannot be spent in two branches at once.
  */
 export async function gather(tx: Tx, restaurantId: string, customerId: string, want: { points?: number; voucherIds?: string[] }) {
-  const first = await walletOf(tx, customerId);
-  if (!first.others.length) return;
-  // Always in the same order, so two branches never wait for each other.
-  await tx.$queryRaw`SELECT id FROM "Customer" WHERE id = ANY(${first.ids}::text[]) ORDER BY id FOR UPDATE`;
-  const [wallet, own] = [await walletOf(tx, customerId), await tx.customer.findUniqueOrThrow({ where: { id: customerId }, select: { loyaltyPoints: true } })];
+  if (!(await walletOf(tx, customerId)).others.length) return;
+  const [wallet, own] = [await lockWallet(tx, customerId), await tx.customer.findUniqueOrThrow({ where: { id: customerId }, select: { loyaltyPoints: true } })];
 
   let missing = (want.points ?? 0) - own.loyaltyPoints;
   // Nothing moves when it would not be enough anyway.

@@ -33,7 +33,7 @@ function BranchCard({ row }: { row: Data["rows"][number] }) {
 }
 
 export function HealthScreen() {
-  const { data, error, refresh, run } = useOffice<Data>("health");
+  const { data, error, stale, refresh, run } = useOffice<Data>("health");
   const [form, setForm] = useState<FormSpec | null>(null);
   const limits = () => setForm({
     title: "When to raise an alert", initial: { ...data!.limits },
@@ -45,7 +45,7 @@ export function HealthScreen() {
     onSubmit: (values) => run("limits", { ...values, alerts: !!values.alerts }, "Alert rules saved"),
   });
   return (
-    <PageShell title="Branch Health" description="What the cloud last heard from each branch" onRefresh={refresh} error={data ? null : error} loading={!data}
+    <PageShell title="Branch Health" description={data ? `What the cloud last heard from each branch. Checked ${at(data.now)}.` : "What the cloud last heard from each branch"} onRefresh={refresh} error={data ? null : error} stale={stale} loading={!data}
       actions={data && <><Button size="sm" variant="outline" onClick={() => run("check", {}, "Checked")}>Check now</Button>{data.mayConfigure && <Button size="sm" variant="outline" leftIcon={<Settings2 className="h-3.5 w-3.5" />} onClick={limits}>Alert rules</Button>}</>}>
       {data && <>
         <ul className="flex flex-wrap gap-2 text-xs">{Object.entries(data.states).map(([key]) => <li key={key} className="flex items-center gap-1.5"><StatusPill list={HEALTH} value={key} /><b>{data.rows.filter((r) => r.state === key).length}</b></li>)}</ul>

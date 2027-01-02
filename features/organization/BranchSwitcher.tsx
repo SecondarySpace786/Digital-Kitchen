@@ -9,7 +9,7 @@ import { connectionLabel, LiveStatusDot } from "@/components/ui/LiveStatusDot";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/ToastProvider";
 import { BRANCH_STATUSES, type BranchStatus } from "@/lib/organization/branch";
-import { loadJson } from "@/lib/realtime/load";
+import { call, messageOf } from "@/features/complaints/request";
 import { cn } from "@/lib/utils";
 import type { SwitchBranch } from "@/services/organization/switcher.service";
 import { leftBehind, openBranch, readRecent, tabMoved } from "./switch";
@@ -47,7 +47,7 @@ function BranchRow({ branch, active, busy, onChoose }: { branch: SwitchBranch; a
 function SwitchDialog({ place, userId, onClose }: { place: Place; userId: string; onClose: () => void }) {
   const { toast } = useToast();
   const [branches, setBranches] = useState<SwitchBranch[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [city, setCity] = useState("");
   const [busy, setBusy] = useState(false);
@@ -55,7 +55,7 @@ function SwitchDialog({ place, userId, onClose }: { place: Place; userId: string
   const [recent] = useState(() => readRecent(userId));
 
   useEffect(() => {
-    loadJson<{ branches: SwitchBranch[] }>("/api/branches").then((reply) => setBranches(reply.branches), () => setFailed(true));
+    call<{ branches: SwitchBranch[] }>("/api/branches").then((reply) => setBranches(reply.branches), (error) => setFailed(messageOf(error)));
   }, []);
 
   const needle = search.trim().toLowerCase();
@@ -114,7 +114,7 @@ function SwitchDialog({ place, userId, onClose }: { place: Place; userId: string
           )}
         </div>
         <div role="listbox" aria-label="Branches" className="max-h-[50dvh] space-y-3 overflow-y-auto pr-1">
-          {failed ? <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">The branches could not be loaded. Check the connection and try again.</p>
+          {failed ? <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{failed}</p>
             : !branches ? <p className="flex items-center gap-2 p-3 text-sm text-zinc-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading branches…</p>
               : !shown.length ? <p className="p-3 text-sm text-zinc-500">No branch matches.</p> : (
                 <>
@@ -139,8 +139,8 @@ export function BranchSwitcher({ place, userId, watch = false }: { place: Place;
   const status = useConnectionStatus();
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    if (watch && tabMoved(place.branchId)) toast({ variant: "info", title: `This tab now shows ${place.branchName}`, description: "The branch was changed in another tab." });
-  }, [watch, place.branchId, place.branchName, toast]);
+    if (watch && tabMoved(userId, place.branchId)) toast({ variant: "info", title: `This tab now shows ${place.branchName}`, description: "The branch was changed in another tab." });
+  }, [watch, userId, place.branchId, place.branchName, toast]);
 
   return (
     <>

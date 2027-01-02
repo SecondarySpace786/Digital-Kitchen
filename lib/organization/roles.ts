@@ -111,6 +111,11 @@ export const ORG_ROLE_KEYS = Object.keys(ORG_ROLES) as OrgRoleKey[];
 export const isOrgRole = (key: string): key is OrgRoleKey => key in ORG_ROLES;
 export const orgRole = (key: string): OrgRole | null => (isOrgRole(key) ? ORG_ROLES[key] : null);
 
+/** How a job in the home branch compares with the roles above. */
+export const HOME_RANK: Record<UserRole, number> = {
+  SUPER_ADMIN: 100, OWNER: 100, MANAGER: 70, ACCOUNTANT: 60, CASHIER: 30, RECEPTIONIST: 29, WAITER: 28, KITCHEN: 27, RIDER: 20, CLEANING: 10,
+};
+
 /** Roles that reach every branch they are given, and are only handed out by an owner. */
 export const SENIOR_ROLES: OrgRoleKey[] = ["ORGANIZATION_OWNER", "HEAD_OFFICE_ADMIN", "REGIONAL_MANAGER", "ACCOUNTANT", "AUDITOR"];
 

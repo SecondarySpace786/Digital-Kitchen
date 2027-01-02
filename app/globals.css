@@ -326,6 +326,15 @@ html.dark :is(.bg-amber-50, .bg-emerald-50, .bg-rose-50, .bg-sky-50, .bg-orange-
   color: #27272a !important;
 }
 
+/* Red and amber words on dark cards. On the light tints above they keep their dark shade. */
+html.dark :is(.text-rose-600, .text-rose-700):not(.bg-rose-50, .bg-rose-50 *, .bg-rose-100, .bg-rose-100 *, .bg-amber-50, .bg-amber-50 *, .bg-amber-100, .bg-amber-100 *) {
+  color: #fb7185;
+}
+
+html.dark :is(.text-amber-700, .text-amber-800):not(.bg-amber-50, .bg-amber-50 *, .bg-amber-100, .bg-amber-100 *, .bg-rose-50, .bg-rose-50 *, .bg-orange-50, .bg-orange-50 *) {
+  color: #fbbf24;
+}
+
 html.dark :is(.bg-amber-50\/40, .bg-amber-50\/50, .bg-amber-50\/60):is(.text-amber-800, .text-amber-900) {
   color: #fcd34d;
 }

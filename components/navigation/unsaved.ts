@@ -4,6 +4,8 @@ import { useEffect, useId } from "react";
 
 const dirtyForms = new Set<string>();
 export const hasUnsaved = () => dirtyForms.size > 0;
+/** For a page change that somebody already agreed to. */
+export const forgetUnsaved = () => dirtyForms.clear();
 const MESSAGE = "You have unsaved changes. Leave without saving?";
 
 /** Marks a form as holding unsaved edits while `dirty` is true. */

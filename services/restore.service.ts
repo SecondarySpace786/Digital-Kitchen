@@ -30,6 +30,7 @@ import { deleteTenantImage, isCloudinaryConfigured, uploadTenantImage } from "@/
 import { AppError, ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { createSafetyBackup, readStoredBackup } from "@/services/backup.service";
+import { organizationReady } from "@/services/organization/ready";
 
 const moduleIds = MODULES.map((m) => m.id) as [ModuleId, ...ModuleId[]];
 
@@ -252,11 +253,21 @@ export async function previewRestore(actor: Actor, request: RestoreRequest) {
     errors,
     summary: plan?.summary ?? [],
     conflicts: plan?.conflicts.slice(0, 200) ?? [],
-    warnings: plan?.warnings ?? [],
+    warnings: [...(plan?.warnings ?? []), ...(await movedSince(actor.restaurantId, request.mode, manifest.createdAt))],
     requiredModules: plan?.requiredModules ?? [],
     contactDetails: pick(CONTACT_FIELDS),
     paymentDestinations: pick(PAYMENT_DESTINATION_FIELDS),
   };
+}
+
+/** Goods that travelled between branches after the backup are not in it, so the stock has to be counted after a complete restore. */
+async function movedSince(restaurantId: string, mode: RestoreRequest["mode"], createdAt: string) {
+  if (mode !== "complete" || !(await organizationReady())) return [];
+  const where = { createdAt: { gte: new Date(createdAt) }, action: { in: ["dispatch", "receive", "takeBack", "settle"] } };
+  const transfers = await prisma.stockTransfer.findMany({ where: { OR: [{ fromId: restaurantId }, { toId: restaurantId }], events: { some: where } }, select: { number: true }, orderBy: { number: "asc" } });
+  if (!transfers.length) return [];
+  const numbers = transfers.slice(0, 10).map((t) => t.number).join(", ");
+  return [`Goods moved to or from other branches after this backup was made: ${numbers}${transfers.length > 10 ? ` and ${transfers.length - 10} more` : ""}. The stock goes back to the day of the backup, so count these goods after the restore.`];
 }
 
 export type RestorePreview = Awaited<ReturnType<typeof previewRestore>>;
@@ -324,6 +335,7 @@ export async function runRestore(actor: Actor, request: RestoreRequest, onProgre
 
   onProgress("Mapping relationships", 0, 1);
   const before = await readWorkspace(prisma, actor.restaurantId);
+  const moved = await movedSince(actor.restaurantId, request.mode, document.manifest.createdAt);
   const images = imagePlanner(document, before, access.foreign);
   const context = { actor, request, data, foreign: access.foreign };
   const draft = await buildPlan({ ...context, current: before, resolveImage: images.resolve, tx: prisma });
@@ -374,7 +386,7 @@ export async function runRestore(actor: Actor, request: RestoreRequest, onProgre
     onProgress("Restoration completed", 1, 1);
     return {
       summary: plan.summary,
-      warnings: plan.warnings,
+      warnings: [...plan.warnings, ...moved],
       conflicts: plan.conflicts.length,
       missingAssets: document.manifest.missingAssets,
       safetyBackupId: safetyBackup?.id ?? null,

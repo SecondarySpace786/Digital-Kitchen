@@ -57,38 +57,44 @@ function Shared({ data, run }: { data: Data; run: Run }) {
   );
 }
 
+type Rule = Data["settings"];
+type Edits = { name?: string; logoUrl?: string; publicPage?: boolean; customers?: Partial<Rule["customers"]>; loyalty?: Rule["loyalty"]; routing?: Partial<Rule["routing"]>; transfers?: Rule["transfers"] };
+
 function Rules({ data, run }: { data: Data; run: Run }) {
   const s = data.settings;
-  const start = () => ({
-    name: data.organization.name, logoUrl: data.organization.logoUrl ?? "", publicPage: s.publicPage, customers: { ...s.customers }, loyalty: { ...s.loyalty }, routing: { ...s.routing }, transfers: { ...s.transfers },
-  });
-  const [v, setV] = useState(start);
-  const [changed, setChanged] = useState(false);
+  // Only what was changed here is sent, so nothing that somebody else saved in the meantime is undone.
+  const [edits, setEdits] = useState<Edits>({});
+  const v = {
+    name: data.organization.name, logoUrl: data.organization.logoUrl ?? "", publicPage: s.publicPage, ...edits, customers: { ...s.customers, ...edits.customers }, loyalty: { ...s.loyalty, ...edits.loyalty }, routing: { ...s.routing, ...edits.routing }, transfers: { ...s.transfers, ...edits.transfers },
+  };
+  const changed = Object.keys(edits).length > 0;
   const [busy, setBusy] = useState(false);
   useUnsaved(changed);
-  const set = (next: Partial<typeof v>) => { setChanged(true); setV((old) => ({ ...old, ...next })); };
+  const set = (next: Edits) => setEdits((old) => ({
+    ...old, ...next, ...(next.customers && { customers: { ...old.customers, ...next.customers } }), ...(next.routing && { routing: { ...old.routing, ...next.routing } }),
+  }));
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
     setBusy(true);
-    const ok = await run("rules", { ...v, customers: { ...v.customers, complaintDays: Number(v.customers.complaintDays) }, routing: { ...v.routing, maxWaiting: Number(v.routing.maxWaiting) } }, "Organization saved");
+    const ok = await run("rules", edits, "Organization saved");
     setBusy(false);
-    if (ok) setChanged(false);
+    if (ok) setEdits({});
   };
   return (
     <form onSubmit={save}><fieldset disabled={!data.canEdit} className="grid gap-4 lg:grid-cols-2">
       <Panel title="Organization"><div className="space-y-3"><Input label="Name" required maxLength={80} value={v.name} onChange={(e) => set({ name: e.target.value })} /><ImageUploadField label="Logo" folder="branding" value={v.logoUrl} onChange={(logoUrl) => set({ logoUrl })} /><Check label="Guest page with all branches" hint={`/branches/${data.organization.slug}`} checked={v.publicPage} onChange={(publicPage) => set({ publicPage })} /><Check label="Another person has to approve a stock transfer" checked={v.transfers.separateApproval} onChange={(separateApproval) => set({ transfers: { separateApproval } })} /></div></Panel>
-      <Panel title="Customers and complaints"><div className="space-y-3"><Check label="Know guests in every branch" hint="Records are only joined after the guest proved the same phone number or email in both branches. Names are never compared." checked={v.customers.shared} onChange={(shared) => set({ customers: { ...v.customers, shared } })} /><Check label="Tell the next branch about an earlier complaint" hint="Staff with customer access see what happened when the guest orders again." checked={v.customers.complaintAlerts} onChange={(complaintAlerts) => set({ customers: { ...v.customers, complaintAlerts } })} /><Input label="For how many days" type="number" min={1} max={365} value={String(v.customers.complaintDays)} onChange={(e) => set({ customers: { ...v.customers, complaintDays: e.target.value as never } })} /></div></Panel>
-      <Panel title="Loyalty"><div className="space-y-3"><label className="block space-y-1.5"><span className="text-xs font-semibold text-zinc-700">Points can be used</span><select className={SELECT} value={v.loyalty.scope} onChange={(e) => set({ loyalty: { ...v.loyalty, scope: e.target.value as typeof v.loyalty.scope } })}><option value="BRANCH">Only where they were earned</option><option value="ORGANIZATION">In every branch</option><option value="SELECTED">In chosen branches</option></select></label>{v.loyalty.scope !== "BRANCH" && !v.customers.shared && <p className="text-xs font-semibold text-amber-800">This needs &ldquo;Know guests in every branch&rdquo;.</p>}{v.loyalty.scope === "SELECTED" && <BranchPicker branches={data.branches} value={v.loyalty.branchIds} onChange={(branchIds) => set({ loyalty: { ...v.loyalty, branchIds } })} />}</div></Panel>
-      <Panel title="Delivery"><div className="space-y-3"><label className="block space-y-1.5"><span className="text-xs font-semibold text-zinc-700">Suggest the branch with the</span><select className={SELECT} value={v.routing.by} onChange={(e) => set({ routing: { ...v.routing, by: e.target.value as typeof v.routing.by } })}><option value="TIME">Fastest delivery</option><option value="DISTANCE">Shortest distance</option><option value="FEE">Lowest charge</option></select></label><Input label="Skip a branch with more waiting orders than" type="number" min={0} max={1000} value={String(v.routing.maxWaiting)} onChange={(e) => set({ routing: { ...v.routing, maxWaiting: e.target.value as never } })} hint="0 means no limit. An order that was placed is never moved by itself." /></div></Panel>
+      <Panel title="Customers and complaints"><div className="space-y-3">{data.canEdit && !data.isOwner && <p className="text-xs text-zinc-500">Only the organization owner decides whether branches share customers and where points count.</p>}<Check label="Know guests in every branch" disabled={!data.isOwner} hint="Records are only joined after the guest proved the same phone number or email in both branches. Names are never compared." checked={v.customers.shared} onChange={(shared) => set({ customers: { shared } })} /><Check label="Tell the next branch about an earlier complaint" hint="Staff with customer access see what happened when the guest orders again." checked={v.customers.complaintAlerts} onChange={(complaintAlerts) => set({ customers: { complaintAlerts } })} /><Input label="For how many days" type="number" min={1} max={365} value={String(v.customers.complaintDays)} onChange={(e) => set({ customers: { complaintDays: e.target.value as never } })} /></div></Panel>
+      <Panel title="Loyalty"><fieldset disabled={!data.isOwner} className="space-y-3"><label className="block space-y-1.5"><span className="text-xs font-semibold text-zinc-700">Points can be used</span><select className={SELECT} value={v.loyalty.scope} onChange={(e) => set({ loyalty: { ...v.loyalty, scope: e.target.value as typeof v.loyalty.scope } })}><option value="BRANCH">Only where they were earned</option><option value="ORGANIZATION">In every branch</option><option value="SELECTED">In chosen branches</option></select></label>{v.loyalty.scope !== "BRANCH" && !v.customers.shared && <p className="text-xs font-semibold text-amber-800">This needs &ldquo;Know guests in every branch&rdquo;.</p>}{v.loyalty.scope === "SELECTED" && <BranchPicker branches={data.branches} value={v.loyalty.branchIds} onChange={(branchIds) => set({ loyalty: { ...v.loyalty, branchIds } })} />}</fieldset></Panel>
+      <Panel title="Delivery"><div className="space-y-3"><label className="block space-y-1.5"><span className="text-xs font-semibold text-zinc-700">Suggest the branch with the</span><select className={SELECT} value={v.routing.by} onChange={(e) => set({ routing: { by: e.target.value as typeof v.routing.by } })}><option value="TIME">Fastest delivery</option><option value="DISTANCE">Shortest distance</option><option value="FEE">Lowest charge</option></select></label><Input label="Skip a branch with more waiting orders than" type="number" min={0} max={1000} value={String(v.routing.maxWaiting)} onChange={(e) => set({ routing: { maxWaiting: e.target.value as never } })} hint="0 means no limit. An order that was placed is never moved by itself." /></div></Panel>
       {data.canEdit && <div className="lg:col-span-2"><Button type="submit" variant="secondary" isLoading={busy} disabled={!changed}>Save</Button></div>}
     </fieldset></form>
   );
 }
 
 export function SettingsScreen() {
-  const { data, error, refresh, run } = useOffice<Data>("settings");
+  const { data, error, stale, refresh, run } = useOffice<Data>("settings");
   return (
-    <PageShell title="Organization Settings" description="What all branches share, and what each one decides itself" onRefresh={refresh} error={data ? null : error} loading={!data}>
+    <PageShell title="Organization Settings" description="What all branches share, and what each one decides itself" onRefresh={refresh} error={data ? null : error} stale={stale} loading={!data}>
       {data && <><Shared key={JSON.stringify(data.shared.map((s) => s.mode))} data={data} run={run} /><Rules data={data} run={run} /></>}
     </PageShell>
   );

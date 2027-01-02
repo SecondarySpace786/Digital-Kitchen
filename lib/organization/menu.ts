@@ -59,7 +59,8 @@ export function mergeDish(source: DishValues, current: DishValues, published: Pa
     if (field === "station" && source.station && !stations.has(source.station)) continue;
     Object.assign(next, { [field]: source[field] });
   }
-  const sent = Object.fromEntries(fields.map((field) => [field, source[field]])) as Partial<DishValues>;
+  // Sending the same value as the branch's own does not end the branch's choice.
+  const sent = Object.fromEntries(fields.filter((field) => !(kept.has(field) && sameValue(source[field], current[field]))).map((field) => [field, source[field]])) as Partial<DishValues>;
   return { next, published: { ...published, ...sent }, kept: [...kept].filter((field) => fields.includes(field)) };
 }
 

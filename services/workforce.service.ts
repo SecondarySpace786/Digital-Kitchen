@@ -12,14 +12,14 @@ import {
 import { PIN_DEV_USER_ID } from "@/lib/auth-mode";
 import { riderPayroll } from "@/services/delivery/payroll.service";
 
-export async function getWorkforceDashboardData(restaurantId: string) {
+export async function getWorkforceDashboardData(restaurantId: string, { pay = true } = {}) {
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
 
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-  const [restaurant, users, shifts30d, recentLogs] = await Promise.all([
+  const [restaurant, users, shifts30d, recentLogs, shiftsElsewhere] = await Promise.all([
     prisma.restaurant.findUnique({
       where: { id: restaurantId },
       select: { id: true, name: true, slug: true, currency: true, timezone: true },
@@ -58,6 +58,11 @@ export async function getWorkforceDashboardData(restaurantId: string) {
       take: 25,
       include: { user: { select: { name: true, role: true } } },
     }),
+    // Somebody is paid by their own branch, also for the hours they worked in another one.
+    prisma.staffShift.findMany({
+      where: { user: { restaurantId }, restaurantId: { not: restaurantId }, clockInAt: { gte: thirtyDaysAgo } },
+      select: { userId: true, clockInAt: true, clockOutAt: true, totalMinutes: true },
+    }),
   ]);
 
   const nowMs = Date.now();
@@ -66,7 +71,7 @@ export async function getWorkforceDashboardData(restaurantId: string) {
   const totalMinutesByUser = new Map<string, number>();
   const overtimeMinutesByUser = new Map<string, number>();
 
-  for (const s of shifts30d) {
+  for (const s of [...shifts30d, ...shiftsElsewhere]) {
     const mins =
       s.totalMinutes ?? calculateShiftMinutes(s.clockInAt, s.clockOutAt, 0, nowMs);
     totalMinutesByUser.set(s.userId, (totalMinutesByUser.get(s.userId) ?? 0) + mins);
@@ -74,6 +79,8 @@ export async function getWorkforceDashboardData(restaurantId: string) {
       s.userId,
       (overtimeMinutesByUser.get(s.userId) ?? 0) + calculateOvertimeMinutes(mins, 480)
     );
+  }
+  for (const s of shifts30d) {
     if (!s.clockOutAt) activeShiftByUser.set(s.userId, s.clockInAt.toISOString());
     if (s.clockInAt >= startOfDay) presentTodaySet.add(s.userId);
   }
@@ -117,7 +124,7 @@ export async function getWorkforceDashboardData(restaurantId: string) {
       lastLoginAt: u.lastLoginAt ? u.lastLoginAt.toISOString() : null,
       totalMinutes30d,
       overtimeMinutes30d,
-      payroll,
+      payroll: pay ? payroll : null,
     };
   });
 
@@ -133,7 +140,7 @@ export async function getWorkforceDashboardData(restaurantId: string) {
   );
   const monthlyLabourCost = employees
     .filter((e) => e.isActive && e.role !== "OWNER")
-    .reduce((s, e) => s + e.payroll.netSalary, 0);
+    .reduce((s, e) => s + (e.payroll?.netSalary ?? 0), 0);
 
   const allDocuments = employees.flatMap((e) =>
     e.documents.map((doc) => ({
@@ -162,7 +169,7 @@ export async function getWorkforceDashboardData(restaurantId: string) {
         activeEmployees.length - activeEmployees.filter((e) => e.presentToday).length
       ),
       overtimeHours30d: Number((totalOvertimeMinutes / 60).toFixed(1)),
-      monthlyLabourCost: Math.round(monthlyLabourCost),
+      monthlyLabourCost: pay ? Math.round(monthlyLabourCost) : null,
       documentsUploaded: allDocuments.length,
       missingCvCount: activeEmployees.filter(
         (e) => e.role !== "OWNER" && !e.documents.some((d) => d.category === "CV_RESUME")

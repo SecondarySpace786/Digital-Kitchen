@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
-import type { UserRole } from "@prisma/client";
+import type { Prisma, UserRole } from "@prisma/client";
 import { defaultScope, isOwner } from "@/lib/access";
 import { parseWorkProfile } from "@/lib/employee";
 import { PREVIEW_COOKIE } from "@/lib/preview";
@@ -13,7 +13,7 @@ import {
   type PermissionMap,
 } from "@/lib/rbac";
 import type { StaffAccess } from "@/types";
-import { staffOf } from "@/services/organization/access.service";
+import { seatsIn, staffOf } from "@/services/organization/access.service";
 
 const staffSelect = {
   id: true,
@@ -27,7 +27,7 @@ const staffSelect = {
   workProfile: true,
   mustChangeCredential: true,
   sessionsRevokedAt: true,
-  customRole: { select: { permissions: true, scope: true, isActive: true } },
+  customRole: { select: { name: true, permissions: true, scope: true, isActive: true } },
   restaurant: { select: { id: true, slug: true, name: true, isActive: true } },
 } as const;
 
@@ -59,10 +59,24 @@ function toAccess(staff: StaffRecord): StaffAccess {
   };
 }
 
-/** Everyone who may sign in to this restaurant, with what they may do now. */
+/** People who work in or oversee this branch, with the rights they have in it. The home branch of a person does not matter. */
+export async function peopleIn(restaurantId: string, where: Prisma.UserWhereInput = {}, { floor = false } = {}) {
+  const people = await prisma.user.findMany({
+    where: { AND: [await staffOf(restaurantId, { floor }), where], isActive: true, role: { not: "SUPER_ADMIN" } },
+    select: { ...staffSelect, email: true, phone: true }, orderBy: { name: "asc" }, take: 500,
+  });
+  const staff = people.map((person) => ({ ...person, access: toAccess(person) }));
+  const seats = await seatsIn(restaurantId, staff);
+  return staff.flatMap((person) => {
+    const seat = seats.get(person.id);
+    return seat ? [{ ...person, access: seat.access, readOnly: seat.readOnly, roleLabel: seat.roleLabel ?? person.customRole?.name ?? ROLE_LABELS[seat.access.role] }] : [];
+  });
+}
+
+/** Everyone who may sign in to this restaurant and change something, with what they may do now. */
 export async function listStaffAccess(restaurantId: string) {
-  const staff = await prisma.user.findMany({ where: { ...(await staffOf(restaurantId)), isActive: true, mustChangeCredential: false, role: { not: "SUPER_ADMIN" } }, select: staffSelect, orderBy: { name: "asc" }, take: 300 });
-  return staff.map((person) => ({ id: person.id, name: person.name, access: toAccess(person) }));
+  const people = await peopleIn(restaurantId, { mustChangeCredential: false });
+  return people.filter((person) => !person.readOnly).map(({ id, name, access }) => ({ id, name, access }));
 }
 
 /** Access for a role with no particular employee behind it. */
@@ -111,14 +125,7 @@ export async function loadPreview(
     return { userId: owner.userId, access: roleAccess(role), label: ROLE_LABELS[role] };
   }
   if (kind !== "user") return null;
-  const staff = await prisma.user.findFirst({
-    where: { id: value, ...(await staffOf(restaurantId)) },
-    select: staffSelect,
-  });
-  if (!staff || isOwner(staff.role)) return null;
-  return {
-    userId: staff.id,
-    access: toAccess(staff),
-    label: `${staff.name} (${ROLE_LABELS[staff.role]})`,
-  };
+  const [staff] = await peopleIn(restaurantId, { id: value });
+  if (!staff || isOwner(staff.access.role)) return null;
+  return { userId: staff.id, access: staff.access, label: `${staff.name} (${staff.roleLabel})` };
 }

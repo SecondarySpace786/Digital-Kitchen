@@ -1,6 +1,6 @@
 import "server-only";
 import type { z } from "zod";
-import { can } from "@/lib/access";
+import { can, seesPay } from "@/lib/access";
 import { addDays, PERIODS, resolvePeriod, startOfDay, type PeriodKey } from "@/lib/finance/period";
 import { AppError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
@@ -81,7 +81,7 @@ export const heading = ({ profile, window, now }: Scope) => ({
 export const sees = (actor: Actor) => ({
   sales: can(actor, "reports.view") || can(actor, "finance.reports"),
   profit: can(actor, "finance.view") || can(actor, "finance.reports"),
-  salaries: can(actor, "finance.reports"),
+  salaries: can(actor, "finance.reports") && seesPay(actor),
   costs: can(actor, "inventory.costs"),
   customers: can(actor, "customers.view"),
   complaints: can(actor, "complaints.view"),

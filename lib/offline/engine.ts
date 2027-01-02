@@ -3,7 +3,7 @@ import { afterFailure, afterReply, isWithHub, mayHandle, needsReview, syncBody, 
 
 /** What the device heard back. `lost` also covers a reply that never arrived after the server saved the sale. */
 export type Answer = { kind: "reply"; reply: SyncReply } | { kind: "refused"; status: number; code: string; message: string } | { kind: "lost" };
-export type Pause = "SIGNED_OUT" | "OTHER_ACCOUNT" | null;
+export type Pause = "SIGNED_OUT" | "OTHER_ACCOUNT" | "OTHER_BRANCH" | null;
 export type RunResult = { sent: number; pause: Pause; reachable: boolean; nextTryAt: number | null };
 
 interface Ports {
@@ -13,7 +13,8 @@ interface Ports {
   now?: () => Date;
 }
 
-const OTHER_ACCOUNT = new Set(["OTHER_RESTAURANT", "OTHER_PERSON", "PREVIEW_READ_ONLY"]);
+/** The sales are fine, but whoever is signed in now cannot send them. They wait for the right person. */
+const WRONG_SEAT = new Map<string, Pause>([["OTHER_PERSON", "OTHER_ACCOUNT"], ["PREVIEW_READ_ONLY", "OTHER_ACCOUNT"], ["OTHER_RESTAURANT", "OTHER_BRANCH"], ["BRANCH_CLOSED_TO_YOU", "OTHER_BRANCH"]]);
 /** The gateway answers with these when the server itself cannot, so nothing else would get through either. */
 const SERVER_AWAY = new Set([502, 503, 504]);
 
@@ -46,8 +47,8 @@ export async function runQueue(scope: Scope, { read, update, send, now = () => n
       if (answer.reply.status === "SYNCED") result.sent += 1;
     } else if (answer.kind === "refused" && answer.status === 401) {
       return { ...result, pause: "SIGNED_OUT" };
-    } else if (answer.kind === "refused" && OTHER_ACCOUNT.has(answer.code)) {
-      return { ...result, pause: "OTHER_ACCOUNT" };
+    } else if (answer.kind === "refused" && WRONG_SEAT.has(answer.code)) {
+      return { ...result, pause: WRONG_SEAT.get(answer.code)! };
     } else if (answer.kind === "refused" && answer.status < 500 && answer.status !== 429 && answer.status !== 408) {
       await store((s) => needsReview(s, answer.code, answer.message));
     } else {

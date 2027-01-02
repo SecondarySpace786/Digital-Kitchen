@@ -37,6 +37,7 @@ import type { getWorkforceDashboardData } from "@/services/workforce.service";
 
 export type WorkforceData = Awaited<ReturnType<typeof getWorkforceDashboardData>>;
 type WorkforceEmployee = WorkforceData["employees"][number];
+type PaidEmployee = WorkforceEmployee & { payroll: NonNullable<WorkforceEmployee["payroll"]> };
 
 export function WorkforceHub({
   initialData,
@@ -49,12 +50,13 @@ export function WorkforceHub({
   const { toast } = useToast();
   const [data, setData] = useState(initialData);
   const [refreshing, setRefreshing] = useState(false);
-  const [payslipEmp, setPayslipEmp] = useState<WorkforceEmployee | null>(null);
+  const [payslipEmp, setPayslipEmp] = useState<PaidEmployee | null>(null);
   const [previewDoc, setPreviewDoc] = useState<EmployeeDocument | null>(null);
   const [entryText, setEntryText] = useState("");
   const [posting, setPosting] = useState(false);
 
   const currency = data.restaurant.currency;
+  const labourCost = data.kpis.monthlyLabourCost;
 
   const refresh = async () => {
     setRefreshing(true);
@@ -139,13 +141,15 @@ export function WorkforceHub({
               <UserPlus className="h-3.5 w-3.5" />
               Team &amp; Roles
             </Link>
-            <Link
-              href="/dashboard/workforce/payroll"
-              className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-zinc-900 px-3 text-xs font-semibold text-white hover:bg-zinc-800"
-            >
-              <Wallet className="h-3.5 w-3.5 text-amber-400" />
-              Process Payroll
-            </Link>
+            {labourCost !== null && (
+              <Link
+                href="/dashboard/workforce/payroll"
+                className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-zinc-900 px-3 text-xs font-semibold text-white hover:bg-zinc-800"
+              >
+                <Wallet className="h-3.5 w-3.5 text-amber-400" />
+                Process Payroll
+              </Link>
+            )}
           </div>
         </div>
 
@@ -179,14 +183,16 @@ export function WorkforceHub({
 
         {/* Secondary Financial & HR Cards */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-              Est. Monthly Payroll
-            </p>
-            <p className="mt-1 text-xl font-extrabold text-zinc-900">
-              {formatCurrency(data.kpis.monthlyLabourCost, currency)}
-            </p>
-          </div>
+          {labourCost !== null && (
+            <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                Est. Monthly Payroll
+              </p>
+              <p className="mt-1 text-xl font-extrabold text-zinc-900">
+                {formatCurrency(labourCost, currency)}
+              </p>
+            </div>
+          )}
           <div className="rounded-2xl border border-zinc-200 bg-white p-4">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
               Overtime (Last 30 Days)
@@ -410,7 +416,7 @@ export function WorkforceHub({
   // PAYROLL
   if (section === "payroll") {
     const payableEmployees = data.employees.filter(
-      (e) => e.isActive && e.role !== "OWNER"
+      (e): e is PaidEmployee => e.isActive && e.role !== "OWNER" && !!e.payroll
     );
     return (
       <div className="space-y-4">

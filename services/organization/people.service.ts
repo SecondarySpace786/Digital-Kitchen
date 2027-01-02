@@ -47,6 +47,14 @@ export async function careDays(restaurantId: string) {
   return parseOrganizationSettings(branch?.organization.settings).customers.complaintDays;
 }
 
+/** The organization whose branches warn each other about complaints, or null when the owner does not want that. */
+export async function careNetwork(restaurantId: string) {
+  if (!(await organizationReady())) return null;
+  const branch = await prisma.branch.findUnique({ where: { restaurantId }, select: { organizationId: true, organization: { select: { settings: true } } } });
+  const { customers } = parseOrganizationSettings(branch?.organization.settings);
+  return branch && customers.shared && customers.complaintAlerts ? { organizationId: branch.organizationId, days: customers.complaintDays } : null;
+}
+
 const sharedOrganization = async (db: Db, restaurantId: string) => {
   const branch = await db.branch.findUnique({ where: { restaurantId }, select: { organizationId: true, organization: { select: { settings: true } } } });
   return branch && parseOrganizationSettings(branch.organization.settings).customers.shared ? branch.organizationId : null;

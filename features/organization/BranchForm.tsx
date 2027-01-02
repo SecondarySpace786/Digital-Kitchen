@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { useUnsaved } from "@/components/navigation/unsaved";
 import { Button } from "@/components/ui/Button";
@@ -22,6 +22,7 @@ const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 const METHODS = [["CASH", "Cash"], ["CARD", "Card"], ["EASYPAISA", "Easypaisa"], ["JAZZCASH", "JazzCash"], ["BANK_TRANSFER", "Bank transfer"], ["APPLE_PAY", "Apple Pay"], ["GOOGLE_PAY", "Google Pay"]] as const;
 const MENU_PARTS = ["menu", "recipes", "stations", "tables", "loyalty", "delivery"];
 const STOCK_PARTS = ["ingredients", "suppliers"];
+const DOUBLE_CLICK_MS = 500;
 const SELECT = "h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-900";
 
 const STEPS = ["Basic information", "Location and contact", "Operating hours", "Menu", "Inventory", "Staff", "Finance and payments", "Review"] as const;
@@ -90,8 +91,12 @@ export function BranchForm({ data, row, run, onClose }: { data: Branches; row: B
     setBusy(false);
     if (ok) onClose();
   };
+  const movedAt = useRef(0);
   const next = (event: React.FormEvent) => {
     event.preventDefault();
+    // The second click of a double click must not skip the review.
+    if (!row && Date.now() - movedAt.current < DOUBLE_CLICK_MS) return;
+    movedAt.current = Date.now();
     if (row || index === steps.length - 1) void save(); else setStep(steps[index + 1]);
   };
 

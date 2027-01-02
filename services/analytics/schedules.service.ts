@@ -14,7 +14,7 @@ import { AppError, ForbiddenError, NotFoundError } from "@/lib/errors";
 import { localDay } from "@/lib/finance/period";
 import { getPublicAppUrl } from "@/lib/app-url";
 import { prisma } from "@/lib/prisma";
-import { resolveEffectivePermissions, ROLE_LABELS, type PermissionMap } from "@/lib/rbac";
+import { peopleIn } from "@/lib/viewer";
 import { sendWhatsAppAlert } from "@/lib/whatsapp";
 import { audiencesOf } from "@/lib/cx/attention";
 import { raiseAlerts } from "@/services/cx/alert.service";
@@ -37,10 +37,10 @@ const NOTES: Record<string, string> = {
 
 /** The staff members as they are today: their role, their rights and whether the account still works. */
 async function recipientsOf(restaurantId: string, ids: string[]): Promise<{ actor: Actor; phone: string | null }[]> {
-  const users = await prisma.user.findMany({ where: { restaurantId, id: { in: ids }, isActive: true }, select: { id: true, name: true, email: true, phone: true, role: true, permissionOverrides: true, customRole: { select: { permissions: true } } } });
-  return users.map((u) => ({
-    phone: u.phone,
-    actor: { userId: u.id, name: u.name, email: u.email, role: u.role, permissions: resolveEffectivePermissions(u.role, u.customRole?.permissions as PermissionMap | null, u.permissionOverrides as PermissionMap | null), restaurantId, restaurantSlug: null, restaurantName: null, authMode: "database" } as unknown as Actor,
+  const people = await peopleIn(restaurantId, { id: { in: ids } });
+  return people.map((p) => ({
+    phone: p.phone,
+    actor: { ...p.access, userId: p.id, name: p.name, email: p.email, restaurantId, restaurantSlug: null, restaurantName: null, authMode: "database" } as unknown as Actor,
   }));
 }
 
@@ -179,9 +179,8 @@ async function sectionsFor(actor: Actor) {
 
 /** Colleagues may be chosen only by people who manage staff; everyone else can send reports to themselves. */
 async function peopleFor(actor: Actor) {
-  const users = await prisma.user.findMany({ where: { restaurantId: actor.restaurantId, isActive: true, ...(can(actor, "staff.manage") ? {} : { id: actor.userId }) }, select: { id: true, name: true, email: true, phone: true, role: true, customRole: { select: { name: true } } }, orderBy: { name: "asc" } });
-  const rights = await recipientsOf(actor.restaurantId, users.map((u) => u.id));
-  return users.map((u) => { const own = rights.find((r) => r.actor.userId === u.id)!.actor; return { id: u.id, name: u.name, role: u.customRole?.name ?? ROLE_LABELS[u.role] ?? u.role, email: u.email, phone: !!u.phone, sections: PAGE_KEYS.flatMap((p) => tabsFor(p).filter(([, t]) => can(own, ...t.any)).map(([t]) => `${p}.${t}`)) }; }).filter((u) => u.sections.length);
+  const people = await peopleIn(actor.restaurantId, can(actor, "staff.manage") ? {} : { id: actor.userId });
+  return people.map((p) => ({ id: p.id, name: p.name, role: p.roleLabel, email: p.email, phone: !!p.phone, sections: PAGE_KEYS.flatMap((page) => tabsFor(page).filter(([, t]) => can(p.access, ...t.any)).map(([t]) => `${page}.${t}`)) })).filter((p) => p.sections.length);
 }
 
 const input = z.object({

@@ -257,7 +257,7 @@ export async function createPublicDeliveryOrder(
     throw new NotFoundError("Restaurant not found.");
   }
 
-  await assertOpenForGuests(restaurant.id);
+  await assertOpenForGuests(restaurant.id, input.scheduledFor ? new Date(input.scheduledFor) : new Date());
 
   const ds = restaurant.deliverySettings;
   if (ds && !ds.isEnabled) {

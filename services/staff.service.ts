@@ -9,8 +9,8 @@ import { prisma } from "@/lib/prisma";
 import { forgetPerson } from "@/services/ai/conversations.service";
 import type { CreateEmployeeInput, UpdateEmployeeInput } from "@/lib/validations/employee";
 import { assertNotOwnPassword, credentialData, sendInvitation } from "@/services/credential.service";
-import { assertMayManage, type Actor } from "@/lib/staff-guard";
-import { staffOf } from "@/services/organization/access.service";
+import { assertMayManage, assertMayManageAccount, type Actor } from "@/lib/staff-guard";
+import { peopleIn } from "@/lib/viewer";
 import { deliveryReady } from "@/services/delivery/ready";
 
 const memberSelect = {
@@ -273,7 +273,8 @@ export async function updateStaffMember(actor: Actor, targetUserId: string, inpu
   if (changesAccess && !isOwner(actor.role)) {
     throw new ForbiddenError("Only the owner can change permissions.");
   }
-  assertMayManage(actor, target);
+  if (target.id === actor.userId) assertMayManage(actor, target);
+  else await assertMayManageAccount(actor, target);
   const customRole = input.customRoleId
     ? await findCustomRole(restaurantId, input.customRoleId)
     : null;
@@ -361,7 +362,7 @@ export async function setStaffActive(actor: Actor, targetUserId: string, isActiv
   const target = await prisma.user.findFirst({ where: { id: targetUserId, restaurantId } });
   if (!target) throw new NotFoundError("Staff member not found.");
   if (target.id === actor.userId) throw new ForbiddenError("You cannot change your own account status.");
-  assertMayManage(actor, target);
+  await assertMayManageAccount(actor, target);
   if (!isActive && target.role === "OWNER") {
     const owners = await prisma.user.count({ where: { restaurantId, role: "OWNER", isActive: true } });
     if (owners <= 1) {
@@ -393,11 +394,8 @@ export async function setStaffActive(actor: Actor, targetUserId: string, isActiv
 
 export async function assignTables(actor: Actor, waiterId: string, tableIds: string[]) {
   const { restaurantId } = actor;
-  const waiter = await prisma.user.findFirst({
-    where: { id: waiterId, isActive: true, role: "WAITER", ...(await staffOf(restaurantId)) },
-    select: { name: true },
-  });
-  if (!waiter) throw new NotFoundError("Active waiter not found.");
+  const [waiter] = await peopleIn(restaurantId, { id: waiterId }, { floor: true });
+  if (waiter?.access.role !== "WAITER") throw new NotFoundError("Active waiter not found.");
 
   await prisma.$transaction(async (tx) => {
     await setWaiterTables(tx, restaurantId, waiterId, tableIds);

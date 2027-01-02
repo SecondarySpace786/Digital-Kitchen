@@ -1,17 +1,20 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import type { Prisma } from "@prisma/client";
+import type { Prisma, RiderProfile, UserRole } from "@prisma/client";
 import { z } from "zod";
 import { ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
 import { ORG_PERMISSION_KEYS, ORG_PERMISSIONS, ORG_ROLE_KEYS, ORG_ROLES, orgRole, SENIOR_ROLES, type OrgPermission, type OrgRoleKey } from "@/lib/organization/roles";
 import { prisma } from "@/lib/prisma";
 import { nextEmployeeId } from "@/lib/employee";
+import { FORMER_RIDER } from "@/services/delivery/payroll.service";
 import { deliveryReady } from "@/services/delivery/ready";
 import { syncRiderAccount } from "@/services/delivery/riders.service";
-import { activeGrant } from "./access.service";
+import { activeGrant, announceAccess } from "./access.service";
 import { id, isOrganizationOwner, lockOrganization, logOrganization, orgAction, type OrgActor, type OrgResource } from "./context";
 
 type Db = Prisma.TransactionClient;
+/** The organization role that matches a job in a branch. */
+const MATCHING: Partial<Record<(typeof BASE_ROLES)[number] | UserRole, OrgRoleKey>> = { MANAGER: "BRANCH_MANAGER", ACCOUNTANT: "ACCOUNTANT" };
 const roleKey = z.enum(ORG_ROLE_KEYS as [OrgRoleKey, ...OrgRoleKey[]]);
 const BASE_ROLES = ["MANAGER", "ACCOUNTANT", "WAITER", "KITCHEN", "CASHIER", "RECEPTIONIST", "CLEANING", "RIDER"] as const;
 
@@ -35,13 +38,10 @@ async function findPerson(tx: Db, actor: OrgActor, userId: string) {
   return person;
 }
 
-/** Open screens of the person ask for their access again. */
-const touch = (tx: Db, userId: string) => tx.user.update({ where: { id: userId }, data: { updatedAt: new Date() } });
-
 async function assertOwnerLeft(tx: Db, organizationId: string, exceptGrant: string) {
-  const { OR, ...now } = activeGrant();
-  const left = await tx.organizationGrant.count({ where: { organizationId, role: "ORGANIZATION_OWNER", ...now, OR, id: { not: exceptGrant }, user: { isActive: true } } });
-  if (!left) throw new ConflictError("The organization must keep at least one owner.");
+  const now = activeGrant();
+  const left = await tx.organizationGrant.count({ where: { organizationId, role: "ORGANIZATION_OWNER", scope: "ALL", endsAt: null, revokedAt: now.revokedAt, startsAt: now.startsAt, id: { not: exceptGrant }, user: { isActive: true } } });
+  if (!left) throw new ConflictError("The organization must keep at least one owner of all branches.");
 }
 
 const grantSchema = z.object({
@@ -80,7 +80,7 @@ async function saveGrant(actor: OrgActor, input: z.infer<typeof grantSchema>) {
       if (current.role === "ORGANIZATION_OWNER" && (input.role !== "ORGANIZATION_OWNER" || input.scope !== "ALL" || input.endsAt)) await assertOwnerLeft(tx, actor.organization.id, current.id);
       await tx.organizationGrant.update({ where: { id: current.id }, data });
     } else await tx.organizationGrant.create({ data: { ...data, organizationId: actor.organization.id, userId: person.id, createdBy: actor.name } });
-    await touch(tx, person.id);
+    await announceAccess(tx, person.id);
     await logOrganization(tx, actor, { branchId: covered !== "ALL" && covered.length === 1 ? covered[0] : null, kind: "STAFF", action: `${person.name}: ${ORG_ROLES[input.role].label}, ${input.scope === "ALL" ? "all branches" : input.scope === "REGION" ? `region ${input.region}` : `${covered.length} ${covered.length === 1 ? "branch" : "branches"}`}`, refId: person.id });
   });
 }
@@ -94,15 +94,27 @@ async function revokeGrant(actor: OrgActor, grantId: string) {
     assertMayGive(actor, grant.role as OrgRoleKey, {}, grant.scope === "BRANCHES" ? grant.branchIds : "ALL");
     if (grant.role === "ORGANIZATION_OWNER") await assertOwnerLeft(tx, actor.organization.id, grant.id);
     await tx.organizationGrant.update({ where: { id: grant.id }, data: { revokedAt: new Date(), revokedBy: actor.name } });
-    await touch(tx, grant.userId);
+    await announceAccess(tx, grant.userId);
     await logOrganization(tx, actor, { kind: "STAFF", action: `Ended ${grant.user.name}'s access as ${orgRole(grant.role)?.label ?? grant.role}`, refId: grant.userId });
   });
+}
+
+/** Changing somebody's job by moving them follows the limits of giving a role, and nobody moves a person above them. */
+async function assertMayMove(tx: Db, actor: OrgActor, person: { id: string; role: UserRole }, role: (typeof BASE_ROLES)[number], branchIds: string[]) {
+  if (isOrganizationOwner(actor)) return;
+  for (const key of [MATCHING[person.role], MATCHING[role]]) if (key) assertMayGive(actor, key, {}, branchIds);
+  const grants = await tx.organizationGrant.findMany({ where: { userId: person.id, revokedAt: null, OR: activeGrant().OR }, select: { role: true } });
+  if (grants.some((g) => (orgRole(g.role)?.rank ?? 0) >= actor.rank)) throw new ForbiddenError("Only the organization owner can move this person.");
 }
 
 const moveSchema = z.object({
   userId: id, toId: id, role: z.enum(BASE_ROLES), effectiveOn: z.union([z.literal("").transform(() => null), z.iso.date().transform((v) => new Date(v))]).nullish(),
   note: z.string().trim().max(300).transform((v) => v || null).nullish(),
 });
+
+/** What was agreed with a rider personally. Zones and the cash limit belong to the branch. */
+const agreedTerms = ({ whatsapp, emergencyName, emergencyPhone, vehicleModel, vehicleColor, licenceNumber, licenceExpiry, vehicleExpiry, employment, payModel, monthlySalary, perDelivery, perKm, includedKm, feePercent }: RiderProfile) =>
+  ({ whatsapp, emergencyName, emergencyPhone, vehicleModel, vehicleColor, licenceNumber, licenceExpiry, vehicleExpiry, employment, payModel, monthlySalary, perDelivery, perKm, includedKm, feePercent });
 
 /**
  * Changes the branch somebody belongs to. Their shifts, sales and activity stay with the branch where they happened.
@@ -117,6 +129,7 @@ async function carryOut(tx: Db, move: { id: string; organizationId: string; user
     if (active) throw new ConflictError(`${move.userName} still has deliveries to finish.`);
   }
   await tx.table.updateMany({ where: { assignedWaiterId: person.id }, data: { assignedWaiterId: null } });
+  const before = person.role === "RIDER" ? await tx.riderProfile.findUnique({ where: { userId: person.id } }) : null;
   if (person.role === "RIDER") {
     // The old rider record keeps its deliveries and cash. Only the link to the person ends.
     await tx.deliveryRider.updateMany({ where: { restaurantId: move.fromId, profile: { userId: person.id } }, data: { isActive: false, availability: "OFFLINE" } });
@@ -137,10 +150,13 @@ async function carryOut(tx: Db, move: { id: string; organizationId: string; user
       sessionsRevokedAt: new Date(),
     },
   });
-  if (riderCode && (await deliveryReady())) await syncRiderAccount(move.toId, person.id, tx);
+  if (riderCode && (await deliveryReady())) {
+    await syncRiderAccount(move.toId, person.id, tx);
+    if (before) await tx.riderProfile.updateMany({ where: { userId: person.id }, data: agreedTerms(before) });
+  }
   await tx.branch.updateMany({ where: { restaurantId: move.fromId, managerId: person.id }, data: { managerId: null } });
   await tx.staffMove.update({ where: { id: move.id }, data: { status: "DONE", doneAt: new Date() } });
-  await tx.organizationEvent.createMany({ data: [move.fromId, move.toId].map((branchId) => ({ organizationId: move.organizationId, branchId, kind: "STAFF", action: `${move.userName} moved from ${move.fromName} to ${move.toName}`, refId: person.id, actorName: move.createdBy })) });
+  await tx.organizationEvent.createMany({ data: [move.fromId, move.toId].map((branchId) => ({ organizationId: move.organizationId, branchId, kind: "STAFF", action: `${move.userName} moved from ${move.fromName} to ${move.toName}`, refId: person.id, actorName: move.createdBy, ...(before && { details: { [FORMER_RIDER]: before.riderId } }) })) });
 }
 
 export async function runDueStaffMoves(now = new Date()) {
@@ -201,6 +217,7 @@ export const staffResource = {
         if (!person.restaurantId) throw new ConflictError("This person has no branch.");
         const from = actor.at(person.restaurantId, "org.staff");
         if (from.id === target.id) throw new ConflictError(`${person.name} already works in ${target.name}.`);
+        await assertMayMove(tx, actor, person, input.role, [from.id, target.id]);
         if (await tx.staffMove.count({ where: { userId: person.id, status: "PENDING" } })) throw new ConflictError(`A move is already planned for ${person.name}.`);
         const move = await tx.staffMove.create({
           data: { organizationId: actor.organization.id, userId: person.id, userName: person.name, fromId: from.id, fromName: from.name, toId: target.id, toName: target.name, role: input.role, note: input.note ?? null, effectiveOn: input.effectiveOn ?? new Date(), status: "PENDING", createdBy: actor.name },

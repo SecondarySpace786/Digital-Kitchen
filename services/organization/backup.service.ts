@@ -165,11 +165,26 @@ async function missing(db: Prisma.TransactionClient, actor: OrgActor, records: R
     const parent = PARENTS[model];
     const fits = (row: Record<string, unknown>) => BRANCH_FIELDS.every((f) => typeof row[f] !== "string" || branches.has(String(row[f])))
       && (!parent || known.get(parent[1])!.has(String(row[parent[0]]))) && (model !== "OrganizationCustomerLink" || customers.has(String(row.customerId)));
-    const add = rows.filter((r) => !here.has(String(r[key])) && fits(r));
+    const taken = await takenSince(db, actor.organization.id, model, rows);
+    const add = rows.filter((r) => !here.has(String(r[key])) && !taken.has(String(r.id)) && fits(r));
     known.set(model, new Set([...here, ...add.map((r) => String(r[key]))]));
     plan.push({ model, rows: add, existing: here.size, skipped: rows.length - here.size - add.length });
   }
   return plan;
+}
+
+/** Numbers and contacts that only one record of an organization can have. */
+const UNIQUE: Partial<Record<string, string[]>> = { OrganizationCustomer: ["phone", "email"], StockTransfer: ["number"], PurchaseRequest: ["number"], BranchFundsTransfer: ["number"] };
+
+/** Records whose number or contact was given to another record since the backup. */
+async function takenSince(db: Prisma.TransactionClient, organizationId: string, model: string, rows: Record<string, unknown>[]) {
+  const taken = new Set<string>();
+  for (const field of UNIQUE[model] ?? []) {
+    const values = rows.map((r) => r[field]).filter((v) => typeof v === "string");
+    const now = values.length ? await table(db, model).findMany({ where: { organizationId, [field]: { in: values } }, select: { id: true, [field]: true } }) : [];
+    for (const row of rows) if (now.some((n) => n[field] === row[field] && n.id !== row.id)) taken.add(String(row.id));
+  }
+  return taken;
 }
 
 const LABELS: Record<string, string> = {

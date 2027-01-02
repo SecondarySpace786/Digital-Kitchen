@@ -1,6 +1,6 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
-import { can } from "@/lib/access";
+import { can, seesPay } from "@/lib/access";
 import type { DataSetKey, FactRow } from "@/lib/analytics/builder";
 import { CHANNELS, SOURCES, type Channel, type Source } from "@/lib/analytics/channels";
 import { mergeShifts } from "@/lib/analytics/shifts";
@@ -57,7 +57,7 @@ const LOADERS: Record<DataSetKey, Loader> = {
 
   finance: async ({ restaurantId, window, profile, actor }) => {
     const [{ rows }, accounts] = await Promise.all([bookRows(restaurantId, window, profile.timezone), accountsOf(restaurantId)]);
-    const salaries = can(actor, "finance.reports");
+    const salaries = can(actor, "finance.reports") && seesPay(actor);
     const hidden = (code: string) => !salaries && (code === ACCOUNT.salaries || code === ACCOUNT.bonuses);
     return [...dailyProfit(rows, accounts)].flatMap(([d, p]): FactRow[] => [
       { day: d, is: { account: "Sales" }, n: { net: p.netSales, gross: p.netSales, operating: p.netSales } },

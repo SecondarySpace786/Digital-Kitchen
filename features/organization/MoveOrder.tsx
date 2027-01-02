@@ -8,7 +8,7 @@ import { Check, useAction } from "@/features/loyalty/shared";
 import { formatCurrency } from "@/lib/utils";
 import { ORG_API } from "./shared";
 
-interface Preview { branch: string; fee: number; km: number | null; problems: string[]; missing: string[]; before: number; dishes: { name: string; price: number }[] }
+interface Preview { branch: string; fee: number; km: number | null; problems: string[]; missing: string[]; before: number; discount: number; dishes: { name: string; price: number }[] }
 const send = <T,>(action: string, data: object) => call<T>(`${ORG_API}/routing`, "POST", { action, data });
 
 /** Hands a delivery nobody accepted yet to another branch. Shows nothing to somebody who works in one branch. */
@@ -41,6 +41,7 @@ export function MoveOrder({ deliveryId, currency, onMoved }: { deliveryId: strin
       {toId && ready && (
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void move(); }}>
           <p className="text-zinc-600">This order is {formatCurrency(answer.preview!.before, currency)} now. {answer.preview!.branch} charges its own prices: {answer.preview!.dishes.map((d) => `${d.name} ${formatCurrency(d.price, currency)}`).join(", ")}. Delivery from there costs {formatCurrency(answer.preview!.fee, currency)}{answer.preview!.km !== null && ` for ${answer.preview!.km} km`}.</p>
+          {answer.preview!.discount > 0 && <p role="status" className="text-amber-800">The discount of {formatCurrency(answer.preview!.discount, currency)} stays behind. Points and vouchers go back to the customer, who can use them again.</p>}
           <Field label="Reason" required>{(p) => <input {...p} required minLength={3} maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} className={FIELD} />}</Field>
           <Check label="The customer agreed" hint="The price and the delivery time can change. The order here is cancelled and a new one starts there." checked={agreed} onChange={setAgreed} />
           <Button type="submit" size="sm" variant="secondary" isLoading={busy} disabled={!agreed}>Move the order</Button>

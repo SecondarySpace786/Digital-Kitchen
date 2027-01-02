@@ -53,7 +53,7 @@ function Card({ row, userId, seatId, onEdit, onStatus }: { row: BranchRow; userI
 }
 
 export function BranchesScreen({ userId, seatId }: { userId: string; seatId: string }) {
-  const { data, error, refresh, run } = useOffice<Branches>("branches");
+  const { data, error, stale, refresh, run } = useOffice<Branches>("branches");
   const [editing, setEditing] = useState<BranchRow | "new" | null>(null);
   const [form, setForm] = useState<FormSpec | null>(null);
   const [archived, setArchived] = useState(false);
@@ -69,7 +69,7 @@ export function BranchesScreen({ userId, seatId }: { userId: string; seatId: str
   });
 
   return (
-    <PageShell title="Branches" description={data ? `${data.organization.name}: ${data.rows.filter((r) => r.kind === "BRANCH").length} branches, ${data.rows.filter((r) => r.kind === "WAREHOUSE").length} warehouses` : "Every place of your organization"} onRefresh={refresh} error={data ? null : error} loading={!data}
+    <PageShell title="Branches" description={data ? `${data.organization.name}: ${data.rows.filter((r) => r.kind === "BRANCH").length} branches, ${data.rows.filter((r) => r.kind === "WAREHOUSE").length} warehouses` : "Every place of your organization"} onRefresh={refresh} error={data ? null : error} stale={stale} loading={!data}
       actions={data && <>{data.organization.publicPage && data.rows.filter((r) => r.kind === "BRANCH").length > 1 && <a className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-200 px-3 text-xs font-semibold hover:bg-zinc-50" href={`/branches/${data.organization.slug}`} target="_blank" rel="noreferrer">Guest page<ExternalLink aria-hidden className="h-3 w-3" /></a>}{data.canCreate && <Button size="sm" variant="secondary" leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={() => setEditing("new")}>Add a branch</Button>}</>}>
       {data && <>
         <div className="flex flex-wrap items-center gap-3"><input aria-label="Search branches" placeholder="Search by name, code, city or manager" value={find} onChange={(e) => setFind(e.target.value)} className="h-9 min-w-0 flex-1 rounded-xl border border-zinc-200 bg-white px-3 text-sm sm:max-w-sm" />{put > 0 && <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-zinc-700"><input type="checkbox" className="h-4 w-4 accent-amber-600" checked={archived} onChange={(e) => setArchived(e.target.checked)} />Show {put} archived</label>}</div>

@@ -15,6 +15,9 @@ export interface AccessSubject {
 
 export const isOwner = (role: UserRole) => role === "OWNER" || role === "SUPER_ADMIN";
 
+/** Salaries stay hidden from people who oversee a branch without the payroll permission. */
+export const seesPay = (subject: { payHidden?: boolean }) => !subject.payHidden;
+
 /** True when the subject holds at least one of the permissions. */
 export function can(subject: AccessSubject, ...keys: PermissionKey[]): boolean {
   return isOwner(subject.role) || keys.some((key) => subject.permissions[key]);

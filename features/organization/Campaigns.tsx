@@ -105,17 +105,17 @@ function Links({ branches }: { branches: Data["branches"] }) {
 }
 
 export function CampaignsScreen({ currency }: ScreenProps) {
-  const { data, error, refresh, run } = useOffice<Data>("campaigns");
+  const { data, error, stale, refresh, run } = useOffice<Data>("campaigns");
   const [making, setMaking] = useState(false);
   const [form, setForm] = useState<FormSpec | null>(null);
   const money = (value: number) => formatCurrency(value, currency);
   const move = async (groupId: string, name: CampaignMove, branchId?: string) => { if (name !== "cancel" || window.confirm("Cancel this campaign? Messages that were sent stay sent.")) await run("move", { groupId, move: name, branchId }, "Campaign changed"); };
   const template = () => setForm({
     title: "Save a template for all branches", initial: { language: "en", kind: "CAMPAIGN" }, onSubmit: (v) => run("template", v, "Template saved"),
-    fields: [{ name: "name", label: "Name", required: true }, { name: "kind", label: "Kind", type: "select", required: true, options: Object.entries(TEMPLATE_KINDS).map(([value, text]) => ({ value, label: text })) }, { name: "language", label: "Language", type: "select", required: true, options: Object.entries(LANGUAGES).map(([value, text]) => ({ value, label: text })) }, { name: "subject", label: "Subject", required: true, wide: true }, { name: "body", label: "Message", required: true, wide: true }],
+    fields: [{ name: "name", label: "Name", required: true }, { name: "kind", label: "Kind", type: "select", required: true, options: Object.entries(TEMPLATE_KINDS).map(([value, text]) => ({ value, label: text })) }, { name: "language", label: "Language", type: "select", required: true, options: Object.entries(LANGUAGES).map(([value, text]) => ({ value, label: text })) }, { name: "subject", label: "Subject", required: true, wide: true }, { name: "body", label: "Message", type: "textarea", required: true, wide: true }],
   });
   return (
-    <PageShell title="Branch Campaigns" description="One message for several branches, each with its own name, address and prices" onRefresh={refresh} error={data ? null : error} loading={!data}
+    <PageShell title="Branch Campaigns" description="One message for several branches, each with its own name, address and prices" onRefresh={refresh} error={data ? null : error} stale={stale} loading={!data}
       actions={data?.ready && data.branches.length > 0 && <><Button size="sm" variant="outline" onClick={template}>New template</Button><Button size="sm" variant="secondary" leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={() => setMaking(true)}>New campaign</Button></>}>
       {data && <>
         {!data.ready && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Campaigns need the loyalty database update first.</p>}

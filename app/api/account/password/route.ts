@@ -15,7 +15,7 @@ const changePasswordSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await requireTenantApiSession();
+    const session = await requireTenantApiSession(undefined, { readOnlyMayPost: true });
     const body = await request.json();
     const { currentPassword, newPassword } = changePasswordSchema.parse(body);
 

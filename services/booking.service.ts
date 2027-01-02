@@ -334,6 +334,7 @@ export async function createPublicBooking(
         "INVALID_RESERVATION_TIME"
       );
     }
+    await assertOpenForGuests(restaurant.id, reservedForDate);
   }
 
   const requestedTable = input.tableNumber?.trim() || null;

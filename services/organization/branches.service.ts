@@ -4,7 +4,8 @@ import { z } from "zod";
 import { inheritDemo } from "@/lib/demo/sandbox";
 import { ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
 import { assertFreshLogin } from "@/lib/fresh-login";
-import { BRANCH_STATUSES, isOperating, NEXT_STATUS, suggestCode, type BranchStatus } from "@/lib/organization/branch";
+import { BRANCH_STATUSES, covers, isOperating, NEXT_STATUS, suggestCode, type BranchStatus } from "@/lib/organization/branch";
+import { ORG_ROLES, orgRole } from "@/lib/organization/roles";
 import { slugProblem, SLUG_MAX } from "@/lib/seo/addresses";
 import { prisma } from "@/lib/prisma";
 import { slugify } from "@/lib/utils";
@@ -12,6 +13,8 @@ import { deliveryReady } from "@/services/delivery/ready";
 import { claimAddress } from "@/services/seo/address.service";
 import { shareIngredients, shareSuppliers } from "./catalogue.service";
 import { id, isOrganizationOwner, lockOrganization, logOrganization, orgAction, readBranches, type OrgActor, type OrgResource } from "./context";
+import { FINISHED } from "@/lib/organization/transfers";
+import { activeGrant, announceAccess } from "./access.service";
 import { copyMenu } from "./menu.service";
 import { guardSharedSettings, inheritSettings } from "./settings.service";
 
@@ -83,18 +86,30 @@ async function assertCode(tx: Db, organizationId: string, code: string, exceptId
   if (taken) throw new ConflictError(`The code ${code} is already used.`, { code: ["Choose another code."] });
 }
 
+/** Somebody who no longer manages a branch gives up the Branch Manager role there. Other roles and branches stay. */
+async function endManaging(tx: Db, actor: OrgActor, organizationId: string, branchId: string, userId: string) {
+  const grants = await tx.organizationGrant.findMany({ where: { organizationId, userId, revokedAt: null, role: "BRANCH_MANAGER", scope: "BRANCHES", branchIds: { has: branchId } } });
+  for (const grant of grants) {
+    const left = grant.branchIds.filter((other) => other !== branchId);
+    await tx.organizationGrant.update({ where: { id: grant.id }, data: left.length ? { branchIds: left } : { revokedAt: new Date(), revokedBy: actor.name } });
+  }
+  if (grants.length) await announceAccess(tx, userId);
+}
+
 /** The manager gets access to the branch when they do not work there already. */
 async function setManager(tx: Db, actor: OrgActor, branchId: string, userId: string | null) {
-  const branch = await tx.branch.findUniqueOrThrow({ where: { restaurantId: branchId }, select: { managerId: true, organizationId: true } });
+  const branch = await tx.branch.findUniqueOrThrow({ where: { restaurantId: branchId }, select: { managerId: true, organizationId: true, region: true } });
   if (branch.managerId === userId) return;
+  if (branch.managerId) await endManaging(tx, actor, branch.organizationId, branchId, branch.managerId);
   if (userId) {
     const person = await tx.user.findFirst({
       where: { id: userId, isActive: true, OR: [{ restaurant: { branch: { organizationId: branch.organizationId } } }, { organizationGrants: { some: { organizationId: branch.organizationId, revokedAt: null } } }] },
       select: { name: true, role: true, restaurantId: true },
     });
     if (!person) throw new NotFoundError("That employee does not work in this organization.");
-    const grants = await tx.organizationGrant.findMany({ where: { userId, organizationId: branch.organizationId, revokedAt: null } });
-    const hasAccess = (person.restaurantId === branchId && ["OWNER", "MANAGER"].includes(person.role)) || grants.some((g) => g.scope === "ALL" || g.branchIds.includes(branchId));
+    const grants = await tx.organizationGrant.findMany({ where: { userId, organizationId: branch.organizationId, endsAt: null, ...activeGrant() } });
+    const runsBranch = (key: string) => { const role = orgRole(key); return !!role && !role.readOnly && role.rank >= ORG_ROLES.BRANCH_MANAGER.rank; };
+    const hasAccess = (person.restaurantId === branchId && ["OWNER", "MANAGER"].includes(person.role)) || grants.some((g) => runsBranch(g.role) && covers(g, { restaurantId: branchId, region: branch.region, organizationId: branch.organizationId }));
     if (!hasAccess) {
       await tx.organizationGrant.create({ data: { organizationId: branch.organizationId, userId, role: "BRANCH_MANAGER", scope: "BRANCHES", branchIds: [branchId], createdBy: actor.name } });
     }
@@ -210,7 +225,7 @@ const ACTIONS: Record<BranchStatus, string> = { ACTIVE: "Opened", CLOSED: "Close
 async function openWork(tx: Db, branchId: string) {
   const [orders, transfers, funds, requests] = await Promise.all([
     tx.order.count({ where: { restaurantId: branchId, status: { notIn: ["COMPLETED", "CANCELLED"] } } }),
-    tx.stockTransfer.count({ where: { OR: [{ fromId: branchId }, { toId: branchId }], status: { notIn: ["COMPLETED", "REJECTED", "CANCELLED"] } } }),
+    tx.stockTransfer.count({ where: { OR: [{ fromId: branchId }, { toId: branchId }], status: { notIn: FINISHED } } }),
     tx.branchFundsTransfer.count({ where: { OR: [{ fromId: branchId }, { toId: branchId }], status: { in: ["REQUESTED", "SENT", "DISPUTED"] } } }),
     tx.purchaseRequest.count({ where: { restaurantId: branchId, status: { in: ["PENDING", "APPROVED", "ORDERED"] } } }),
   ]);
@@ -260,6 +275,8 @@ export const branchesResource = {
       prisma.user.groupBy({ by: ["restaurantId"], where: { restaurantId: { in: mine }, isActive: true }, _count: true }),
     ]);
     const showsBank = isOrganizationOwner(actor);
+    // A manager can come from any branch, so whoever appoints one sees everybody. Others see their own branches.
+    const staffed = new Set((actor.can("org.branches") ? actor.branches : actor.where("org.staff")).map((b) => b.id));
     return {
       organization: { name: actor.organization.name, slug: actor.organization.slug, currency: actor.organization.currency, publicPage: actor.organization.settings.publicPage },
       rows: rows.map(({ restaurant: r, ...b }) => {
@@ -274,7 +291,7 @@ export const branchesResource = {
           canEdit: actor.permissionsAt(b.restaurantId).includes("org.branches"), createdAt: b.createdAt,
         };
       }),
-      people, copyParts: COPY_PARTS, canCreate: actor.canEverywhere("org.branches"), showsBank,
+      people: people.filter((p) => staffed.has(p.restaurantId ?? "")), copyParts: COPY_PARTS, canCreate: actor.canEverywhere("org.branches"), showsBank,
     };
   },
   actions: {

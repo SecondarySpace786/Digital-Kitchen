@@ -1,5 +1,17 @@
 import { BRANCH_HEADER } from "./branch";
 
+/** Session storage: who was in which branch in this tab, as "user:branch". */
+export const TAB_BRANCH_KEY = "tableos_tab_branch";
+
+/** The branch this tab showed last, also when the page was opened without a connection. */
+export function lastTabBranch() {
+  try {
+    return sessionStorage.getItem(TAB_BRANCH_KEY)?.split(":")[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** The branch this browser tab was drawn for. Another tab may be in another branch. */
 let current: string | null = null;
 let installed = false;

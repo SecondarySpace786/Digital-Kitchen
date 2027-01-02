@@ -1,14 +1,13 @@
 import "./env";
 import assert from "node:assert/strict";
-import { createHmac, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
-import { normalizePhone } from "@/lib/cx/recognition";
 import { programSchema } from "@/lib/loyalty/program";
 import { prisma } from "@/lib/prisma";
 import { NO_REWARDS, type PosDraft } from "@/lib/validations/pos";
 import { roleAccess } from "@/lib/viewer";
 import { createComplaint, createComplaintSchema } from "@/services/cx/complaint.service";
-import { confirmCode, forgetIdentity, identityCookieName, readGuestIdentity } from "@/services/cx/identity.service";
+import { forgetIdentity, identityCookieName, readGuestIdentity } from "@/services/cx/identity.service";
 import { cxReady } from "@/services/cx/ready";
 import { acknowledgeRecognition, activeAttention, recognize } from "@/services/cx/recognition.service";
 import { ensureOpen, post, reconcile } from "@/services/loyalty/ledger.service";
@@ -19,7 +18,7 @@ import { forgetNeighbours } from "@/services/organization/people.service";
 import { submitSale } from "@/services/pos/sale.service";
 import { getWallet } from "@/services/pos/rewards.service";
 import { searchCustomers } from "@/services/pos/catalog.service";
-import { act, addBranch, addPerson, clearOrgs, createOrg, read, signIn } from "./organization-world";
+import { act, addBranch, addPerson, clearOrgs, createOrg, prove, read, signIn } from "./organization-world";
 import type { OrgActor } from "@/services/organization/context";
 
 let boss: OrgActor, gujrat: string, lahore: string, organizationId: string;
@@ -27,13 +26,6 @@ const phone = () => `+92300${String(Math.floor(1e6 + Math.random() * 8e6))}`;
 const viewer = (restaurantId: string, role: "OWNER" | "WAITER" | "KITCHEN" | "RECEPTIONIST" = "OWNER") =>
   ({ ...roleAccess(role), userId: boss.userId, email: "t@example.test", name: role, authMode: "traditional", restaurantId, restaurantSlug: "x", restaurantName: "x" }) as never;
 
-/** Types the code that was sent to this phone or email. */
-async function prove(restaurantId: string, channel: "PHONE" | "EMAIL", contact: string) {
-  const clean = channel === "PHONE" ? normalizePhone(contact) : contact;
-  const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET!;
-  await prisma.contactVerification.create({ data: { restaurantId, channel, contact: clean, codeHash: createHmac("sha256", secret).update(`${restaurantId}:${clean}:123456`).digest("hex"), expiresAt: new Date(Date.now() + 60_000) } });
-  return confirmCode(restaurantId, { action: "confirm", channel, contact: clean, code: "123456", remember: true });
-}
 const give = (restaurantId: string, customerId: string, points: number) => prisma.$transaction((tx) => post(tx, { restaurantId, customerId, type: "EARNED", points, key: randomUUID(), reason: "Test meal" }));
 const points = async (id: string) => (await prisma.customer.findUniqueOrThrow({ where: { id } })).loyaltyPoints;
 const dishes = new Map<string, string>();

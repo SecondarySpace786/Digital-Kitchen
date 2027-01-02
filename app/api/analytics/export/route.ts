@@ -13,6 +13,6 @@ const input = z.object({ id: z.string().max(40).optional(), name: z.string().max
 /** A custom report as a file: a saved one by its id, or the one that is being built. Also a what-if calculation. */
 export const POST = route(async (request) => {
   const { format, scenario, ...report } = input.parse(await request.json());
-  const actor = await requireTenantApiSession();
+  const actor = await requireTenantApiSession(undefined, { readOnlyMayPost: true });
   return scenario ? exportScenario(actor, scenario, format) : exportReport(actor, report, format);
 });

@@ -1,6 +1,7 @@
 import React, { Suspense } from "react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
+import { seesPay } from "@/lib/access";
 import { requirePageAccess } from "@/lib/tenant";
 import { getWorkforceDashboardData } from "@/services/workforce.service";
 import { WorkforceHub } from "@/features/workforce/WorkforceHub";
@@ -21,7 +22,9 @@ async function WorkforceSectionContent({
     return <WorkspaceNoticeBanner />;
   }
   if (section === "shifts") return <StaffShiftsPanel />;
-  const data = await getWorkforceDashboardData(session.restaurantId);
+  const pay = seesPay(session);
+  if (section === "payroll" && !pay) redirect("/dashboard/workforce");
+  const data = await getWorkforceDashboardData(session.restaurantId, { pay });
   return <WorkforceHub initialData={data} section={section} />;
 }
 

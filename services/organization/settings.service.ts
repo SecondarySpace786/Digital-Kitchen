@@ -5,6 +5,7 @@ import { ConflictError, ForbiddenError } from "@/lib/errors";
 import { ownSettingsOf, parseOrganizationSettings, SHARED_SETTING_KEYS, SHARED_SETTINGS, stateOf, touchedSettings, type SettingMode, type SharedSetting } from "@/lib/organization/settings";
 import { prisma } from "@/lib/prisma";
 import { id, isOrganizationOwner, lockOrganization, logOrganization, orgAction, requireEverywhere, type OrgActor, type OrgResource } from "./context";
+import { forgetNeighbours } from "./people.service";
 import { organizationReadyIn } from "./ready";
 
 type Db = Prisma.TransactionClient;
@@ -92,7 +93,7 @@ export const settingsResource = {
         const own = ownSettingsOf(row.settings);
         return { id: branch.id, name: branch.name, code: branch.code, states: Object.fromEntries(SHARED_SETTING_KEYS.map((key) => [key, stateOf(key, settings, own)])), values: fieldsOf(row.restaurant as RestaurantRow, SHARED_SETTING_KEYS) };
       }),
-      canEdit: actor.canEverywhere("org.settings"),
+      canEdit: actor.canEverywhere("org.settings"), isOwner: isOrganizationOwner(actor),
     };
   },
   actions: {
@@ -147,6 +148,7 @@ export const settingsResource = {
         await tx.organization.update({ where: { id: row.id }, data: { name, logoUrl: logoUrl === undefined ? undefined : logoUrl || null, settings: next as unknown as Prisma.InputJsonValue } });
         await logOrganization(tx, actor, { kind: "SETTINGS", action: "Changed the organization rules", details: JSON.parse(JSON.stringify({ name, ...rules })) });
       });
+      forgetNeighbours();
     }),
   },
 } satisfies OrgResource;

@@ -62,7 +62,7 @@ function AccessForm({ data, person, grant, run, onClose }: { data: Data; person:
 }
 
 export function StaffScreen() {
-  const { data, error, refresh, run } = useOffice<Data>("staff");
+  const { data, error, stale, refresh, run } = useOffice<Data>("staff");
   const [access, setAccess] = useState<{ person: Person; grant: Grant | null } | null>(null);
   const [form, setForm] = useState<FormSpec | null>(null);
 
@@ -80,7 +80,7 @@ export function StaffScreen() {
 
   const pending = data?.moves.filter((m) => m.status === "PENDING") ?? [];
   return (
-    <PageShell title="Staff Across Branches" description="Where people work, what they may do, and transfers between branches" onRefresh={refresh} error={data ? null : error} loading={!data}>
+    <PageShell title="Staff Across Branches" description="Where people work, what they may do, and transfers between branches" onRefresh={refresh} error={data ? null : error} stale={stale} loading={!data}>
       {data && <>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><Stat title="People" value={data.people.length} /><Stat title="On shift now" value={data.people.filter((p) => p.onShiftAt).length} /><Stat title="Work in several branches" value={data.people.filter((p) => p.grants.length).length} /><Stat title="Planned moves" value={pending.length} /></div>
         {pending.length > 0 && <Panel title="Planned moves"><ul className="divide-y divide-zinc-100">{pending.map((m) => <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"><span><b>{m.userName}</b> moves to {data.branches.find((b) => b.id === m.toId)?.name ?? "another branch"} on {day(m.effectiveOn)}</span><Button size="sm" variant="outline" onClick={() => run("cancelMove", { id: m.id }, "Move cancelled")}>Cancel the move</Button></li>)}</ul></Panel>}

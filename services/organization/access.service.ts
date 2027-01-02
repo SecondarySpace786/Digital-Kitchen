@@ -3,7 +3,7 @@ import { cache } from "react";
 import type { Prisma } from "@prisma/client";
 import { can } from "@/lib/access";
 import { covers, isOperating } from "@/lib/organization/branch";
-import { branchPermissions, derivedOrgPermissions, orgPermissions, orgRole, ORG_ROLES, type OrgPermission, type OrgRole } from "@/lib/organization/roles";
+import { branchPermissions, derivedOrgPermissions, HOME_RANK, orgPermissions, orgRole, ORG_ROLES, type OrgPermission, type OrgRole } from "@/lib/organization/roles";
 import { prisma } from "@/lib/prisma";
 import type { StaffAccess } from "@/types";
 import { organizationReady, organizationReadyNow } from "./ready";
@@ -38,7 +38,7 @@ export interface Seat {
   landing?: string;
 }
 
-interface Staff {
+export interface Staff {
   id: string;
   access: StaffAccess;
   restaurant: { id: string; slug: string; name: string; isActive: boolean } | null;
@@ -48,13 +48,20 @@ const strongest = (grants: Grant[]) =>
   grants.map((grant) => ({ grant, role: orgRole(grant.role) })).filter((g): g is { grant: Grant; role: OrgRole } => !!g.role).sort((a, b) => b.role.rank - a.role.rank);
 
 /** What a grant lets somebody do inside a branch that is not their own. Tables, zones and stations of the home branch do not count there. */
-const accessOf = (role: OrgRole, home: StaffAccess): StaffAccess => ({
+const accessOf = (role: OrgRole, home: StaffAccess, seesPay: boolean): StaffAccess => ({
   role: role.base,
   permissions: branchPermissions(role),
   scope: "ENTIRE_RESTAURANT",
   employeeCode: home.employeeCode, assignedZone: null, assignedStationId: null, zones: [], stationIds: [],
   riderCode: role.base === "RIDER" ? home.riderCode : null,
+  ...(!role.floor && !seesPay && { payHidden: true }),
 });
+
+/** At home a head office role adds to the job somebody has there and takes nothing away. */
+function withHomeJob(access: StaffAccess, other: StaffAccess): StaffAccess {
+  const added = Object.entries(other.permissions).filter(([, held]) => held);
+  return { ...access, payHidden: undefined, permissions: { ...access.permissions, ...Object.fromEntries(added) } };
+}
 
 /** Organization permissions of one person in one branch: everything their grants there give, plus what their own job there gives. */
 export function orgPermissionsAt(grants: Grant[], branch: { restaurantId: string; organizationId: string; region: string | null }, home: { restaurantId: string | null; access: StaffAccess } | null): OrgPermission[] {
@@ -75,12 +82,13 @@ function seatIn(staff: Staff, branch: BranchRow, grants: Grant[]): Seat | null {
   const here = strongest(grants.filter((g) => covers(g, branch)));
   if (!isHome && !here.length) return null;
   const [top] = here;
-  // An owner at home is never lowered by a smaller role.
-  const own = isHome && (!top || staff.access.role === "OWNER");
+  // At home the stronger of the two jobs counts, so a smaller role for all branches lowers nobody.
+  const own = isHome && (!top || HOME_RANK[staff.access.role] >= top.role.rank);
   const org = orgPermissionsAt(grants, branch, { restaurantId: staff.restaurant?.id ?? null, access: staff.access });
   const alone = branch.organization._count.branches === 1;
   const warehouse = branch.kind === "WAREHOUSE";
-  const access = own ? staff.access : accessOf(top.role, staff.access);
+  const given = top && accessOf(top.role, staff.access, org.includes("org.payroll"));
+  const access = !top || (own && top.role.readOnly) ? staff.access : own ? withHomeJob(staff.access, given) : isHome && !top.role.readOnly ? withHomeJob(given, staff.access) : given;
   return {
     restaurant: branch.restaurant,
     access,
@@ -118,6 +126,28 @@ export async function resolveSeat(staff: Staff, wanted: string | null): Promise<
   if (own) return { seat: own, refused };
   const [first] = await reachableBranches(staff.id, null, grants);
   return { seat: first ? seatIn(staff, first, grants) : null, refused };
+}
+
+/** The seats several people have in one branch. People without a way in are left out. */
+export async function seatsIn(restaurantId: string, staff: Staff[]): Promise<Map<string, Seat>> {
+  const ready = await organizationReady();
+  const [branch, grants] = ready
+    ? await Promise.all([
+        prisma.branch.findUnique({ where: { restaurantId }, select: branchSelect }),
+        prisma.organizationGrant.findMany({ where: { userId: { in: staff.map((s) => s.id) }, ...activeGrant() } }),
+      ])
+    : [null, []];
+  const own = Map.groupBy(grants, (g) => g.userId);
+  return new Map(staff.flatMap((person): [string, Seat][] => {
+    const seat = branch ? seatIn(person, branch, own.get(person.id) ?? []) : person.restaurant?.id === restaurantId ? plainSeat(person) : null;
+    return seat ? [[person.id, seat]] : [];
+  }));
+}
+
+/** Open screens of a person, in whichever branch, ask for their access again once this is saved. */
+export async function announceAccess(tx: Prisma.TransactionClient, userId: string) {
+  const { restaurantId } = await tx.user.update({ where: { id: userId }, data: { updatedAt: new Date() }, select: { restaurantId: true } });
+  await tx.$executeRaw`SELECT pg_notify('tableos_changes', ${JSON.stringify({ r: restaurantId ?? "", t: "User", k: [userId] })})`;
 }
 
 /** Every branch a person may open: their own and those of their grants. */
@@ -169,11 +199,28 @@ function staffWhere(restaurantId: string, branch: { organizationId: string; regi
 
 /** Whether somebody may still work in a branch. Used by connections that stay open for hours. */
 export async function mayEnter(user: { id: string; restaurantId: string | null }, restaurantId: string) {
-  if (user.restaurantId === restaurantId) return true;
-  if (!organizationReadyNow() && !(await organizationReady())) return false;
+  const isHome = user.restaurantId === restaurantId;
+  if (!organizationReadyNow() && !(await organizationReady())) return isHome;
   const [branch, grants] = await Promise.all([
     prisma.branch.findUnique({ where: { restaurantId }, select: { restaurantId: true, organizationId: true, region: true, status: true } }),
-    prisma.organizationGrant.findMany({ where: { userId: user.id, ...activeGrant() } }),
+    isHome ? [] : prisma.organizationGrant.findMany({ where: { userId: user.id, ...activeGrant() } }),
   ]);
-  return !!branch && isOperating(branch.status) && grants.some((g) => covers(g, branch));
+  if (!branch) return isHome;
+  return isOperating(branch.status) && (isHome || grants.some((g) => covers(g, branch)));
+}
+
+const SENIOR_RANK = ORG_ROLES.AUDITOR.rank;
+
+/** Whether somebody holds, or will hold, a role above ordinary branch work. */
+export async function rolesAboveBranch(userId: string) {
+  if (!(await organizationReady())) return false;
+  const grants = await prisma.organizationGrant.findMany({ where: { userId, revokedAt: null, OR: activeGrant().OR }, select: { role: true } });
+  return grants.some((g) => (orgRole(g.role)?.rank ?? 0) >= SENIOR_RANK);
+}
+
+/** Whether somebody owns the whole organization this branch belongs to, not only some of its branches. */
+export async function ownsOrganizationOf(userId: string, restaurantId: string) {
+  if (!(await organizationReady())) return false;
+  const { revokedAt, startsAt, OR } = activeGrant();
+  return !!(await prisma.organizationGrant.count({ where: { userId, role: "ORGANIZATION_OWNER", scope: "ALL", revokedAt, startsAt, OR, organization: { branches: { some: { restaurantId } } } } }));
 }

@@ -15,7 +15,7 @@ type Row = Data["rows"][number];
 const LABELS: Record<FundsStep, string> = { approve: "Approve and send", reject: "Reject", cancel: "Cancel", receive: "Confirm arrival", settle: "Settle" };
 
 export function FundsScreen({ currency, permissions }: ScreenProps) {
-  const { data, error, refresh, run } = useOffice<Data>("funds");
+  const { data, error, stale, refresh, run } = useOffice<Data>("funds");
   const [form, setForm] = useState<FormSpec | null>(null);
   const names = data?.branches.map((b) => ({ value: b.id, label: b.name })) ?? [];
   const accounts = (key: string) => (values: Record<string, unknown>) => (data?.branches.find((b) => b.id === values[key])?.accounts ?? []).map((a) => ({ value: a.code, label: a.name }));
@@ -39,7 +39,7 @@ export function FundsScreen({ currency, permissions }: ScreenProps) {
   });
 
   return (
-    <PageShell title="Money Between Branches" description="Cash and bank transfers inside the organization" onRefresh={refresh} error={data ? null : error} loading={!data}
+    <PageShell title="Money Between Branches" description="Cash and bank transfers inside the organization" onRefresh={refresh} error={data ? null : error} stale={stale} loading={!data}
       actions={data && data.branches.length > 1 && permissions.includes("funds.request") && <Button size="sm" variant="secondary" leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={ask}>New transfer</Button>}>
       {data && <>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-3"><Stat title="On the way" value={formatCurrency(data.moving, currency)} /><Stat title="Waiting for approval" value={data.rows.filter((r) => r.status === "REQUESTED").length} /><Stat title="Differences" value={data.rows.filter((r) => r.status === "DISPUTED").length} /></div>

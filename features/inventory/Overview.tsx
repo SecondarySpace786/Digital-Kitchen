@@ -119,7 +119,7 @@ export function Overview({ can, currency }: ScreenProps) {
             <Stat title="Today's Wastage" value={money(stats.wastageToday)} icon={<Trash2 className="h-5 w-5" />} href={`${BASE}/wastage`} />
           </div>
           {data.charts && (
-            <div className="grid gap-3 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
               <BarChart title="Consumption vs purchases, last 7 days" series={["Consumed", "Purchased"]} points={data.charts.consumption} currency={currency} />
               <BarChart title="Wastage, last 7 days" points={data.charts.wastage} currency={currency} />
               <BarChart title="Inventory value by category" points={data.charts.byCategory} currency={currency} />
@@ -127,7 +127,7 @@ export function Overview({ can, currency }: ScreenProps) {
               <BarChart title="Monthly purchases" points={data.charts.monthly} currency={currency} />
             </div>
           )}
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             <List title="Low stock" href={`${BASE}/ingredients?status=Low+Stock`} rows={data.lowStock} />
             <List title="Upcoming expiry" href={`${BASE}/expiry`} rows={data.expiringSoon} />
             <List title="Recent purchases" href={`${BASE}/purchases`} rows={asMoney(data.recentPurchases)} />

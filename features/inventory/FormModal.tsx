@@ -12,7 +12,7 @@ export type Values = Record<string, unknown>;
 export interface Field {
   name: string;
   label: string;
-  type?: "text" | "number" | "date" | "select" | "checkbox" | "image" | "lines" | "heading";
+  type?: "text" | "number" | "date" | "select" | "checkbox" | "image" | "lines" | "heading" | "textarea";
   options?: (string | { value: string; label: string })[] | ((values: Values) => (string | { value: string; label: string })[]);
   required?: boolean;
   hint?: string;
@@ -37,6 +37,9 @@ function Control({ field, value, values, onChange }: { field: Field; value: unkn
   }
   if (field.type === "image") {
     return <ImageUploadField label={field.label} value={String(value ?? "")} onChange={onChange} />;
+  }
+  if (field.type === "textarea") {
+    return <textarea required={field.required} rows={5} maxLength={3000} dir="auto" className={`${BOX} h-auto py-2`} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} />;
   }
   if (field.type === "select") {
     const options = typeof field.options === "function" ? field.options(values) : (field.options ?? []);

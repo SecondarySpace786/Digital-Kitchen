@@ -1,5 +1,6 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { seesPay } from "@/lib/access";
 import { handleApiError } from "@/lib/errors";
 import { requireTenantApiSession } from "@/lib/tenant";
 import {
@@ -20,7 +21,7 @@ export async function GET() {
       "MANAGER",
       "ACCOUNTANT",
     ]);
-    const data = await getWorkforceDashboardData(session.restaurantId);
+    const data = await getWorkforceDashboardData(session.restaurantId, { pay: seesPay(session) });
     return NextResponse.json(data);
   } catch (error) {
     return handleApiError(error);

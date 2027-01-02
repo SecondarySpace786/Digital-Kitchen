@@ -42,13 +42,15 @@ function eventStream(audience: Audience, signal: AbortSignal) {
       try {
         const release = await subscribeToChanges({
           onChange: (change) => {
-            if (!audience.sees(change)) return;
-            if (audience.affectsAccess(change)) {
+            // Somebody's own access can change in another branch than the one on their screen.
+            const mine = audience.affectsAccess(change);
+            if (mine) {
               void audience.stillAllowed().then(
                 (allowed) => allowed || close("revoked"),
                 () => close("revoked")
               );
             }
+            if (!mine && !audience.sees(change)) return;
             send("change", change.topic);
           },
           onLost: () => close("lost"),

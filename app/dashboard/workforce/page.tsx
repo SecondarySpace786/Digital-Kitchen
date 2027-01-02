@@ -1,5 +1,6 @@
 import React, { Suspense } from "react";
 import { WorkspaceNoticeBanner } from "@/components/ui/WorkspaceNoticeBanner";
+import { seesPay } from "@/lib/access";
 import { requirePageAccess } from "@/lib/tenant";
 import { getWorkforceDashboardData } from "@/services/workforce.service";
 import { WorkforceHub } from "@/features/workforce/WorkforceHub";
@@ -10,7 +11,7 @@ async function WorkforceContent() {
   if (!session.restaurantId) {
     return <WorkspaceNoticeBanner />;
   }
-  const data = await getWorkforceDashboardData(session.restaurantId);
+  const data = await getWorkforceDashboardData(session.restaurantId, { pay: seesPay(session) });
   return <WorkforceHub initialData={data} section="overview" />;
 }
 

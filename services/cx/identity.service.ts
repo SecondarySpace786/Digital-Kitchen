@@ -12,6 +12,7 @@ import { isPhoneCodeConfigured, sendPhoneCode } from "@/lib/whatsapp-code";
 import type { CookieReader } from "@/services/guest.service";
 import { syncOrderLoyalty } from "@/services/loyalty/order-loyalty.service";
 import { branchesSharingGuests, linkProven } from "@/services/organization/people.service";
+import { organizationReadyIn } from "@/services/organization/ready";
 import { cxReady, requireCx } from "./ready";
 import { findKnownCustomers } from "./recognition.service";
 
@@ -117,18 +118,38 @@ export async function sendCode(restaurant: Restaurant, channel: Channel, rawCont
   if (!result.sent) throw new AppError("The code could not be sent. Please ask our staff for help.", 503, "EMAIL_NOT_SENT");
 }
 
-/** The customer behind a proven contact: the only match, a new record, or nobody when several share it. */
-async function customerFor(restaurantId: string, channel: Channel, contact: string): Promise<string | null> {
+/** Contacts that were proven for these customers, here or in a branch that shares customers. Typed contacts are not among them. */
+async function provenContacts(db: Prisma.TransactionClient, customerIds: string[]) {
+  const sessions = await db.customerSession.findMany({ where: { customerId: { in: customerIds } }, select: { customerId: true, channel: true, contact: true }, distinct: ["customerId", "channel", "contact"] });
+  const links = (await organizationReadyIn(db)) ? await db.organizationCustomerLink.findMany({ where: { customerId: { in: customerIds } }, select: { customerId: true, person: { select: { phone: true, email: true } } } }) : [];
+  return new Map(customerIds.map((id) => [id, new Set([
+    ...sessions.filter((s) => s.customerId === id).map((s) => s.contact),
+    ...links.filter((l) => l.customerId === id).flatMap(({ person }) => [person.phone, person.email].filter((c) => c !== null)),
+  ])]));
+}
+
+/**
+ * The customer behind a proven contact: the only match, a new record, or nobody when several share it.
+ * A record that somebody else proved is never handed over because this contact was typed on it as well.
+ * `signedInAs` is the customer the same browser already proved to be.
+ */
+async function customerFor(restaurantId: string, channel: Channel, contact: string, signedInAs?: string | null): Promise<string | null> {
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`customer:${restaurantId}:${contact}`}))`;
     const known = await findKnownCustomers(restaurantId, channel === "PHONE" ? { phone: contact } : { email: contact }, tx);
     const matches = known.filter((c) => channel === "EMAIL" || normalizePhone(c.phone) === contact);
-    if (matches.length) return matches.length === 1 ? matches[0].id : null;
+    if (matches.length) {
+      const proven = await provenContacts(tx, matches.map((c) => c.id));
+      const theirs = matches.filter((c) => proven.get(c.id)!.has(contact) || c.id === signedInAs);
+      const free = matches.filter((c) => !proven.get(c.id)!.size);
+      const [only, ...more] = theirs.length ? theirs : free;
+      return only && !more.length ? only.id : null;
+    }
     return (await tx.customer.create({ data: { restaurantId, ...(channel === "EMAIL" ? { email: contact } : { phone: contact }) } })).id;
   });
 }
 
-export async function confirmCode(restaurantId: string, input: Extract<VerifyInput, { action: "confirm" }>) {
+export async function confirmCode(restaurantId: string, input: Extract<VerifyInput, { action: "confirm" }>, signedInAs?: string | null) {
   await requireCx();
   const contact = input.channel === "PHONE" ? normalizePhone(input.contact) : input.contact;
   const latest = await prisma.contactVerification.findFirst({ where: { restaurantId, channel: input.channel, contact, verifiedAt: null }, orderBy: { createdAt: "desc" } });
@@ -141,7 +162,7 @@ export async function confirmCode(restaurantId: string, input: Extract<VerifyInp
   const used = await prisma.contactVerification.updateMany({ where: { id: latest.id, verifiedAt: null }, data: { verifiedAt: new Date() } });
   if (!used.count) throw invalid;
 
-  const customerId = await customerFor(restaurantId, input.channel, contact);
+  const customerId = await customerFor(restaurantId, input.channel, contact, signedInAs);
   // The sign-in counts in this branch even when joining the records of other branches fails.
   await linkProven(restaurantId, customerId, input.channel, contact).catch((error) => logError("LINK_CUSTOMER", error));
   return startCustomerSession(restaurantId, { customerId, channel: input.channel, contact, remember: input.remember });

@@ -22,7 +22,7 @@ const YEAR_SECONDS = 365 * 24 * 3600;
 /** Chooses the branch for new pages. Access is decided here again, and on every request after it. */
 export const POST = route(async (request) => {
   const { branchId } = z.object({ branchId: z.string().min(1).max(40) }).parse(await request.json());
-  const session = await requireTenantApiSession();
+  const session = await requireTenantApiSession(undefined, { readOnlyMayPost: true });
   const staff = session.previewLabel ? null : await loadStaff(session.userId);
   const { seat, refused } = staff ? await resolveSeat(staff, branchId) : { seat: null, refused: true };
   if (!seat || refused || seat.restaurant.id !== branchId) throw new ForbiddenError("You cannot open this branch.");

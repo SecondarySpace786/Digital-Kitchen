@@ -198,7 +198,8 @@ export async function acceptInvitation(tx: Tx, restaurantId: string, customerId:
   const { referral } = await readProgram(tx, restaurantId);
   if (!referral.enabled) throw new AppError("Invitations are not running at the moment.", 409, "REFERRALS_OFF");
   // One welcome per person, whichever branch they join first.
-  const existing = await tx.referral.findFirst({ where: { refereeId: { in: (await walletOf(tx, customerId)).ids } } });
+  const { ids } = await walletOf(tx, customerId);
+  const existing = await tx.referral.findFirst({ where: { refereeId: { in: ids } } });
   if (existing) throw new ConflictError("You have already used an invitation.");
   const friend = await tx.membership.findUnique({ where: { restaurantId_referralCode: { restaurantId, referralCode: code } }, include: { customer: true } });
   if (!friend || friend.status !== "ACTIVE") throw new NotFoundError("This invitation code is not valid.");
@@ -206,7 +207,7 @@ export async function acceptInvitation(tx: Tx, restaurantId: string, customerId:
   const samePerson = friend.customerId === customerId || code === ownCode || (!!me.phone && normalizePhone(me.phone) === normalizePhone(friend.customer.phone));
   if (samePerson) throw new ConflictError("You cannot invite yourself.");
   const [orders, purchases] = await Promise.all([
-    tx.order.count({ where: { restaurantId, customerId, status: { not: "CANCELLED" } } }), tx.loyaltyPurchase.count({ where: { customerId } }),
+    tx.order.count({ where: { customerId: { in: ids }, status: { not: "CANCELLED" } } }), tx.loyaltyPurchase.count({ where: { customerId: { in: ids } } }),
   ]);
   if (orders || purchases) throw new ConflictError("Invitations are for new customers.");
   const invitation = await tx.referral.create({ data: { restaurantId, referrerId: friend.customerId, refereeId: customerId } });

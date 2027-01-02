@@ -8,9 +8,9 @@ import { at, useOffice, type Read } from "./shared";
 type Data = Read<typeof historyResource>;
 
 export function HistoryScreen() {
-  const { data, error, refresh } = useOffice<Data>("history");
+  const { data, error, stale, refresh } = useOffice<Data>("history");
   return (
-    <PageShell title="Head Office History" description="Who changed what, in which branch. Entries cannot be edited or removed." onRefresh={refresh} error={data ? null : error} loading={!data}>
+    <PageShell title="Head Office History" description="Who changed what, in which branch. Entries cannot be edited or removed." onRefresh={refresh} error={data ? null : error} stale={stale} loading={!data}>
       {data && <RecordTable name="Head office history" rows={data.rows} empty="Nothing was recorded yet."
         filters={[{ label: "Kind", value: (r) => label(r.kind) }, { label: "Branch", value: (r) => r.branch }, { label: "Person", value: (r) => r.by ?? "TableOS" }]}
         columns={[
