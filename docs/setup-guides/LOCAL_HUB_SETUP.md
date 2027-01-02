@@ -39,7 +39,7 @@ Do it **while the internet works**. Each device needs it **once**.
 | Device | How it joins |
 | --- | --- |
 | Signed-in owner or manager | No code needed |
-| Till or waiter's phone | Code, or ask and wait for **approval** |
+| Other signed-in staff | Code, or ask and wait for **approval** |
 | Kitchen screen without sign-in | Always a **code** |
 
 **Lost a device?** Settings, Local Network, Connected Devices, **Remove access**. This also works from home.
@@ -48,7 +48,7 @@ Do it **while the internet works**. Each device needs it **once**.
 
 The certificate lets the device check that it talks to **your** Hub. Download it in **Settings, Local Network, Local Hub**.
 
-1. **Windows:** open the file, **Install certificate**, choose Local machine if you may, otherwise Current user, and place it in **Trusted Root Certification Authorities**. Close the browser completely and open it again.
+1. **Windows:** open the file, **Install certificate**, choose **Current user** (enough for Edge and Chrome), and place it in **Trusted Root Certification Authorities**. Close the browser completely and open it again.
 2. **Android:** Settings, Security, More security settings, Encryption & credentials, Install a certificate, **CA certificate**.
 3. **iPhone and iPad:** open it in Safari, install the profile in Settings, then switch it on under General, About, **Certificate Trust Settings**.
 4. **Mac:** open it in Keychain Access and set it to **Always Trust**.
@@ -69,8 +69,8 @@ Never click through a certificate **warning**, and never switch off security in 
 
 | Browser | State |
 | --- | --- |
-| **Edge** on Windows | Tested with a real Hub |
-| **Chrome** on Windows and Android | Same engine; not tested here on a phone |
+| **Edge** and **Chrome** on Windows | Tested with a real Hub and its installed certificate |
+| **Chrome** on Android | Same engine, **not tested** on a phone |
 | **Safari** on iPhone, iPad, Mac | Built for it, **not tested**: needs a real device |
 | **Firefox** | Not tested. Recent versions on Windows also use the certificates that you installed in Windows |
 

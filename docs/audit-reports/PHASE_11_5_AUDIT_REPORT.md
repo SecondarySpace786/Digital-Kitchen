@@ -8,7 +8,7 @@ Audit of commit `9e830f2`, and what was repaired after it. Date: **2 January 202
 2. The audit found **20 real faults**. **Three were critical**: one ordinary "try again later" answer could stop all synchronization. All 20 are repaired.
 3. **567** unit tests, **432** integration tests in 35 suites and **15** installer checks pass. The production build is clean.
 4. **Nothing** was deployed, published, committed or applied to the live database.
-5. **Not proven:** real phones, tablets, printers, a real router, and a browser that trusts an installed certificate.
+5. **Not proven:** real phones, tablets, printers and a real router.
 
 ```
 tested here                                   still needs the restaurant
@@ -58,7 +58,7 @@ real outage of the server, one computer       a full shift, a power cut
 | Install, update, downgrade, remove (silent mode) | **Fully implemented and verified** |
 | Setup's questions, shortcuts, firewall rule, autostart | **Implemented but unverified** |
 | Certificate made, renewed, limited to private addresses | **Fully implemented and verified** |
-| Certificate **installed and trusted** in a browser | **Implemented but unverified** |
+| Certificate **installed and trusted** in a browser | **Fully implemented and verified** on Windows, see below |
 | Printers and kitchen tickets | **Simulated only**, **requires physical hardware** |
 | 20 devices at once | **Simulated only** |
 | Phones and tablets | **Requires physical hardware** |
@@ -82,13 +82,35 @@ real outage of the server, one computer       a full shift, a power cut
 | Device | State |
 | --- | --- |
 | **Windows, Chromium browser** | Settings, till and outage **tested**. Refuses an untrusted Hub, as it must |
-| **Windows Edge** | Tested with the Hub earlier, through a **test option** for the certificate |
-| **Windows Chrome** | Same engine, **not tested** |
+| **Windows Edge 160** | **Tested** with the Hub and an installed certificate, no bypass |
+| **Windows Chrome 159** | **Tested** with the Hub and an installed certificate, no bypass |
 | **Android Chrome, Android app** | **Not tested** |
 | **iPhone Safari, iPhone app, iPad** | **Not tested** |
 | **Mac, Firefox** | **Not tested** |
 
 Layout: nine tabs at **320, 360, 390, 412, 768, 1024, 1366 and 1920** pixels. Nothing was cut off.
+
+### Certificate test in real browsers
+
+A temporary certificate (2 days, **Current User** store only) was approved by the owner, tested and removed.
+
+| Check | Edge 160 | Chrome 159 |
+| --- | --- | --- |
+| **Before trust:** page and secure socket | Refused | Refused |
+| **After trust:** page, TLS 1.3, secure socket | Secure | Secure |
+| Pairing | Owner, without a code | Kitchen, one-time code |
+| Used code, or no code and not signed in | **Refused** | |
+| Cloud gone: **Local Network Active** | Yes, 14 s | Yes, 14 s |
+| Order till to kitchen during the outage | Sent | Shown after **245 ms** |
+| Page reloaded during the outage | | Came back by itself |
+| Cloud back | Yes, 7 s | Yes, 7 s |
+| Order online afterwards | **Once**, right amount and status | |
+| Access removed | | Out at once |
+
+1. **Afterwards:** all **184** certificate entries were the same as before, and the private key was deleted.
+2. **Not covered:** both browsers and the Hub ran on **one laptop**. The outage was the cloud server being stopped, **not** the router's internet cable.
+3. **Not covered:** TableOS ran on `localhost`, so the browser's question about **local network access** did not appear. It will on the real site.
+4. **Not repeated:** the refusal after the removal. The browser windows closed early, and the key was gone by then.
 
 ## 4. Financial Integrity
 

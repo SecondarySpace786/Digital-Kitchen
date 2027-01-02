@@ -47,6 +47,7 @@ Central index for all architecture documents, development phase logs, audit repo
 - [DEMO_TESTING_GUIDE.md](./testing-guides/DEMO_TESTING_GUIDE.md)
 - [FINANCE_TESTING_GUIDE.md](./testing-guides/FINANCE_TESTING_GUIDE.md)
 - [LOCAL_HUB_TESTING_GUIDE.md](./testing-guides/LOCAL_HUB_TESTING_GUIDE.md)
+- [LAPTOP_HUB_PILOT_GUIDE.md](./testing-guides/LAPTOP_HUB_PILOT_GUIDE.md)
 - [OFFLINE_TESTING_GUIDE.md](./testing-guides/OFFLINE_TESTING_GUIDE.md)
 - [POS_TESTING_GUIDE.md](./testing-guides/POS_TESTING_GUIDE.md)
 - [SEO_TESTING_GUIDE.md](./testing-guides/SEO_TESTING_GUIDE.md)
