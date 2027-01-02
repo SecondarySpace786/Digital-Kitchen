@@ -60,7 +60,9 @@ export const requests = {
   setup: z.object({}),
   sell: z.object({ sale: saleSchema, sentAt: z.iso.datetime(), tableVersion: z.number().int().nullish(), sameParty: z.boolean().default(false) }),
   "sale.status": z.object({ ids: z.array(id).max(500) }),
-  "order.move": z.object({ op, orderId: id, status: z.enum(["APPROVED", "PREPARING", "READY", "SERVED", "COMPLETED", "CANCELLED"]), reason: text(200).optional() }),
+  "order.move": z.object({ op, orderId: id, status: z.enum(["APPROVED", "PREPARING", "READY", "SERVED", "COMPLETED", "CANCELLED"]), reason: text(200).optional(), /** When it happened, if a device repeats it later. */ at: z.iso.datetime().optional() }),
+  /** Which of these steps are known here, and which of them the cloud has too. */
+  "step.status": z.object({ ids: z.array(op).max(200) }),
   "order.received": z.object({ orderIds: z.array(id).max(200) }),
   "table.set": z.object({ op, tableId: id, status: z.enum(["AVAILABLE", "OCCUPIED", "RESERVED", "NEEDS_CLEANING"]), version: z.number().int().optional() }),
   "request.create": z.object({ op, tableId: id, kind: z.enum(REQUEST_KINDS as [string, ...string[]]), message: text(200).default("") }),
@@ -93,7 +95,7 @@ export interface HubStatus {
   devices: { total: number; online: number; pending: number; kitchen: number };
   database: { ok: boolean; sizeBytes: number; freeBytes: number | null; checkedAt: string; message: string | null };
   backup: { lastAt: string | null; folder: string; protected: boolean; message: string | null };
-  certificate: { fingerprint: string; expiresAt: string };
+  certificate: { fingerprint: string; expiresAt: string; authorityExpiresAt: string };
   memoryBytes: number;
 }
 
@@ -109,6 +111,7 @@ export interface Replies {
   sell: SaleState;
   "sale.status": SaleState[];
   "order.move": { order: BoardOrder };
+  "step.status": { id: string; isOnline: boolean }[];
   "order.received": { ok: true };
   "table.set": { ok: true };
   "request.create": { requestId: string };

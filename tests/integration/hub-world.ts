@@ -41,6 +41,10 @@ export class Cloud {
   online = true;
   /** How many of the next answers get lost after the work was done. */
   loseAnswers = 0;
+  /** How many of the next exchanges with work in them take longer than the gateway waits. */
+  tooSlow = 0;
+  /** How many entries each exchange carried. */
+  sizes: number[] = [];
   calls = 0;
   port = 0;
   private server: Server = http.createServer((request, response) => void this.serve(request, response));
@@ -57,6 +61,9 @@ export class Cloud {
       const body = JSON.parse(Buffer.concat(parts).toString("utf8"));
       answer = Response.json(request.url === "/api/local-hub/pair" ? await pairHub(pairHubSchema.parse(body), randomUUID(), this.url) : await syncHub(await hubOf(request.headers.authorization ?? null), syncSchema.parse(body)));
     } catch (error) { answer = handleApiError(error); }
+    const { operations = [] } = (() => { try { return JSON.parse(Buffer.concat(parts).toString("utf8")) as { operations?: unknown[] }; } catch { return {}; } })();
+    if (operations.length) this.sizes.push(operations.length);
+    if (this.tooSlow > 0 && operations.length) { this.tooSlow--; return void response.writeHead(504).end("An error occurred with your deployment"); }
     if (this.loseAnswers > 0 && request.url !== "/api/local-hub/pair") { this.loseAnswers--; return void request.socket.destroy(); }
     response.writeHead(answer.status, { "Content-Type": "application/json" }).end(await answer.text());
   }
@@ -92,7 +99,7 @@ export class HubProcess {
     return this;
   }
   async ask<T = Record<string, never>>(action: string, body: object = {}): Promise<T> {
-    const response = await fetch(`http://127.0.0.1:${this.consolePort}/api/${action}`, { method: "POST", headers: { "x-tableos-console": "1" }, body: JSON.stringify(body) });
+    const response = await fetch(`http://127.0.0.1:${this.consolePort}/api/${action}`, { method: "POST", headers: { "x-tableos-console": "1", Connection: "close" }, body: JSON.stringify(body) });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
     return data as T;
@@ -137,7 +144,7 @@ export class TestDevice {
   pass: string | null = null;
   get state(): LinkState { return this.link.state; }
   get board() { return this.state.board!; }
-  async open(target: Partial<{ hubId: string }> = {}) {
+  async open(target: Partial<{ hubId: string; addresses: string[] }> = {}) {
     if (this.userId) this.pass = passFor(await prisma.localHub.findUniqueOrThrow({ where: { id: this.hub.hubId } }), this.userId).pass;
     this.link.start({ hubId: this.hub.hubId, addresses: ["127.0.0.1"], port: this.hub.port, ...target });
     await until(() => !["CONNECTING", "OFF"].includes(this.state.phase), "device to reach the Hub");

@@ -1,4 +1,5 @@
 import type { DeviceKey } from "./client";
+import type { Step } from "./steps";
 
 /** What this browser remembers about its Local Hub. Kept apart from the sales, so that neither can harm the other. */
 const NAME = "tableos-hub";
@@ -22,6 +23,12 @@ async function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) =>
 
 export const readHub = async () => ((await run("readonly", (s) => s.get("hub"))) as KnownHub | undefined) ?? null;
 export const writeHub = (hub: KnownHub | null) => run<unknown>("readwrite", (s) => (hub ? s.put(hub, "hub") : s.delete("hub")) as IDBRequest<unknown>);
+
+const STEP = "step:";
+const allSteps = () => IDBKeyRange.bound(STEP, `${STEP}\uffff`);
+export const saveStep = (step: Step) => run<IDBValidKey>("readwrite", (s) => s.put(step, STEP + step.id));
+export const readSteps = async () => (await run("readonly", (s) => s.getAll(allSteps()))) as Step[];
+export const removeSteps = async (ids: string[]) => { for (const id of ids) await run<unknown>("readwrite", (s) => s.delete(STEP + id) as IDBRequest<unknown>); };
 
 const text = (bytes: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 

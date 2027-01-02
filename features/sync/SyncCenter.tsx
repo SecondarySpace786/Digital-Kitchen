@@ -178,7 +178,7 @@ export function SyncCenter({ scope, signedIn, currency }: { scope: Scope | null;
             <div key={label}><dt className="text-zinc-500">{label}</dt><dd className="font-semibold text-zinc-900">{value}</dd></div>
           ))}
         </dl>
-        {overview?.numbers && <p className={overview.numbers.nearlyUsedUp ? "mt-3 text-xs font-semibold text-rose-700" : "mt-3 text-xs text-zinc-500"}>{overview.numbers.used.toLocaleString()} of {overview.numbers.total.toLocaleString()} order numbers used ({overview.numbers.percent}%).{overview.numbers.nearlyUsedUp && " Contact support before they run out."}</p>}
+        {overview?.numbers && <p className={overview.numbers.nearlyUsedUp ? "mt-3 text-xs font-semibold text-rose-700 dark:text-rose-400" : "mt-3 text-xs text-zinc-500"}>{overview.numbers.used.toLocaleString()} of {overview.numbers.total.toLocaleString()} order numbers used ({overview.numbers.percent}%).{overview.numbers.nearlyUsedUp && " Contact support before they run out."}</p>}
         <p className="mt-3 text-xs text-zinc-500">Waiting sales live in this browser only. Clearing its data, or using a private window, deletes them.</p>
       </Panel>
 

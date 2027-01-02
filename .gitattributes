@@ -1,0 +1,2 @@
+# The shell on every system reads only this kind of line ending.
+.githooks/* text eol=lf

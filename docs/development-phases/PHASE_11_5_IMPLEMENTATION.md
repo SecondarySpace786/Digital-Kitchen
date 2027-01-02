@@ -1,6 +1,6 @@
 # Phase 11.5: Local Hub & Offline Restaurant Communication
 
-**State:** built and tested on a local computer. **Not** committed, deployed or applied to the live database.
+**State:** built, then audited and repaired: see the [audit report](../audit-reports/PHASE_11_5_AUDIT_REPORT.md), whose numbers are newer than section 5. **Not** deployed or applied to the live database.
 
 ## 1. What works without internet
 
@@ -142,5 +142,5 @@ pnpm exec prisma db execute --file prisma/migrations/20270103090000_add_local_hu
 2. The setup file is **not signed**, and no download address is published yet.
 3. **Not tested:** phones, tablets, Safari, Firefox, real printers, a real router, a long shift. See the testing guide.
 4. One **active** Hub per restaurant. When it fails, devices fall back to their own queue.
-5. After a Hub disappears for good, its **kitchen steps** that never reached the cloud are lost. Sales are still on the tills.
+5. After a Hub disappears for good, devices hand in their own **sales** and **steps**. What was entered only on a device that is gone too is lost.
 6. The Hub has to run under the **same Windows account**.

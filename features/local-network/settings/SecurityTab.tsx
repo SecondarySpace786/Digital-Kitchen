@@ -20,7 +20,7 @@ export function SecurityTab({ network: { overview, status } }: { network: Networ
       {hub && (
         <Card title="Identity of the Hub" note="Compare this with the Hub's own page if a device ever shows a warning.">
           <p className="font-mono break-all text-zinc-900">{hub.fingerprint}</p>
-          <div className="mt-3"><Facts facts={[["Connected by", hub.pairedBy ?? "A manager"], ["Since", when(hub.pairedAt)], ["Address certificate valid until", when(status?.certificate.expiresAt)], ["Trusted devices", String(overview.devices.filter((d) => d.status === "TRUSTED").length)], ["Waiting for approval", String(overview.devices.filter((d) => d.status === "PENDING").length)], ["Access removed", String(overview.devices.filter((d) => d.status === "REVOKED").length)]]} /></div>
+          <div className="mt-3"><Facts facts={[["Connected by", hub.pairedBy ?? "A manager"], ["Since", when(hub.pairedAt)], ["Address certificate", status ? `renews itself, now until ${when(status.certificate.expiresAt)}` : "Only on connected devices"], ["Devices trust the Hub until", status ? when(status.certificate.authorityExpiresAt) : "Only on connected devices"], ["Trusted devices", String(overview.devices.filter((d) => d.status === "TRUSTED").length)], ["Waiting for approval", String(overview.devices.filter((d) => d.status === "PENDING").length)], ["Access removed", String(overview.devices.filter((d) => d.status === "REVOKED").length)]]} /></div>
         </Card>
       )}
       <Card title="How the local network is protected"><ol className="list-decimal space-y-2 pl-5 text-zinc-700">{RULES.map((r) => <li key={r}>{r}</li>)}</ol></Card>

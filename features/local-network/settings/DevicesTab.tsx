@@ -49,7 +49,7 @@ export function DevicesTab({ network, onActivity }: { network: Network; onActivi
                   {live && device.status === "TRUSTED" && <Button size="sm" variant="outline" onClick={() => void test(device)}>Test</Button>}
                   {live && device.online && device.id !== hub.deviceId && <Button size="sm" variant="outline" onClick={() => void update(device, "disconnect", "Disconnected. It may connect again by itself.")}>Disconnect</Button>}
                   {live && <Button size="sm" variant="outline" onClick={() => onActivity(device.id)}>Activity</Button>}
-                  {device.status !== "REVOKED" && <Button size="sm" variant="outline" className="text-rose-700" onClick={() => revoke(device)}>Remove access</Button>}
+                  {device.status !== "REVOKED" && <Button size="sm" variant="outline" className="text-rose-700 dark:text-rose-400" onClick={() => revoke(device)}>Remove access</Button>}
                 </div>
               </li>
             );

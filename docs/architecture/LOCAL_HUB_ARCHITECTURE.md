@@ -50,7 +50,8 @@ till: save on device -> offer to Hub -> Hub: check, write to disk, THEN say "acc
 ## 4. Messages
 
 1. One **secure WebSocket** per device (`wss://<hub>:7443/ws`), one numbered **event stream**.
-2. A device that missed events gets them again, or the **whole board** when too many are missing.
+2. A device that comes back always gets the **whole current board**, so nothing it missed can be lost.
+   Kitchen and waiter steps are also kept **on the device** for 3 days, until the cloud has them. If a Hub is restored or replaced, they are repeated in their order.
 3. Each change carries an **operation id**, so a repeated message has **one effect**.
 4. Heartbeat, growing pauses between attempts, and all known addresses are tried in turn.
 
@@ -58,7 +59,8 @@ till: save on device -> offer to Hub -> Hub: check, write to disk, THEN say "acc
 
 1. The Hub asks the cloud every **15 s** while people work, every **60 s** when idle, every **10 min** when nobody is there. New entries go at once.
 2. Entries go in **order**. An entry waits for the one it depends on.
-3. The cloud answers **done**, **later** or **review**. A review never blocks other entries.
+3. The cloud answers **done**, **later** or **review**. A review never blocks other entries, and neither does a **damaged** entry: it is kept and counted, and the rest goes on.
+   An exchange that takes too long carries **half as much** the next time.
 4. Cloud news replaces the Hub's copy, except where a local change still waits.
 
 ## 6. Security
@@ -66,7 +68,7 @@ till: save on device -> offer to Hub -> Hub: check, write to disk, THEN say "acc
 1. **Device identity:** a P-256 key that cannot be exported from the browser. Each connection signs a fresh number, so old messages are useless.
 2. **Pairing:** an 8-letter code, valid **5 minutes** and **once**, or approval by a manager. Wi-Fi alone proves nothing.
 3. **Rights** come from the role in TableOS. A shared screen can **never** take money.
-4. **Certificate:** each Hub makes its own authority. Its rules allow **private addresses only**, so it cannot imitate a website.
+4. **Certificate:** each Hub makes its own authority (10 years). Its rules allow **private addresses only**, so it cannot imitate a website. The address certificate (397 days) **renews itself** 30 days before its end or when the address changes; devices notice nothing.
 5. **Addresses** outside private networks are ignored in pairing codes, in the cloud and for printers.
 6. **Control page** (`127.0.0.1:7442`) opens only on the Hub's computer.
 7. **Secrets** are protected with Windows' own encryption. Passwords and PINs never reach the Hub.

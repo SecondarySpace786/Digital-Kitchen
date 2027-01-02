@@ -29,9 +29,9 @@ export function HubTab({ network }: { network: Network }) {
             ["Last report", when(hub.lastSeenAt)], ["Running since", when(status?.startedAt ?? health?.startedAt)], ["Data file", status ? size(status.database.sizeBytes) : size(health?.databaseBytes)],
             ["Free disk space", size(status?.database.freeBytes ?? health?.freeBytes)], ["Last backup", when(status?.backup.lastAt ?? health?.lastBackupAt), (status?.backup.message ? "bad" : undefined)], ["Memory in use", status ? size(status.memoryBytes) : "Only on connected devices"],
           ]} />
-          {status?.backup.message && <p role="alert" className="mt-3 font-semibold text-rose-700">{status.backup.message}</p>}
-          {status?.database.message && <p role="alert" className="mt-3 font-semibold text-rose-700">{status.database.message}</p>}
-          <p className="mt-3 text-zinc-500">Start, stop, restart, “Start with Windows” and restoring a backup are on the Hub&apos;s own page, which opens only on its computer: <a className="font-semibold text-amber-700 underline" href={CONSOLE} target="_blank" rel="noreferrer">{CONSOLE}</a></p>
+          {status?.backup.message && <p role="alert" className="mt-3 font-semibold text-rose-700 dark:text-rose-400">{status.backup.message}</p>}
+          {status?.database.message && <p role="alert" className="mt-3 font-semibold text-rose-700 dark:text-rose-400">{status.database.message}</p>}
+          <p className="mt-3 text-zinc-500">Start, stop, restart, “Start with Windows” and restoring a backup are on the Hub&apos;s own page, which opens only on its computer: <a className="font-semibold text-amber-700 dark:text-amber-400 underline" href={CONSOLE} target="_blank" rel="noreferrer">{CONSOLE}</a></p>
         </Card>
       )}
       <Card title={hub ? "Move to another computer" : "Set up the Local Hub"} note="One Windows 10 or 11 computer that stays on during opening hours and is connected to the staff network, by cable if possible.">

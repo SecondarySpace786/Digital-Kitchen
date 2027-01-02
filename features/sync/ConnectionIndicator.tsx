@@ -74,7 +74,7 @@ export function ConnectionIndicator() {
         <div id={id} role="dialog" aria-label="Connection details" className="fixed inset-x-3 top-16 z-50 rounded-2xl border border-zinc-200 bg-white p-4 text-xs text-zinc-700 shadow-lg sm:absolute sm:inset-x-auto sm:top-11 sm:right-0 sm:w-80">
           <p className={cn("text-sm font-bold", LIGHTS[light].text)}>{label}</p>
           <p className="mt-0.5 text-zinc-600">{help}</p>
-          {error && <p className="mt-1 font-semibold text-rose-700">{error}</p>}
+          {error && <p className="mt-1 font-semibold text-rose-700 dark:text-rose-400">{error}</p>}
           <dl className="my-3 divide-y divide-zinc-100 border-y border-zinc-100">
             {facts.map(([name, value]) => <div key={name} className="flex justify-between gap-3 py-1.5"><dt className="text-zinc-500">{name}</dt><dd className="text-right font-semibold text-zinc-900">{value}</dd></div>)}
           </dl>

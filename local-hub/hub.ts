@@ -22,11 +22,13 @@ import { Store } from "./store";
 export const VERSION = HUB_RELEASE.version;
 export interface Config { name: string; port: number; consolePort: number; backupFolder: string | null }
 
+/** Virtual machines and VPNs can add many. The cloud takes no more than this. */
+const MAX_ADDRESSES = 12;
 /** The addresses other devices can use, the computer's own network name last. */
 export function localAddresses() {
   const found = Object.values(networkInterfaces()).flatMap((list) => list ?? []).filter((a) => a.family === "IPv4" && !a.internal && isPrivateName(a.address) && !a.address.startsWith("169.254."));
   const host = hostname().toLowerCase().replace(/[^a-z0-9-]/g, "");
-  return [...new Set([...found.map((a) => a.address).sort((a, b) => Number(b.startsWith("192.168.")) - Number(a.startsWith("192.168."))), ...(host ? [`${host}.local`] : [])])];
+  return [...new Set([...found.map((a) => a.address).sort((a, b) => Number(b.startsWith("192.168.")) - Number(a.startsWith("192.168."))).slice(0, MAX_ADDRESSES - 1), ...(host ? [`${host}.local`] : [])])];
 }
 
 /** Names this computer and folder, so that a copy of the Hub on another computer is noticed. */
@@ -37,6 +39,9 @@ async function instanceOf(folder: string) {
   return createHash("sha256").update(`${machine.trim()}|${resolve(folder).toLowerCase()}`).digest("hex").slice(0, 32);
 }
 
+const WAITING_BACKUP_MS = 5 * 60_000;
+/** What a phone or computer shows in its list of trusted certificates. */
+const AUTHORITY_NAME = "TableOS Restaurant Hub";
 const DEFAULTS: Config = { name: "Local Hub", port: HUB_PORT, consolePort: HUB_PORT - 1, backupFolder: null };
 export function readConfig(folder: string): Config {
   const path = join(folder, "config.json");
@@ -62,7 +67,7 @@ export class Hub {
     this.file = new SecretFile(folder);
     this.engine = new Engine(store);
     this.printers = new Printers(store, this.engine, folder);
-    this.backups = new Backups(store, () => this.secrets, config.backupFolder ?? join(folder, "backups"), folder);
+    this.backups = new Backups(store, () => this.secrets, config.backupFolder, folder);
     this.leaf = this.makeLeaf();
     this.cloud = new CloudSync(this.engine, () => this.secrets && { url: this.secrets.cloudUrl, hubId: this.secrets.hubId, token: this.secrets.token }, {
       instanceId, health: () => this.health(), devices: () => this.devices.list(),
@@ -78,12 +83,12 @@ export class Hub {
     const config = readConfig(folder);
     const store = new Store(join(folder, "hub.db"));
     const secrets = new SecretFile(folder).read();
-    const hub = new Hub(folder, config, store, secrets, secrets?.authority ?? createAuthority(config.name), await instanceOf(folder));
+    const hub = new Hub(folder, config, store, secrets, secrets?.authority ?? createAuthority(AUTHORITY_NAME), await instanceOf(folder));
     await hub.server.listen(config.port);
     store.log("HUB", `Started, version ${VERSION}`);
     hub.cloud.start();
     hub.printers.run();
-    hub.timers = [setInterval(() => hub.lookAround(), 20_000), setInterval(() => hub.hourly(), 3_600_000)];
+    hub.timers = [setInterval(() => hub.lookAround(), 20_000), setInterval(() => hub.hourly(), 3_600_000), setInterval(() => hub.saveWaiting(), WAITING_BACKUP_MS)];
     setTimeout(() => hub.hourly(true), 30_000).unref();
     return hub;
   }
@@ -112,6 +117,13 @@ export class Hub {
     const last = this.backups.last();
     if (this.secrets && (!onlyIfOld || !last || Date.now() - Date.parse(last) > 3_600_000)) try { this.backups.make(); } catch { /* Shown in the status. */ }
   }
+
+  /** While only this computer knows what happened, an hour between two backups would be too long. */
+  private saveWaiting() {
+    if (!this.secrets || this.checked.message || !this.engine.counts().pending || !this.backups.isBehind) return;
+    try { this.backups.make(); } catch { /* Shown in the status. */ }
+  }
+  useBackupFolder(folder: string | null) { this.backups.moveTo(folder); this.saveConfig({ backupFolder: folder }); return this.backups.status(); }
 
   async pair(cloudUrl: string, code: string, name: string) {
     const url = new URL(cloudUrl);
@@ -143,7 +155,7 @@ export class Hub {
     return {
       hubId: this.hubId, name: this.name, version: VERSION, latest: this.cloud.latestVersion, startedAt: this.startedAt, now: new Date().toISOString(), addresses: this.addresses, port: this.config.port, cloud: this.cloud.link(), devices: this.counts(),
       database: { ok: !this.checked.message, sizeBytes: this.store.size(), freeBytes: this.store.free(), checkedAt: this.checked.at, message: this.checked.message }, backup: this.backups.status(),
-      certificate: { fingerprint: fingerprint(this.authority.cert), expiresAt: new Date(new X509Certificate(this.leaf.cert).validTo).toISOString() }, memoryBytes: process.memoryUsage().rss,
+      certificate: { fingerprint: fingerprint(this.authority.cert), expiresAt: new Date(new X509Certificate(this.leaf.cert).validTo).toISOString(), authorityExpiresAt: new Date(new X509Certificate(this.authority.cert).validTo).toISOString() }, memoryBytes: process.memoryUsage().rss,
     };
   }
 

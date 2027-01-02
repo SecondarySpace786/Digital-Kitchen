@@ -2,13 +2,19 @@ import { EventEmitter } from "node:events";
 import type { HubHealth, SyncInput, SyncResult } from "@/lib/local-hub/cloud-protocol";
 import type { CloudLink, HubDevice } from "@/lib/local-hub/model";
 import type { Engine, OperationRow } from "./engine";
+import { readEntry } from "./entries";
 import { applySync } from "./merge";
 
 export interface CloudIdentity { url: string; hubId: string; token: string }
 interface Facts { instanceId: string; self: () => { name: string; version: string; addresses: string[]; port: number; certificate: string }; health: () => Omit<HubHealth, "resting">; devices: () => HubDevice[] }
 
 const BATCH = 25;
-const TIMEOUT_MS = 30_000;
+/** A little more than the cloud gives itself, so that an answer is not given up while it is still on its way. */
+const TIMEOUT_MS = 65_000;
+/** An exchange that took longer than this carries less next time. */
+const SLOW_MS = 20_000;
+const MAX_DEVICES = 200;
+const SET_ASIDE_MS = 6 * 3_600_000;
 const IDLE_MS = 60_000;
 const ACTIVE_MS = 15_000;
 const NUDGE_GAP_MS = 3000;
@@ -28,12 +34,19 @@ export async function callCloud<T>(url: string, path: string, body: object, toke
   return data as T;
 }
 
+/** The cloud ran out of time, or was stopped while it worked. It may still have recorded a part. */
+const isTooSlow = (error: unknown) => (error instanceof Error && error.name === "TimeoutError") || (error instanceof CloudError && [408, 413, 504].includes(error.status));
+
+/** Every device that may connect, and the most recently removed ones while there is room. */
+const tellable = (devices: HubDevice[]) => [...devices].sort((a, b) => Number(a.status === "REVOKED") - Number(b.status === "REVOKED") || (b.lastSeenAt ?? b.registeredAt).localeCompare(a.lastSeenAt ?? a.registeredAt)).slice(0, MAX_DEVICES);
+
 /** Keeps the restaurant and the cloud alike. One exchange at a time, always started from here. */
 export class CloudSync extends EventEmitter<{ changed: [CloudLink]; revoked: [string[]] }> {
   private timer: NodeJS.Timeout | undefined;
   private running: Promise<void> | null = null;
   private failures = 0;
   private lastStart = 0;
+  private amount = BATCH;
   private toldDevices = { at: 0, text: "" };
   private stopped = false;
   private lastWork = Date.now();
@@ -77,8 +90,14 @@ export class CloudSync extends EventEmitter<{ changed: [CloudLink]; revoked: [st
     return this.running;
   }
 
+  /** A damaged entry stays in the file and in the count, and is looked at again much later. */
+  private setAside(row: OperationRow) {
+    const { store } = this.engine;
+    if (!row.result) store.log("ERROR", `An entry (${row.kind}) is damaged and cannot be sent. It was kept.`);
+    store.run("UPDATE operations SET next_try = ?, result = ? WHERE seq = ?", Date.now() + SET_ASIDE_MS, JSON.stringify({ code: "UNREADABLE", message: "This entry is damaged and was kept." }), row.seq);
+  }
   private waiting(force: boolean) {
-    return this.engine.store.all<OperationRow>("SELECT * FROM operations WHERE status IN ('PENDING', 'REVIEW') AND (?1 OR next_try <= ?2) ORDER BY seq LIMIT ?3", force ? 1 : 0, Date.now(), BATCH);
+    return this.engine.store.all<OperationRow>("SELECT * FROM operations WHERE status IN ('PENDING', 'REVIEW') AND (?1 OR next_try <= ?2) ORDER BY seq LIMIT ?3", force ? 1 : 0, Date.now(), this.amount);
   }
 
   private async talk(force: boolean) {
@@ -90,16 +109,18 @@ export class CloudSync extends EventEmitter<{ changed: [CloudLink]; revoked: [st
     const { engine, facts } = this;
     let next = IDLE_MS;
     try {
-      const sent = this.waiting(force);
+      const entries = this.waiting(force).map((row) => ({ row, entry: readEntry(row) }));
+      for (const { row, entry } of entries) if (!entry) this.setAside(row);
+      const sent = entries.flatMap(({ row, entry }) => (entry ? [row] : []));
       const sentAt = new Date().toISOString();
-      const devices = facts.devices().map(({ stationIds, address, ...d }) => { void stationIds; void address; return d; });
+      const devices = tellable(facts.devices()).map(({ stationIds, address, ...d }) => { void stationIds; void address; return d; });
       const text = JSON.stringify(devices.map((d) => ({ ...d, lastSeenAt: null })));
       const tell = text !== this.toldDevices.text || Date.now() - this.toldDevices.at > TELL_DEVICES_MS;
       if (sent.length || devices.some((d) => d.online) || engine.openOrders().length) this.lastWork = Date.now();
       const resting = Date.now() - this.lastWork > REST_AFTER_MS;
       const body: SyncInput = {
         instanceId: facts.instanceId, ...facts.self(), health: { ...facts.health(), resting }, sentAt,
-        operations: sent.map((row) => { const operation = JSON.parse(row.data); return operation.kind === "sale" ? { ...operation, operation: { ...operation.operation, sentAt } } : operation; }),
+        operations: entries.flatMap(({ entry }) => (!entry ? [] : [entry.kind === "sale" ? { ...entry, operation: { ...entry.operation, sentAt } } : entry])),
         known: engine.openOrders().flatMap((o) => o.cloudId ?? []).slice(0, 1000), setupHash: engine.store.meta("setupHash"), ...(tell ? { devices } : {}),
       };
       const result = await callCloud<SyncResult>(identity.url, "/api/local-hub/sync", body, identity.token);
@@ -107,15 +128,17 @@ export class CloudSync extends EventEmitter<{ changed: [CloudLink]; revoked: [st
       engine.store.setMeta("lastSyncAt", new Date().toISOString());
       if (tell) this.toldDevices = { at: Date.now(), text };
       this.latestVersion = result.latestVersion;
+      this.amount = Date.now() - this.lastStart > SLOW_MS ? Math.max(1, Math.ceil(sent.length / 2)) : Math.min(BATCH, this.amount * 2);
       this.failures = 0;
       this.lastError = null;
       if (result.revoked.length) this.emit("revoked", result.revoked);
       this.become("ONLINE");
-      if (sent.length === BATCH) next = 50;
+      if (sent.length && this.waiting(false).length) next = 50;
       else if (this.waiting(false).length || sent.length || devices.some((d) => d.online) || engine.openOrders().length) next = ACTIVE_MS;
       else if (resting) next = REST_MS;
     } catch (error) {
       this.failures++;
+      if (isTooSlow(error)) this.amount = Math.max(1, Math.floor(this.amount / 2));
       this.lastError = error instanceof CloudError ? error.message : error instanceof Error ? (error.cause instanceof Error ? error.cause.message : error.message) : String(error);
       const code = error instanceof CloudError ? error.code : "";
       next = ["REPLACED", "COPY", "REFUSED"].includes(code) ? IDLE_MS : Math.min(3000 * 2 ** Math.min(this.failures - 1, 4), 30_000);

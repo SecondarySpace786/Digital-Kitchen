@@ -24,7 +24,7 @@ export function OrderTrail({ localReference }: { localReference: string }) {
   return (
     <ol role="status" className="mb-3 grid gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs">
       {steps.map(([label, done]) => (
-        <li key={label} className={cn("flex items-center gap-2 font-semibold", done ? "text-emerald-700" : "text-zinc-500")}>
+        <li key={label} className={cn("flex items-center gap-2 font-semibold", done ? "text-emerald-700 dark:text-emerald-400" : "text-zinc-500")}>
           {done ? <Check className="h-3.5 w-3.5" aria-label="Done" /> : <CircleDashed className="h-3.5 w-3.5" aria-label="Not yet" />}{label}
         </li>
       ))}

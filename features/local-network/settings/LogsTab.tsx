@@ -14,7 +14,7 @@ export function LogsTab({ network, deviceId, onDevice }: { network: Network; dev
     <div className="space-y-4">
       <Card title={device ? `Activity of ${device.name}` : "Activity on the Local Hub"} action={<div className="flex gap-2">{deviceId && <Button size="sm" variant="outline" onClick={() => { setBefore(null); onDevice(null); }}>All devices</Button>}{before && <Button size="sm" variant="outline" onClick={() => setBefore(null)}>Newest</Button>}</div>}>
         {!network.live ? <Empty>Connect this device to the Hub as a manager to read its activity.</Empty> : !logs.value?.length ? <Empty>{logs.value ? "Nothing here." : "Loading…"}</Empty> : (
-          <><ul className="divide-y divide-zinc-100">{logs.value.map((row) => <li key={row.id} className="flex flex-wrap justify-between gap-2 py-2"><span className={row.kind === "ERROR" ? "font-semibold text-rose-700" : ""}>{row.message}</span><span className="text-zinc-500">{when(row.at)}</span></li>)}</ul>
+          <><ul className="divide-y divide-zinc-100">{logs.value.map((row) => <li key={row.id} className="flex flex-wrap justify-between gap-2 py-2"><span className={row.kind === "ERROR" ? "font-semibold text-rose-700 dark:text-rose-400" : ""}>{row.message}</span><span className="text-zinc-500">{when(row.at)}</span></li>)}</ul>
             <Button size="sm" variant="outline" className="mt-3" onClick={() => setBefore(logs.value!.at(-1)!.id)}>Older</Button></>
         )}
       </Card>

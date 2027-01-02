@@ -7,12 +7,12 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { bundleHub } from "./bundle.mjs";
 
-/** Builds the Windows setup file of the Local Hub: pnpm hub:package [--node C:\path\node.exe] */
+/** Builds the Windows setup file of the Local Hub: pnpm hub:package [--node C:\path\node.exe] [--license C:\path\LICENSE] */
 
 const NODE_VERSION = "24.16.0";
 const out = resolve("dist/local-hub");
 const files = join(out, "files");
-const at = process.argv.indexOf("--node");
+const given = (name) => { const at = process.argv.indexOf(name); return at < 0 ? null : resolve(process.argv[at + 1]); };
 const sha256 = (file) => createHash("sha256").update(readFileSync(file)).digest("hex").toUpperCase();
 const VERSION = /version: "([\d.]+)"/.exec(readFileSync("lib/local-hub/release.ts", "utf8"))[1];
 
@@ -34,13 +34,15 @@ async function officialNode() {
   return target;
 }
 
-const node = at > 0 ? resolve(process.argv[at + 1]) : await officialNode();
+const officialLicense = () => fetch(`https://raw.githubusercontent.com/nodejs/node/v${NODE_VERSION}/LICENSE`).then((r) => (r.ok ? r.text() : Promise.reject(new Error(`The license of Node.js could not be loaded (${r.status}).`))));
+
+const node = given("--node") ?? await officialNode();
+const license = given("--license") ? readFileSync(given("--license"), "utf8") : await officialLicense();
 rmSync(files, { recursive: true, force: true });
 mkdirSync(files, { recursive: true });
 await bundleHub(join(files, "hub.cjs"));
 copyFileSync(node, join(files, "node.exe"));
 for (const name of ["install.ps1", "uninstall.ps1", "README.txt", "TableOS Local Hub.cmd"]) writeFileSync(join(files, name), readFileSync(join("local-hub/windows", name), "utf8").replace(/\r?\n/g, "\r\n"));
-const license = await fetch(`https://raw.githubusercontent.com/nodejs/node/v${NODE_VERSION}/LICENSE`).then((r) => (r.ok ? r.text() : Promise.reject(new Error(`The license of Node.js could not be loaded (${r.status}).`))));
 writeFileSync(join(files, "LICENSE-node.txt"), license);
 const names = ["node.exe", "hub.cjs", "install.ps1", "uninstall.ps1", "README.txt", "TableOS Local Hub.cmd", "LICENSE-node.txt"];
 writeFileSync(join(files, "files.sha256"), names.filter((n) => n !== "install.ps1").map((n) => `${sha256(join(files, n))}  ${n}\r\n`).join(""));

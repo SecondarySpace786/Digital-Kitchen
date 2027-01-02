@@ -1,22 +1,25 @@
 import { isDeepStrictEqual } from "node:util";
-import type { HubOperation, OperationReply, SyncResult } from "@/lib/local-hub/cloud-protocol";
+import type { OperationReply, SyncResult } from "@/lib/local-hub/cloud-protocol";
 import type { BoardOrder, BoardRequest, BoardTable, HubEventType } from "@/lib/local-hub/model";
 import type { SaleState } from "@/lib/local-hub/protocol";
 import { isOpen } from "@/lib/local-hub/rules";
 import { waitAfter } from "@/lib/offline/records";
 import { orderIdFor } from "@/lib/order-id";
 import type { Engine, OperationRow } from "./engine";
+import { readEntry } from "./entries";
 
 const ONLINE = { byName: "Online", deviceId: null };
 const ASK_AGAIN_MS = 60_000;
+const UNREADABLE = { code: "UNREADABLE", message: "This entry is damaged and was kept." };
 const STATUS_EVENT: Partial<Record<BoardOrder["status"], HubEventType>> = { APPROVED: "order.approved", PREPARING: "order.started", READY: "order.ready", SERVED: "order.served", COMPLETED: "order.completed", CANCELLED: "order.cancelled" };
 
 /** Notes what the cloud made of each operation. An answer that arrives twice changes nothing the second time. */
 function settle(engine: Engine, row: OperationRow, reply: OperationReply, now: number) {
   const { store } = engine;
-  const operation = JSON.parse(row.data) as HubOperation;
-  if (reply.kind === "later") {
-    store.run("UPDATE operations SET attempts = attempts + 1, next_try = ?, result = ? WHERE seq = ?", now + waitAfter(Math.min(row.attempts + 1, 6)), JSON.stringify({ code: reply.code, message: reply.message }), row.seq);
+  const operation = readEntry(row);
+  if (reply.kind === "later" || !operation) {
+    const problem = reply.kind === "later" ? { code: reply.code, message: reply.message } : UNREADABLE;
+    store.run("UPDATE operations SET attempts = attempts + 1, next_try = ?, result = ? WHERE seq = ?", now + waitAfter(Math.min(row.attempts + 1, 6)), JSON.stringify(problem), row.seq);
     return;
   }
   const answer = reply.kind === "sale" ? { status: reply.reply.status, code: reply.reply.status === "REVIEW" ? reply.reply.problem : undefined, message: reply.reply.status === "REVIEW" ? reply.reply.message : undefined } : { status: reply.status, code: reply.problem, message: reply.message };
@@ -54,7 +57,8 @@ function unsettled(engine: Engine) {
   /** Orders that a device handed to the cloud itself, while the Hub still has to. */
   const arriving = new Set<string>();
   for (const row of engine.store.all<OperationRow>("SELECT * FROM operations WHERE status IN ('PENDING', 'REVIEW')")) {
-    const operation = JSON.parse(row.data) as HubOperation;
+    const operation = readEntry(row);
+    if (!operation) continue;
     if (operation.kind === "table") tables.add(operation.tableId);
     else if (operation.kind === "request") requests.add(operation.id);
     else if (operation.kind === "request.move") requests.add(operation.requestId);

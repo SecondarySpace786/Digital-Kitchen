@@ -15,6 +15,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 3. A phase is finished only when `pnpm db:check` passes on a local database and its report holds the commands for the live update.
 4. Updating a shared database needs the owner's approval. Never use `migrate reset`, `--accept-data-loss` or `--force-reset`.
 
+## Checks
+
+1. `pnpm install` turns on the **pre-commit** check in `.githooks/`: secrets, ESLint, types. Never skip it.
+2. `.github/workflows/ci.yml` runs everything else on throwaway databases. Give it **no live secret**.
+3. Tests must never reach a live service. Unit tests load `tests/no-live-services.mjs`; integration tests import `tests/integration/env.ts` **first**.
+
 ## Documentation Structure
 
 All project documentation is organized under `docs/` — start at `docs/README.md`.

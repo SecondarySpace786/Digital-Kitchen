@@ -4,8 +4,8 @@ import type { Reach } from "@/lib/offline/connection";
 
 export type Light = "green" | "blue" | "orange" | "purple" | "red" | "grey";
 export const LIGHTS: Record<Light, { dot: string; text: string }> = {
-  green: { dot: "bg-emerald-500", text: "text-emerald-700" }, blue: { dot: "bg-sky-500", text: "text-sky-700" }, orange: { dot: "bg-amber-500", text: "text-amber-700" },
-  purple: { dot: "bg-violet-500", text: "text-violet-700" }, red: { dot: "bg-rose-500", text: "text-rose-700" }, grey: { dot: "bg-zinc-400", text: "text-zinc-500" },
+  green: { dot: "bg-emerald-500", text: "text-emerald-700 dark:text-emerald-400" }, blue: { dot: "bg-sky-500", text: "text-sky-700 dark:text-sky-400" }, orange: { dot: "bg-amber-500", text: "text-amber-700 dark:text-amber-400" },
+  purple: { dot: "bg-violet-500", text: "text-violet-700 dark:text-violet-400" }, red: { dot: "bg-rose-500", text: "text-rose-700 dark:text-rose-400" }, grey: { dot: "bg-zinc-400", text: "text-zinc-500" },
 };
 
 export interface Facts { reach: Reach; mode: Mode; link: Pick<LinkState, "phase" | "cloud">; waitingHere: number; problems: number; syncing: boolean }

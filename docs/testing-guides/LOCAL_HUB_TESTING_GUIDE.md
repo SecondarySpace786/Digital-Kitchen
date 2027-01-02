@@ -6,14 +6,18 @@
 | --- | --- |
 | `pnpm test` | Rules, messages, paper, diagnosis, connection light |
 | `pnpm test:hub` | Starts a **real Hub process** and connects clients that really check its certificate |
+| `pnpm hub:check` | Installs, updates, breaks and removes the packaged Hub in throwaway folders |
+| `pnpm secrets` | Looks for passwords and keys in the files |
 
-`pnpm test:hub` needs `BACKUP_TEST_DATABASE_URL` with the address of an **empty local test database**. Never use a shared one.
+`pnpm test:hub` needs `BACKUP_TEST_DATABASE_URL` with the address of an **empty local test database** whose time zone is **UTC**. Never use a shared one. Any address outside this computer is **refused**.
 
 | File in `tests/integration/` | Covers |
 | --- | --- |
 | `local-hub.itest.ts` | Orders, stations, cash, lost answers, two tills, two restaurants, revoked devices |
 | `local-hub-care.itest.ts` | Simulated printers, backup, damaged file, install, update, uninstall |
 | `local-hub-outage.itest.ts` | What online customers are told |
+| `local-hub-recovery.itest.ts` | Table T-08 with five stations, slow cloud, lost backup disk, restored and replaced Hub |
+| `local-hub-conflicts.itest.ts` | Three sale routes compared, cash conflicts, scenarios A, D, E, F, G, damaged entries, real network address |
 | `local-hub-load.itest.ts` | Speed with up to 20 simulated devices and 500 waiting sales |
 
 ## 2. Test in the restaurant

@@ -13,6 +13,7 @@ import { syncBody, type LocalSale } from "@/lib/offline/records";
 import { orderIdFor } from "@/lib/order-id";
 import type { OfflineSaleInput } from "@/lib/validations/offline";
 import { allowed, Problem } from "./problem";
+import { readEntry } from "./entries";
 import type { Store } from "./store";
 
 /** Who asks, already checked. */
@@ -42,7 +43,9 @@ export class Engine extends EventEmitter<{ event: [HubEvent]; operation: []; ord
   // Reading
 
   private readOrder = (row: { data: string } | undefined) => (row ? (JSON.parse(row.data) as BoardOrder) : null);
-  order(id: string) { return this.readOrder(this.store.get("SELECT data FROM orders WHERE id = ?1 OR cloud_id = ?1", id)); }
+  private orderRow(id: string) { return this.readOrder(this.store.get("SELECT data FROM orders WHERE id = ?1 OR cloud_id = ?1", id)); }
+  /** By its own id, the cloud's, or the sale that made it on a Hub before this one. */
+  order(id: string) { return this.orderRow(id) ?? (this.setup ? this.orderRow(orderIdFor("pos", this.setup.till.restaurant.id, id)) : null); }
   openOrders() { return this.store.all<{ data: string }>("SELECT data FROM orders WHERE is_open = 1").map((r) => JSON.parse(r.data) as BoardOrder).sort((a, b) => a.createdAt.localeCompare(b.createdAt)); }
   table(id: string) { return this.store.find<BoardTable>("tables", id); }
   board(): Board {
@@ -75,7 +78,9 @@ export class Engine extends EventEmitter<{ event: [HubEvent]; operation: []; ord
   stock(): StockLevel[] {
     const used = new Map<string, number>();
     for (const row of this.store.all<{ data: string }>("SELECT data FROM operations WHERE kind = 'sale' AND status IN ('PENDING', 'REVIEW')")) {
-      const sale = (JSON.parse(row.data) as Extract<StoredOperation, { kind: "sale" }>).operation.sale;
+      const entry = readEntry(row);
+      if (entry?.kind !== "sale") continue;
+      const { sale } = entry.operation;
       if (sale.draft) for (const [id, quantity] of this.needOf(sale.draft.items)) used.set(id, (used.get(id) ?? 0) + quantity);
     }
     return (this.store.json<StockLevel[]>("stock") ?? []).map((s) => ({ ...s, available: Math.round((s.available - (used.get(s.id) ?? 0)) * 1000) / 1000 }));
@@ -260,17 +265,27 @@ export class Engine extends EventEmitter<{ event: [HubEvent]; operation: []; ord
 
   // Kitchen and dining room
 
-  move(caller: Caller, { op, orderId, status, reason }: RequestData<"order.move">): { order: BoardOrder } {
+  /** What devices may forget: a step is safe once the cloud has it, or when it changed nothing. */
+  stepStates(ids: string[]) {
+    return ids.flatMap((id) => {
+      const row = this.store.get<{ status: string }>("SELECT status FROM operations WHERE id = ?", id);
+      if (row) return [{ id, isOnline: row.status !== "PENDING" }];
+      return this.store.get("SELECT 1 FROM answers WHERE id = ?", id) ? [{ id, isOnline: true }] : [];
+    });
+  }
+
+  move(caller: Caller, { op, orderId, status, reason, at: given }: RequestData<"order.move">): { order: BoardOrder } {
     return this.oncePer(op, () => {
       const order = this.order(orderId);
       if (!order || !this.orderFor(caller, order)) throw new Problem("ORDER_NOT_FOUND", "The Local Hub does not know this order.");
       if (order.orderType === "DELIVERY" && ["SERVED", "COMPLETED"].includes(status)) throw new Problem("DELIVERY", "A rider finishes deliveries in the delivery screen, which needs the internet.");
-      const { order: moved, partly } = allowed(moveOrder(order, status, caller.access, this.iso()));
+      const at = given ? new Date(Math.min(this.now(), Math.max(Date.parse(given), Date.parse(order.createdAt)))).toISOString() : this.iso();
+      const { order: moved, partly } = allowed(moveOrder(order, status, caller.access, at));
       if (moved === order) return { order };
       const tables: BoardTable[] = [];
       const saved = this.saveOrder({ ...moved, sync: moved.sync === "REVIEW" ? "REVIEW" : "PENDING" });
       if (!isOpen(saved)) this.release(saved, tables);
-      this.queue(order.id, { id: op, kind: "order", at: this.iso(), by: this.signature(caller), order: order.cloudId ? { orderId: order.cloudId } : { saleId: order.id }, status, reason });
+      this.queue(order.id, { id: op, kind: "order", at, by: this.signature(caller), order: order.cloudId ? { orderId: order.cloudId } : { saleId: order.id }, status, reason });
       this.announce(partly ? "order.part_ready" : order.status === "PENDING_APPROVAL" && status === "CANCELLED" ? "order.rejected" : MOVE_EVENT[status], this.by(caller), { orders: [saved], tables });
       if (saved.status === "COMPLETED" && status === "SERVED") this.announce("order.completed", this.by(caller), { orders: [saved] });
       if (status === "APPROVED") queueMicrotask(() => this.emit("order", saved));

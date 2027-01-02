@@ -56,7 +56,7 @@ export const isReadable = (row: unknown): row is LocalSale => {
 export const mayHandle = (sale: LocalSale, scope: Scope) => sale.restaurantId === scope.restaurantId && (sale.userId === scope.userId || scope.supervisor);
 
 /** Waits longer after each failure, and not every device at the same moment. */
-export const waitAfter = (attempts: number, random = Math.random) => Math.min(2000 * 2 ** (attempts - 1), LONGEST_WAIT_MS) * (0.8 + random() * 0.4);
+export const waitAfter = (attempts: number, random = Math.random) => Math.round(Math.min(2000 * 2 ** (attempts - 1), LONGEST_WAIT_MS) * (0.8 + random() * 0.4));
 
 /** The Hub has it, or is being asked, so this device does not send it as well. Two senders would do no harm, but could arrive in the wrong order. */
 export const isWithHub = (sale: Pick<LocalSale, "hub">, now: number, hubAway = false) => !!sale.hub && (sale.hub.state === "ACCEPTED" ? !hubAway : sale.hub.until > now);

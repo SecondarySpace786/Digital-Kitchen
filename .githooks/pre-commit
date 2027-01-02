@@ -1,0 +1,6 @@
+#!/bin/sh
+# Quick checks of what is about to be committed. The full set runs in .github/workflows/ci.yml
+set -e
+node scripts/secret-scan.mjs --staged
+git diff --cached --name-only --diff-filter=ACMR -z -- '*.ts' '*.tsx' '*.js' '*.mjs' '*.cjs' | xargs -0 -r node node_modules/eslint/bin/eslint.js --no-warn-ignored
+if ! git diff --cached --quiet --diff-filter=ACMRD -- '*.ts' '*.tsx' 'prisma/schema.prisma'; then node node_modules/typescript/bin/tsc --noEmit; fi

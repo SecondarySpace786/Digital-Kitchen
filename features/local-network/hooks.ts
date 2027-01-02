@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { askHub, HUB_AT_START, hubNow, modeOf, onPrintJobs, watchHub, type Mode } from "@/lib/local-hub/browser";
+import { askHub, moveOrderOnHub, HUB_AT_START, hubNow, modeOf, onPrintJobs, watchHub, type Mode } from "@/lib/local-hub/browser";
 import type { PrintJob, Replies, RequestData, RequestType } from "@/lib/local-hub/protocol";
 import { useToast } from "@/components/ui/ToastProvider";
 import { useConnection } from "@/features/sync/hooks";
@@ -37,7 +37,7 @@ export function useHubAction() {
   const act = async <T extends RequestType>(key: string, type: T, data: RequestData<T>, done?: string): Promise<Replies[T] | null> => {
     setBusy(key);
     try {
-      const reply = await askHub(type, data);
+      const reply = await (type === "order.move" ? moveOrderOnHub(data as RequestData<"order.move">) as unknown as Promise<Replies[T]> : askHub(type, data));
       if (done) toast({ variant: "success", title: done });
       return reply;
     } catch (error) {

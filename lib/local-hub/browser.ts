@@ -1,9 +1,10 @@
 import { checkConnection, connectionNow, isReachable, watchConnection, type Reach } from "@/lib/offline/connection";
 import type { HubConnection } from "@/services/local-hub/overview.service";
-import { HubError, HubLink, type LinkState, type Phase } from "./client";
-import { deviceKey, readHub, writeHub, type KnownHub } from "./device";
+import { HubError, HubLink, isLost, type LinkState, type Phase } from "./client";
+import { deviceKey, readHub, readSteps, removeSteps, saveStep, writeHub, type KnownHub } from "./device";
 import type { DeviceType, HubEvent } from "./model";
-import type { PrintJob } from "./protocol";
+import type { PrintJob, Replies, RequestData } from "./protocol";
+import { settleSteps } from "./steps";
 
 /** The one connection of this tab to the restaurant's Local Hub. */
 
@@ -98,6 +99,33 @@ export async function forgetPerson() {
 
 export const askHub: HubLink["request"] = (type, data) => link?.request(type, data) ?? Promise.reject(new HubError("UNREACHABLE", "The Local Hub cannot be reached."));
 export const retryHub = () => link?.retry();
+
+const personNow = () => view.link.self?.person?.id ?? null;
+/** Moves an order. The step is on this device first and stays until the cloud has it. */
+export async function moveOrderOnHub(data: RequestData<"order.move">): Promise<Replies["order.move"]> {
+  const { known } = view;
+  if (known) await saveStep({ id: data.op, restaurantId: known.restaurantId, personId: personNow(), at: new Date().toISOString(), data }).catch(() => {});
+  try {
+    return await askHub("order.move", data);
+  } catch (error) {
+    // A lost answer leaves it open whether the Hub has the step, so it is asked again after the next connection.
+    if (!isLost(error)) await removeSteps([data.op]).catch(() => {});
+    throw error;
+  }
+}
+
+let settling = false;
+/** Lets go of steps that are online, and hands missing ones to a Hub that was replaced or restored. */
+export async function catchUpSteps() {
+  const { known, link: { phase } } = view;
+  if (settling || phase !== "READY" || !known) return;
+  settling = true;
+  try {
+    await settleSteps({ read: readSteps, remove: removeSteps }, { states: (ids) => askHub("step.status", { ids }), repeat: (data) => askHub("order.move", data) }, { restaurantId: known.restaurantId, personId: personNow() }, (error) => (error instanceof HubError && !isLost(error) ? error.code : null));
+  } catch { /* An older Hub does not know the question, or the connection broke. The steps stay here. */ } finally {
+    settling = false;
+  }
+}
 
 /** Something changed online, so the Hub looks now instead of in a while. */
 let nudged = 0;

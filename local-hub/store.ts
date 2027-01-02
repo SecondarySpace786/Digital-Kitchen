@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { statfsSync, statSync } from "node:fs";
+import { existsSync, statfsSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import type { HubEvent } from "@/lib/local-hub/model";
@@ -57,6 +57,9 @@ export class Store {
   private migrate() {
     const version = Number((this.db.prepare("PRAGMA user_version").get() as Row).user_version);
     if (version > MIGRATIONS.length) throw new Error("This data was written by a newer version of the Local Hub. Install the newest version.");
+    // A program from before the update can still open this copy.
+    const kept = `${this.path}.before-v${MIGRATIONS.length}`;
+    if (version && version < MIGRATIONS.length && !existsSync(kept)) this.copyTo(kept);
     for (let next = version; next < MIGRATIONS.length; next++) this.tx(() => { this.db.exec(MIGRATIONS[next]); this.db.exec(`PRAGMA user_version = ${next + 1}`); });
     if (!this.meta("epoch")) this.setMeta("epoch", randomUUID());
   }
@@ -109,9 +112,12 @@ export class Store {
     const { lastInsertRowid } = this.run("INSERT INTO events (at, data) VALUES (?, ?)", Date.parse(event.at), JSON.stringify(event));
     return { ...event, seq: Number(lastInsertRowid) };
   }
+  /** Changes with every accepted action, so an unchanged one means that a new backup would hold nothing new. */
+  get lastOperation() { return Number(this.get<{ seq: number }>("SELECT seq FROM sqlite_sequence WHERE name = 'operations'")?.seq ?? 0); }
   get seq() { return Number(this.get<{ seq: number }>("SELECT seq FROM sqlite_sequence WHERE name = 'events'")?.seq ?? 0); }
 
-  log(kind: string, message: string, deviceId: string | null = null) { this.run("INSERT INTO logs (at, kind, device_id, message) VALUES (?, ?, ?, ?)", Date.now(), kind, deviceId, message.slice(0, 500)); }
+  /** A note about the work must never stop the work, for example while the disk is full. */
+  log(kind: string, message: string, deviceId: string | null = null) { try { this.run("INSERT INTO logs (at, kind, device_id, message) VALUES (?, ?, ?, ?)", Date.now(), kind, deviceId, message.slice(0, 500)); } catch (error) { console.error(message, error); } }
   logs(deviceId: string | null = null, before: number | null = null, limit = 100): LogRow[] {
     return this.all<{ id: number; at: number; kind: string; device_id: string | null; message: string }>(
       "SELECT * FROM logs WHERE (?1 IS NULL OR device_id = ?1) AND (?2 IS NULL OR id < ?2) ORDER BY id DESC LIMIT ?3", deviceId, before, limit,

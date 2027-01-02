@@ -51,7 +51,7 @@ export function PairThisDevice({ invitation, code: given = "", hubOnline }: { in
       )}
       <Input label="Pairing code" placeholder="ABCD-EFGH" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
       <p className="text-zinc-500">The owner, or a manager who may open Settings, makes the code in Settings, Local Network, Pair Device. Signed-in managers need none. Everybody else can ask without a code and wait for approval.</p>
-      {error && <p role="alert" className="font-semibold text-rose-700">{error}</p>}
+      {error && <p role="alert" className="font-semibold text-rose-700 dark:text-rose-400">{error}</p>}
       <Button type="submit" isLoading={busy}>Connect this device</Button>
     </form>
   );

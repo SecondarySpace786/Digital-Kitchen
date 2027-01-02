@@ -7,6 +7,7 @@ import { CONSOLE_PAGE } from "./console-page";
 import { hasAutostart, setAutostart } from "./autostart";
 import type { Hub } from "./hub";
 import { Problem } from "./problem";
+import { readiness, trustHere } from "./readiness";
 import { SecretFile } from "./secrets";
 import { CloudError } from "./cloud";
 
@@ -57,7 +58,7 @@ export class Console {
   private state() {
     const { hub } = this;
     const { paired } = hub;
-    return { status: hub.status(), paired: paired && { ...paired, recoveryCode: undefined }, devices: hub.devices.list(), logs: hub.store.logs(null, null, 60), stations: hub.engine.setup?.stations ?? [], staff: hub.engine.setup?.staff.map((p) => ({ id: p.id, name: p.name, role: p.role })) ?? [], types: DEVICE_TYPES, roles: DEVICE_ROLES, roleOf: ROLE_OF_TYPE, error: hub.cloud.lastError, autostart: hasAutostart() };
+    return { folder: hub.folder, status: hub.status(), paired: paired && { ...paired, recoveryCode: undefined }, devices: hub.devices.list(), logs: hub.store.logs(null, null, 60), stations: hub.engine.setup?.stations ?? [], staff: hub.engine.setup?.staff.map((p) => ({ id: p.id, name: p.name, role: p.role })) ?? [], types: DEVICE_TYPES, roles: DEVICE_ROLES, roleOf: ROLE_OF_TYPE, error: hub.cloud.lastError, autostart: hasAutostart() };
   }
 
   private async act(action: string, request: http.IncomingMessage): Promise<unknown> {
@@ -84,11 +85,17 @@ export class Console {
       case "device": { const input = requests["device.update"].parse(data); const device = hub.devices.update(input, BY); hub.server.disconnect(device.id, input.action === "revoke" ? "REVOKED" : "CHANGED", input.action === "revoke" ? "Access for this device was taken away." : "A manager changed this device."); return device; }
       case "sync": return hub.cloud.now();
       case "backup": return hub.backups.make();
+      case "backup-folder": return hub.useBackupFolder(z.object({ folder: z.string().trim().max(260) }).parse(data).folder || null);
+      case "computer": return readiness(hub.certificate, { backupFolder: hub.backups.status().folder, dataFolder: hub.folder });
+      case "trust":
+        // Until the Hub belongs to a restaurant, its certificate is made anew at every start.
+        if (!hub.paired) throw new Problem("NOT_PAIRED", "Connect the Hub to a restaurant first.");
+        await trustHere(hub.certificate, hub.folder, Boolean(data.on)); return { ok: true };
       case "autostart": setAutostart(Boolean(data.on)); return { on: hasAutostart() };
       case "settings": { const input = z.object({ name: z.string().trim().min(2).max(60) }).parse(data); hub.saveConfig(input); hub.cloud.nudge(); return { ok: true }; }
       case "restart": setTimeout(() => this.leave(75), 200); return { ok: true };
       case "stop": setTimeout(() => this.leave(0), 200); return { ok: true };
-      case "diagnostics": return { ...this.state(), devices: hub.devices.list().map(({ name, ...d }) => { void name; return d; }), system: { platform: process.platform, node: process.version, memory: process.memoryUsage(), uptimeSeconds: Math.round(process.uptime()) } };
+      case "diagnostics": return { ...this.state(), staff: undefined, folder: undefined, devices: hub.devices.list().map(({ name, ...d }) => { void name; return d; }), system: { platform: process.platform, node: process.version, memory: process.memoryUsage(), uptimeSeconds: Math.round(process.uptime()) } };
       default: throw new Problem("UNKNOWN", "Unknown action.");
     }
   }

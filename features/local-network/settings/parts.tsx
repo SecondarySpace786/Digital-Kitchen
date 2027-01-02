@@ -19,7 +19,7 @@ export function Card({ title, note, action, children }: { title: string; note?: 
 }
 
 export type Fact = [label: string, value: string, tone?: "good" | "warn" | "bad"];
-const TONES = { good: "text-emerald-700", warn: "text-amber-700", bad: "text-rose-700" };
+const TONES = { good: "text-emerald-700 dark:text-emerald-400", warn: "text-amber-700 dark:text-amber-400", bad: "text-rose-700 dark:text-rose-400" };
 export const Facts = ({ facts }: { facts: Fact[] }) => (
   <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
     {facts.map(([label, value, tone]) => <div key={label} className="min-w-0"><dt className="text-zinc-500">{label}</dt><dd className={cn("font-semibold break-words text-zinc-900", tone && TONES[tone])}>{value}</dd></div>)}

@@ -180,6 +180,7 @@ export class DeviceServer {
     sell: (caller, data) => this.hub.engine.sell(caller, data as RequestData<"sell"> & { sale: LocalSale }),
     "sale.status": (_, { ids }) => this.hub.engine.saleStates(ids),
     "order.move": (caller, data) => this.hub.engine.move(caller, data),
+    "step.status": (_, { ids }) => this.hub.engine.stepStates(ids),
     "order.received": (caller, { orderIds }) => this.hub.engine.received(caller, orderIds),
     "table.set": (caller, data) => this.hub.engine.setTable(caller, data),
     "request.create": (caller, data) => this.hub.engine.createRequest(caller, data),

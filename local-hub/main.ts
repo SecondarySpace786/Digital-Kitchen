@@ -1,37 +1,35 @@
 import { spawn } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { Console } from "./console";
 import { Hub, readConfig, VERSION } from "./hub";
+import { powershell } from "./printers";
 import { DamagedDatabaseError } from "./store";
+import { DAMAGED, Notes, startProblem, supervise } from "./supervisor";
 
-const RESTART = 75;
-const DAMAGED = 70;
 const args = process.argv.slice(2);
 const command = args[0] ?? "start";
 const flag = (name: string) => { const at = args.indexOf(`--${name}`); return at < 0 ? undefined : args[at + 1]; };
 const folder = resolve(flag("data") ?? process.env.TABLEOS_HUB_DATA ?? join(process.env.LOCALAPPDATA ?? process.env.HOME ?? ".", "TableOS Local Hub", "data"));
+const notes = new Notes(folder);
 const consoleUrl = () => `http://127.0.0.1:${readConfig(folder).consolePort}`;
 
-const ask = (action: string) => fetch(`${consoleUrl()}/api/${action}`, { method: "POST", headers: { "x-tableos-console": "1" }, signal: AbortSignal.timeout(4000) }).then((r) => r.json() as Promise<Record<string, unknown>>);
-const isRunning = () => ask("state").then(() => true, () => false);
+interface State { folder: string; status: { name: string; version: string; addresses: string[]; port: number; cloud: { state: string; pending: number; review: number }; devices: { online: number; total: number } }; paired: { restaurant: string } | null }
+const ask = <T = unknown>(action: string, limit = 4000) => fetch(`${consoleUrl()}/api/${action}`, { method: "POST", headers: { "x-tableos-console": "1" }, signal: AbortSignal.timeout(limit) }).then(async (r) => { const data = await r.json(); if (!r.ok) throw new Error(data.error); return data as T; });
+/** The Hub of this folder. One that somebody runs under another Windows account is none of our business. */
+const running = async () => { const state = await ask<State>("state").catch(() => null); return state && resolve(state.folder) === folder ? state : null; };
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
-
-function note(text: string) {
-  mkdirSync(folder, { recursive: true });
-  const file = join(folder, "hub.log");
-  if (existsSync(file) && statSync(file).size > 2_000_000) renameSync(file, join(folder, "hub.old.log"));
-  appendFileSync(file, `${new Date().toISOString()} ${text}\n`);
-}
 
 /** The Hub itself. It ends with a code that tells the supervisor whether to start it again. */
 async function run() {
   let leaving = false;
-  const hub = await Hub.start(folder).catch((error: unknown) => {
-    note(`Could not start: ${(error as Error).message}`);
-    console.error((error as Error).message);
+  const failed = (error: unknown): never => {
+    const config = (() => { try { return readConfig(folder); } catch { return { port: 0, consolePort: 0 }; } })();
+    notes.problem = startProblem(error, config.port, config.consolePort);
+    notes.write(`Could not start: ${notes.problem}`);
+    console.error(notes.problem);
     process.exit(error instanceof DamagedDatabaseError ? DAMAGED : 1);
-  });
+  };
+  const hub = await Hub.start(folder).catch(failed);
   const leave = (code: number) => {
     if (leaving) return;
     leaving = true;
@@ -40,29 +38,18 @@ async function run() {
     void hub.stop().catch(() => {}).finally(() => process.exit(code));
   };
   const page = new Console(hub, leave);
-  await page.listen(hub.config.consolePort);
+  await page.listen(hub.config.consolePort).catch(failed);
+  notes.problem = null;
   for (const signal of ["SIGINT", "SIGTERM", "SIGBREAK"] as const) process.on(signal, () => leave(0));
-  process.on("uncaughtException", (error) => { note(`Crashed: ${error.stack}`); process.exit(1); });
-  process.on("unhandledRejection", (error) => note(`Ignored: ${(error as Error)?.stack ?? error}`));
+  process.on("uncaughtException", (error) => { notes.write(`Crashed: ${error.stack}`); process.exit(1); });
+  process.on("unhandledRejection", (error) => notes.write(`Ignored: ${(error as Error)?.stack ?? error}`));
   console.log(`TableOS Local Hub ${VERSION} is running. Open ${consoleUrl()} on this computer.`);
 }
 
-/** Starts the Hub again when it stops by mistake, more slowly each time if it keeps failing. */
-async function supervise() {
-  for (let failures = 0; ; ) {
-    const started = Date.now();
-    const code = await new Promise<number>((done) => spawn(process.execPath, [...process.execArgv, process.argv[1], "run", "--data", folder], { stdio: "ignore", windowsHide: true }).on("close", (c) => done(c ?? 1)).on("error", () => done(1)));
-    if (code === 0) return;
-    if (code === DAMAGED) { note("The data file is damaged. Nothing was changed. Restore a backup with: restore --file <backup> --code <recovery code>"); return; }
-    if (code === RESTART) { failures = 0; continue; }
-    failures = Date.now() - started > 60_000 ? 1 : failures + 1;
-    note(`Stopped with code ${code}. Starting again (${failures}).`);
-    await wait(Math.min(1000 * 2 ** (failures - 1), 60_000));
-  }
-}
+const runOnce = () => new Promise<number>((done) => spawn(process.execPath, [...process.execArgv, process.argv[1], "run", "--data", folder], { stdio: "ignore", windowsHide: true }).on("close", (code) => done(code ?? 1)).on("error", () => done(1)));
 
 async function restore() {
-  if (await isRunning()) throw new Error("Stop the Hub first, or restore from its page.");
+  if (await running()) throw new Error("Stop the Hub first, or restore from its page.");
   const { readFileSync } = await import("node:fs");
   const { restoreFiles } = await import("./backup");
   const { SecretFile } = await import("./secrets");
@@ -70,25 +57,42 @@ async function restore() {
   console.log(`Restored the backup of ${done.createdAt}. The data from before was kept in ${folder}.`);
 }
 
+const notRunning = () => `The Local Hub did not start. ${notes.problem ?? `See ${notes.logFile}`}`;
+/** Opened from the Start menu there is no window to read, so the reason is shown in one. */
+const tell = (text: string) => powershell(["-Command", "Add-Type -AssemblyName System.Windows.Forms; [void][Windows.Forms.MessageBox]::Show([Console]::In.ReadToEnd(), 'TableOS Local Hub')"], text, 10 * 60_000);
+
+async function start() {
+  if (await running()) return true;
+  notes.problem = null;
+  spawn(process.execPath, [...process.execArgv, process.argv[1], "supervise", "--data", folder], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+  for (let i = 0; i < 40; i++) { if (await running()) return true; if (notes.problem) break; await wait(500); }
+  return false;
+}
+
 const commands: Record<string, () => Promise<void>> = {
-  run, supervise, restore,
-  start: async () => {
-    if (!(await isRunning())) {
-      spawn(process.execPath, [...process.execArgv, process.argv[1], "supervise", "--data", folder], { detached: true, stdio: "ignore", windowsHide: true }).unref();
-      for (let i = 0; i < 40 && !(await isRunning()); i++) await wait(500);
-    }
-    console.log((await isRunning()) ? `The Local Hub is running. Open ${consoleUrl()}` : `The Local Hub did not start. See ${join(folder, "hub.log")}`);
-  },
+  run, restore,
+  supervise: () => supervise(notes, runOnce),
+  start: async () => { console.log((await start()) ? `The Local Hub is running. Open ${consoleUrl()}` : notRunning()); },
   /** What the Start menu does: start the Hub if needed, then show its page. */
   open: async () => {
-    await commands.start();
-    if (process.platform === "win32" && (await isRunning())) spawn("explorer.exe", [consoleUrl()], { detached: true, stdio: "ignore" }).unref();
+    const isUp = await start();
+    if (process.platform !== "win32") return console.log(isUp ? consoleUrl() : notRunning());
+    if (isUp) spawn("explorer.exe", [consoleUrl()], { detached: true, stdio: "ignore" }).unref();
+    else await tell(notRunning());
   },
-  stop: async () => { console.log((await isRunning()) ? (await ask("stop"), "The Local Hub is stopping.") : "The Local Hub is not running."); },
-  restart: async () => { console.log((await isRunning()) ? (await ask("restart"), "The Local Hub is starting again.") : "The Local Hub is not running."); },
+  stop: async () => {
+    notes.askToStop();
+    console.log((await running()) ? (await ask("stop"), "The Local Hub is stopping.") : "The Local Hub is not running.");
+  },
+  restart: async () => {
+    if (await running()) { await ask("restart"); return console.log("The Local Hub is starting again."); }
+    console.log((await start()) ? "The Local Hub was started." : notRunning());
+  },
+  backup: async () => { if (!(await running())) throw new Error("The Local Hub is not running."); await ask("backup", 60_000); console.log("Backed up."); },
   status: async () => {
-    if (!(await isRunning())) return void console.log("The Local Hub is not running.");
-    const { status, paired } = (await ask("state")) as { status: { name: string; version: string; addresses: string[]; port: number; cloud: { state: string; pending: number; review: number }; devices: { online: number; total: number } }; paired: { restaurant: string } | null };
+    const state = await running();
+    if (!state) return console.log(`The Local Hub is not running.${notes.problem ? ` ${notes.problem}` : ""}`);
+    const { status, paired } = state;
     console.log([`${status.name} ${status.version}${paired ? ` for ${paired.restaurant}` : ", not connected to a restaurant yet"}`, `Address: https://${status.addresses[0]}:${status.port}`, `Cloud: ${status.cloud.state}, waiting: ${status.cloud.pending}, to review: ${status.cloud.review}`, `Devices: ${status.devices.online} of ${status.devices.total} connected`].join("\n"));
   },
   version: async () => console.log(VERSION),
