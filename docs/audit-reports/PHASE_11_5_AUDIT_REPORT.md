@@ -1,6 +1,6 @@
 # Phase 11.5 Audit Report: TableOS Local Hub
 
-Audit of commit `9e830f2`, and what was repaired after it. Date: **2 January 2027**. Hub version after the audit: **1.1.0**.
+Audit of commit `9e830f2`, and what was repaired after it. Date: **2 January 2027**. Hub version after the audit: **1.1.0**. Current state and release steps: [PHASE_11_5_RELEASE_CHECKLIST.md](./PHASE_11_5_RELEASE_CHECKLIST.md) (Hub **1.1.1**).
 
 ## 1. Executive Summary
 
@@ -37,7 +37,7 @@ real outage of the server, one computer       a full shift, a power cut
 | 15 | **Medium** | Backup | Only hourly, also during an outage | Fixed timer | Every 5 minutes while work is waiting | Recovery suite |
 | 16 | **Medium** | Certificate | Vague name; could be trusted **before** pairing and then change | Temporary authority | Clear name; trust only after pairing | Unit; code review |
 | 17 | **Medium** | Tests | Developer's `.env` points to the **live** database | No guard for unit tests | Unreachable address is set first | Proven by a test |
-| 18 | **Medium** | Project | No CI, no pre-commit, no secret scan | Missing | Added | Hook and scan tried; CI **not run yet** |
+| 18 | **Medium** | Project | No CI, no pre-commit, no secret scan | Missing | Added | Hook and scan tried; CI **failed in 2 of 7 jobs**, see the release checklist |
 | 19 | **Low** | Settings | Red, green and amber text hard to read in dark mode (3.0 to 3.7) | No dark shade | Lighter shade: **5.1 to 10.7** | Measured in the browser |
 | 20 | **Low** | Settings | Trust end date said "Never" when unknown | Missing value shown as never | Says "Only on connected devices" | Browser |
 
@@ -63,7 +63,7 @@ real outage of the server, one computer       a full shift, a power cut
 | 20 devices at once | **Simulated only** |
 | Phones and tablets | **Requires physical hardware** |
 | Signed setup file and download button | **Requires external configuration** |
-| CI on GitHub | **Implemented but unverified** |
+| CI on GitHub | **Runs, 2 of 7 jobs failed**, repaired, next run pending |
 | Guest phones on the Hub | **Not offered, on purpose** |
 
 ### Connection changes
@@ -200,7 +200,7 @@ One computer, simulated devices, local database, **no Wi-Fi**. Goal: p95 below *
 
 Full text: [LOCAL_HUB_SETUP.md](../setup-guides/LOCAL_HUB_SETUP.md).
 
-1. Run `dist/local-hub/TableOS-Local-Hub-Setup-1.1.0.exe`. Compare its **SHA-256**: `1F3C72F98AF7F8AC1CAA6D882E64B156526F0C395082379A1DCB822071A6ED34`.
+1. Run `dist/local-hub/TableOS-Local-Hub-Setup-1.1.1.exe`. Compare its **SHA-256**: `274D4A3BF02D9F390176C9256E2B324A367B372E6403039C0493CED7A61F9ECD`.
 2. On the Hub's page, clear every warning under **This computer**.
 3. Settings, Local Network: **Connect a Hub**. Write down the **recovery code**.
 4. On each device: certificate, allow local network, pair, **Test Local Connection**.

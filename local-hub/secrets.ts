@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Identity } from "./certificate";
+import { shellEnv } from "./shell";
 
 export interface Secrets {
   hubId: string;
@@ -18,7 +19,7 @@ export interface Secrets {
 /** Windows ties the file to this person's account on this computer, so a copied file is worth nothing. */
 function windows(action: "Protect" | "Unprotect", input: string) {
   const script = `Add-Type -AssemblyName System.Security; $in = [Convert]::FromBase64String([Console]::In.ReadToEnd().Trim()); [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::${action}($in, $null, 'CurrentUser'))`;
-  const result = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { input, encoding: "utf8", windowsHide: true, timeout: 30_000 });
+  const result = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { input, encoding: "utf8", windowsHide: true, timeout: 30_000, env: shellEnv() });
   if (result.status !== 0 || !result.stdout.trim()) throw new Error(`Windows could not ${action === "Protect" ? "protect" : "open"} the Hub's identity. It can only be opened by the Windows account that made it.`);
   return result.stdout.trim();
 }

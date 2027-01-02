@@ -13,6 +13,7 @@ import { stationName, ticketsOf } from "@/lib/local-hub/tickets";
 import type { SlipData } from "@/lib/pos/receipt";
 import type { Engine } from "./engine";
 import { Problem } from "./problem";
+import { shellEnv } from "./shell";
 import type { Store } from "./store";
 
 interface Stored extends Omit<PrintJob, "status"> { bytes: string }
@@ -32,6 +33,7 @@ function toNetwork({ target, port }: Printer, bytes: Uint8Array): Promise<Outcom
   return new Promise((done) => {
     let phase: "CONNECTING" | "ASKING" | "PRINTING" | "CONFIRMING" = "CONNECTING";
     let timer: NodeJS.Timeout;
+    let answers = false;
     const socket = net.connect({ host: target, port });
     const finish = (outcome: Outcome) => { clearTimeout(timer); socket.destroy(); done(outcome); };
     const after = (ms: number, next: () => void) => { clearTimeout(timer); timer = setTimeout(next, ms); };
@@ -40,12 +42,14 @@ function toNetwork({ target, port }: Printer, bytes: Uint8Array): Promise<Outcom
     // Paper status is asked for before and after, so an empty roll is noticed while nothing is lost.
     socket.on("connect", () => { phase = "ASKING"; socket.write(Uint8Array.of(0x10, 0x04, 0x04)); after(400, print); });
     socket.on("data", (data) => {
+      answers = true;
       const outOfPaper = (data[data.length - 1] & 0x60) !== 0;
       if (phase === "ASKING") return outOfPaper ? finish({ ok: false, printed: "NOTHING", message: "The printer is out of paper." }) : print();
       if (phase === "CONFIRMING") finish(outOfPaper ? { ok: false, printed: "UNCERTAIN", message: "The printer ran out of paper while printing." } : { ok: true, message: null });
     });
     socket.on("error", (error) => finish({ ok: false, printed: phase === "CONNECTING" || phase === "ASKING" ? "NOTHING" : "UNCERTAIN", message: phase === "CONNECTING" ? "The printer cannot be reached. Check its power, cable and address." : `The connection to the printer broke (${(error as NodeJS.ErrnoException).code ?? "error"}).` }));
-    socket.on("close", () => finish(phase === "CONFIRMING" ? { ok: true, message: "Sent. This printer does not say whether it printed." } : { ok: false, printed: phase === "PRINTING" ? "UNCERTAIN" : "NOTHING", message: "The printer closed the connection." }));
+    // A printer that does answer, and then leaves without confirming, may have printed nothing.
+    socket.on("close", () => finish(phase === "CONFIRMING" && !answers ? { ok: true, message: "Sent. This printer does not say whether it printed." } : { ok: false, printed: phase === "PRINTING" || phase === "CONFIRMING" ? "UNCERTAIN" : "NOTHING", message: "The printer closed the connection." }));
   });
 }
 
@@ -74,7 +78,7 @@ public static class RawPrinter {
 
 export function powershell(args: string[], input?: string, timeoutMs = 20_000): Promise<string> {
   return new Promise((done, fail) => {
-    const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", ...args], { windowsHide: true });
+    const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", ...args], { windowsHide: true, env: shellEnv() });
     let out = "", err = "";
     const timer = setTimeout(() => { child.kill(); fail(new Error("Windows did not answer in time.")); }, timeoutMs);
     child.stdout.on("data", (d) => (out += d));

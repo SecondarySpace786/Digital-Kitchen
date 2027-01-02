@@ -5,7 +5,7 @@ export const downloadUrl = (value: string | undefined) => {
 };
 
 /** The Local Hub that belongs to this version of TableOS. The download is offered only once its address is set. */
-export const HUB_RELEASE = { version: "1.1.0", url: downloadUrl(process.env.NEXT_PUBLIC_LOCAL_HUB_DOWNLOAD_URL) };
+export const HUB_RELEASE = { version: "1.1.1", url: downloadUrl(process.env.NEXT_PUBLIC_LOCAL_HUB_DOWNLOAD_URL) };
 
 const parts = (version: string) => version.split(".").map((n) => Number.parseInt(n, 10) || 0);
 export const isOlder = (version: string, than: string) => {

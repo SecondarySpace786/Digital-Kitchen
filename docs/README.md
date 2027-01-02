@@ -41,6 +41,7 @@ Central index for all architecture documents, development phase logs, audit repo
 - [PHASE_10_AUDIT_REPORT.md](./audit-reports/PHASE_10_AUDIT_REPORT.md)
 - [PHASE_11_AUDIT_REPORT.md](./audit-reports/PHASE_11_AUDIT_REPORT.md)
 - [PHASE_11_5_AUDIT_REPORT.md](./audit-reports/PHASE_11_5_AUDIT_REPORT.md)
+- [PHASE_11_5_RELEASE_CHECKLIST.md](./audit-reports/PHASE_11_5_RELEASE_CHECKLIST.md) — Status of every item and the release steps in order
 
 ## Testing Guides
 - [AI_ASSISTANT_TESTING_GUIDE.md](./testing-guides/AI_ASSISTANT_TESTING_GUIDE.md)

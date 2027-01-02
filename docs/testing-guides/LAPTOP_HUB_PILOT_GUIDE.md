@@ -36,13 +36,13 @@ You may **lock** the screen. Do not **sign out**: that stops the Hub.
 
 ## 3. Install the Hub
 
-1. Check the file. This must print `1F3C72F98AF7F8AC1CAA6D882E64B156526F0C395082379A1DCB822071A6ED34`:
+1. Check the file. This must print `274D4A3BF02D9F390176C9256E2B324A367B372E6403039C0493CED7A61F9ECD`:
 
    ```powershell
-   (Get-FileHash dist\local-hub\TableOS-Local-Hub-Setup-1.1.0.exe).Hash
+   (Get-FileHash dist\local-hub\TableOS-Local-Hub-Setup-1.1.1.exe).Hash
    ```
 
-2. Open `dist\local-hub\TableOS-Local-Hub-Setup-1.1.0.exe`. Windows warns about an **unknown publisher**, because the file is not signed yet. Continue only if the number matched.
+2. Open `dist\local-hub\TableOS-Local-Hub-Setup-1.1.1.exe`. Windows warns about an **unknown publisher**, because the file is not signed yet. Continue only if the number matched.
 3. **Start with Windows?** Yes.
 4. **Let devices reach the Hub?** Yes. Windows asks for an **administrator**. You approve **one** rule: this program, port **7443**, private networks, devices in your own network.
 5. The Hub's page opens: `http://127.0.0.1:7442`.

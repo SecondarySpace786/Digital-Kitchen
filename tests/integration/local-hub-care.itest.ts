@@ -17,7 +17,7 @@ import type { PosData } from "@/services/pos/catalog.service";
 
 class FakePrinter {
   papers: string[] = [];
-  mode: "ok" | "empty" | "breaks" | "silent" = "ok";
+  mode: "ok" | "empty" | "breaks" | "closes" | "silent" = "ok";
   private server = net.createServer((socket) => {
     const parts: Buffer[] = [];
     socket.on("error", () => {});
@@ -27,6 +27,7 @@ class FakePrinter {
       if (content.length) {
         parts.push(content);
         if (this.mode === "breaks") return void socket.destroy();
+        if (this.mode === "closes") return void socket.end();
       }
       if (asksStatus && this.mode !== "silent") socket.write(Uint8Array.of(this.mode === "empty" ? 0x72 : 0x12));
     });
@@ -124,6 +125,13 @@ describe("printing through the Hub (simulated printers)", () => {
     await manager.link.request("job.retry", { jobId: id });
     await job(id, "DONE");
     assert.match(counter.papers.at(-1)!, /MAY BE A SECOND COPY/);
+  });
+
+  test("a printer that answered before and closes without confirming is not reported as printed", async () => {
+    counter.mode = "closes";
+    const [{ id }] = (await receipt(sale(1, 500))).jobs;
+    assert.match((await job(id, "UNCERTAIN")).message!, /closed the connection/);
+    counter.mode = "ok";
   });
 
   test("a printer that says nothing back is not reported as proven", async () => {

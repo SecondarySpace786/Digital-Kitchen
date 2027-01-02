@@ -1,6 +1,8 @@
 # Installs or updates the TableOS Local Hub for the person who runs it. No administrator is needed.
-param([switch]$Quiet, [string]$Folder = (Join-Path $env:LOCALAPPDATA 'TableOS Local Hub'), [switch]$NoStart, [switch]$NoShortcuts)
+param([switch]$Quiet, [string]$Folder = "$env:LOCALAPPDATA\TableOS Local Hub", [switch]$NoStart, [switch]$NoShortcuts)
 $ErrorActionPreference = 'Stop'
+# Started from PowerShell 7, this would look for its commands in modules that Windows PowerShell cannot load.
+$env:PSModulePath = "$PSHOME\Modules"
 $env:TABLEOS_HUB_DATA = Join-Path $Folder 'data'
 $source = $PSScriptRoot
 $app = Join-Path $Folder 'app'

@@ -7,6 +7,7 @@ import { describe, test } from "node:test";
 import { surplus } from "@/local-hub/backup";
 import { createAuthority, createServerCertificate, needsRenewal } from "@/local-hub/certificate";
 import { judge, type Facts } from "@/local-hub/readiness";
+import { shellEnv } from "@/local-hub/shell";
 import { Store } from "@/local-hub/store";
 import { DAMAGED, Notes, RESTART, startProblem, supervise } from "@/local-hub/supervisor";
 import { powershell } from "@/local-hub/printers";
@@ -155,4 +156,11 @@ test("a device sees the steps of its own kind first", () => {
 
 test("the time of the next try is whole milliseconds, as the Hub's data file demands", () => {
   for (let attempt = 1; attempt <= 10; attempt++) assert.ok(Number.isInteger(waitAfter(attempt, () => 0.123456)));
+});
+
+test("Windows PowerShell never gets the module path of PowerShell 7", { skip: process.platform !== "win32" && "needs Windows" }, async () => {
+  assert.deepEqual(shellEnv({ PSModulePath: "a", PSMODULEPATH: "b", Path: "c" } as unknown as NodeJS.ProcessEnv), { Path: "c" });
+  const before = process.env.PSModulePath;
+  process.env.PSModulePath = "C:\\nowhere";
+  try { assert.match(await powershell(["-Command", "(Get-FileHash package.json).Hash"]), /^[0-9A-F]{64}$/); } finally { if (before === undefined) delete process.env.PSModulePath; else process.env.PSModulePath = before; }
 });

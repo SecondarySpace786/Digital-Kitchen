@@ -11,7 +11,7 @@ import { collectEvidence } from "./probe";
 export interface HubPlace { hubId: string; addresses: string[]; port: number }
 
 const TRUST: [Platform, string, string[]][] = [
-  ["windows", "Windows (Chrome, Edge or Firefox)", ["Open the downloaded file and choose “Install certificate”.", "Choose “Local machine” if you may, otherwise “Current user”.", "Choose “Place all certificates in the following store” and pick “Trusted Root Certification Authorities”.", "Close the browser completely and open it again."]],
+  ["windows", "Windows (Chrome, Edge or Firefox)", ["Open the downloaded file and choose “Install certificate”.", "Choose “Current user”. No administrator is needed.", "Choose “Place all certificates in the following store” and pick “Trusted Root Certification Authorities”.", "Close the browser completely and open it again."]],
   ["android", "Android (Chrome)", ["Android asks for a screen lock first. Set one if the device has none.", "Settings, Security, More security settings, Encryption & credentials, Install a certificate, CA certificate. Some phones name this differently: search the settings for “CA certificate”.", "Choose the downloaded file and confirm. Android may say afterwards that the network can be monitored: that is its general note for every own certificate.", "Close Chrome completely and open it again."]],
   ["apple", "iPhone and iPad (Safari)", ["Allow the download, then open Settings and tap “Profile downloaded”, Install.", "Then Settings, General, About, Certificate Trust Settings: switch on the Hub's certificate."]],
   ["mac", "Mac (Chrome or Safari)", ["Open the file: it goes into Keychain Access.", "Double-click it there, open “Trust” and choose “Always trust”."]],

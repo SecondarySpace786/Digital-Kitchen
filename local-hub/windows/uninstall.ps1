@@ -1,6 +1,8 @@
 # Removes the program. The data stays, because it may hold sales that the cloud does not have.
 param([switch]$Quiet, [string]$Folder = (Split-Path $PSScriptRoot))
 $ErrorActionPreference = 'Stop'
+# Started from PowerShell 7, this would look for its commands in modules that Windows PowerShell cannot load.
+$env:PSModulePath = "$PSHOME\Modules"
 $data = Join-Path $Folder 'data'
 $env:TABLEOS_HUB_DATA = $data
 $app = Join-Path $Folder 'app'
