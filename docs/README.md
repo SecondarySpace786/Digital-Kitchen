@@ -56,6 +56,7 @@ Central index for all architecture documents, development phase logs, audit repo
 - [AI_PROVIDER_SETUP.md](./setup-guides/AI_PROVIDER_SETUP.md) — Google Gemini provider configuration
 - [POS_HARDWARE_SETUP.md](./setup-guides/POS_HARDWARE_SETUP.md) — Thermal printers & counter displays
 - [LOCAL_HUB_SETUP.md](./setup-guides/LOCAL_HUB_SETUP.md) — Windows setup, pairing, certificate, router, printers & recovery
+- [PILOT_TEST_COPY.md](./setup-guides/PILOT_TEST_COPY.md) — Separate Vercel project and Neon branch for the Hub pilot
 - [BACKUP.md](./setup-guides/BACKUP.md) — Encrypted backup & restore workflows
 - [SEO_AND_SEARCH_CONSOLE.md](./setup-guides/SEO_AND_SEARCH_CONSOLE.md) — SEO env vars, sitemap, and Google Search Console setup
 

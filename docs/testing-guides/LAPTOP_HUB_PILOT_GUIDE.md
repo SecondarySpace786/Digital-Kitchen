@@ -19,7 +19,7 @@ TableOS online (cloud)
 3. Have ready: the laptop with its **charger**, a **USB stick**, one **Android phone**, one **iPhone** or iPad, and the **Wi-Fi password** of the staff network.
 4. Free at least **5 GB** on drive C.
 
-> Safer first round: a **Vercel preview** with its own **Neon branch**. Same steps, but no real order can be touched.
+> Safer first round: a [test copy](../setup-guides/PILOT_TEST_COPY.md) with its own address and database. It replaces steps 1 and 2, and no real order can be touched.
 
 ## 2. Prepare the laptop
 
