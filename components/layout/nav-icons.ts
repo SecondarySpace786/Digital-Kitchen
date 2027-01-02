@@ -3,7 +3,7 @@ import {
   ChartColumn, ChefHat, ClipboardCheck, ClipboardList, Cog, ConciergeBell, CookingPot, CreditCard, Factory, FlaskConical,
   Gift, Globe, HandCoins, HeartHandshake, HelpCircle, Info, Landmark, Layers, LayoutDashboard, ListChecks, Map, MessageSquareHeart, Package,
   QrCode, Receipt, RefreshCw, Recycle, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Star, Truck, UserCheck, Users,
-  UtensilsCrossed, Vault, Wallet, Warehouse,
+  UtensilsCrossed, Vault, Wallet, Warehouse, Wifi,
 } from "lucide-react";
 import type { NavSection } from "@/lib/navigation/items";
 
@@ -17,7 +17,7 @@ const ICONS: Record<string, NavIcon> = {
   heart: HeartHandshake, factory: Factory, flask: FlaskConical, gift: Gift, globe: Globe, help: HelpCircle, info: Info, layers: Layers, leave: CalendarOff,
   map: Map, package: Package, pot: CookingPot, qr: QrCode, receipt: Receipt, recycle: Recycle, review: MessageSquareHeart,
   shield: ShieldCheck, sliders: SlidersHorizontal, sparkles: Sparkles, sync: RefreshCw, truck: Truck, users: Users, utensils: UtensilsCrossed,
-  wallet: Wallet, warehouse: Warehouse,
+  wallet: Wallet, warehouse: Warehouse, wifi: Wifi,
 };
 
 export const navIcon = (name: string): NavIcon => ICONS[name] ?? Bell;

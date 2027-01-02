@@ -5,6 +5,7 @@ Central index for all architecture documents, development phase logs, audit repo
 ## Architecture & Roadmaps
 - [DEVELOPMENT_ROADMAP.md](./architecture/DEVELOPMENT_ROADMAP.md) — Current 14-phase roadmap
 - [POS_ARCHITECTURE.md](./architecture/POS_ARCHITECTURE.md) — Point of Sale architecture
+- [LOCAL_HUB_ARCHITECTURE.md](./architecture/LOCAL_HUB_ARCHITECTURE.md) — Local Hub, local network, sync and security
 - [SEO_ARCHITECTURE.md](./architecture/SEO_ARCHITECTURE.md) — Public pages, visibility, sitemap and structured data
 - [AI_ASSISTANT_ARCHITECTURE.md](./architecture/AI_ASSISTANT_ARCHITECTURE.md) — AI assistant, permissions, privacy and Gemini
 
@@ -24,6 +25,7 @@ Central index for all architecture documents, development phase logs, audit repo
 - [PHASE_09_7_IMPLEMENTATION.md](./development-phases/PHASE_09_7_IMPLEMENTATION.md) — SEO & Google search visibility
 - [PHASE_10_IMPLEMENTATION.md](./development-phases/PHASE_10_IMPLEMENTATION.md) — Advanced AI restaurant assistant
 - [PHASE_11_IMPLEMENTATION.md](./development-phases/PHASE_11_IMPLEMENTATION.md) — PWA, offline management, sync & smart order numbering
+- [PHASE_11_5_IMPLEMENTATION.md](./development-phases/PHASE_11_5_IMPLEMENTATION.md) — Local Hub & offline restaurant communication
 - [ANALYTICS_METRICS.md](./development-phases/ANALYTICS_METRICS.md) — Analytics metric definitions & formulas
 
 ## Audit Reports
@@ -43,6 +45,7 @@ Central index for all architecture documents, development phase logs, audit repo
 - [AI_ASSISTANT_TESTING_GUIDE.md](./testing-guides/AI_ASSISTANT_TESTING_GUIDE.md)
 - [DEMO_TESTING_GUIDE.md](./testing-guides/DEMO_TESTING_GUIDE.md)
 - [FINANCE_TESTING_GUIDE.md](./testing-guides/FINANCE_TESTING_GUIDE.md)
+- [LOCAL_HUB_TESTING_GUIDE.md](./testing-guides/LOCAL_HUB_TESTING_GUIDE.md)
 - [OFFLINE_TESTING_GUIDE.md](./testing-guides/OFFLINE_TESTING_GUIDE.md)
 - [POS_TESTING_GUIDE.md](./testing-guides/POS_TESTING_GUIDE.md)
 - [SEO_TESTING_GUIDE.md](./testing-guides/SEO_TESTING_GUIDE.md)
@@ -50,6 +53,7 @@ Central index for all architecture documents, development phase logs, audit repo
 ## Setup & Operations Guides
 - [AI_PROVIDER_SETUP.md](./setup-guides/AI_PROVIDER_SETUP.md) — Google Gemini provider configuration
 - [POS_HARDWARE_SETUP.md](./setup-guides/POS_HARDWARE_SETUP.md) — Thermal printers & counter displays
+- [LOCAL_HUB_SETUP.md](./setup-guides/LOCAL_HUB_SETUP.md) — Windows setup, pairing, certificate, router, printers & recovery
 - [BACKUP.md](./setup-guides/BACKUP.md) — Encrypted backup & restore workflows
 - [SEO_AND_SEARCH_CONSOLE.md](./setup-guides/SEO_AND_SEARCH_CONSOLE.md) — SEO env vars, sitemap, and Google Search Console setup
 

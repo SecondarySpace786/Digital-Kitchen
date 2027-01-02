@@ -437,6 +437,8 @@ export const EXCLUDED_MODELS: ModelName[] = [
   "AiConversation", "AiMessage", "AiAction",
   // They describe this database and its devices. The orders and payments themselves are backed up.
   "IssuedOrderNumber", "OfflineSale",
+  // A Local Hub and its devices hold keys that fit only this restaurant, so they are connected again.
+  "LocalHub", "LocalHubPairing", "LocalHubDevice", "LocalHubOperation", "LocalHubEvent", "LocalHubSettings",
   "RequestKey", "RateLimit"];
 
 /** Settings travel in settings.json, everything else in database.json. */

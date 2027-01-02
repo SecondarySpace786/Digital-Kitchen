@@ -1,1513 +1,1318 @@
-PHASE 11 — ADVANCED PWA, OFFLINE MANAGEMENT, AUTOMATIC SYNCHRONIZATION AND SMART ORDER NUMBERING
+PHASE 11.5 — TABLEOS LOCAL HUB & ADVANCED OFFLINE RESTAURANT COMMUNICATION
 
 Project: TableOS — Digital Restaurant
-Technology: Next.js, React, TypeScript, Prisma, Neon PostgreSQL, Vercel
-Package Manager: pnpm
 
-Act as a senior full-stack software architect, PWA engineer, database engineer, offline synchronization specialist and restaurant POS system developer.
+Existing Technology Stack
 
-Implement a complete, production-oriented Phase 11 inside the existing application.
+- Next.js
+- React
+- TypeScript
+- Prisma
+- Neon PostgreSQL
+- Vercel
+- PWA
+- IndexedDB
+- Existing offline synchronization engine
+- Existing real-time communication
+- pnpm
 
-This phase must improve the restaurant's ability to continue operating during internet interruptions, provide an installable application experience, safely synchronize pending operations and standardize order numbering throughout the software.
+Act as a senior software architect, distributed systems engineer, restaurant POS specialist, networking engineer and full-stack developer.
 
-Build real working functionality with proper frontend, backend, database integration, error handling and automated testing.
+Implement a complete Local Restaurant Network system that allows essential restaurant operations to continue when external internet connectivity is unavailable but the restaurant's local Wi-Fi or Ethernet network is operational.
 
-Do not create mock functionality, decorative controls, fake synchronization, simulated success messages or disconnected UI components.
+The feature will be named:
+
+TABLEOS LOCAL HUB
+
+Build real, functional, persistent and secure communication between restaurant devices.
+
+Do not create mock functionality, disconnected screens, simulated production connections or decorative controls.
+
+Complete the implementation, integration, testing and documentation.
 
 
 ==================================================
-1. MANDATORY EXISTING SYSTEM AUDIT
+1. UNDERSTAND THE EXISTING PROJECT
 ==================================================
 
-Before implementing anything, inspect the complete existing project.
+Before implementing anything, inspect:
 
-Read the existing architecture, AGENTS.md, development roadmap, relevant documentation, Prisma schema, database scripts and previous phase implementations.
-
-Specifically inspect:
-
-- Authentication and authorization
-- Restaurant and workspace isolation
-- Staff roles and permissions
-- POS order creation
-- QR table ordering
-- Delivery and takeaway orders
-- Kitchen Display System
-- Table management
+- AGENTS.md
+- README.md
+- Existing project architecture
+- Development roadmap
+- Phase 11 implementation
+- Existing offline POS
+- IndexedDB database
+- Sync Center
+- Service workers
+- Order creation services
 - Payment processing
-- Inventory deductions
-- Loyalty and rewards
-- Customer management
-- Finance and accounting
-- Existing idempotency protections
-- Real-time synchronization
-- Backup and restore
-- Demo mode
-- Existing caching
-- Existing PWA or service worker implementation
-- Vercel deployment configuration
-- Speed Insights and Web Analytics privacy filters
-- SEO implementation
-- Existing order number generation
+- Kitchen Display System
+- Kitchen stations
+- Waiter interface
+- Live Floor Map
+- Restaurant dashboard
+- Delivery management
+- Authentication and permissions
+- Existing real-time communication
+- Database migration workflow
+- Existing database verification tools
 
-Identify reusable functionality and potential conflicts.
+IMPORTANT PROJECT UPDATE
 
-Preserve the previous phases and extend the existing architecture.
+The previous database reconciliation has already been completed.
 
-Do not introduce a second independent database, paid infrastructure or unnecessary external services.
+According to the latest verified production report:
 
-Continue using Neon PostgreSQL as the authoritative central database.
+- 135 database tables
+- 418 indexes
+- 230 foreign keys
+- 98 real-time triggers
+- Zero remaining Prisma schema differences
 
-Use browser-side IndexedDB for appropriate offline storage and pending operations.
+The application already includes:
 
+pnpm db:check
+pnpm db:verify
+pnpm db:deploy
 
-==================================================
-2. INSTALLABLE PROGRESSIVE WEB APPLICATION
-==================================================
+Preserve this database workflow.
 
-Convert the existing software into a properly installable Progressive Web Application.
+Inspect the actual repository before making architectural decisions.
 
-Support compatible environments including:
+Reuse existing Phase 11 functionality instead of creating duplicate implementations.
 
-- Android mobile devices
-- Android tablets
-- iPhone and iPad
-- Windows laptops and desktops
-- macOS
-- Chrome
-- Microsoft Edge
-- Safari where supported
-
-Implement:
-
-- Valid web app manifest
-- Existing application branding
-- Existing restaurant software logo
-- Required application icons
-- 192x192 and 512x512 icons
-- Maskable icons
-- Apple touch icons
-- Appropriate theme and background colors
-- Standalone display mode
-- Correct application scope and start URL
-- Responsive standalone application layout
-- Appropriate mobile safe-area handling
-- Service worker registration
-- Offline fallback experience
-- Compatible application shortcuts for frequent staff actions
-
-Preserve the existing TableOS visual identity.
-
-Do not replace the current logo with a generic icon or placeholder.
-
-Ensure opening the installed application still respects authentication, restaurant selection and staff permissions.
-
-Never embed customer table tokens, confidential parameters or authentication secrets inside the application manifest or shortcuts.
+Do not rebuild the complete software or redesign unrelated modules.
 
 
 ==================================================
-3. SMART APPLICATION INSTALLATION EXPERIENCE
+2. THREE AUTOMATIC OPERATING MODES
 ==================================================
 
-Add an intelligent installation experience integrated into the existing interface.
+Implement a centralized connectivity management system supporting three operating modes.
+
+MODE A — CLOUD ONLINE
+
+When external internet is available:
+
+- Existing cloud application works normally.
+- Neon PostgreSQL remains authoritative.
+- Local Hub receives appropriate updates.
+- Restaurant devices remain synchronized.
+- Existing real-time functionality continues.
+
+MODE B — LOCAL NETWORK ACTIVE
+
+When external internet is unavailable but the Local Hub is reachable:
+
+- POS continues accepting eligible orders.
+- Kitchen receives local orders.
+- Waiters receive food-ready notifications.
+- Managers monitor local operations.
+- Table occupancy updates locally.
+- Provisional cash transactions are recorded.
+- Local printers receive eligible print jobs.
+- Cloud operations remain pending.
+
+MODE C — DEVICE OFFLINE
+
+When neither the cloud nor the Local Hub is reachable:
+
+- Existing Phase 11 offline functionality continues.
+- Operations are stored safely on the individual device.
+- Staff are informed that other devices cannot receive the information.
+- Pending operations synchronize after reconnection.
+
+Switch automatically between these modes.
+
+Do not require staff to manually activate offline mode.
+
+Avoid duplicate orders during mode transitions.
+
+Distinguish cloud connectivity, Local Hub connectivity and individual device connectivity.
+
+
+==================================================
+3. TABLEOS LOCAL HUB APPLICATION
+==================================================
+
+Develop a lightweight standalone companion application that runs on a designated restaurant computer.
+
+Primary supported environment:
+
+- Windows 10
+- Windows 11
+
+Consider future compatibility with Linux, macOS and dedicated mini PCs.
+
+Use a maintainable architecture compatible with the existing TypeScript ecosystem where practical.
+
+The Local Hub must provide:
+
+- Independently runnable local service
+- Secure local API
+- Real-time device communication
+- Durable local database
+- Device registration
+- Restaurant pairing
+- Local event management
+- Local transaction processing
+- Automatic cloud synchronization
+- Crash recovery
+- Health monitoring
+- Diagnostic information
+
+Use SQLite or an appropriate lightweight persistent local database.
+
+The local database stores authorized restaurant snapshots, local transactions and pending synchronization records.
+
+Neon PostgreSQL remains the central cloud database.
+
+Do not introduce another paid cloud database.
+
+Never embed Neon database credentials inside the Local Hub.
+
+Communicate with the cloud through authenticated restaurant-scoped backend APIs.
+
+Restaurants without Local Hub must continue using the existing cloud application normally.
+
+
+==================================================
+4. SIMPLE INSTALLATION AND SETUP
+==================================================
+
+Restaurant owners should be able to install and configure Local Hub without programming knowledge.
+
+Implement the following setup experience:
+
+1. Open Settings.
+2. Select Local Network.
+3. Download the Local Hub package.
+4. Install it on a restaurant computer.
+5. Start the Local Hub.
+6. Pair it with the authorized restaurant account.
+7. Connect restaurant devices.
+8. Test local communication.
 
 Provide:
 
-- Install App button
-- Install on Mobile option
-- Install on Computer option
-- Device-specific installation instructions
-- Installation status
-- Dismiss and remind later option
-- Detection of standalone mode where supported
+- Local Hub installation instructions
+- Start Hub
+- Stop Hub
+- Restart Hub
+- Optional start with Windows
+- Hub name
+- Connection status
+- Local network address
+- Version information
+- Connected devices
+- Pending synchronization
+- Database health
+- Storage usage
+- Update availability
 
-Place the permanent installation option inside an appropriate existing Settings section.
+Provide a functional Windows packaging configuration.
 
-A compact installation option may also appear in the existing header or profile menu.
+Where the development environment supports it, produce a working installer.
 
-Do not create unnecessary sidebar links.
+If the installer cannot be built in the current environment, provide complete build scripts and exact Windows instructions.
 
-For supported browsers, use the browser's native installation prompt.
+Do not display fake installer download buttons.
 
-For iPhone and iPad, provide clear instructions for using Share and Add to Home Screen where applicable.
+Do not require staff to open VS Code or run development commands every day.
 
-If installation is unavailable, explain the reason instead of displaying a broken button.
-
-Avoid repeatedly interrupting users with installation prompts.
-
-Do not show unnecessary installation prompts to customers who are simply scanning a restaurant table QR code.
-
-
-==================================================
-4. INTELLIGENT INTERNET CONNECTION DETECTION
-==================================================
-
-Implement a centralized connection management system.
-
-Do not rely exclusively on navigator.onLine.
-
-Verify actual connectivity with a lightweight application health endpoint using reasonable intervals, timeouts and retry behavior.
-
-Detect:
-
-- Online
-- Slow connection
-- Internet disconnected
-- Application server unavailable
-- Reconnecting
-- Synchronizing
-- Synchronization failed
-
-Add a compact connection indicator inside the existing application header.
-
-Suggested states:
-
-Green    Online
-Amber    Slow Connection
-Orange   Offline Mode
-Blue     Synchronizing
-Red      Action Required
-
-Show useful information when the indicator is clicked:
-
-- Current connection status
-- Last successful synchronization
-- Pending operations
-- Failed operations
-- Operations requiring review
-- Last server connection
-- Retry synchronization button
-- Open Sync Center button
-
-Use the existing application design system.
-
-Avoid excessive polling, unnecessary server requests and repeated notification messages.
-
-Distinguish authentication failures, permission errors and validation errors from genuine connectivity problems.
+Do not automatically disable firewalls or operating system protections.
 
 
 ==================================================
-5. OFFLINE POS AND RESTAURANT OPERATIONS
+5. SECURE LOCAL NETWORK COMMUNICATION
 ==================================================
 
-Implement carefully controlled offline functionality.
+Support devices connected through:
 
-After a successful authenticated online session and initial synchronization, authorized staff should be able to perform selected operations during an internet interruption.
+- Restaurant Wi-Fi
+- Ethernet
+- Mixed wired and wireless networks
 
-SUPPORTED OFFLINE OPERATIONS
+Support devices including:
 
-- View previously synchronized menu items
-- View cached categories
-- View cached prices and modifiers
-- Search available cached menu items
-- Create new local POS orders
-- Add and remove cart items
-- Change quantities
-- Add order instructions
-- Apply previously authorized fixed pricing rules
-- Select previously synchronized tables
-- Create takeaway orders
-- Create pickup orders
-- Prepare delivery order drafts
-- Save order drafts
-- Resume locally saved drafts
-- Record provisional cash collections where allowed
-- Print provisional kitchen tickets where supported
-- Print provisional cash receipts where supported
-- View the last synchronized kitchen information
-- View the last synchronized floor map
-- View the last synchronized active orders
+- Cashier computers
+- Kitchen computers
+- Kitchen tablets
+- Waiter mobile phones
+- Manager laptops
+- Owner tablets
+- Additional POS counters
 
-Clearly identify stale information and show when it was last updated.
+Implement secure communication through an appropriate supported transport such as WebSockets.
 
-Every locally saved operation must display its actual synchronization status.
+Provide:
 
-Suggested labels:
-
-- Saved on this device
-- Pending Sync
-- Synchronizing
-- Synced
-- Requires Review
-- Sync Failed
-
-When an order is created offline, inform staff that it has been saved locally and has not yet reached the central server or other devices.
-
-Do not pretend that the kitchen, waiter, owner or customer has received an offline order.
-
-If a kitchen ticket is printed locally, clearly distinguish manual or locally printed tickets from centrally received tickets.
-
-The system must accurately explain the difference between offline operation on one device and communication between multiple devices.
-
-Do not claim that disconnected devices synchronize instantly without an available communication channel.
-
-
-==================================================
-6. RESTRICTED OFFLINE OPERATIONS
-==================================================
-
-For safety, the following operations must require appropriate online server verification:
-
-- Online card payments
-- Payment gateway confirmations
-- Bank transfer verification
-- EasyPaisa and JazzCash verification
-- Online refunds
-- Loyalty points redemption
-- Coupon redemption requiring centralized validation
-- Customer OTP verification
-- Staff invitation and account creation
-- Password and security changes
-- Permission changes
-- Financial settlements
-- Payroll processing
-- Final shift closing and Z reports
-- Database backup and restoration
-- Sensitive administrative operations
-- AI requests requiring external services
-- WhatsApp and email delivery confirmation
-- Delivery OTP verification
-
-Never mark an online transaction as successful while offline.
-
-Never falsely confirm that an email or WhatsApp message was delivered.
-
-Provide clear, friendly explanations whenever an operation requires internet access.
-
-Do not expose technical database errors, SQL filenames, stack traces or internal exceptions to customers.
-
-
-==================================================
-7. OFFLINE CASH PAYMENT SAFETY
-==================================================
-
-Implement a controlled provisional cash payment workflow.
-
-When authorized staff receive physical cash during an internet interruption:
-
-- Record the cash collection locally
-- Assign a unique operation identifier
-- Record the staff member and device
-- Preserve the associated local order identifier
-- Record the amount and currency
-- Record the local creation time
-- Display the payment as pending synchronization
-
-Allow an appropriate provisional receipt clearly marked:
-
-OFFLINE RECEIPT — PENDING SYNCHRONIZATION
-
-During synchronization:
-
-- Verify the staff member's current permissions
-- Verify the restaurant and shift
-- Validate the associated order
-- Check whether the payment already exists
-- Prevent duplicate payment recording
-- Prevent duplicate receipt creation
-- Prevent incorrect order settlement
-- Preserve the actual collection time
-- Record the server synchronization time separately
-
-Handle price changes, closed shifts, cancelled orders, already-paid orders and conflicting balances safely.
-
-If there is a conflict, preserve the original cash record and require authorized review.
-
-Do not silently discard received cash records.
-
-Do not automatically modify the amount of cash physically collected.
-
-Block final shift settlement while unresolved offline cash operations exist.
-
-
-==================================================
-8. LOCAL STORAGE AND DATA PROTECTION
-==================================================
-
-Use IndexedDB or an appropriate existing browser database abstraction.
-
-Do not use localStorage as the primary offline transaction database.
-
-Implement structured and versioned local storage for:
-
-- Menu snapshots
-- Categories
-- Approved pricing information
-- Minimal table information
-- Local order drafts
-- Pending orders
-- Provisional cash records
-- Synchronization queue
-- Synchronization metadata
-- Conflict information
-- Required device metadata
-
-Protect restaurant and user data.
-
-Every offline record must be scoped appropriately using:
-
-- Restaurant ID
-- Authorized user ID
-- Device identifier
-- Relevant shift or session information
-- Branch ID where supported
-
-Never allow one restaurant to access another restaurant's offline records.
-
-Never allow a newly logged-in user to see the previous user's private data.
-
-Do not store:
-
-- Plain-text passwords
-- Authentication tokens in the offline queue
-- OTP codes
-- Payment card details
-- API keys
-- Database credentials
-- Confidential customer complaint notes
-- Unnecessary customer personal information
-
-Use an appropriate trusted-device policy, bounded offline authorization and local session locking.
-
-Protect sensitive local records using suitable platform-security measures.
-
-Do not rely on a hardcoded browser encryption key.
+- Automatic reconnection
+- Connection heartbeat
+- Device health monitoring
+- Message acknowledgement
+- Missed event recovery
+- Duplicate message protection
+- Ordered event processing
+- Persistent event storage
+- Appropriate fallback behavior
 
 Handle:
 
-- Browser storage limits
-- Low storage conditions
-- Storage write failures
-- Database version upgrades
-- Interrupted writes
-- Browser restarts
-- Application restarts
-- Corrupted local records
+- Router restart
+- Wi-Fi interruption
+- Local IP address changes
+- Hub restart
+- Device restart
+- Mobile network changes
+- Application reopening
+- Temporary connection loss
 
-Only show "Saved locally" after the local transaction has actually succeeded.
+Provide a Test Local Connection button.
 
-Warn users before actions that could permanently remove unsynchronized information.
+Detect common problems including:
 
-Request persistent browser storage where supported, but do not assume the browser guarantees permanent storage.
+- Different Wi-Fi networks
+- Guest network isolation
+- Firewall restrictions
+- Incorrect local address
+- Unreachable Local Hub
+- Certificate errors
+
+Provide understandable instructions for resolving connection problems.
 
 
 ==================================================
-9. AUTOMATIC SYNCHRONIZATION ENGINE
+6. HTTPS, PWA AND BROWSER COMPATIBILITY
 ==================================================
 
-Build a reliable synchronization engine integrated with the existing backend.
+The existing application is hosted on Vercel over HTTPS.
 
-Each queued operation should contain the required information, including:
+Carefully evaluate secure communication between the hosted application, installed PWA and Local Hub.
 
-- Unique operation UUID
-- Client-generated order UUID where applicable
+Account for:
+
+- Mixed-content restrictions
+- Secure WebSockets
+- Local network permissions
+- Cross-origin restrictions
+- Certificate trust
+- Service worker restrictions
+- Browser compatibility
+- Mobile Safari limitations
+
+Do not assume that an HTTPS application can freely communicate with an insecure local HTTP endpoint.
+
+Evaluate a secure architecture such as:
+
+- Trusted local HTTPS endpoints
+- Secure application interface served by Local Hub
+- Properly provisioned local hostnames
+- Packaged companion applications
+- Other technically supported secure alternatives
+
+Select and implement a practical architecture after testing.
+
+Never require users to disable browser security.
+
+Never require insecure browser launch flags.
+
+Never instruct users to ignore certificate warnings.
+
+Do not depend on an external internet tunnel for essential offline communication.
+
+Verify whether previously paired devices can reopen the application during an actual internet outage.
+
+Clearly document any initial online setup requirements.
+
+
+==================================================
+7. DEVICE PAIRING AND MANAGEMENT
+==================================================
+
+Create a secure device pairing system.
+
+Support:
+
+- QR code pairing
+- Temporary pairing code
+- Authorized manual connection
+- Device approval
+- Device removal
+- Device revocation
+- Device renaming
+- Role assignment
+
+Example registered devices:
+
+- Cashier Counter 01
+- Cashier Counter 02
+- Main Kitchen Display
+- BBQ Kitchen Display
+- Waiter Mobile 01
+- Waiter Mobile 02
+- Manager Laptop
+- Owner Tablet
+
+Each device should contain appropriate information:
+
+- Unique device ID
+- Device name
+- Device type
 - Restaurant ID
-- Authorized user reference
-- Device identifier
-- Operation type
-- Payload version
-- Required business data
-- Creation timestamp
-- Retry count
-- Last attempt timestamp
-- Dependencies
-- Synchronization status
-- Safe error information
+- Assigned role
+- Permissions
+- Registration date
+- Last activity
+- Connection status
+- Trusted status
+- Application version
 
-Implement:
+Pairing workflow:
 
-- Automatic synchronization when connectivity returns
-- Automatic synchronization when the app reopens
-- Synchronization when the app returns to the foreground
-- Manual synchronization
-- Retry failed operations
-- Exponential backoff with jitter
-- Request timeouts
-- Dependency-aware processing
-- Controlled batch processing
-- Duplicate prevention
-- Interrupted synchronization recovery
-- Recovery after application crashes
-- Multi-tab synchronization coordination
-- Protection against concurrent queue processing
+1. Owner or authorized manager selects Pair Device.
+2. Local Hub generates a temporary invitation.
+3. Staff scans the QR code or enters the pairing code.
+4. The manager approves the device.
+5. Appropriate permissions are assigned.
+6. The device joins the restaurant network.
 
-Use Background Sync where supported.
+Pairing codes must expire and support single use.
 
-Provide a reliable foreground fallback for browsers that do not support it.
+Do not expose permanent credentials inside QR codes.
 
-Do not depend on service-worker background execution while an application is completely closed.
+Never grant access solely because a device is connected to restaurant Wi-Fi.
 
-Preserve the correct business operation order.
+Enforce restaurant isolation and role-based permissions.
 
-For example:
-
-1. Create the order.
-2. Confirm the authoritative server order.
-3. Process dependent provisional cash records.
-4. Apply the appropriate inventory effects.
-5. Process eligible loyalty and financial effects.
-6. Update kitchen and restaurant information.
-7. Trigger eligible notifications.
-8. Refresh the relevant application screens.
-
-Respect existing transaction boundaries and business rules.
-
-All server-side business effects must be idempotent.
-
-Replaying the same request must never create:
-
-- Duplicate orders
-- Duplicate payments
-- Duplicate inventory deductions
-- Duplicate loyalty points
-- Duplicate receipts
-- Duplicate accounting entries
-- Duplicate customer notifications
-
-If the server processes a request but the connection fails before the response reaches the device, retrying must return the original result safely.
+Revalidate authorization when cloud connectivity returns.
 
 
 ==================================================
-10. CONFLICT DETECTION AND RESOLUTION
+8. REAL-TIME LOCAL ORDER COMMUNICATION
 ==================================================
 
-Implement intelligent synchronization conflict detection.
+Implement the complete POS-to-kitchen-to-waiter workflow.
 
-Handle scenarios including:
+Example scenario:
 
-- Two devices using the same table
-- A table becoming unavailable
-- An item being removed from the menu
-- An item becoming unavailable
-- A price changing during offline operation
-- Stock becoming insufficient
-- An order already being completed
-- A payment already being recorded
-- A staff member losing permission
-- A shift being closed
-- A restaurant being suspended
-- Multiple devices editing the same order
-- An offline kitchen update becoming outdated
+1. Restaurant internet disconnects.
+2. Cashier and kitchen devices remain connected locally.
+3. Cashier selects Table T-08.
+4. Cashier creates an order.
+5. Local Hub durably saves the order.
+6. Kitchen receives the appropriate ticket.
+7. Kitchen starts preparation.
+8. Cashier and waiter receive the updated status.
+9. Kitchen marks food ready.
+10. Waiter receives a notification.
+11. Waiter serves the order.
+12. Local dashboard updates.
+13. Internet returns.
+14. The entire eligible transaction synchronizes with the cloud.
 
-Do not silently overwrite newer server data.
+Support real-time events including:
 
-Do not silently discard local operations.
+- Order created
+- Order approved
+- Order modified
+- Order rejected
+- Preparation started
+- Food ready
+- Order served
+- Order completed
+- Order cancelled
+- Table occupied
+- Table available
+- Table cleaning
+- Waiter requested
+- Bill requested
+- Provisional cash recorded
 
-Use safe server-side validation, record versions and database transactions where appropriate.
+Distinguish the following states clearly:
 
-Create a clear conflict review interface for authorized staff.
+- Saved on Device
+- Accepted by Local Hub
+- Received by Kitchen
+- Pending Cloud Sync
+- Synchronized with Cloud
 
-Display:
+Never falsely confirm kitchen receipt.
 
-- Original local operation
-- Current server information
-- Reason for the conflict
-- Available safe resolution actions
-- Person who resolved the conflict
-- Resolution date and time
+Persist accepted operations before acknowledging success.
 
-Allow appropriate actions such as:
-
-- Retry
-- Review and correct
-- Accept current server information
-- Reassign table
-- Confirm an authorized price adjustment
-- Escalate to manager
-- Cancel an invalid pending operation with recorded reason
-
-Financial conflicts must receive appropriate authorization and audit history.
+If a kitchen device disconnects, retain its pending tickets and deliver them after reconnection.
 
 
 ==================================================
-11. SMART ORDER NUMBERING SYSTEM
+9. SMART KITCHEN STATION ROUTING
 ==================================================
 
-IMPORTANT EXISTING ORDER NUMBER ISSUE
+Integrate existing kitchen station configuration.
 
-The existing system currently generates inconsistent order numbers across different order sources.
+Example stations:
 
-Examples currently appearing in the application:
+- Main Kitchen
+- BBQ
+- Fast Food
+- Drinks
+- Desserts
 
-ORD-3655ACD349
-ORD-9P672S
-ORD-90WMES
+Example order:
 
-Replace inconsistent public order number generation for all new orders with one centralized, standardized numbering system.
+- Chicken Karahi
+- Zinger Burger
+- Cold Drink
+- Ice Cream
 
-FINAL REQUIRED FORMAT
+Automatically route each item to its assigned kitchen station.
+
+Support:
+
+- Station-specific tickets
+- New order alerts
+- Preparation status
+- Partial readiness
+- Multiple stations
+- Order modifications
+- Authorized cancellations
+- Completed items
+- Missed ticket recovery
+
+Do not mark the complete order ready until all required items satisfy the existing readiness rules.
+
+Prevent duplicate kitchen tickets after browser refresh, Local Hub restart, Wi-Fi interruption and cloud synchronization.
+
+
+==================================================
+10. WAITER AND FLOOR MAP SYNCHRONIZATION
+==================================================
+
+Integrate the existing waiter application.
+
+Authorized waiters should be able to:
+
+- View assigned tables
+- Create eligible local orders
+- View preparation progress
+- Receive food-ready notifications
+- Acknowledge notifications
+- Mark food as served
+- View local table occupancy
+- View accepted service requests
+- View bill requests
+
+Update the Live Floor Map across connected devices.
+
+Synchronize:
+
+- Available tables
+- Occupied tables
+- Cleaning tables
+- Active orders
+- Guest counts
+- Assigned waiters
+- Pending bills
+- Previously validated reservations
+
+Prevent incompatible simultaneous assignments to the same table.
+
+Preserve the existing floor map layout and automatic alignment.
+
+Exclude delivery and takeaway placeholders from physical table counts.
+
+
+==================================================
+11. ORDER NUMBERING AND REFERENCES
+==================================================
+
+Preserve the existing six-digit random public order format.
+
+Examples:
 
 ORD-482731
 ORD-735194
 ORD-291846
-ORD-864253
-ORD-519372
 
-STRICT REQUIREMENTS
+Do not introduce hexadecimal, sequential or long public order numbers.
 
-- Prefix must always be ORD-
-- Exactly six random numeric digits after the prefix
-- No alphabetic characters after ORD-
-- No long hexadecimal strings
-- No UUID strings displayed as public order numbers
-- No sequential numbering
-- Generate values from 100000 to 999999
-- Use a secure server-side random number generator
-- Enforce uniqueness within each restaurant
-- Use a database-level unique constraint scoped to the restaurant
-- Handle simultaneous order creation safely
-- Implement bounded collision retries
-- Never rely exclusively on checking availability before insertion
-- Never reuse cancelled or deleted order numbers
-- Preserve existing internal database IDs
-- Preserve historical order numbers and references
-- Preserve existing relationships, receipts and financial history
+Use stable internal UUIDs.
 
-Never generate the public order number by truncating an existing database ID.
+During disconnected local operation, use a clearly marked temporary reference such as:
 
-Never use the public order number as an authentication credential or as the only mechanism for accessing private order information.
+LOCAL-482731
 
-Keep internal UUIDs and public order numbers independent.
+All connected restaurant devices must display the same local reference.
 
-IMPORTANT CAPACITY REQUIREMENT
+When cloud connectivity returns:
 
-The selected numeric range provides 900,000 possible unique values per restaurant.
+- Retain the original operation UUID.
+- Synchronize the existing local order.
+- Obtain the permanent cloud order number.
+- Preserve temporary reference mapping.
+- Update connected devices.
+- Preserve receipt reconciliation.
+- Prevent duplicate orders.
 
-Implement appropriate monitoring and early warnings for number-space exhaustion.
+Never independently assign permanent public order numbers without an authoritative reservation.
 
-Document a safe future expansion strategy.
+Preserve correct order labels:
 
-Do not silently introduce longer order numbers or change the agreed format.
+ORD-482731     Delivery
+ORD-735194     Table T-08
+ORD-291846     Takeaway
+ORD-864253     Pickup
 
-If the available number space approaches exhaustion, provide an explicit administrative warning.
-
-Do not allow infinite generation loops.
-
-CENTRALIZED ORDER NUMBER SERVICE
-
-Use a single shared backend order number generation service across:
-
-- POS orders
-- QR table orders
-- Waiter orders
-- Dine-in orders
-- Takeaway orders
-- Pickup orders
-- Online delivery orders
-- Staff-created delivery orders
-- Orders generated from approved bookings
-- Offline orders during synchronization
-- Any other existing order creation flow
-
-Ensure every module uses the same authoritative public order number.
-
-OFFLINE ORDER NUMBER HANDLING
-
-Offline devices cannot independently guarantee that a random public order number is available.
-
-During offline creation:
-
-- Generate a unique internal client UUID.
-- Display a clearly marked temporary local reference.
-- Example: LOCAL-482731
-- Mark it as Pending Sync.
-- Preserve the same internal client UUID across retries.
-
-When synchronization succeeds:
-
-- Generate the permanent six-digit public order number on the server.
-- Store the mapping between the temporary and permanent reference.
-- Update all dependent local records.
-- Preserve the original temporary reference for reconciliation.
-- Ensure retries return the same permanent order number.
-- Do not create a second order.
-
-If a provisional receipt was printed, allow staff to search for its temporary reference after synchronization.
-
-Never silently change a permanently assigned public order number.
+Never display Table DELIVERY or Table TAKEAWAY.
 
 
 ==================================================
-12. FIX INCORRECT TABLE LABELS FOR DELIVERY ORDERS
+12. LOCAL CASH PAYMENT MANAGEMENT
 ==================================================
 
-IMPORTANT USER-REPORTED ISSUE
+Extend the existing provisional cash payment workflow.
 
-The current Orders page incorrectly displays:
+Authorized cashiers may record physical cash through Local Hub.
 
-ORD-3655ACD349    Table DELIVERY
+Record:
 
-This is incorrect because delivery orders are not physical restaurant tables.
+- Unique payment operation ID
+- Internal order ID
+- Restaurant ID
+- Device ID
+- Cashier ID
+- Shift ID
+- Amount received
+- Currency
+- Original collection time
+- Hub acceptance time
+- Cloud synchronization status
 
-Audit the complete order type and fulfillment implementation.
+Prevent conflicting payments from multiple local cashiers.
 
-Create a centralized order source and fulfillment display helper.
+Display provisional payment status clearly.
 
-REQUIRED DISPLAY FORMAT
+Separate:
 
-Dine-in order:
-ORD-482731     Table T-08
+- Confirmed cloud revenue
+- Locally accepted provisional cash
+- Device-only pending cash
+- Cash requiring reconciliation
 
-VIP table order:
-ORD-735194     Table VIP-02
+Never count the same payment twice.
 
-Delivery order:
-ORD-291846     Delivery
+Do not allow unsupported offline operations such as:
 
-Takeaway order:
-ORD-864253     Takeaway
+- Card payment confirmation
+- Bank transfer verification
+- Online refunds
+- Final financial settlement
+- Unverified loyalty redemption
+- Final payroll processing
+- Final Z report closure
 
-Pickup order:
-ORD-519372     Pickup
+Preserve original financial records.
 
-Never display:
-
-- Table DELIVERY
-- Table TAKEAWAY
-- Table PICKUP
-- Table null
-- Table undefined
-- Table DELIVERY-01
-- Table Table T-08
-
-Only display the Table prefix when the order belongs to a genuine physical restaurant table.
-
-Determine the correct display using authoritative order type, fulfillment type and actual table relationships.
-
-Do not rely solely on fragile string replacement.
-
-If the existing database uses internal virtual tables for delivery or takeaway orders, preserve compatibility while preventing those placeholders from appearing as physical tables.
-
-Ensure virtual tables do not incorrectly affect:
-
-- Physical table counts
-- Table occupancy
-- Available tables
-- Floor map
-- Table cleaning
-- Reservation availability
-- Table turnover calculations
-- Physical table reporting
-
-Audit historical records without modifying their original business data.
+Handle closed shifts, changed balances, cancelled orders and previously recorded payments through controlled reconciliation.
 
 
 ==================================================
-13. ORDER TYPE BADGES AND STATUS CORRECTIONS
+13. LOCAL INVENTORY SYNCHRONIZATION
 ==================================================
 
-Improve order identification using consistent compact badges and existing Lucide icons.
+Maintain an authorized local inventory snapshot.
 
-Suggested badges:
+Support:
 
-Dine-in     Existing orange theme
-Delivery    Blue
-Takeaway    Purple
-Pickup      Teal
+- Local stock visibility
+- Pending stock movements
+- Recipe-based consumption
+- Ingredient availability
+- Low-stock warnings
+- Unavailable menu items
 
-Maintain readable colors in both light and dark mode.
+Respect the existing inventory deduction lifecycle.
 
-Use consistent icons where appropriate:
+Prevent duplicate inventory deductions.
 
-- Physical table icon
-- Delivery truck or bike icon
-- Shopping bag icon
-- Package icon
+Clearly indicate when inventory information is provisional.
 
-Separate order fulfillment type from order creation source.
+Reconcile local inventory against authoritative cloud records after reconnection.
 
-A QR order may be a dine-in order.
-A manually created POS order may be a delivery order.
-
-Do not confuse the ordering channel with the fulfillment method.
-
-Also audit the current order statuses.
-
-The screenshot currently shows a delivery order marked "Served".
-
-Ensure delivery orders display appropriate delivery lifecycle information when available.
-
-Dine-in order flow:
-
-Pending Approval
-Approved
-Preparing
-Ready
-Served
-Completed
-
-Delivery order flow:
-
-Pending Approval
-Approved
-Preparing
-Ready for Dispatch
-Rider Assigned
-Out for Delivery
-Delivered
-Completed
-
-Takeaway and pickup flow:
-
-Pending Approval
-Approved
-Preparing
-Ready for Pickup
-Collected
-Completed
-
-Respect the existing Phase 08 delivery workflow and existing database state transitions.
-
-Keep kitchen preparation status, payment status and delivery fulfillment status independent.
-
-Do not mark an order as Delivered simply because the kitchen has completed preparation.
-
-Do not invent a new delivery state when the existing data does not confirm it.
+Handle conflicts involving online orders, supplier receipts, manual adjustments and locally accepted orders.
 
 
 ==================================================
-14. APPLY ORDER FIXES THROUGHOUT THE APPLICATION
+14. LOCAL KOT AND THERMAL PRINTING
 ==================================================
 
-Apply the standardized order display and fulfillment labels throughout all relevant modules.
+Inspect the existing printing system.
 
-Inspect:
+Integrate supported local printers through the Local Hub.
 
-- Orders cards
-- Orders list
-- Active orders
-- Pending approval
-- Order history
-- Order details
-- Order search
-- Global search
-- POS
-- Kitchen Display System
-- Kitchen tickets
-- Waiter dashboard
-- Delivery dashboard
-- Rider dashboard
-- Cashier
-- Payment history
-- Customer order history
-- Customer order tracking
-- CRM
-- Complaints
-- Loyalty history
-- Restaurant dashboard
-- Notifications
-- Activity logs
-- Printed bills
-- KOT printing
-- Thermal receipts
-- Email receipts
-- WhatsApp messages
-- PDF invoices
-- CSV exports
-- Excel exports
-- Analytics and reporting
+Support where technically possible:
 
-Ensure the same order never displays different public order numbers across different screens.
-
-Retain backward-compatible search for historical order numbers.
-
-Update search to support:
-
-- ORD-482731
-- 482731
-- Historical order numbers
-- Authorized temporary offline references
-
-Review all existing validation patterns and remove assumptions that only legacy alphanumeric order numbers are valid.
-
-
-==================================================
-15. MOBILE ORDER CARD IMPROVEMENTS
-==================================================
-
-Review the mobile Orders page carefully.
-
-The existing long order number and incorrect Table DELIVERY badge cause unnecessary wrapping and poor alignment.
-
-Improve the mobile order card header.
-
-Preferred layout:
-
-ORD-482731      Delivery      Approved
-32m ago · Customer Name
-
-Or use an intentionally responsive two-row layout when necessary.
-
-Requirements:
-
-- Order number must remain clearly readable.
-- Order type badge must remain visible.
-- Status badge must remain properly aligned.
-- Prevent overlapping text and icons.
-- Avoid unnecessary horizontal scrolling.
-- Preserve long historical order numbers without losing information.
-- Keep customer names readable.
-- Keep action buttons consistently aligned.
-- Maintain appropriate touch target sizes.
-- Preserve existing rounded cards, fonts and colors.
-- Ensure the floating AI Assistant does not cover order actions.
-
-Support mobile widths including:
-
-- 320px
-- 360px
-- 375px
-- 390px
-- 412px
-- 430px
-
-Also verify tablets, laptops and desktop screens.
-
-Do not redesign unrelated modules.
-
-
-==================================================
-16. CENTRALIZED SYNC CENTER
-==================================================
-
-Create a professional Sync Center inside the existing Settings or appropriate operational section.
-
-Avoid adding unnecessary top-level navigation links.
+- Network thermal printers
+- USB printers
+- Windows printers
+- ESC/POS printers
+- 58mm receipts
+- 80mm receipts
 
 Provide:
 
-Overview cards:
+- Printer registration
+- Printer configuration
+- Kitchen station assignment
+- Test print
+- Print queue
+- Failed print handling
+- Authorized reprinting
+- Print history
+- Duplicate print protection
 
-- Connection status
-- Pending orders
-- Pending cash records
-- Pending operations
-- Failed operations
-- Conflicts requiring review
+Automatically route kitchen tickets to the correct configured printer.
+
+Provisional cash receipts must display:
+
+OFFLINE RECEIPT — PENDING CLOUD SYNCHRONIZATION
+
+Do not automatically print duplicate tickets when cloud synchronization completes.
+
+If physical printing cannot be confirmed, mark the job as uncertain and allow authorized review.
+
+Never claim physical printer testing without a real printer.
+
+
+==================================================
+15. AUTOMATIC CLOUD SYNCHRONIZATION
+==================================================
+
+Integrate the Phase 11 synchronization engine with Local Hub.
+
+Preserve the same logical operation ID throughout:
+
+Device
+Local Hub
+Cloud
+
+Implement:
+
+- Device-to-Hub synchronization
+- Hub-to-cloud synchronization
+- Cloud-to-Hub updates
+- Hub-to-device updates
+- Durable transaction queues
+- Dependency ordering
+- Idempotent processing
+- Retry handling
+- Exponential backoff
+- Request timeouts
+- Failed-operation recovery
+- Conflict resolution
+- Reconnection recovery
+
+If an operation succeeds but acknowledgement is lost, retrying must return the original business result safely.
+
+Prevent duplicate:
+
+- Orders
+- Order items
+- Payments
+- Receipts
+- Kitchen tickets
+- Inventory deductions
+- Loyalty rewards
+- Accounting entries
+- Customer notifications
+
+Do not independently repeat effects already processed by existing order and payment services.
+
+Retain pending records until their durable destination has acknowledged them.
+
+Automatically refresh connected restaurant screens after successful reconciliation.
+
+
+==================================================
+16. MULTIPLE DEVICE CONFLICT MANAGEMENT
+==================================================
+
+Implement a clearly defined authority model.
+
+Handle situations where:
+
+- The restaurant loses internet.
+- A waiter switches to mobile data.
+- An owner accesses the cloud remotely.
+- A delivery order arrives online.
+- One cashier remains online.
+- Another cashier uses Local Hub.
+- A device independently creates an offline order.
+- Two Local Hub instances are started.
+- Connectivity repeatedly changes.
+
+Use appropriate:
+
+- Stable operation IDs
+- Entity versions
+- Database transactions
+- Serialized local writes
+- Authorized Hub identity
+- Conflict detection
+- Controlled leadership
+- Stale update protection
+
+Only one designated Local Hub should coordinate local operations for a restaurant at a time.
+
+Do not silently overwrite newer financial or operational information.
+
+Provide an authorized conflict review interface.
+
+Clearly identify operations requiring manual reconciliation.
+
+
+==================================================
+17. CUSTOMER QR ORDERING AND ONLINE DELIVERY
+==================================================
+
+Preserve all existing public QR codes and restaurant URLs.
+
+Evaluate safe support for local guest ordering during internet interruption.
+
+Consider:
+
+- Previously loaded guest menus
+- Saved customer carts
+- Optional secure local guest endpoint
+- Optional local QR fallback
+- Local table session validation
+
+Guest access must remain isolated from staff and management functionality.
+
+Never expose confidential customer data, management APIs or device credentials.
+
+Do not assume that a new customer's phone can open the existing public website without internet.
+
+If secure guest ordering requires additional infrastructure, document the limitation and preserve existing cart functionality.
+
+For online delivery orders placed during a restaurant outage:
+
+- Do not falsely confirm kitchen acceptance.
+- Recover missed cloud orders after reconnection.
+- Identify delayed orders.
+- Preserve original creation times.
+- Prevent duplicate tickets.
+- Flag orders requiring staff attention.
+
+Provide an optional owner-controlled policy for temporarily pausing online ordering or accepting requests pending confirmation during prolonged outages.
+
+
+==================================================
+18. LOCAL NETWORK DASHBOARD
+==================================================
+
+Create a professional Local Network section inside existing Settings.
+
+Avoid unnecessary top-level sidebar links.
+
+Suggested tabs:
+
+- Overview
+- Local Hub
+- Connected Devices
+- Pair Device
+- Synchronization
+- Printers
+- Activity Logs
+- Diagnostics
+- Security
+
+Dashboard cards:
+
+- Cloud connection
+- Local Hub status
+- Connected devices
+- Active kitchen stations
+- Pending cloud operations
+- Failed synchronization
 - Last successful synchronization
-- Local storage usage
+- Local database health
+- Local network response time
 
-Sections:
+Connected devices table:
 
-- Pending
-- Synchronizing
-- Completed
-- Failed
-- Requires Review
-- Device Information
+- Device name
+- Device type
+- Assigned role
+- Status
+- Last activity
+- Application version
+- Actions
 
-Each record should display appropriate information:
+Supported actions:
 
-- Local reference
-- Permanent order number where available
-- Operation type
-- Creation time
-- Synchronization time
-- Device
-- Staff member
-- Retry count
-- Current status
-- Safe failure reason
+- Rename device
+- Approve device
+- Assign authorized role
+- Test connection
+- Disconnect
+- Revoke access
+- View activity
+- View synchronization status
 
-Actions:
-
-- Sync Now
-- Retry Failed
-- Review Conflict
-- View Details
-- Refresh Connection
-- Clear completed local records using a safe retention policy
-
-Provide proper role-based access.
-
-Regular staff must only access information appropriate to their authorized restaurant, role and device.
-
-Owners and authorized managers may review synchronized device information and reported issues across their restaurant.
-
-Do not pretend the server can see operations that remain exclusively on an offline device.
-
-Never provide a dangerous "Clear Everything" action that could remove unsynchronized orders or payments.
+All displayed values must come from real operational information.
 
 
 ==================================================
-17. SERVICE WORKER AND INTELLIGENT CACHING
+19. SMART CONNECTION INDICATOR
 ==================================================
 
-Implement a robust caching strategy compatible with the existing Next.js application and Vercel deployment.
+Extend the existing Phase 11 connection indicator.
 
-Use appropriate strategies for:
+Use these visual states:
 
-- Application shell
-- Static JavaScript and CSS
-- Fonts
-- Application icons
-- Public menu images
-- Approved menu snapshots
-- Offline fallback resources
+GREEN
+Cloud Online
 
-Use versioned caches and safe cache cleanup.
+BLUE
+Local Network Active
 
-Do not indiscriminately cache every page or API response.
+ORANGE
+Device Offline
 
-Do not cache sensitive information inside the shared service worker cache.
+PURPLE
+Synchronizing
 
-Exclude sensitive resources including:
+RED
+Action Required
 
-- Authentication endpoints
-- Session endpoints
-- Password reset pages
-- OTP verification
-- Customer personal information
-- Customer-specific receipts
-- Financial records
-- Payment gateway responses
-- Staff security settings
-- Confidential complaints
-- Backup downloads
-- Private reports
-- API credentials
-- QR table tokens
-- Delivery tracking secrets
+Example messages:
 
-Never cache POST, PUT, PATCH or DELETE requests as ordinary reusable responses.
+"Internet unavailable. Restaurant devices are connected locally."
 
-Never serve another restaurant's cached information.
+"Local Hub connected. Orders can reach the kitchen."
 
-Ensure authenticated pages, Next.js server components and dynamic routes are handled correctly.
+"Kitchen disconnected. Tickets are waiting for delivery."
 
-Verify that service worker caching does not break:
+"You are working on this device only."
 
-- Existing real-time updates
-- Authentication
-- Middleware
-- SEO
-- Vercel Speed Insights
-- Web Analytics privacy filters
-- Dynamic restaurant menus
-- QR ordering
-- Existing image optimization
+"Internet restored. Synchronizing 12 operations."
+
+"All pending operations synchronized."
+
+Clicking the connection indicator should display:
+
+- Cloud connection
+- Local Hub connection
+- Kitchen connectivity
+- Operating mode
+- Pending orders
+- Pending cash
+- Last synchronization
+- Response time
+- Retry connection
+- Open Sync Center
+
+Avoid repeated notifications and unnecessary large banners.
+
+Preserve the existing interface.
 
 
 ==================================================
-18. SAFE APPLICATION UPDATES
+20. CRASH RECOVERY AND LOCAL BACKUPS
 ==================================================
 
-Implement a safe PWA version update system.
+Implement durable Local Hub storage.
 
-When a new application version is available, display a compact message:
+Handle:
 
-"A new version is available."
+- Unexpected shutdown
+- Application crash
+- Windows restart
+- Power interruption
+- Router restart
+- Disk storage shortage
+- Database write failures
+- Interrupted cloud synchronization
+- Corrupted local database detection
 
-Actions:
+Ensure acknowledged operations survive ordinary application and computer restarts.
 
-- Update Now
-- Later
+Provide controlled local backup and restoration.
 
-Before activating an update, check for:
+Protect sensitive backup information.
 
-- Unsaved POS carts
-- Active order creation
-- Pending offline operations
-- Provisional cash collections
-- Active payment processing
-- Pending synchronization
-- Unresolved conflicts
+Prevent restored pending transactions from creating duplicate business effects.
 
-Do not automatically reload an active POS session and lose work.
+Never silently reset the local database.
 
-Handle service worker updates and IndexedDB upgrades safely.
+Warn administrators about unsynchronized records.
 
-Preserve pending operations through application upgrades.
-
-Ensure old queued payload versions remain compatible or can be migrated safely.
-
-Prevent permanent stale-cache issues after deployment.
+Document limitations involving permanent hardware failure and unavailable backups.
 
 
 ==================================================
-19. CUSTOMER QR MENU OFFLINE EXPERIENCE
+21. SECURITY AND RESTAURANT ISOLATION
 ==================================================
 
-Improve the experience when a customer loses internet after opening the QR menu.
+Implement:
 
-Where safe, allow:
+- Encrypted communication
+- Authenticated devices
+- Secure credential storage
+- Restaurant-specific authorization
+- Branch-ready data isolation
+- Role-based permissions
+- Input validation
+- Pairing expiration
+- Replay prevention
+- Device revocation
+- Security activity logs
+- Appropriate origin validation
+- Restricted CORS configuration
+- WebSocket authorization
 
-- Viewing previously loaded public menu information
-- Viewing previously loaded categories
-- Viewing cached public food images
-- Managing a local cart
-- Preserving current cart selections during temporary connection loss
+Never:
 
-Display a clear message:
+- Store plaintext staff passwords.
+- Embed Neon credentials in client devices.
+- Trust devices solely by IP address.
+- Expose management functionality to guest Wi-Fi users.
+- Automatically enable router port forwarding.
+- Expose the Local Hub publicly.
+- Disable operating system protections.
+- Include private credentials in logs.
 
-"You are offline. Your cart is saved on this device. Reconnect to place your order."
-
-Never falsely confirm an order as submitted.
-
-Never automatically place a previously unconfirmed customer order after reconnection.
-
-When the internet returns:
-
-- Revalidate the table and session
-- Check menu availability
-- Recalculate current prices
-- Check item availability
-- Validate applicable discounts
-- Show relevant changes
-- Allow the customer to confirm the order
-
-Prevent duplicate customer orders when a connection drops after submission.
-
-Preserve the existing customer privacy and table session isolation.
-
-A new customer using the same table must never gain access to a previous customer's private information.
-
-Do not expose internal synchronization details to customers.
+Preserve existing demo mode isolation.
 
 
 ==================================================
-20. REAL-TIME RECOVERY AFTER RECONNECTION
+22. PERFORMANCE REQUIREMENTS
 ==================================================
 
-When connectivity returns:
+Optimize for ordinary restaurant hardware.
 
-- Restore the authenticated server connection.
-- Refresh current permissions.
-- Recover existing real-time subscriptions.
-- Safely process eligible pending operations.
-- Refresh active orders.
-- Refresh kitchen tickets.
-- Refresh table statuses.
-- Refresh floor map information.
-- Refresh dashboard counters.
-- Refresh delivery information.
-- Refresh appropriate inventory information.
-- Refresh relevant financial information.
+Target near-instant local communication without manual refresh.
 
-Avoid unnecessary full-page reloads.
+Under healthy LAN conditions, aim for less than 500 milliseconds p95 local event delivery.
 
-Update affected components immediately after successful synchronization using the existing real-time architecture.
+Measure:
 
-Prevent duplicate event listeners and excessive polling.
+- Local Hub startup time
+- Order creation latency
+- POS-to-kitchen latency
+- Kitchen-to-waiter latency
+- Floor map update latency
+- Reconnection time
+- Cloud synchronization time
+- CPU consumption
+- Memory usage
+- Local database growth
 
-Ensure another connected device receives newly synchronized orders through the existing server-side real-time mechanism.
+Test practical workloads involving:
 
+- 2 devices
+- 5 devices
+- 10 devices
+- 20 devices
 
-==================================================
-21. LOGOUT, ACCOUNT SWITCHING AND DEVICE MANAGEMENT
-==================================================
+Test pending queues containing:
 
-Handle shared restaurant computers and tablets correctly.
+- 10 operations
+- 50 operations
+- 100 operations
+- 500 operations
 
-When a staff member logs out:
+Identify simulated devices separately from physical devices.
 
-- Protect the previous staff member's private information.
-- Clear appropriate cached private data.
-- Lock pending operations to their original authorized context.
-- Prevent synchronization under a different staff identity.
-- Preserve unresolved financial and order records safely.
+Do not load-test production infrastructure.
 
-If pending operations exist, provide an appropriate warning before logout.
-
-Allow safe logout without exposing pending data to the next user.
-
-When switching restaurants or accounts:
-
-- Do not reuse the previous restaurant's menu snapshots.
-- Do not expose previous orders.
-- Do not expose offline cash records.
-- Do not automatically transfer pending operations.
-- Revalidate the active restaurant and permissions.
-
-Provide an appropriate trusted-device management option for authorized owners.
-
-Respect the limitation that remote revocation cannot instantly reach a completely disconnected device.
-
-Use bounded offline access and enforce revocation when connectivity returns.
+Preserve all existing Phase 09.5 performance improvements.
 
 
 ==================================================
-22. DEMO MODE INTEGRATION
+23. MANDATORY PRACTICAL TESTING
 ==================================================
 
-Integrate Phase 11 with the existing demo environment.
+TEST 1
 
-Where practical, provide demo controls for testing:
+Disconnect external internet while preserving LAN connectivity.
 
-- Offline mode
-- Slow connection
-- Reconnection
-- Synchronization failure
-- Duplicate request recovery
-- Order conflict
-- Price change conflict
-- Pending cash payment
-- Application update availability
+Create a POS order and verify kitchen delivery.
 
-Keep simulated data completely isolated from real restaurant data.
+TEST 2
 
-Demo operations must never trigger real payments, emails, WhatsApp messages or production inventory changes.
+Route one order to multiple kitchen stations.
 
-Do not expose development-only simulation controls to ordinary production users.
+Verify partial and complete readiness.
+
+TEST 3
+
+Mark food ready and verify waiter notifications.
+
+TEST 4
+
+Disconnect kitchen, create orders and reconnect kitchen.
+
+Verify missed ticket recovery.
+
+TEST 5
+
+Restart Local Hub with pending transactions.
+
+Verify persistence and recovery.
+
+TEST 6
+
+Restore cloud connectivity after creating multiple local orders and provisional cash payments.
+
+Verify accurate synchronization.
+
+TEST 7
+
+Simulate successful server processing followed by a lost acknowledgement.
+
+Retry and verify one business effect.
+
+TEST 8
+
+Use two separate cashier sessions.
+
+Verify concurrent order creation and conflict handling.
+
+TEST 9
+
+Compare identical online and local financial scenarios.
+
+Verify no duplicate payments, stock movements, loyalty points or accounting entries.
+
+TEST 10
+
+Test two independent restaurants.
+
+Verify complete tenant isolation.
+
+TEST 11
+
+Test application and Local Hub upgrades with pending transactions.
+
+TEST 12
+
+Disconnect a device from both cloud and Local Hub.
+
+Verify Phase 11 device-only fallback.
+
+TEST 13
+
+Reconnect the device and verify safe synchronization.
+
+TEST 14
+
+Test an actual Local Hub process with separate network clients where possible.
+
+Ordinary browser offline simulation alone is insufficient for proving local network communication.
 
 
 ==================================================
-23. DATABASE AND MIGRATION SAFETY
+24. DATABASE MIGRATION REQUIREMENTS
 ==================================================
 
-Review all database changes carefully.
+Use the newly established database migration workflow.
 
-The project has previously experienced production issues caused by missing database tables and unapplied SQL scripts.
+Inspect existing migration history and scripts.
 
-Prevent this from happening again.
+Create reviewed additive migrations where required for:
 
-Requirements:
+- Local Hub registration
+- Device management
+- Synchronization cursors
+- Operation tracking
+- Conflict records
+- Hub health information
 
-- Inspect the existing Prisma schema.
-- Reuse existing transaction and idempotency protections.
-- Create additive migrations where required.
-- Preserve existing live data.
-- Check existing order numbers for potential conflicts.
-- Preserve historical order references.
-- Add appropriate unique constraints and indexes.
-- Validate migration compatibility.
-- Provide a migration verification process.
-- Provide a rollback or safe recovery plan.
-- Document every required database command.
-- Test migrations against an isolated database.
+Reuse existing tables wherever appropriate.
 
-Do not run destructive database operations.
+Do not edit previously applied migrations.
 
-Do not run:
+Update database health verification tools to recognize all new required objects.
 
-- prisma migrate reset
-- Database reset
-- Destructive db push
-- DROP DATABASE
-- TRUNCATE production tables
-- Automatic production reseeding
+Test the new migrations against:
 
-Do not modify the live Neon database without explicit authorization.
+- Fresh isolated database
+- Existing Phase 11 database structure
+- Isolated database containing historical restaurant data
 
-Do not silently execute production migrations.
+Provide:
 
-If a migration is required, provide the exact reviewed PowerShell-compatible commands separately.
+- Migration files
+- Verification checks
+- Rollback or recovery plan
+- Windows PowerShell commands
+- Database deployment instructions
 
-Ensure the application handles a missing migration gracefully.
+Do not execute production migrations.
 
-Customers must never see messages such as:
+Do not use destructive Prisma commands.
 
-"This feature needs a database update.
-Apply prisma/phaseXX.sql."
+Do not modify the existing Neon backup branch.
 
-Provide friendly user-facing errors and actionable private administrative diagnostics.
+Do not reset or reseed production data.
 
-
-==================================================
-24. PERFORMANCE AND INFRASTRUCTURE
-==================================================
-
-Preserve Phase 09.5 performance improvements.
-
-Preserve Phase 09.7 SEO improvements.
-
-Preserve Phase 10 AI Assistant functionality.
-
-Do not introduce:
-
-- Unnecessary database queries
-- Excessive heartbeat requests
-- Continuous aggressive polling
-- Large unnecessary JavaScript bundles
-- Duplicate real-time connections
-- Unbounded IndexedDB storage
-- Unbounded application caches
-- Unnecessary background timers
-
-Use lazy loading where appropriate.
-
-Load offline management components efficiently.
-
-Preserve the existing Vercel region configuration and scheduled cron jobs.
-
-Do not add Redis, Upstash, read replicas or additional paid infrastructure unless separately justified and approved.
-
-Do not introduce OpenAI dependencies.
-
-Preserve the existing Gemini-only AI integration.
+Do not repeat the earlier mistake of implementing features without a documented database migration.
 
 
 ==================================================
 25. UI AND DESIGN REQUIREMENTS
 ==================================================
 
-Follow the existing Digital Restaurant / TableOS design language.
+Preserve the existing:
 
-Preserve:
+- Digital Restaurant branding
+- TableOS logo
+- Typography
+- Color combinations
+- Rounded cards
+- Dark and light modes
+- Sidebar design
+- Single-open accordion behavior
+- Header layout
+- Existing animations
+- Skeleton loaders
+- Mobile responsiveness
+- Floating AI Assistant
+- Sync Center
+- Notification system
 
-- Existing logo
-- Existing typography
-- Existing color combinations
-- Existing dark mode
-- Existing light mode
-- Existing sidebar structure
-- Existing grouped sidebar navigation
-- Existing single-open accordion behavior
-- Existing cards and buttons
-- Existing header
-- Existing responsive layouts
-- Existing animations and skeleton loaders
+All new screens must look like native parts of the existing application.
 
-New components must look like native parts of the existing application.
+Avoid unnecessary navigation links.
 
-Avoid unnecessary large banners.
-
-Avoid cluttering the existing navigation.
-
-Use compact connection badges, subtle animations, proper tooltips, accessible dialogs and clear status indicators.
-
-Respect reduced-motion preferences.
-
-All new interactive elements must have working actions, appropriate loading states and error handling.
-
-
-==================================================
-26. MANDATORY PRACTICAL TESTING
-==================================================
-
-Do not consider this phase complete after writing code.
-
-Run practical and automated tests.
-
-TEST GROUP A — INSTALLATION
-
-- Manifest validation
-- Application icons
-- Standalone launch
-- Installation detection
-- Unsupported browser fallback
-- Service worker registration
-- Offline fallback
-- Application update recovery
-
-TEST GROUP B — OFFLINE OPERATIONS
-
-- Create an order while offline
-- Create multiple offline orders
-- Close and reopen the browser
-- Refresh while offline
-- Restart the application
-- Resume a draft
-- Record provisional cash
-- Print a provisional receipt where supported
-- Recover locally saved orders
-- Simulate storage failure
-
-TEST GROUP C — SYNCHRONIZATION
-
-- Restore internet connectivity
-- Synchronize multiple pending orders
-- Disconnect during synchronization
-- Retry the same operation
-- Simulate server success followed by a lost response
-- Open multiple browser tabs
-- Synchronize from multiple devices
-- Verify permanent order references
-- Verify correct dependency processing
-
-TEST GROUP D — FINANCIAL INTEGRITY
-
-- No duplicate cash payments
-- No duplicate receipts
-- No duplicate inventory deductions
-- No duplicate accounting entries
-- No duplicate loyalty rewards
-- No unauthorized financial adjustments
-- Correct rounding and existing tax calculations
-- Correct handling of closed shifts
-
-TEST GROUP E — ORDER NUMBERING
-
-- Verify every new permanent order number follows:
-
-  ^ORD-[1-9][0-9]{5}$
-
-- Test POS orders.
-- Test QR orders.
-- Test takeaway orders.
-- Test pickup orders.
-- Test delivery orders.
-- Test waiter orders.
-- Test offline synchronization.
-- Test concurrent order creation.
-- Force random number collisions.
-- Verify safe collision recovery.
-- Verify historical order numbers remain searchable.
-- Verify cancelled numbers are not reused.
-- Verify number-space exhaustion handling.
-
-TEST GROUP F — ORDER LABELS
-
-- Physical table displays Table T-08
-- Delivery displays Delivery
-- Takeaway displays Takeaway
-- Pickup displays Pickup
-- No Table DELIVERY
-- No Table TAKEAWAY
-- No Table undefined
-- No duplicate Table prefix
-- Delivery status reflects actual fulfillment
-- Virtual tables do not affect physical occupancy statistics
-
-TEST GROUP G — SECURITY AND ISOLATION
-
-- Restaurant A cannot access Restaurant B data.
-- Staff A cannot access Staff B private offline records.
-- Logout does not expose previous user information.
-- Revoked staff permissions are revalidated.
-- Browser caches do not expose sensitive records.
-- QR sessions remain isolated.
-- Customer information does not leak through trackers.
-- Unauthorized users cannot resolve financial conflicts.
-
-TEST GROUP H — RESPONSIVENESS
+Support:
 
 - Mobile
 - Tablet
 - Laptop
 - Desktop
-- Light mode
-- Dark mode
-- Standalone application
-- Narrow screen order cards
-- Floating AI Assistant positioning
+- Installed PWA
 
-Run all existing relevant project checks, including:
+Preserve the existing Gemini-only AI integration.
+
+Do not introduce OpenAI dependencies.
+
+Do not introduce unnecessary paid infrastructure.
+
+
+==================================================
+26. FINAL VERIFICATION AND DOCUMENTATION
+==================================================
+
+Run:
 
 - Prisma validation
-- TypeScript checking
+- TypeScript checks
 - ESLint
-- Unit tests
+- Existing unit tests
 - Integration tests
 - Browser tests
 - Production build
+- Local Hub tests
+- Synchronization tests
+- Migration verification
 
-Use the actual package scripts defined in the repository.
+Create appropriate documentation covering:
 
-Use an isolated testing database and test data.
+- Local Hub architecture
+- Windows installation
+- Device pairing
+- Network configuration
+- Router troubleshooting
+- Browser compatibility
+- Certificate requirements
+- Local printer configuration
+- Offline limitations
+- Financial reconciliation
+- Backup and recovery
+- Application upgrades
+- Practical testing
 
-Never load-test or mutate the live production database.
-
-Do not claim physical Android, iPhone, printer or production Vercel testing unless it was actually performed.
-
-Clearly distinguish real tests, browser emulation, mocked services and untested environments.
-
-
-==================================================
-27. REQUIRED DOCUMENTATION
-==================================================
-
-Follow the project's existing documentation organization.
+Follow the existing documentation structure.
 
 Do not clutter the project root with unnecessary Markdown files.
 
-Create or update appropriate documentation for:
-
-- Phase 11 implementation progress
-- PWA architecture
-- Offline supported operations
-- Offline restricted operations
-- Synchronization architecture
-- Conflict resolution
-- Order number generation
-- Offline cash reconciliation
-- Device management
-- Database migration instructions
-- Installation instructions
-- Production deployment checklist
-- Practical testing guide
-- Known limitations
-
-Update the existing development roadmap accurately.
-
-Do not mark unverified functionality as fully completed.
-
 
 ==================================================
-28. FINAL IMPLEMENTATION REPORT
+27. FINAL IMPLEMENTATION REPORT
 ==================================================
 
-After implementation, provide a detailed final report containing:
+After completing the implementation, provide:
 
-1. Existing architecture findings.
-
-2. Features implemented.
-
-3. Existing issues discovered and fixed.
-
+1. Architecture implemented.
+2. Existing functionality reused.
+3. New features implemented.
 4. Files created and modified.
+5. Dependencies added.
+6. Local database structure.
+7. Cloud database changes.
+8. Required migration commands.
+9. Windows installation instructions.
+10. Device pairing instructions.
+11. Supported browsers and devices.
+12. Offline functionality matrix.
+13. Security protections.
+14. Duplicate prevention results.
+15. Financial integrity results.
+16. Printer compatibility.
+17. Automated test results.
+18. Actual network test results.
+19. Performance measurements.
+20. Known limitations.
+21. Remaining physical-device testing.
+22. Production preparation checklist.
+23. Recommended Git commit message.
 
-5. Dependencies added and why.
+Clearly distinguish:
 
-6. Database changes required.
-
-7. Exact database migration commands, if required.
-
-8. Offline functionality matrix.
-
-9. Synchronization behavior.
-
-10. Order number generation and uniqueness protection.
-
-11. Delivery and takeaway label corrections.
-
-12. Security and restaurant isolation protections.
-
-13. Automated test results with actual counts.
-
-14. Browser testing results.
-
-15. Production build results.
-
-16. Remaining issues and limitations.
-
-17. Features requiring physical device testing.
-
-18. Vercel deployment requirements.
-
-19. Installation instructions for mobile and desktop.
-
-20. Recommended Git commit message.
-
-Provide practical verification steps that the project owner can perform after deployment.
-
-Do not include confidential environment values, database URLs, credentials or API keys in documentation or reports.
+- Fully implemented and tested
+- Implemented but unverified
+- Tested with simulated devices
+- Tested with real network clients
+- Requires physical devices
+- Requires external configuration
+- Unsupported functionality
 
 
 ==================================================
-29. FINAL NON-NEGOTIABLE INSTRUCTIONS
+28. FINAL NON-NEGOTIABLE INSTRUCTIONS
 ==================================================
 
-- Implement the actual working system.
-- Complete frontend and backend integration.
-- Preserve previous phases.
-- Preserve all existing restaurant data.
-- Preserve all historical orders and payments.
-- Preserve existing authentication and permissions.
-- Preserve finance and inventory accuracy.
-- Preserve existing working functionality.
-- Preserve the existing application design.
-- Do not generate duplicate business transactions.
-- Do not falsely report synchronization success.
-- Do not introduce paid services without approval.
-- Do not expose internal errors to customers.
-- Do not modify the live database.
-- Do not commit, push, merge or deploy automatically.
+- Implement real working functionality.
+- Do not stop after producing a plan.
+- Preserve the existing Phase 11 offline system.
+- Preserve all previous development phases.
+- Preserve all restaurant data.
+- Preserve financial integrity.
+- Prevent duplicate transactions.
+- Preserve six-digit random order numbers.
+- Preserve correct delivery and takeaway labels.
+- Maintain restaurant and user isolation.
+- Do not fabricate testing results.
+- Do not fake successful synchronization.
+- Do not fake printer connectivity.
+- Do not disable browser security.
+- Do not expose database credentials.
+- Do not introduce unnecessary paid services.
+- Do not modify the live production database.
+- Do not automatically commit, push or deploy.
 - Do not begin Phase 12.
-- Do not stop after creating a plan.
-- Continue through implementation, testing and verification.
 
-If an architectural limitation prevents a feature from working reliably, explain the limitation clearly and implement the safest practical alternative.
+Continue through implementation, integration, testing, bug fixing and final verification.
 
-The highest priorities are business continuity, financial accuracy, data integrity, reliable synchronization, restaurant isolation and a professional user experience.
+If a technical limitation prevents reliable implementation, explain it clearly and implement the safest feasible alternative.
 
-Begin Phase 11 implementation now.
+Prioritize a working end-to-end POS, Local Hub, Kitchen and Waiter communication flow before optional enhancements.
+
+The ultimate objective is to allow restaurants to continue essential business operations even when external internet connectivity is lost.
+
+Begin Phase 11.5 implementation now.

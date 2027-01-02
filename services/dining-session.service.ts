@@ -23,7 +23,7 @@ export async function lockTable(tx: Tx, tableId: string) {
 /** Returns the table's open session, starting one when the table has none. */
 export async function ensureSession(
   tx: Tx,
-  input: { restaurantId: string; tableId: string; mode: TableAccessMode; openedById?: string | null }
+  input: { restaurantId: string; tableId: string; mode: TableAccessMode; openedById?: string | null; openedAt?: Date }
 ) {
   await lockTable(tx, input.tableId);
   const table = await tx.table.findUniqueOrThrow({
@@ -38,6 +38,7 @@ export async function ensureSession(
       tableId: input.tableId,
       openedById: input.openedById ?? null,
       joinCode: input.mode === "CODE" ? createJoinCode() : null,
+      ...(input.openedAt ? { openedAt: input.openedAt } : {}),
     },
   });
   await tx.table.update({

@@ -58,6 +58,12 @@ function toAccess(staff: StaffRecord): StaffAccess {
   };
 }
 
+/** Everyone who may sign in to this restaurant, with what they may do now. */
+export async function listStaffAccess(restaurantId: string) {
+  const staff = await prisma.user.findMany({ where: { restaurantId, isActive: true, mustChangeCredential: false, role: { not: "SUPER_ADMIN" } }, select: staffSelect, orderBy: { name: "asc" }, take: 300 });
+  return staff.map((person) => ({ id: person.id, name: person.name, access: toAccess(person) }));
+}
+
 /** Access for a role with no particular employee behind it. */
 export function roleAccess(role: UserRole): StaffAccess {
   return {

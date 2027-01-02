@@ -46,7 +46,7 @@ export async function deliveryCharge(tx: Tx, restaurantId: string, subtotal: num
   };
 }
 
-async function resolveTable(tx: Tx, actor: PosActor, tableId: string | null | undefined, openedById: string | null) {
+async function resolveTable(tx: Tx, actor: PosActor, tableId: string | null | undefined, openedById: string | null, openedAt?: Date) {
   if (!tableId) throw new AppError("Choose a table for a dine-in order.", 400, "TABLE_REQUIRED");
   const table = await tx.table.findFirst({
     where: { id: tableId, restaurantId: actor.restaurantId, isActive: true, AND: tableScope(actor) },
@@ -57,7 +57,7 @@ async function resolveTable(tx: Tx, actor: PosActor, tableId: string | null | un
     where: { id: actor.restaurantId },
     select: { tableAccessMode: true },
   });
-  const visit = await ensureSession(tx, { restaurantId: actor.restaurantId, tableId, mode: tableAccessMode, openedById });
+  const visit = await ensureSession(tx, { restaurantId: actor.restaurantId, tableId, mode: tableAccessMode, openedById, openedAt });
   return { tableId, diningSessionId: visit.id };
 }
 
@@ -74,10 +74,13 @@ export interface OfflineTerms {
   acceptTotal?: boolean;
 }
 
+/** Two times that travelled over different connections can differ this much and still mean the same moment. */
+const SAME_MOMENT_MS = 10_000;
+
 /** Nobody who sat down after the sale may find it on their bill. */
 async function tableAtSale(tx: Tx, actor: PosActor, tableId: string | null | undefined, terms: OfflineTerms) {
   const table = tableId ? await tx.table.findFirst({ where: { id: tableId, restaurantId: actor.restaurantId, isActive: true }, select: { number: true, activeSession: { select: { openedAt: true } } } }) : null;
-  const moved = !table || (table.activeSession && table.activeSession.openedAt > terms.takenAt);
+  const moved = !table || (table.activeSession && table.activeSession.openedAt.getTime() > terms.takenAt.getTime() + SAME_MOMENT_MS);
   if (!moved) return true;
   if (terms.asSold) return false;
   throw new AppError(table ? `Other guests are now sitting at table ${table.number}.` : "This table is no longer in use.", 409, "TABLE_CHANGED", { table: table?.number ?? null });
@@ -153,7 +156,7 @@ export async function createOrder(
 
   const seat =
     draft.orderType === "DINE_IN" && (!context.offline || (await tableAtSale(tx, actor, draft.tableId, context.offline)))
-      ? await resolveTable(tx, actor, draft.tableId, context.actorId)
+      ? await resolveTable(tx, actor, draft.tableId, context.actorId, context.offline?.takenAt)
       : { tableId: null, diningSessionId: null };
   const now = new Date();
   const served = context.handOver && draft.orderType === "TAKEAWAY";

@@ -28,8 +28,12 @@ import { SlipModal } from "./SlipModal";
 import { DISPLAY_KEY, useInBrowser, useStored, writeStored } from "./storage";
 import { ConnectionBadge } from "@/features/sync/ConnectionBadge";
 import { useConnection, useQueue, useSyncState } from "@/features/sync/hooks";
-import { saveSales } from "@/lib/offline/queue";
+import { saveSales, withdrawSale } from "@/lib/offline/queue";
 import { isWaiting, type LocalSale } from "@/lib/offline/records";
+import { useHub, useHubAction } from "@/features/local-network/hooks";
+import { askHub, nudgeHub } from "@/lib/local-hub/browser";
+import { offeredTo, offerSale } from "@/lib/local-hub/sales";
+import { hubTables } from "./hub-tables";
 import { deviceId, menuAge, readDrafts, removeDraft, saveDraft, saveTill, type LocalDraft } from "@/lib/offline/till";
 import { isCashOnly, localSettlement, newLocalSale, NO_CASH, offlineProblem, withLocalSales, type CashTaken, type OpenOrder } from "./local-sale";
 import { TillNotice } from "./TillNotice";
@@ -75,6 +79,11 @@ function Terminal({ initialData, copiedAt, preview }: TillProps) {
   const { reachable } = useConnection();
   /** Sales go to this device instead of the server. */
   const local = copiedAt !== undefined || !reachable;
+  const hub = useHub();
+  const hubBoard = local && hub.link.phase === "READY" && hub.link.self?.person?.id === data.viewerId && hub.known?.restaurantId === restaurantId ? hub.link.board : null;
+  /** The Local Hub passes orders on to the kitchen and the other devices. */
+  const viaHub = hubBoard !== null;
+  const hubAction = useHubAction();
   const queue = useQueue();
   const { pause } = useSyncState();
   const [drafts, setDrafts] = useState<LocalDraft[]>([]);
@@ -90,6 +99,15 @@ function Terminal({ initialData, copiedAt, preview }: TillProps) {
     // Keeps this device ready for the next lost connection. A full disk only costs that.
     if (copiedAt === undefined && offlineReady) void saveTill(data, loadedAt).catch(() => {});
   }, [copiedAt, data, loadedAt, offlineReady]);
+  useEffect(() => {
+    // The Hub's menu follows the stock that is left, and is never older than the one on this device.
+    if (!viaHub) return;
+    void askHub("setup", {}).then(({ setup }) => {
+      if (!setup) return;
+      setData((current) => ({ ...setup.till, tables: current.tables, holds: current.holds, delivery: current.delivery }));
+      setLoadedAt((at) => Math.max(at, Date.parse(hub.link.cloud?.lastSyncAt ?? "") || 0));
+    }, () => {});
+  }, [viaHub]); // eslint-disable-line react-hooks/exhaustive-deps
   const viewerId = data.viewerId;
   const loadDrafts = useCallback(() => readDrafts({ restaurantId, userId: viewerId }).then(setDrafts, () => {}), [restaurantId, viewerId]);
   useEffect(() => void Promise.resolve().then(loadDrafts), [loadDrafts]);
@@ -104,7 +122,7 @@ function Terminal({ initialData, copiedAt, preview }: TillProps) {
   const { busy: sending, unconfirmed, send, submit } = usePosActions(restaurantId, () => refresh().catch(() => {}));
 
   const [saving, setSaving] = useState(false);
-  const busy = sending || saving;
+  const busy = sending || saving || hubAction.busy !== null;
   const savingRef = useRef(false);
   /** A second tap while the first is being written must not make a second sale. */
   const once = async (work: () => Promise<unknown>) => {
@@ -182,8 +200,9 @@ function Terminal({ initialData, copiedAt, preview }: TillProps) {
     });
 
   const mine = queue.sales.filter((s) => s.restaurantId === restaurantId);
-  const tables = withLocalSales(data.tables, mine);
-  const waiting = mine.filter(isWaiting);
+  const tables = hubBoard ? withLocalSales(hubTables(hubBoard), mine.filter((s) => s.hub?.state !== "ACCEPTED")) : withLocalSales(data.tables, mine);
+  // What the Hub accepted is its business now, and counted there.
+  const waiting = mine.filter((s) => isWaiting(s) && !(viaHub && s.hub?.state === "ACCEPTED"));
   const age = menuAge(loadedAt);
   const seller = (id?: string) => ({ data, deviceId: deviceId(), id });
 
@@ -195,16 +214,41 @@ function Terminal({ initialData, copiedAt, preview }: TillProps) {
     if (problem) toast({ variant: "error", title: "This needs a connection", description: problem });
     return Boolean(problem);
   };
-  /** True only when the browser has written the sales to disk. */
-  const keepHere = async (sales: LocalSale[]) => {
+  /** Hands saved sales to the Local Hub. Gives back those that stand, or null when the Hub refused and nothing was recorded. */
+  const shareWithHub = async (sales: LocalSale[]) => {
+    const kept: LocalSale[] = [];
+    const warnings: string[] = [];
+    let unanswered = false;
+    for (const [index, sale] of sales.entries()) {
+      const tableId = sale.sale.draft?.tableId;
+      const offer = await offerSale(sale, hubBoard?.tables.find((t) => t.id === tableId)?.version, (message) => window.confirm(message));
+      if (offer.kind === "refused") {
+        for (const rest of sales.slice(index + 1)) await withdrawSale(rest.id);
+        toast({ variant: "error", title: kept.length ? "Only part of this was recorded" : "Not recorded", description: offer.message });
+        return kept.length ? kept : null;
+      }
+      kept.push(offer.sale);
+      if (offer.kind === "accepted") warnings.push(...offer.warnings);
+      else unanswered = true;
+    }
+    const numbers = kept.map((s) => s.localReference).join(", ");
+    toast(unanswered
+      ? { variant: "info", title: `Saved on this device as ${numbers}`, description: "The Local Hub did not answer. Tell the kitchen yourself, or print a ticket." }
+      : { variant: "success", title: `Accepted by the Local Hub as ${numbers}`, description: warnings.join(" ") || "It goes online when the internet returns." });
+    return kept;
+  };
+  /** The sales as they were saved. Null unless the browser has written them to disk. */
+  const keepHere = async (drafted: LocalSale[]): Promise<LocalSale[] | null> => {
+    const sales = viaHub ? drafted.map((s) => offeredTo(s, hub.known!.hubId)) : drafted;
     try {
       await saveSales(sales);
     } catch (error) {
       toast({ variant: "error", title: "Not saved", description: `${(error as Error).message} Nothing was recorded.` });
-      return false;
+      return null;
     }
+    if (viaHub) return shareWithHub(sales);
     toast({ variant: "success", title: `Saved on this device as ${sales.map((s) => s.localReference).join(", ")}`, description: "It is sent to the server when the connection returns." });
-    return true;
+    return sales;
   };
   const cartSale = (payment: CashTaken, email: string, id?: string) =>
     newLocalSale(seller(id), {
@@ -212,8 +256,8 @@ function Terminal({ initialData, copiedAt, preview }: TillProps) {
       draft: { ...(quote ? sale() : toDraft(cart)), guestEmail: email },
     });
   const keepCart = async (payment: CashTaken, email: string, id?: string) => {
-    const kept = cartSale(payment, email, id);
-    if (!(await keepHere([kept]))) return false;
+    const [kept] = (await keepHere([cartSale(payment, email, id)])) ?? [];
+    if (!kept) return false;
     close();
     clear();
     setDialog({ name: "receipt", slip: kept.slip, duplicate: false });
@@ -259,6 +303,7 @@ function Terminal({ initialData, copiedAt, preview }: TillProps) {
     if (local) return void (await once(() => keepCart(NO_CASH, cart.guestEmail)));
     const outcome = await submit({ draft: sale(), holdId: cart.holdId }, "Sent to the kitchen", offlineReady ? (id) => keepCart(NO_CASH, cart.guestEmail, id) : undefined);
     if (outcome.ok) {
+      nudgeHub();
       clear();
       close();
     }
@@ -274,8 +319,9 @@ function Terminal({ initialData, copiedAt, preview }: TillProps) {
     const settling = dialog.settle;
     const cash = { ...payment, handOver };
     const settleHere = async (id?: string) => {
-      const sales = localSettlement(seller(id), settling!, cash, { orderType: "DINE_IN", tableNumber: dialog.table ?? null });
-      if (!sales.length || !(await keepHere(sales))) return false;
+      const made = localSettlement(seller(id), settling!, cash, { orderType: "DINE_IN", tableNumber: dialog.table ?? null });
+      const sales = made.length ? await keepHere(made) : null;
+      if (!sales) return false;
       setDialog({ name: "receipt", slip: sales[0].slip, duplicate: false });
       return true;
     };
@@ -291,6 +337,7 @@ function Terminal({ initialData, copiedAt, preview }: TillProps) {
       offlineReady && isCashOnly(payment) ? (id) => (settling ? settleHere(id) : keepCart(cash, email, id)) : undefined,
     );
     if (!outcome.ok) return;
+    nudgeHub();
     // Closed before the cart empties, so a blank checkout never shows.
     close();
     if (!settling) clear();
@@ -399,7 +446,7 @@ function Terminal({ initialData, copiedAt, preview }: TillProps) {
           <h1 className="text-base font-bold text-zinc-900">Point of Sale</h1>
           <ConnectionBadge />
           <span className="hidden text-zinc-500 md:inline">
-            {data.user.name} · {local ? "Saving on this device" : data.drawerCashier ? `Drawer: ${data.drawerCashier}` : "Drawer closed"}
+            {data.user.name} · {viaHub ? "Through the Local Hub" : local ? "Saving on this device" : data.drawerCashier ? `Drawer: ${data.drawerCashier}` : "Drawer closed"}
           </span>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -414,7 +461,7 @@ function Terminal({ initialData, copiedAt, preview }: TillProps) {
           {copiedAt === undefined && <RefreshButton onRefresh={refresh} label="" />}
         </div>
       </div>
-      <TillNotice local={local} copied={copiedAt !== undefined} reachable={reachable} ready={offlineReady} age={age} waiting={waiting.length} cash={waiting.reduce((sum, s) => sumMoney([sum, s.cash]), 0)} currency={currency} storageError={queue.error} pause={pause} />
+      <TillNotice viaHub={viaHub} local={local} copied={copiedAt !== undefined} reachable={reachable} ready={offlineReady} age={age} waiting={waiting.length} cash={waiting.reduce((sum, s) => sumMoney([sum, s.cash]), 0)} currency={currency} storageError={queue.error} pause={pause} />
 
       <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_26rem]">
         <Catalog
@@ -434,11 +481,11 @@ function Terminal({ initialData, copiedAt, preview }: TillProps) {
           onSave={(line) => { if (dialog.line) replaceLine(dialog.line, line); else add(line); close(); }} />
       )}
       {dialog?.name === "tables" && (
-        <TablesModal data={{ ...data, tables }} local={local} selected={cart.tableId} busy={busy} onClose={close}
+        <TablesModal data={{ ...data, tables }} local={local && !viaHub} selected={cart.tableId} busy={busy} onClose={close}
           onSelect={(tableId) => { patch({ tableId, orderType: "DINE_IN" }); close(); }}
           onSettle={(table) => setDialog({ name: "checkout", table: table.number, settle: table.orders.filter((o) => o.balance > 0), due: sumMoney(table.orders.map((o) => o.balance)) })}
-          onApprove={(orderId) => void send({ action: "approve_order", orderId }, "Order approved")}
-          onCancel={(orderId) => window.confirm("Cancel this order? The kitchen stops it and its stock is released.") && void send({ action: "cancel_order", orderId }, "Order cancelled")} />
+          onApprove={(orderId) => void (viaHub ? hubAction.act(orderId, "order.move", { op: crypto.randomUUID(), orderId, status: "APPROVED" }, "Order approved") : send({ action: "approve_order", orderId }, "Order approved"))}
+          onCancel={(orderId) => window.confirm("Cancel this order? The kitchen stops it and its stock is released.") && void (viaHub ? hubAction.act(orderId, "order.move", { op: crypto.randomUUID(), orderId, status: "CANCELLED" }, "Order cancelled") : send({ action: "cancel_order", orderId }, "Order cancelled"))} />
       )}
       {dialog?.name === "customer" && (
         <CustomerModal data={data} cart={cart} local={local} onClose={close} onChange={patch}

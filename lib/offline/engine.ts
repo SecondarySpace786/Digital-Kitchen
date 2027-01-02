@@ -1,5 +1,5 @@
 import type { SyncReply } from "@/lib/validations/offline";
-import { afterFailure, afterReply, mayHandle, needsReview, syncBody, type LocalSale, type Scope } from "./records";
+import { afterFailure, afterReply, isWithHub, mayHandle, needsReview, syncBody, type LocalSale, type Scope } from "./records";
 
 /** What the device heard back. `lost` also covers a reply that never arrived after the server saved the sale. */
 export type Answer = { kind: "reply"; reply: SyncReply } | { kind: "refused"; status: number; code: string; message: string } | { kind: "lost" };
@@ -23,10 +23,10 @@ const order = (sales: LocalSale[]) => [...sales].sort((a, b) => a.takenAt.locale
  * Sends every sale that is due, oldest first, one at a time. A sale that fails does not hold up the
  * others, except those that pay for it. `force` also takes sales that are waiting or gave up.
  */
-export async function runQueue(scope: Scope, { read, update, send, now = () => new Date() }: Ports, { force = false, only }: { force?: boolean; only?: string } = {}): Promise<RunResult> {
+export async function runQueue(scope: Scope, { read, update, send, now = () => new Date() }: Ports, { force = false, only, hubAway = false }: { force?: boolean; only?: string; /** The Local Hub has been gone for a while, so this device sends what the Hub accepted. */ hubAway?: boolean } = {}): Promise<RunResult> {
   const result: RunResult = { sent: 0, pause: null, reachable: true, nextTryAt: null };
   const all = new Map((await read()).sales.map((s) => [s.id, s]));
-  const isDue = (s: LocalSale) => s.status === "PENDING" ? force || s.nextTryAt <= now().getTime() : force && (s.status === "FAILED" || (s.status === "REVIEW" && s.id === only));
+  const isDue = (s: LocalSale) => s.id !== only && isWithHub(s, now().getTime(), hubAway) ? false : s.status === "PENDING" ? force || s.nextTryAt <= now().getTime() : force && (s.status === "FAILED" || (s.status === "REVIEW" && s.id === only));
   const mine = order([...all.values()].filter((s) => mayHandle(s, scope) && (only ? s.id === only : s.userId === scope.userId)));
 
   for (const waiting of mine) {
@@ -35,6 +35,8 @@ export async function runQueue(scope: Scope, { read, update, send, now = () => n
     const store = async (next: (s: LocalSale) => LocalSale) => { const saved = await update(sale.id, next); if (saved) all.set(sale.id, saved); };
     const parent = sale.dependsOn ? all.get(sale.dependsOn) : null;
     if (sale.dependsOn && parent?.status !== "SYNCED") {
+      // Made on another device: only the Hub knows that order.
+      if (!parent && sale.hub) continue;
       if (!parent || parent.status === "DISCARDED") await store((s) => needsReview(s, "ORDER_REMOVED", "The order this cash was paid for is no longer there."));
       continue;
     }
@@ -54,7 +56,7 @@ export async function runQueue(scope: Scope, { read, update, send, now = () => n
       if (answer.kind === "lost" || SERVER_AWAY.has(answer.status)) { result.reachable = false; break; }
     }
   }
-  const later = [...all.values()].filter((s) => s.status === "PENDING" && s.userId === scope.userId && s.restaurantId === scope.restaurantId && !s.dependsOn).map((s) => s.nextTryAt);
+  const later = [...all.values()].filter((s) => s.status === "PENDING" && s.userId === scope.userId && s.restaurantId === scope.restaurantId && !s.dependsOn && (hubAway || s.hub?.state !== "ACCEPTED")).map((s) => Math.max(s.nextTryAt, s.hub?.state === "ASKING" ? s.hub.until : 0));
   result.nextTryAt = later.length ? Math.min(...later) : null;
   return result;
 }

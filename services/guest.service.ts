@@ -27,6 +27,7 @@ import { queueScreening, reviewEdited } from "@/services/cx/review-complaint.ser
 import { assertChosen, holdBenefits, priceBenefits, priceCart } from "@/services/loyalty/checkout.service";
 import { expiryFor, post, readProgram } from "@/services/loyalty/ledger.service";
 import { loyaltyReadyIn } from "@/services/loyalty/ready";
+import { assertReachableForGuests } from "@/services/local-hub/outage.service";
 import { ensureSession, lockTable } from "@/services/dining-session.service";
 import type {
   GuestGameActionInput,
@@ -721,6 +722,7 @@ export async function placeGuestOrder(
   const earlier = await placedBefore(prisma);
   if (earlier) return earlier;
   await refuseIfEarlierArrived(restaurant.id, input.unconfirmedIds.map((id) => orderIdFor("qr", table.id, id)));
+  await assertReachableForGuests(restaurant.id);
 
   assertGuestAccess(access);
   if (!cx.guestOrderingEnabled) {

@@ -1,5 +1,5 @@
 /**
- * The service worker, as plain browser code. It keeps two public pages without any restaurant data, the
+ * The service worker, as plain browser code. It keeps three public pages without any restaurant data, the
  * files those pages need, and dish pictures the till has shown. It never stores an API answer or a private page.
  */
 export const workerSource = (version: string) => `"use strict";
@@ -9,6 +9,7 @@ const ASSETS = "tableos-assets";
 const IMAGES = "tableos-images";
 const OFFLINE = "/offline";
 const TILL = "/offline/pos";
+const LOCAL = "/offline/local";
 const MAX_ASSETS = 300;
 const MAX_IMAGES = 200;
 const PAGE_TIMEOUT_MS = 15000;
@@ -41,7 +42,7 @@ async function keepAssets(cache, urls) {
 /** A new version is used only once it is complete. Until then the old one keeps working. */
 self.addEventListener("install", (event) => event.waitUntil((async () => {
   const cache = await caches.open(PAGES);
-  const assets = new Set((await Promise.all([OFFLINE, TILL].map((path) => keepPage(cache, path)))).flat());
+  const assets = new Set((await Promise.all([OFFLINE, TILL, LOCAL].map((path) => keepPage(cache, path)))).flat());
   const fonts = new Set(await keepAssets(cache, [...assets]));
   await keepAssets(cache, [...fonts].filter((url) => !assets.has(url)));
 })().catch(async (error) => { await caches.delete(PAGES); throw error; })));
@@ -122,7 +123,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   const own = url.origin === location.origin;
   if (own && request.mode === "navigate") {
-    if (url.pathname === OFFLINE || url.pathname === TILL) event.respondWith(offlinePage(url.pathname));
+    if (url.pathname === OFFLINE || url.pathname === TILL || url.pathname === LOCAL) event.respondWith(offlinePage(url.pathname));
     else if (STAFF_PAGES.test(url.pathname)) event.respondWith(staffPage(event, url.pathname));
   } else if (own && url.pathname.startsWith("/_next/static/")) {
     event.respondWith(asset(event));

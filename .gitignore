@@ -19,6 +19,9 @@
 /.next/
 /out/
 
+# local hub packages
+/dist/
+
 # production
 /build
 

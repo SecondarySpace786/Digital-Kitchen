@@ -95,6 +95,7 @@ interface OrderConfirmation {
   totalAmount: number;
   items: Array<{ id: string; name: string; quantity: number; unitPrice: number }>;
   trackingPath: string;
+  lateConfirmation?: boolean;
 }
 
 export function PublicDeliveryPage({
@@ -550,7 +551,7 @@ export function PublicDeliveryPage({
             </div>
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-                Delivery Order Confirmed
+                {confirmation.lateConfirmation ? "Order Received" : "Delivery Order Confirmed"}
               </p>
               <h1 className="text-xl font-extrabold text-zinc-900">
                 {confirmation.orderNumber} ({confirmation.deliveryCode})
@@ -558,6 +559,11 @@ export function PublicDeliveryPage({
             </div>
           </div>
 
+          {confirmation.lateConfirmation && (
+            <p role="status" className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-xs font-semibold text-sky-900">
+              The restaurant has an internet problem right now. Your order is saved and waits for its confirmation, so it may take longer. Please do not order again.
+            </p>
+          )}
           <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs space-y-1">
             <p className="font-bold text-amber-950">
               Tracking Number:{" "}

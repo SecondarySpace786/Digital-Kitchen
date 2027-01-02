@@ -201,6 +201,7 @@ const CONFIGURATION: NavEntry[] = [
   inSettings("Loyalty & Rewards", "loyalty", "gift", "points earning redeem expiry membership levels stacking birthday referral message limit", { rule: "/dashboard/loyalty" }),
   inSettings("Payments & Receipts", "payments", "card", "currency timezone tax service charge bank iban easypaisa jazzcash receipt footer printer"),
   inSettings("POS Settings", "pos", "bag", "point of sale discount limit receipt paper barcode"),
+  inSettings("Local Network", "local-network", "wifi", "local hub offline internet outage kitchen screen pair device printer router lan synchronization"),
   inSettings("Inventory Settings", "inventory", "package", "stock deduct expiry warning", { rule: `${INVENTORY}/settings` }),
   inSettings("Financial Settings", "finance", "wallet", "accounting lock period approval limit", { rule: `${FINANCE}/settings` }),
   inSettings("Workforce Settings", "workforce", "users", "staff employee pin devices sign-in", { rule: STAFF }),

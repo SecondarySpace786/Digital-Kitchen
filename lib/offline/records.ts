@@ -31,6 +31,8 @@ export interface LocalSale {
   orderIds: string[];
   orderNumber: string | null;
   syncedAt: string | null;
+  /** Set once the sale was offered to the restaurant's Local Hub, which then brings it online. */
+  hub?: { hubId: string; state: "ASKING" | "ACCEPTED"; until: number; acceptedAt: string | null };
 }
 
 export interface Scope { restaurantId: string; userId: string; supervisor: boolean }
@@ -55,6 +57,9 @@ export const mayHandle = (sale: LocalSale, scope: Scope) => sale.restaurantId ==
 
 /** Waits longer after each failure, and not every device at the same moment. */
 export const waitAfter = (attempts: number, random = Math.random) => Math.min(2000 * 2 ** (attempts - 1), LONGEST_WAIT_MS) * (0.8 + random() * 0.4);
+
+/** The Hub has it, or is being asked, so this device does not send it as well. Two senders would do no harm, but could arrive in the wrong order. */
+export const isWithHub = (sale: Pick<LocalSale, "hub">, now: number, hubAway = false) => !!sale.hub && (sale.hub.state === "ACCEPTED" ? !hubAway : sale.hub.until > now);
 
 const identity = (sale: LocalSale, now: Date) => ({
   id: sale.id, restaurantId: sale.restaurantId, takenById: sale.userId, takenByName: sale.userName, localReference: sale.localReference, deviceId: sale.deviceId, takenAt: sale.takenAt, sentAt: now.toISOString(), total: sale.total,

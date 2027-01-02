@@ -10,6 +10,10 @@
     "lint": "eslint",
     "test": "tsx --conditions=react-server --test tests/*.test.ts",
     "test:backup": "tsx --conditions=react-server --test --test-concurrency=1 tests/integration/backup.itest.ts",
+    "hub:build": "node scripts/local-hub/build.mjs",
+    "hub:start": "node --no-warnings dist/local-hub/hub.cjs run",
+    "hub:package": "node scripts/local-hub/package.mjs",
+    "test:hub": "tsx --conditions=react-server --test --test-concurrency=1 tests/integration/local-hub*.itest.ts",
     "db:dev": "prisma dev -n cafe_table -P 51214 -p 51213",
     "db:generate": "prisma generate",
     "db:push": "tsx --conditions=react-server scripts/db/local-only.ts node_modules/prisma/build/index.js db push",
@@ -48,17 +52,20 @@
     "@tailwindcss/turbopack": "4.3.3",
     "@types/bcryptjs": "^3.0.0",
     "@types/leaflet": "^1.9.23",
-    "@types/node": "^20",
+    "@types/node": "^24.19.5",
     "@types/pg": "^8.23.1",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/ws": "^8.18.2",
+    "esbuild": "0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "prisma": "^6.19.3",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
-    "typescript": "^5"
+    "typescript": "^5",
+    "ws": "8.23.4"
   },
   "packageManager": "pnpm@11.5.0"
 }

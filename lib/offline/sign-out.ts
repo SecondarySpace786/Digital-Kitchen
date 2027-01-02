@@ -1,3 +1,4 @@
+import { forgetPerson } from "@/lib/local-hub/browser";
 import { readSales } from "./queue";
 import { isWaiting } from "./records";
 import { forgetTill } from "./till";
@@ -7,7 +8,7 @@ const END = "/api/session/end";
 
 /** Closes the till on this device at once. Without a connection the server ends the session as soon as it can be reached. */
 export async function signOutHere() {
-  await forgetTill().catch(() => {});
+  await Promise.all([forgetTill().catch(() => {}), forgetPerson()]);
   try { localStorage.setItem(PENDING, "1"); } catch { /* Only the delayed sign-out is lost. */ }
   window.location.replace(END);
 }
@@ -25,7 +26,7 @@ export function finishSignOut() {
 
 export const signedOut = async () => {
   try { localStorage.removeItem(PENDING); } catch { /* Nothing was stored. */ }
-  await forgetTill().catch(() => {});
+  await Promise.all([forgetTill().catch(() => {}), forgetPerson()]);
 };
 
 export const waitingHere = async () => (await readSales().catch(() => ({ sales: [] }))).sales.filter(isWaiting).length;

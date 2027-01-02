@@ -138,7 +138,9 @@ export async function updateOrderStatus(
   viewer: TenantSession & { restaurantId: string },
   orderId: string,
   nextStatus: OrderStatus,
-  reason?: string
+  reason?: string,
+  /** When it happened, if this is recorded later. */
+  at?: Date
 ) {
   if (!canSetOrderStatus(viewer, nextStatus)) {
     throw new ForbiddenError(`Your role cannot mark orders as ${nextStatus.toLowerCase()}.`);
@@ -160,6 +162,8 @@ export async function updateOrderStatus(
 
   // Idempotent duplicate check: if already in the target status, return existing order safely
   if (existing.status === nextStatus) {
+    // Another station started first: this one still starts its own dishes.
+    if (nextStatus === "PREPARING") await prisma.orderItem.updateMany({ where: { orderId, status: "PENDING", ...itemScope }, data: { status: "PREPARING", startedAt: at ?? new Date() } });
     return {
       id: existing.id,
       status: existing.status,
@@ -175,7 +179,7 @@ export async function updateOrderStatus(
   const deliveryTables = existing.orderType === "DELIVERY" && (await deliveryReady());
   if (deliveryTables) await assertOrderMove(restaurantId, orderId, nextStatus);
 
-  const now = new Date();
+  const now = at ?? new Date();
   const validStaffId = await resolveStaffUserId(prisma, userId);
   const cxTables = await cxReady();
 
@@ -430,7 +434,9 @@ export async function getFloorMapData(restaurantId: string, viewer?: TenantSessi
 export async function updateServiceRequestStatus(
   viewer: TenantSession & { restaurantId: string },
   requestId: string,
-  change: { status: ServiceRequestStatus } | { stage: RequestStage }
+  change: { status: ServiceRequestStatus } | { stage: RequestStage },
+  /** When it happened, if this is recorded later. */
+  at?: Date
 ) {
   const { restaurantId, userId } = viewer;
   const cxTables = await cxReady();
@@ -445,7 +451,7 @@ export async function updateServiceRequestStatus(
   if (from === stage) return done;
   if (!canMoveRequest(from, stage)) throw new ConflictError("This request has already moved on. Refresh to see it.");
 
-  const now = new Date();
+  const now = at ?? new Date();
   const staffId = await resolveStaffUserId(prisma, userId);
   await prisma.$transaction(async (tx) => {
     const moved = await tx.serviceRequest.updateMany({

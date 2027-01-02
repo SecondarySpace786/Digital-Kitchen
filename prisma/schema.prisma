@@ -177,6 +177,12 @@ model Restaurant {
   aiActions              AiAction[]
   issuedOrderNumbers     IssuedOrderNumber[]
   offlineSales           OfflineSale[]
+  localHubs              LocalHub[]
+  localHubPairings       LocalHubPairing[]
+  localHubDevices        LocalHubDevice[]
+  localHubOperations     LocalHubOperation[]
+  localHubEvents         LocalHubEvent[]
+  localHubSettings       LocalHubSettings?
   savedReports           SavedReport[]
   businessTargets        BusinessTarget[]
   savedScenarios         SavedScenario[]
@@ -419,7 +425,7 @@ model User {
 
   aiConversations AiConversation[]
   aiActions       AiAction[]
-  riderProfile RiderProfile?
+  riderProfile    RiderProfile?
 
   @@unique([restaurantId, employeeCode])
   @@index([restaurantId])
@@ -3478,4 +3484,140 @@ model OfflineSale {
   @@id([restaurantId, id])
   @@index([restaurantId, status, createdAt])
   @@index([restaurantId, localReference])
+}
+
+/// A computer in the restaurant that lets the devices there work together while the internet is down.
+model LocalHub {
+  id            String    @id @default(uuid())
+  restaurantId  String
+  /// The restaurant's id while this Hub is the one in charge, so there can be only one.
+  activeFor     String?   @unique
+  name          String
+  /// Only a fingerprint of the Hub's secret is stored.
+  tokenHash     String    @unique
+  /// The computer this Hub runs on. A copy on another computer is noticed by it.
+  instanceId    String?
+  /// Public certificate that restaurant devices are asked to trust.
+  certificate   String
+  fingerprint   String
+  version       String
+  addresses     String[]
+  port          Int
+  health        Json?
+  lastSeenAt    DateTime?
+  pairedById    String?
+  pairedByName  String
+  retiredAt     DateTime?
+  retiredByName String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  restaurant Restaurant          @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  devices    LocalHubDevice[]
+  operations LocalHubOperation[]
+  events     LocalHubEvent[]
+
+  @@index([restaurantId, createdAt])
+}
+
+/// A short code that connects one new Hub to a restaurant. It works once and soon ends.
+model LocalHubPairing {
+  id            String    @id @default(uuid())
+  restaurantId  String
+  codeHash      String    @unique
+  createdById   String?
+  createdByName String
+  expiresAt     DateTime
+  usedAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, createdAt])
+}
+
+/// The devices a Hub knows, as it last reported them.
+model LocalHubDevice {
+  hubId         String
+  id            String
+  restaurantId  String
+  name          String
+  type          String
+  role          String
+  userId        String?
+  userName      String?
+  /// PENDING, TRUSTED or REVOKED.
+  status        String
+  online        Boolean   @default(false)
+  appVersion    String?
+  registeredAt  DateTime
+  lastSeenAt    DateTime?
+  /// Set here when access is taken away from a distance. The Hub obeys at its next contact.
+  revokedAt     DateTime?
+  revokedByName String?
+  updatedAt     DateTime  @updatedAt
+
+  hub        LocalHub   @relation(fields: [hubId], references: [id], onDelete: Cascade)
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@id([hubId, id])
+  @@index([restaurantId])
+}
+
+/// What staff did through a Hub, except sales, which are kept as OfflineSale. Each is carried out once.
+model LocalHubOperation {
+  restaurantId  String
+  id            String
+  hubId         String
+  kind          String
+  /// DONE, AHEAD (the cloud had already moved on), REVIEW or DISCARDED.
+  status        String
+  deviceId      String
+  userId        String?
+  userName      String
+  happenedAt    DateTime
+  details       Json
+  problem       String?
+  message       String?
+  decidedByName String?
+  decidedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  hub        LocalHub   @relation(fields: [hubId], references: [id], onDelete: Cascade)
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@id([restaurantId, id])
+  @@index([restaurantId, status, createdAt])
+  @@index([hubId])
+}
+
+/// Pairing, replacement and periods without contact.
+model LocalHubEvent {
+  id           String    @id @default(uuid())
+  restaurantId String
+  hubId        String
+  kind         String
+  message      String
+  byName       String?
+  startedAt    DateTime  @default(now())
+  endedAt      DateTime?
+  createdAt    DateTime  @default(now())
+
+  hub        LocalHub   @relation(fields: [hubId], references: [id], onDelete: Cascade)
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, createdAt])
+  @@index([hubId])
+}
+
+model LocalHubSettings {
+  restaurantId  String   @id
+  /// What happens to online orders while the restaurant cannot be reached: CONTINUE, CONFIRM or PAUSE.
+  outagePolicy  String   @default("CONTINUE")
+  outageMinutes Int      @default(5)
+  updatedByName String?
+  updatedAt     DateTime @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 }

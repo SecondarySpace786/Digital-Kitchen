@@ -13,6 +13,7 @@ import { isLocalUrl } from "@/scripts/db/target";
 const given = process.env.BACKUP_TEST_DATABASE_URL;
 if (!given || !isLocalUrl(given)) throw new Error("BACKUP_TEST_DATABASE_URL must be a local test database.");
 const FOLDER = "prisma/migrations/20270102120000_add_phases_06_to_11";
+const HUB_FOLDER = "prisma/migrations/20270103090000_add_local_hub";
 const MARK = `dbsync_${process.pid}`;
 const urlOf = (name: string) => Object.assign(new URL(given), { pathname: `/${name}`, search: "" }).toString();
 const made: string[] = [];
@@ -107,9 +108,15 @@ test("a database that lacks part of the baseline is refused", async () => {
   assert.equal(await tables(name), 62);
 });
 
-test("the undo script removes only empty tables", async () => {
+test("the undo scripts remove only empty tables, the newest update first", async () => {
   const name = await database("undo", old);
   await apply(name);
+  const undoHub = readFileSync(`${HUB_FOLDER}/rollback.sql`, "utf8");
+  await ask(name, `INSERT INTO "LocalHubSettings" ("restaurantId", "updatedAt") VALUES ('r1', now())`);
+  await assert.rejects(ask(name, undoHub), /LocalHubSettings holds data/);
+  const all = await tables(name);
+  await ask(name, `DELETE FROM "LocalHubSettings"`, undoHub);
+  assert.equal(await tables(name), all - 6);
   const undo = readFileSync(`${FOLDER}/rollback.sql`, "utf8");
   await ask(name, `INSERT INTO "ComplaintCategory" SELECT (jsonb_populate_record(NULL::"ComplaintCategory", '{"id":"k1","restaurantId":"r1","name":"Food","group":"Food","severity":"LOW","priority":"LOW","position":0,"sortOrder":0,"isActive":true,"createdAt":"2027-01-01","updatedAt":"2027-01-01"}')).*`);
   await assert.rejects(ask(name, undo), /ComplaintCategory holds data/);

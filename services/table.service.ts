@@ -331,7 +331,9 @@ export async function saveFloorPlanLayout(
 export async function updateTableStatus(
   viewer: TenantSession & { restaurantId: string },
   tableId: string,
-  status: TableStatus
+  status: TableStatus,
+  /** When it happened, if this is recorded later. */
+  at?: Date
 ) {
   const existing = await prisma.table.findFirst({
     where: {
@@ -364,6 +366,7 @@ export async function updateTableStatus(
         tableId,
         mode: tableAccessMode,
         openedById: viewer.userId,
+        openedAt: at,
       });
     } else if (status !== "RESERVED" && now.activeSessionId) {
       await endVisit(tx, viewer.restaurantId, tableId);

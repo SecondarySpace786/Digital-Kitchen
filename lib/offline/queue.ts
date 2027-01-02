@@ -40,6 +40,14 @@ export async function updateSale(id: string, next: (sale: LocalSale) => LocalSal
   return saved;
 }
 
+/** Takes back a sale that the Local Hub refused in the same moment. It was never confirmed to anybody. */
+export async function withdrawSale(id: string) {
+  const { sales } = await readSales();
+  if (sales.find((s) => s.id === id)?.hub?.state !== "ASKING") return;
+  await removeAll("sales", [id]);
+  queueChanged();
+}
+
 /** Removes sales the server has. Anything still waiting is never touched. */
 export async function clearFinished(olderThanDays = 0, now = Date.now(), inRestaurant?: string) {
   const { sales } = await readSales();

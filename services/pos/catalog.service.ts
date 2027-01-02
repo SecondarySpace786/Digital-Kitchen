@@ -2,7 +2,7 @@ import "server-only";
 import { cachedMenu, isOnOffer } from "@/services/menu-cache.service";
 import { cachedFor } from "@/lib/tenant-cache";
 import type { Prisma } from "@prisma/client";
-import { can } from "@/lib/access";
+import { posPermissions } from "@/lib/pos/permissions";
 import { sumMoney } from "@/lib/finance/money";
 import { NotFoundError } from "@/lib/errors";
 import { deliveryAreas, readRules } from "@/services/delivery/config.service";
@@ -25,20 +25,6 @@ import { listHolds } from "./hold.service";
 import { getPosSettings } from "./settings.service";
 
 const PAGE_SIZE = 20;
-
-export function posPermissions(actor: PosActor) {
-  return {
-    create: can(actor, "orders.create"),
-    pay: can(actor, "payments.process"),
-    discount: can(actor, "payments.discount"),
-    refund: can(actor, "payments.refund"),
-    cancel: can(actor, "orders.cancel"),
-    approve: can(actor, "orders.approve"),
-    customers: can(actor, "customers.view", "customers.manage", "payments.process"),
-    loyalty: can(actor, "customers.loyalty", "payments.discount"),
-    settings: can(actor, "settings.manage"),
-  };
-}
 
 const paidOf = (payments: { status: string; amount: Prisma.Decimal }[]) =>
   sumMoney(payments.filter((p) => p.status === "SUCCEEDED").map((p) => p.amount));

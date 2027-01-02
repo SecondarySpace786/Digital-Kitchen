@@ -109,6 +109,9 @@ export function CustomizeModal({ dish, initial, currency, onClose, onSave }: {
 
 type TableRow = TillTable;
 
+/** Known to this device alone, not even to the Local Hub. */
+const isOnDevice = (order: { status: string }) => order.status === "WAITING_TO_SEND";
+
 export function TablesModal({ data, selected, busy, local, onClose, onSelect, onSettle, onApprove, onCancel }: {
   data: Omit<PosData, "tables"> & { tables: TillTable[] }; /** Without a connection only cash can be taken and nothing approved or cancelled. */ local: boolean; selected?: string | null; busy: boolean; onClose: () => void; onSelect: (id: string) => void;
   onSettle: (table: TableRow) => void; onApprove: (orderId: string) => void; onCancel: (orderId: string) => void;
@@ -148,14 +151,14 @@ export function TablesModal({ data, selected, busy, local, onClose, onSelect, on
               {table.orders.map((order) => (
                 <div key={order.id} className="rounded-xl bg-zinc-50 p-2">
                   <div className="flex justify-between gap-2">
-                    <span className="font-semibold text-zinc-800">{order.orderNumber}{order.fromGuest && " (QR)"}{order.localId && " (not sent)"}</span>
+                    <span className="font-semibold text-zinc-800">{order.orderNumber}{order.fromGuest && " (QR)"}{order.localId && (isOnDevice(order) ? " (not sent)" : " (not online yet)")}</span>
                     <span className="font-bold">{money(order.balance)}</span>
                   </div>
                   <div className="mt-1 flex items-center justify-between gap-1">
                     <span className="text-[10px] text-zinc-500">{orderStatusLabel(order.status)}{order.awaitingReview && " · payment to review"}</span>
                     <span className="flex gap-1">
                       {order.status === "PENDING_APPROVAL" && data.permissions.approve && <Button size="sm" variant="secondary" disabled={busy || local} title={local ? "Needs a connection" : undefined} onClick={() => onApprove(order.id)}>Approve</Button>}
-                      {data.permissions.cancel && !order.localId && <Button size="sm" variant="outline" disabled={busy || local} title={local ? "Needs a connection" : undefined} aria-label={`Cancel ${order.orderNumber}`} onClick={() => onCancel(order.id)}><Trash2 className="h-3 w-3 text-rose-500" /></Button>}
+                      {data.permissions.cancel && !isOnDevice(order) && <Button size="sm" variant="outline" disabled={busy || local} title={local ? "Needs a connection" : undefined} aria-label={`Cancel ${order.orderNumber}`} onClick={() => onCancel(order.id)}><Trash2 className="h-3 w-3 text-rose-500" /></Button>}
                     </span>
                   </div>
                 </div>

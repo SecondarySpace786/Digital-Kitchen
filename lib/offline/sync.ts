@@ -1,6 +1,8 @@
 import type { OfflineDecision, SyncReply } from "@/lib/validations/offline";
 import { connectionLost, connectionNow, isReachable, watchConnection } from "./connection";
 import { runQueue, type Answer, type Pause } from "./engine";
+import { nudgeHub } from "@/lib/local-hub/browser";
+import { isHubAway } from "@/lib/local-hub/sales";
 import { clearOld, onQueueChange, readSales, updateSale } from "./queue";
 import { afterReply, discardBody, mayHandle, syncBody, type LocalSale, type Scope } from "./records";
 
@@ -26,6 +28,17 @@ export async function post(body: object): Promise<Answer> {
   }
 }
 
+async function decideThroughHub(id: string, decision: object): Promise<Answer> {
+  try {
+    const response = await fetch("/api/local-network", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "decide", id, decision }), signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const data = await response.json().catch(() => null);
+    nudgeHub();
+    return response.ok && data?.status ? { kind: "reply", reply: data as SyncReply } : { kind: "refused", status: response.status, code: data?.error?.code ?? "FAILED", message: data?.error?.message ?? "The server refused this." };
+  } catch {
+    return { kind: "lost" };
+  }
+}
+
 /** One tab at a time works through the queue. A browser without locks relies on the server, which accepts each sale once. */
 async function alone(work: () => Promise<void>, wait: boolean) {
   if (!navigator.locks) return work();
@@ -39,7 +52,8 @@ export async function syncQueue(scope: Scope, options: { force?: boolean; only?:
   await alone(async () => {
     set({ running: true });
     try {
-      const result = await runQueue(scope, { read: readSales, update: updateSale, send: post }, options);
+      const result = await runQueue(scope, { read: readSales, update: updateSale, send: post }, { ...options, hubAway: isHubAway() });
+      if (result.sent || options.force) nudgeHub();
       set({ pause: result.pause, ...(result.sent ? { lastSyncAt: Date.now() } : {}) });
       if (!result.reachable) connectionLost();
       if (result.nextTryAt !== null && !result.pause) timer = setTimeout(() => void syncQueue(scope).catch(() => {}), Math.max(500, result.nextTryAt - Date.now()));
@@ -53,7 +67,8 @@ export async function syncQueue(scope: Scope, options: { force?: boolean; only?:
 export async function decideSale(sale: LocalSale, choice: { decision: OfflineDecision } | { discard: string }): Promise<Answer> {
   const { sales } = await readSales();
   const parent = sales.find((s) => s.id === sale.dependsOn);
-  const answer = await post("discard" in choice ? discardBody(sale, choice.discard, new Date()) : syncBody(sale, parent?.orderIds ?? sale.sale.orderIds, new Date(), choice.decision));
+  // The order was made on another device and reached the cloud through the Hub, which is the only one that knows it.
+  const answer = sale.hub && sale.dependsOn && !parent ? await decideThroughHub(sale.id, "discard" in choice ? { discard: choice.discard } : { sale: choice.decision }) : await post("discard" in choice ? discardBody(sale, choice.discard, new Date()) : syncBody(sale, parent?.orderIds ?? sale.sale.orderIds, new Date(), choice.decision));
   if (answer.kind === "reply") await updateSale(sale.id, (s) => afterReply(s, answer.reply, new Date()));
   return answer;
 }
@@ -72,12 +87,15 @@ export function startSync(scope: Scope) {
     }),
     onQueueChange(async () => { if (!state.running && isReachable(connectionNow().reach) && (await waiting()).some((s) => s.status === "PENDING" && s.nextTryAt <= Date.now())) run(); }),
   ];
+  // The Hub may stay away after it accepted sales. Then this device has to bring them online itself.
+  const lookAgain = setInterval(async () => { if (isReachable(connectionNow().reach) && isHubAway() && (await waiting()).some((s) => s.hub && s.status === "PENDING")) run(); }, 60_000);
   const onFront = () => { if (document.visibilityState === "visible") void retry(); };
   document.addEventListener("visibilitychange", onFront);
   void clearOld().catch(() => 0);
   void retry();
   return () => {
     clearTimeout(timer);
+    clearInterval(lookAgain);
     document.removeEventListener("visibilitychange", onFront);
     stops.forEach((stop) => stop());
   };

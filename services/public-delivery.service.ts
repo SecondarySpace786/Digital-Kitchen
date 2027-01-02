@@ -29,6 +29,7 @@ import { mapConfig } from "@/services/delivery/maps.service";
 import { assertPayment, attachPlan, placeInput, planDelivery } from "@/services/delivery/order.service";
 import { deliveryReady } from "@/services/delivery/ready";
 import { deliverySoon } from "@/services/delivery/soon";
+import { assertReachableForOnlineOrders, isConfirmationLate } from "@/services/local-hub/outage.service";
 
 export interface AreaFeeOption {
   area: string;
@@ -279,9 +280,11 @@ export async function createPublicDeliveryOrder(
     const order = await db.order.findFirst({ where: { id: orderId, restaurantId: restaurant.id }, include: { items: true, delivery: true } });
     return order?.delivery ? { order, delivery: order.delivery } : null;
   };
+  const answer = async (placed: Parameters<typeof summarize>[0]) => ({ ...summarize(placed), lateConfirmation: placed.order.status === "PENDING_APPROVAL" && (await isConfirmationLate(restaurant.id)) });
   const earlier = await placedBefore(prisma);
-  if (earlier) return summarize(earlier);
+  if (earlier) return answer(earlier);
   await refuseIfEarlierArrived(restaurant.id, input.unconfirmedIds.map((id) => orderIdFor("web", restaurant.id, id)));
+  await assertReachableForOnlineOrders(restaurant.id);
 
   const verified = await readGuestIdentity(restaurant.id, readCookie);
   const customerProven = verified?.customerId ?? null;
@@ -411,7 +414,7 @@ export async function createPublicDeliveryOrder(
     await holdBenefits(tx, order, customerProven, checkout);
     return { order, delivery, repeated: false };
   }, { timeout: 15_000, maxWait: 10_000 });
-  if (created.repeated) return summarize(created);
+  if (created.repeated) return answer(created);
   const [taxAmount, deliveryFee, totalAmount, discountAmount] = [created.order.taxAmount, created.order.deliveryFee, created.order.totalAmount, created.order.discountAmount].map(Number);
 
   await recognize(
@@ -463,7 +466,7 @@ export async function createPublicDeliveryOrder(
     });
   }
 
-  return summarize(created);
+  return answer(created);
 }
 
 function summarize({ order, delivery }: { order: Prisma.OrderGetPayload<{ include: { items: true } }>; delivery: Delivery }) {

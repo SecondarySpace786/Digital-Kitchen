@@ -28,6 +28,7 @@ import { FinanceScreen } from "@/features/finance/FinanceScreen";
 import { InventoryScreen } from "@/features/inventory/InventoryScreen";
 import { GeminiSettingsPanel } from "@/features/marketing/GeminiSettingsPanel";
 import { UsagePanel } from "@/features/marketing/UsagePanel";
+import { LocalNetworkPanel } from "@/features/local-network/settings/LocalNetworkPanel";
 import { PosSettingsPanel } from "@/features/pos/PosSettingsPanel";
 import { IntegrationStatusCard } from "@/features/settings/IntegrationStatusCard";
 import { SettingsWorkspace, type SettingsPanel } from "@/features/settings/SettingsWorkspace";
@@ -154,6 +155,7 @@ async function SettingsContent() {
     { id: "experience", sections: ["experience"], content: <div className="space-y-6"><CustomerExperienceSettingsPanel /><ComplaintRecoverySettingsPanel /></div> },
     ...(canVisit(session, "/dashboard/loyalty") && can(session, "loyalty.manage") ? [{ id: "loyalty", sections: ["loyalty"], content: (await loyaltyReady()) ? <LoyaltySettingsPanel mayEdit /> : <WorkspaceNoticeBanner title="One database step left" description="Loyalty needs new tables. Run pnpm db:deploy, then reload this page." /> }] : []),
     { id: "pos", sections: ["pos"], content: <PosSettingsPanel /> },
+    { id: "local-network", sections: ["local-network"], content: <LocalNetworkPanel /> },
     { id: "inventory", sections: ["inventory"], content: <InventoryScreen {...screen} /> },
     { id: "finance", sections: ["finance"], content: <FinanceScreen {...screen} /> },
     { id: "workforce", sections: ["workforce"], content: <WorkforceSettings pinDevicesOnly={venue?.pinDevicesOnly ?? null} /> },

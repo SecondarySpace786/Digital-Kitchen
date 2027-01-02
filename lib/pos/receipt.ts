@@ -86,7 +86,7 @@ export function slipHtml(slip: SlipData, width: PaperWidth, duplicate = false): 
 ${line(slip.restaurant.address)}${line(slip.restaurant.phone)}
 ${line(slip.restaurant.taxRegistrationNumber && `Tax reg: ${slip.restaurant.taxRegistrationNumber}`)}
 ${duplicate ? '<div class="strong">*** DUPLICATE COPY ***</div>' : ""}
-${slip.provisional ? '<div class="strong">*** PROVISIONAL ***</div><div>Recorded without a connection. The final receipt follows.</div>' : ""}</div><hr>
+${slip.provisional ? '<div class="strong">OFFLINE RECEIPT — PENDING CLOUD SYNCHRONIZATION</div><div>PROVISIONAL. The final receipt follows once the sale is online.</div>' : ""}</div><hr>
 ${line(slip.receiptNumber && `Receipt: ${slip.receiptNumber}`)}${line(slip.provisional ? `Reference: ${slip.provisional}` : `Order: ${slip.orderNumber}`)}${line(slip.provisional && slip.orderNumber !== slip.provisional ? `For: ${slip.orderNumber}` : null)}
 ${line(placeLabel(slip.orderType, slip.tableNumber))}
 ${line(slip.date)}${line(slip.cashier && `Cashier: ${slip.cashier}`)}${line(slip.customer && `Customer: ${slip.customer}`)}
