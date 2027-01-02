@@ -19,6 +19,7 @@ import { orderIdFor } from "@/lib/order-id";
 import { refuseIfEarlierArrived } from "@/services/orders/earlier-order.service";
 import { issueOrderNumber } from "@/services/orders/order-number.service";
 import { normalizeOrderSearchQuery } from "@/lib/order-number";
+import { assertOpenForGuests } from "@/services/organization/guests";
 import { prisma } from "@/lib/prisma";
 import { sendOrderConfirmationEmail } from "@/lib/email";
 import { isOnlinePaymentConfigured } from "@/lib/payments";
@@ -255,6 +256,8 @@ export async function createPublicDeliveryOrder(
   if (!restaurant) {
     throw new NotFoundError("Restaurant not found.");
   }
+
+  await assertOpenForGuests(restaurant.id);
 
   const ds = restaurant.deliverySettings;
   if (ds && !ds.isEnabled) {

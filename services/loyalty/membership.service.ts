@@ -5,6 +5,7 @@ import { toMinor } from "@/lib/finance/money";
 import { nextLevel, standing, type LevelRule, type MemberStats } from "@/lib/loyalty/levels";
 import type { ProgramSettings } from "@/lib/loyalty/program";
 import { lockCustomer, readProgram, SYSTEM, type Actor, type Tx } from "./ledger.service";
+import { walletOf } from "./wallet.service";
 
 const LETTERS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 const readable = (length: number) => Array.from({ length }, () => LETTERS[randomInt(LETTERS.length)]).join("");
@@ -37,8 +38,9 @@ export const periodStart = (settings: ProgramSettings, now = new Date()) =>
   settings.levels.periodDays === null ? new Date(0) : new Date(now.getTime() - settings.levels.periodDays * 86_400_000);
 
 export async function memberStats(db: Tx, customerId: string, settings: ProgramSettings, now = new Date()): Promise<MemberStats> {
+  const { ids } = await walletOf(db, customerId);
   const sums = await db.loyaltyPurchase.aggregate({
-    where: { customerId, counts: true, completedAt: { gte: periodStart(settings, now) } }, _sum: { amount: true, points: true }, _count: true,
+    where: { customerId: { in: ids }, counts: true, completedAt: { gte: periodStart(settings, now) } }, _sum: { amount: true, points: true }, _count: true,
   });
   return { spend: Number(sums._sum.amount ?? 0), orders: sums._count, points: sums._sum.points ?? 0 };
 }

@@ -18,7 +18,7 @@ type Listing = Awaited<ReturnType<typeof listComplaints>>;
 type Run = (work: () => Promise<unknown>, done: string) => Promise<boolean>;
 type Change = (body: object, done: string) => Promise<boolean>;
 
-const EVENT_LABEL: Record<string, string> = { CREATED: "Recorded", NOTE: "Internal note", STATUS: "Status", ASSIGNED: "Assigned", RESPONSE: "Reply to customer", EDITED: "Edited", CUSTOMER: "Customer", RECOVERY: "Recovery", FOLLOW_UP: "Follow-up", ATTACHMENT: "File", ESCALATED: "Escalated", ARCHIVED: "Archive", ACTIVATED: "Activated" };
+const EVENT_LABEL: Record<string, string> = { CREATED: "Recorded", NOTE: "Internal note", STATUS: "Status", ASSIGNED: "Assigned", RESPONSE: "Reply to customer", EDITED: "Edited", CUSTOMER: "Customer", RECOVERY: "Recovery", FOLLOW_UP: "Follow-up", ATTACHMENT: "File", ESCALATED: "Escalated", ARCHIVED: "Archive", ACTIVATED: "Activated", BRANCH: "Other branch" };
 const DETECTED: Record<string, string> = { RATING: "Low star rating", LOCAL: "Wording rules", GEMINI: "Google Gemini", STAFF: "A manager" };
 
 function Facts({ detail, currency }: { detail: Detail; currency: string }) {

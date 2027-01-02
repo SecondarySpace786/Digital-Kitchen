@@ -13,6 +13,7 @@ import {
   type PermissionMap,
 } from "@/lib/rbac";
 import type { StaffAccess } from "@/types";
+import { staffOf } from "@/services/organization/access.service";
 
 const staffSelect = {
   id: true,
@@ -60,7 +61,7 @@ function toAccess(staff: StaffRecord): StaffAccess {
 
 /** Everyone who may sign in to this restaurant, with what they may do now. */
 export async function listStaffAccess(restaurantId: string) {
-  const staff = await prisma.user.findMany({ where: { restaurantId, isActive: true, mustChangeCredential: false, role: { not: "SUPER_ADMIN" } }, select: staffSelect, orderBy: { name: "asc" }, take: 300 });
+  const staff = await prisma.user.findMany({ where: { ...(await staffOf(restaurantId)), isActive: true, mustChangeCredential: false, role: { not: "SUPER_ADMIN" } }, select: staffSelect, orderBy: { name: "asc" }, take: 300 });
   return staff.map((person) => ({ id: person.id, name: person.name, access: toAccess(person) }));
 }
 
@@ -83,8 +84,8 @@ export function roleAccess(role: UserRole): StaffAccess {
 export const loadStaff = cache(async (userId: string) => {
   const staff = await findStaff(userId);
   if (!staff?.isActive) return null;
-  if (staff.role !== "SUPER_ADMIN" && !staff.restaurant?.isActive) return null;
   return {
+    id: staff.id,
     access: toAccess(staff),
     restaurant: staff.restaurant,
     mustChangeCredential: staff.mustChangeCredential,
@@ -111,7 +112,7 @@ export async function loadPreview(
   }
   if (kind !== "user") return null;
   const staff = await prisma.user.findFirst({
-    where: { id: value, restaurantId },
+    where: { id: value, ...(await staffOf(restaurantId)) },
     select: staffSelect,
   });
   if (!staff || isOwner(staff.role)) return null;

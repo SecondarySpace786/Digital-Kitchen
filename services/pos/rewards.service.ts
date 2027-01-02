@@ -7,6 +7,7 @@ import { priceBenefits, priceCart } from "@/services/loyalty/checkout.service";
 import { openLedger, readProgram } from "@/services/loyalty/ledger.service";
 import { requireLoyalty } from "@/services/loyalty/ready";
 import { claimReward, rewardProblem } from "@/services/loyalty/voucher.service";
+import { usableVouchers, walletOf } from "@/services/loyalty/wallet.service";
 import { assertCan, type PosActor } from "./context";
 import { deliveryCharge } from "./order.service";
 
@@ -15,15 +16,17 @@ export async function getWallet(actor: PosActor, customerId: string) {
   await requireLoyalty();
   const { restaurantId } = actor;
   const now = new Date();
+  const shared = await walletOf(prisma, customerId);
   const [customer, settings, rewards, vouchers, taken] = await Promise.all([
     prisma.customer.findFirst({ where: { id: customerId, restaurantId }, select: { name: true, loyaltyPoints: true, membership: true } }),
     readProgram(prisma, restaurantId),
     prisma.loyaltyReward.findMany({ where: { restaurantId, isActive: true, OR: [{ endsAt: null }, { endsAt: { gt: now } }] }, orderBy: [{ points: "asc" }, { name: "asc" }] }),
-    prisma.voucher.findMany({ where: { restaurantId, customerId, status: "ACTIVE", OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }, orderBy: { createdAt: "asc" } }),
+    prisma.voucher.findMany({ where: { AND: [usableVouchers(customerId, shared), { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }], status: "ACTIVE" }, orderBy: { createdAt: "asc" } }),
     prisma.voucher.groupBy({ by: ["sourceId"], where: { restaurantId, customerId, source: "REWARD", status: { in: ["ACTIVE", "HELD", "USED"] } }, _count: true }),
   ]);
   if (!customer) throw new NotFoundError("Customer not found.");
-  const { membership: member, loyaltyPoints: points } = customer;
+  const { membership: member } = customer;
+  const points = customer.loyaltyPoints + shared.elsewhere;
   const level = member?.levelId ? await prisma.membershipLevel.findFirst({ where: { id: member.levelId, isActive: true }, select: { name: true } }) : null;
   return {
     name: customer.name, points, number: member?.number ?? null, level: level?.name ?? null, paused: member?.status === "SUSPENDED",

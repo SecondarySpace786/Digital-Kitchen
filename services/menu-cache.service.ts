@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { menuUpToDate } from "@/services/organization/menu.service";
 import { cachedWhile } from "@/lib/tenant-cache";
 
 /** Changes whenever any row of the menu is added, changed or removed, by whatever means: xmin is new for each write. */
@@ -21,7 +22,7 @@ async function menuVersion(restaurantId: string) {
 
 /** Menu data for one screen, read again only after the menu has changed. */
 export const cachedMenu = async <T>(restaurantId: string, screen: string, load: () => Promise<T>) =>
-  cachedWhile(restaurantId, `menu:${screen}`, await menuVersion(restaurantId), load);
+  menuUpToDate().then(() => menuVersion(restaurantId)).then((version) => cachedWhile(restaurantId, `menu:${screen}`, version, load));
 
 /** Combos are kept with their dates, because a deal starts and ends without anybody changing it. */
 export const isOnOffer = (combo: { validFrom: Date | null; validUntil: Date | null }, now = Date.now()) =>

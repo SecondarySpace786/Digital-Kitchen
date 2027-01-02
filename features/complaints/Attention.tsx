@@ -88,7 +88,8 @@ function AttentionDialog({ row, onClose }: { row: Row; onClose: () => void }) {
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const { history } = row;
-  const manage = mayManage && history;
+  // A complaint of another branch stays with that branch.
+  const manage = mayManage && history && !history.branch;
   const staff = useFetched<Wire<Awaited<ReturnType<typeof listComplaints>>>>(manage ? "/api/cx/complaints?size=1" : null, []);
 
   const act = async (url: string, body: object, done: string) => {
@@ -128,6 +129,7 @@ function AttentionDialog({ row, onClose }: { row: Row; onClose: () => void }) {
             <div><dt className="text-[10px] text-zinc-500">Previous complaints</dt><dd className="font-bold text-zinc-900">{history.previousComplaints}</dd></div>
             <div><dt className="text-[10px] text-zinc-500">Last complaint</dt><dd className="font-bold text-zinc-900">{onDay(history.lastComplaintAt)}</dd></div>
             <div className="col-span-2"><dt className="text-[10px] text-zinc-500">Previous issue</dt><dd className="break-words font-bold text-zinc-900">{history.complaint.title}{row.issues?.length ? ` (${row.issues.join(", ")})` : ""}</dd></div>
+            {history.branch && <div className="col-span-2"><dt className="text-[10px] text-zinc-500">Where it happened</dt><dd className="break-words font-bold text-zinc-900">{history.branch}</dd></div>}
           </dl>
         )}
         {(row.steps.length > 0 || row.checklist) && (
@@ -137,7 +139,7 @@ function AttentionDialog({ row, onClose }: { row: Row; onClose: () => void }) {
         <div className="flex flex-wrap gap-1.5">
           {!row.acknowledged && <Button size="sm" className="min-h-9" disabled={busy} onClick={() => void act(`/api/cx/recognition/${row.id}`, { action: "acknowledge" }, "Acknowledged")}>Acknowledge</Button>}
           {row.customerId && <Link className={link} href={`/dashboard/customers?customer=${row.customerId}`} onClick={onClose}>View History</Link>}
-          {history && <Link className={link} href={`/dashboard/customers/complaints?open=${history.complaint.id}`} onClick={onClose}>View Related Complaint</Link>}
+          {history && !history.branch && <Link className={link} href={`/dashboard/customers/complaints?open=${history.complaint.id}`} onClick={onClose}>View Related Complaint</Link>}
           {row.uncertain && mayManage && <Link className={link} href="/dashboard/customers/complaints?tab=returning" onClick={onClose}>Confirm who this is</Link>}
           {manage && <button type="button" className={cn(link, "cursor-pointer")} aria-expanded={form === "assign"} onClick={() => pick("assign")}>Assign Manager</button>}
           {manage && <button type="button" className={cn(link, "cursor-pointer")} aria-expanded={form === "note"} onClick={() => pick("note")}>Add Internal Note</button>}

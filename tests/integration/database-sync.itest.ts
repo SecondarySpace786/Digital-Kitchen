@@ -14,6 +14,7 @@ const given = process.env.BACKUP_TEST_DATABASE_URL;
 if (!given || !isLocalUrl(given)) throw new Error("BACKUP_TEST_DATABASE_URL must be a local test database.");
 const FOLDER = "prisma/migrations/20270102120000_add_phases_06_to_11";
 const HUB_FOLDER = "prisma/migrations/20270103090000_add_local_hub";
+const ORGANIZATION_FOLDER = "prisma/migrations/20270104090000_add_organizations";
 const MARK = `dbsync_${process.pid}`;
 const urlOf = (name: string) => Object.assign(new URL(given), { pathname: `/${name}`, search: "" }).toString();
 const made: string[] = [];
@@ -111,6 +112,12 @@ test("a database that lacks part of the baseline is refused", async () => {
 test("the undo scripts remove only empty tables, the newest update first", async () => {
   const name = await database("undo", old);
   await apply(name);
+  const undoOrganizations = readFileSync(`${ORGANIZATION_FOLDER}/rollback.sql`, "utf8");
+  const whole = await tables(name);
+  await ask(name, `INSERT INTO "OrganizationEvent" ("id", "organizationId", "kind", "action") SELECT 'e1', "id", 'BRANCH', 'Changed' FROM "Organization" LIMIT 1`);
+  await assert.rejects(ask(name, undoOrganizations), /OrganizationEvent holds data/);
+  await ask(name, `DELETE FROM "OrganizationEvent"`, undoOrganizations);
+  assert.equal(await tables(name), whole - 17);
   const undoHub = readFileSync(`${HUB_FOLDER}/rollback.sql`, "utf8");
   await ask(name, `INSERT INTO "LocalHubSettings" ("restaurantId", "updatedAt") VALUES ('r1', now())`);
   await assert.rejects(ask(name, undoHub), /LocalHubSettings holds data/);

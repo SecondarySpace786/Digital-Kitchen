@@ -4,6 +4,7 @@ import { AppError } from "@/lib/errors";
 import { logError } from "@/lib/log";
 import { FIRST_ORDER_NUMBER, ORDER_NUMBER_SPACE, publicOrderNumber, randomSixDigitNumber } from "@/lib/order-number";
 import { prisma } from "@/lib/prisma";
+import { organizationReadyIn } from "@/services/organization/ready";
 import { offlineReady, offlineReadyIn } from "@/services/offline/ready";
 
 type Tx = Prisma.TransactionClient;
@@ -49,6 +50,10 @@ async function findFree(tx: Tx, restaurantId: string, count: number, registered:
 /** One new number for each order id, in the same order. Every way of making an order gets its number here. */
 export async function issueOrderNumbers(tx: Tx, restaurantId: string, orderIds: string[], draw: () => number = randomSixDigitNumber) {
   const registered = await offlineReadyIn(tx);
+  if (await organizationReadyIn(tx)) {
+    const place = await tx.branch.findUnique({ where: { restaurantId }, select: { kind: true } });
+    if (place?.kind === "WAREHOUSE") throw new AppError("A warehouse does not take orders.", 409, "WAREHOUSE");
+  }
   const issued: number[] = [];
   const take = async (values: number[]) => {
     const wanted = [...new Set(values)].filter((value) => !issued.includes(value)).slice(0, orderIds.length - issued.length);

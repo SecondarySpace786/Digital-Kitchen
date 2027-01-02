@@ -1,6 +1,7 @@
 import type { DataVisibilityScope, PermissionMap } from "@/lib/rbac";
 import type { UserRole } from "@prisma/client";
 import type { AuthMode } from "@/lib/auth-mode";
+import type { OrgPermission } from "@/lib/organization/roles";
 
 export interface StaffAccess {
   role: UserRole;
@@ -30,6 +31,17 @@ export interface TenantSession extends StaffAccess {
   restaurantId: string | null;
   restaurantSlug: string | null;
   restaurantName: string | null;
+  /** The organization this branch belongs to. Missing until the organization tables exist. */
+  organizationId?: string | null;
+  organizationName?: string | null;
+  branchKind?: "BRANCH" | "WAREHOUSE";
+  /** What this person may do across branches. */
+  org?: OrgPermission[];
+  /** Auditors see everything their role allows and change nothing. */
+  readOnly?: boolean;
+  /** Name of an organization role, shown instead of the base role. */
+  roleLabel?: string;
+  landing?: string;
 }
 
 export interface DashboardOverviewData {

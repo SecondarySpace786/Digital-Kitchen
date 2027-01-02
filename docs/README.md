@@ -6,6 +6,7 @@ Central index for all architecture documents, development phase logs, audit repo
 - [DEVELOPMENT_ROADMAP.md](./architecture/DEVELOPMENT_ROADMAP.md) — Current 14-phase roadmap
 - [POS_ARCHITECTURE.md](./architecture/POS_ARCHITECTURE.md) — Point of Sale architecture
 - [LOCAL_HUB_ARCHITECTURE.md](./architecture/LOCAL_HUB_ARCHITECTURE.md) — Local Hub, local network, sync and security
+- [MULTI_BRANCH_ARCHITECTURE.md](./architecture/MULTI_BRANCH_ARCHITECTURE.md) — Organizations, branches, warehouse, roles and isolation
 - [SEO_ARCHITECTURE.md](./architecture/SEO_ARCHITECTURE.md) — Public pages, visibility, sitemap and structured data
 - [AI_ASSISTANT_ARCHITECTURE.md](./architecture/AI_ASSISTANT_ARCHITECTURE.md) — AI assistant, permissions, privacy and Gemini
 
@@ -26,6 +27,7 @@ Central index for all architecture documents, development phase logs, audit repo
 - [PHASE_10_IMPLEMENTATION.md](./development-phases/PHASE_10_IMPLEMENTATION.md) — Advanced AI restaurant assistant
 - [PHASE_11_IMPLEMENTATION.md](./development-phases/PHASE_11_IMPLEMENTATION.md) — PWA, offline management, sync & smart order numbering
 - [PHASE_11_5_IMPLEMENTATION.md](./development-phases/PHASE_11_5_IMPLEMENTATION.md) — Local Hub & offline restaurant communication
+- [PHASE_12_IMPLEMENTATION.md](./development-phases/PHASE_12_IMPLEMENTATION.md) — Multi-branch management, head office, tests & release steps
 - [ANALYTICS_METRICS.md](./development-phases/ANALYTICS_METRICS.md) — Analytics metric definitions & formulas
 
 ## Audit Reports

@@ -21,6 +21,7 @@ import {
   transferVisit,
 } from "@/services/dining-session.service";
 import { cxReady } from "@/services/cx/ready";
+import { staffOf } from "@/services/organization/access.service";
 import { mergeThresholds } from "@/services/cx/settings.service";
 import type { TenantSession } from "@/types";
 
@@ -112,7 +113,7 @@ export async function listVisits(viewer: Viewer) {
       },
     }),
     prisma.user.findMany({
-      where: { restaurantId, isActive: true, role: { in: ["WAITER", "MANAGER", "OWNER"] } },
+      where: { ...(await staffOf(restaurantId)), isActive: true, role: { in: ["WAITER", "MANAGER", "OWNER"] } },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),

@@ -1,6 +1,7 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { handleApiError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { staffOf } from "@/services/organization/access.service";
 import { requireApiPermission } from "@/lib/tenant";
 
 export async function GET(
@@ -14,7 +15,7 @@ export async function GET(
 
     const [member, restaurant] = await Promise.all([
       prisma.user.findFirst({
-        where: { id, restaurantId: session.restaurantId },
+        where: { id, ...(await staffOf(session.restaurantId, { floor: false })) },
         select: {
           id: true,
           name: true,

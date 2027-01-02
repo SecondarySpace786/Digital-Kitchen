@@ -66,7 +66,7 @@ test("only the site's own data interface is closed to crawlers, so private pages
 });
 
 test("every page that is not public is marked noindex", () => {
-  const PUBLIC = ["/", "/features", "/features/[slug]", "/restaurants/[slug]", "/restaurants/[slug]/menu/[dish]", "/delivery/[slug]", "/book/[slug]", "/reviews/[slug]"];
+  const PUBLIC = ["/", "/features", "/features/[slug]", "/restaurants/[slug]", "/restaurants/[slug]/menu/[dish]", "/delivery/[slug]", "/book/[slug]", "/reviews/[slug]", "/branches/[slug]"];
   const pages = readdirSync("app", { recursive: true, encoding: "utf8" })
     .filter((file) => path.basename(file) === "page.tsx")
     .map((file) => `/${file.split(path.sep).slice(0, -1).filter((part) => !part.startsWith("(")).join("/")}`);

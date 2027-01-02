@@ -3,7 +3,7 @@ import { z } from "zod";
 import { progressResponse } from "@/lib/backup/http";
 import { ConflictError, handleApiError } from "@/lib/errors";
 import { requireTenantApiSession } from "@/lib/tenant";
-import { deleteDemo, generateDemo, generateSchema, resetDemo } from "@/services/demo/generate.service";
+import { deleteDemo, generateDemo, generateNetwork, generateSchema, resetDemo } from "@/services/demo/generate.service";
 import { runScenario, SCENARIOS } from "@/services/demo/scenarios";
 import { haltSimulation, resumeSimulation, runBurst, simulationSchema, startSimulation, tickSimulation } from "@/services/demo/simulation.service";
 import { demoStatus } from "@/services/demo/status.service";
@@ -15,6 +15,7 @@ export const maxDuration = 300;
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("create") }),
   generateSchema.extend({ action: z.literal("generate") }),
+  z.object({ action: z.literal("branches") }),
   z.object({ action: z.literal("reset"), confirm: z.literal("RESET") }),
   z.object({ action: z.literal("delete"), confirm: z.literal("DELETE") }),
   z.object({ action: z.literal("scenario"), id: z.string() }),
@@ -66,6 +67,8 @@ export async function POST(request: NextRequest) {
     switch (body.action) {
       case "generate":
         return progressResponse((progress) => generateDemo(id, body, progress));
+      case "branches":
+        return progressResponse((progress) => generateNetwork(id, progress));
       case "reset":
         await resetDemo(id);
         break;

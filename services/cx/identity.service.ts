@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import type { NextResponse } from "next/server";
 import { normalizePhone, type Identity } from "@/lib/cx/recognition";
 import { sendEmail } from "@/lib/email";
@@ -10,6 +11,7 @@ import type { PreferenceInput, VerifyInput } from "@/lib/validations/guest";
 import { isPhoneCodeConfigured, sendPhoneCode } from "@/lib/whatsapp-code";
 import type { CookieReader } from "@/services/guest.service";
 import { syncOrderLoyalty } from "@/services/loyalty/order-loyalty.service";
+import { branchesSharingGuests, linkProven } from "@/services/organization/people.service";
 import { cxReady, requireCx } from "./ready";
 import { findKnownCustomers } from "./recognition.service";
 
@@ -33,19 +35,33 @@ function hashCode(restaurantId: string, contact: string, code: string) {
   return createHmac("sha256", secret).update(`${restaurantId}:${contact}:${code}`).digest("hex");
 }
 
+const customerFields = { id: true, name: true, email: true, phone: true, preference: true } satisfies Prisma.CustomerSelect;
+
+async function liveSession(restaurantId: string, readCookie: CookieReader) {
+  const token = readCookie(identityCookieName(restaurantId));
+  if (!token) return null;
+  const session = await prisma.customerSession.findUnique({ where: { tokenHash: hashToken(token) }, include: { customer: { select: customerFields } } });
+  return session && session.restaurantId === restaurantId && !session.revokedAt && session.expiresAt >= new Date() ? session : null;
+}
+
+/** Somebody who proved a contact in one branch is the same person in the branches that share customers with it. */
+async function sessionElsewhere(restaurantId: string, readCookie: CookieReader) {
+  for (const branchId of await branchesSharingGuests(restaurantId)) {
+    const session = await liveSession(branchId, readCookie);
+    if (session) return session;
+  }
+  return null;
+}
+
 /** The person this browser proved to be at this restaurant, if any. */
 export async function readGuestIdentity(restaurantId: string, readCookie: CookieReader) {
-  const token = readCookie(identityCookieName(restaurantId));
-  if (!token || !(await cxReady())) return null;
+  if (!(await cxReady())) return null;
   // Being recognised is optional. When it fails, the guest goes on as an unknown guest and can still order.
-  const session = await prisma.customerSession.findUnique({
-    where: { tokenHash: hashToken(token) },
-    include: { customer: { select: { id: true, name: true, email: true, phone: true, preference: true } } },
-  }).catch((error) => {
+  const session = await identify(restaurantId, readCookie).catch((error) => {
     logError("GUEST_IDENTITY", error);
     return null;
   });
-  if (!session || session.restaurantId !== restaurantId || session.revokedAt || session.expiresAt < new Date()) return null;
+  if (!session) return null;
   const { customer, channel, contact } = session;
   const saved = customer?.preference;
   return {
@@ -57,6 +73,16 @@ export async function readGuestIdentity(restaurantId: string, readCookie: Cookie
     remembered: session.remembered,
     preference: saved ? { language: saved.language, allergies: saved.allergies, diets: saved.diets, favourites: saved.favourites as string[] } : null,
   };
+}
+async function identify(restaurantId: string, readCookie: CookieReader) {
+  const own = await liveSession(restaurantId, readCookie);
+  if (own) return own;
+  const other = await sessionElsewhere(restaurantId, readCookie);
+  if (!other) return null;
+  const channel = other.channel as Channel;
+  const customerId = await customerFor(restaurantId, channel, other.contact);
+  await linkProven(restaurantId, customerId, channel, other.contact);
+  return { ...other, customer: customerId ? await prisma.customer.findUnique({ where: { id: customerId }, select: customerFields }) : null };
 }
 export type GuestIdentity = NonNullable<Awaited<ReturnType<typeof readGuestIdentity>>>;
 
@@ -116,6 +142,8 @@ export async function confirmCode(restaurantId: string, input: Extract<VerifyInp
   if (!used.count) throw invalid;
 
   const customerId = await customerFor(restaurantId, input.channel, contact);
+  // The sign-in counts in this branch even when joining the records of other branches fails.
+  await linkProven(restaurantId, customerId, input.channel, contact).catch((error) => logError("LINK_CUSTOMER", error));
   return startCustomerSession(restaurantId, { customerId, channel: input.channel, contact, remember: input.remember });
 }
 
@@ -138,14 +166,16 @@ export function setIdentityCookie(response: NextResponse, restaurantId: string, 
 
 /** Ends this browser's session, or every session of the same customer. */
 export async function forgetIdentity(restaurantId: string, readCookie: CookieReader, everywhere: boolean) {
-  const token = readCookie(identityCookieName(restaurantId));
-  if (!token || !(await cxReady())) return;
-  const session = await prisma.customerSession.findUnique({ where: { tokenHash: hashToken(token) } });
-  if (!session || session.restaurantId !== restaurantId) return;
-  await prisma.customerSession.updateMany({
-    where: { restaurantId, revokedAt: null, ...(everywhere && session.customerId ? { customerId: session.customerId } : { id: session.id }) },
-    data: { revokedAt: new Date() },
-  });
+  if (!(await cxReady())) return;
+  // Signing out of one branch has to end the sign-in of another branch too, or it would bring the person straight back.
+  for (const branchId of [restaurantId, ...(await branchesSharingGuests(restaurantId))]) {
+    const session = await liveSession(branchId, readCookie);
+    if (!session) continue;
+    await prisma.customerSession.updateMany({
+      where: { restaurantId: branchId, revokedAt: null, ...(everywhere && session.customerId ? { customerId: session.customerId } : { id: session.id }) },
+      data: { revokedAt: new Date() },
+    });
+  }
 }
 
 /**

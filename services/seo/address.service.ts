@@ -4,11 +4,14 @@ import { dishIdOf, dishPath, isReserved, profilePath, SLUG_MAX, slugProblem, typ
 import { formerSlugsOf, parseSeoSettings } from "@/lib/seo/settings";
 import { ConflictError, ForbiddenError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { hasBranchPage } from "@/services/organization/public.service";
+import { forGuests } from "@/services/organization/guests";
 import { slugify } from "@/lib/utils";
 
 type Db = Prisma.TransactionClient;
 
-const inUse = (slug: string) => prisma.restaurant.findUnique({ where: { slug, isActive: true }, select: { id: true, alertThresholds: true } });
+/** Staff sign in at places guests cannot see, such as a warehouse. */
+const inUse = async (slug: string, staff = false) => prisma.restaurant.findUnique({ where: { ...(!staff && (await forGuests())), slug, isActive: true }, select: { id: true, alertThresholds: true } });
 
 /** The present address of the restaurant that used this one before. Asked only for addresses nobody uses now, so it is never out of date. */
 async function movedTo(slug: string) {
@@ -18,7 +21,7 @@ async function movedTo(slug: string) {
 }
 
 /** The address a restaurant uses now, when it is asked for by one it used before. */
-export const currentSlug = async (slug: string) => ((await inUse(slug)) ? slug : ((await movedTo(slug)) ?? slug));
+export const currentSlug = async (slug: string) => ((await inUse(slug, true)) ? slug : ((await movedTo(slug)) ?? slug));
 
 export type Answer = { kind: "found" } | { kind: "missing" } | { kind: "moved"; path: string };
 const FOUND: Answer = { kind: "found" };
@@ -39,7 +42,8 @@ async function profileAnswer({ slug, rest }: PublicPath, restaurant: { id: strin
 /** Decides what a visitor of a public address gets, before anything of the page is sent. */
 export async function findAddress(path: PublicPath): Promise<Answer> {
   const { root, slug, rest, api } = path;
-  const restaurant = await inUse(slug);
+  if (root === "/branches") return (await hasBranchPage(slug)) ? FOUND : MISSING;
+  const restaurant = await inUse(slug, root === "/staff");
   if (restaurant) return root === "/restaurants" ? profileAnswer(path, restaurant) : FOUND;
   const now = await movedTo(slug);
   if (now) return { kind: "moved", path: `${root}/${now}${rest}` };

@@ -2,7 +2,7 @@ import { inBackground } from "@/lib/background";
 import { NextRequest, NextResponse } from "next/server";
 import { deleteTenantImage, uploadTenantImage } from "@/lib/cloudinary";
 import { AppError, handleApiError } from "@/lib/errors";
-import { requireTenantApiSession } from "@/lib/tenant";
+import { requireApiPermission } from "@/lib/tenant";
 
 const ALLOWED_MIME_EXT: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -17,7 +17,7 @@ const MAX_FILE_BYTES = 4 * 1024 * 1024;
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await requireTenantApiSession(["OWNER", "MANAGER"]);
+    const session = await requireApiPermission("marketing.manage");
     const formData = await request.formData();
     const file = formData.get("file");
     const folder = String(formData.get("folder") ?? "general");
@@ -72,7 +72,7 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    const session = await requireTenantApiSession(["OWNER", "MANAGER"]);
+    const session = await requireApiPermission("marketing.manage");
     const body = (await request.json().catch(() => ({}))) as {
       publicId?: string | null;
       url?: string | null;

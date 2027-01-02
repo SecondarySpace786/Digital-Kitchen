@@ -276,7 +276,7 @@ export function GlobalHeaderSearch() {
         type="button"
         onClick={show}
         aria-label="Search or jump to (Ctrl+K)"
-        className="inline-flex h-9 w-9 items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white text-xs text-zinc-500 transition-colors hover:bg-zinc-50 cursor-pointer md:w-64 md:justify-start md:px-3 lg:w-72"
+        className="inline-flex h-9 w-9 items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white text-xs text-zinc-500 transition-colors hover:bg-zinc-50 cursor-pointer md:w-48 md:justify-start md:px-3 xl:w-72"
       >
         <Search className="h-3.5 w-3.5 shrink-0" />
         <span className="hidden flex-1 text-left md:inline">Search or jump to...</span>

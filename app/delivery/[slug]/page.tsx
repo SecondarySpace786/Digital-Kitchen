@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getPublicDeliveryMenu } from "@/services/public-delivery.service";
 import { PublicDeliveryPage } from "@/features/delivery/PublicDeliveryPage";
+import { BranchNotice } from "@/features/public-site/BranchNotice";
 import { ProfileLink } from "@/features/public-site/parts";
 import { NOT_LISTED, restaurantMetadata } from "@/lib/seo/metadata";
 import { searchablePages } from "@/lib/seo/visibility";
@@ -28,6 +29,7 @@ async function PublicDeliveryContent({
   const venue = await getPublicVenue(slug);
   return (
     <>
+      <BranchNotice venue={venue} />
       <main>
         <RealtimeProvider url={`/api/realtime?${new URLSearchParams({ slug })}`} closeWhenHidden>
           <PublicDeliveryPage initialData={data} />

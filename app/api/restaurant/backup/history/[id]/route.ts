@@ -1,6 +1,7 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { fileResponse, requireBackupOwner } from "@/lib/backup/http";
+import { requireBackupOwner } from "@/lib/backup/http";
+import { fileResponse } from "@/lib/file-response";
 import { handleApiError } from "@/lib/errors";
 import { deleteBackup, downloadBackup } from "@/services/backup.service";
 

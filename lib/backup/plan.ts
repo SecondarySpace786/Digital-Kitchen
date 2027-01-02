@@ -303,7 +303,8 @@ export function planRestore(input: PlanInput): RestorePlan {
         continue;
       }
 
-      if (spec.model === "User" && (match.role === "OWNER" || match.role === "SUPER_ADMIN")) {
+      // Someone who belongs to another branch stays there, unchanged.
+      if (spec.model === "User" && (match.restaurantId !== input.restaurantId || match.role === "OWNER" || match.role === "SUPER_ADMIN")) {
         unchanged += 1;
         continue;
       }

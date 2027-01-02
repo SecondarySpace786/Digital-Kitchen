@@ -19,6 +19,7 @@ import { LOYALTY_DISCOUNT_PERCENT, LOYALTY_REWARD_THRESHOLD } from "@/services/g
 import { discountLines } from "@/services/loyalty/checkout.service";
 import { cardIn } from "@/services/loyalty/members.service";
 import { loyaltyReady } from "@/services/loyalty/ready";
+import { walletsOf } from "@/services/loyalty/wallet.service";
 import { offlineReady } from "@/services/offline/ready";
 import { isSupervisor, type PosActor } from "./context";
 import { listHolds } from "./hold.service";
@@ -180,12 +181,14 @@ export type PosData = Awaited<ReturnType<typeof getPosData>>;
 export async function searchCustomers(actor: PosActor, query: string) {
   const card = query && (await loyaltyReady()) ? cardIn(query) : null;
   const match = { contains: query, mode: "insensitive" as const };
-  return prisma.customer.findMany({
+  const found = await prisma.customer.findMany({
     where: { restaurantId: actor.restaurantId, ...(card ? { membership: { cardToken: card } } : query ? { OR: [{ name: match }, { phone: match }, { email: match }] } : {}) },
     orderBy: { updatedAt: "desc" },
     take: 25,
     select: { id: true, name: true, phone: true, email: true, loyaltyPoints: true, totalVisits: true },
   });
+  const wallets = await walletsOf(prisma, found.map((c) => c.id));
+  return found.map((c) => ({ ...c, loyaltyPoints: c.loyaltyPoints + wallets.get(c.id)!.elsewhere }));
 }
 
 const HISTORY_FILTERS: Record<string, Prisma.OrderWhereInput> = {

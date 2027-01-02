@@ -12,7 +12,8 @@ import { deliveryReady } from "@/services/delivery/ready";
 import { syncLedger } from "@/services/finance/ledger.service";
 import { loyaltyReady } from "@/services/loyalty/ready";
 import { withLease } from "./lease";
-import { accountId, DEMO_ROLES, wipeWorkspace } from "./workspace.service";
+import { buildNetwork } from "./network.service";
+import { accountId, DEMO_ROLES, organizationOf, wipeWorkspace } from "./workspace.service";
 
 const countShape = Object.fromEntries(
   Object.entries(COUNT_LIMITS).map(([key, [min, max]]) => [key, z.number().int().min(min).max(max).optional()])
@@ -124,6 +125,17 @@ export async function generateDemo(restaurantId: string, options: z.infer<typeof
   });
 }
 
+/** Adds the demo branches. The demo restaurant that exists already becomes the main branch and keeps its records. */
+export async function generateNetwork(restaurantId: string, progress: Progress = () => {}) {
+  return withLease(restaurantId, async () => {
+    const started = Date.now();
+    const { history } = await prisma.demoWorkspace.findUniqueOrThrow({ where: { restaurantId } });
+    const days = Math.min(90, (history as { days?: number }[])[0]?.days ?? 30);
+    const branch = (id: string, orders: number, seed: string) => generateDemo(id, generateSchema.parse({ preset: "small", days, seed, counts: { orders } }));
+    return { ...(await buildNetwork(restaurantId, branch, progress)), ms: Date.now() - started };
+  });
+}
+
 export async function resetDemo(restaurantId: string) {
   return withLease(restaurantId, async () => {
     await prisma.$transaction((tx) => wipeWorkspace(tx, restaurantId), { timeout: 120_000, maxWait: 15_000 });
@@ -135,7 +147,9 @@ export async function deleteDemo(restaurantId: string) {
   return withLease(restaurantId, async () => {
     await prisma.$transaction(
       async (tx) => {
+        const organizationId = await organizationOf(restaurantId, tx);
         await wipeWorkspace(tx, restaurantId);
+        if (organizationId) await tx.organization.delete({ where: { id: organizationId } });
         await tx.user.deleteMany({ where: { restaurantId } });
         await tx.restaurant.delete({ where: { id: restaurantId } });
       },

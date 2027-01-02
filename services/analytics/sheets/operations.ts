@@ -198,7 +198,7 @@ export async function kitchenSheet(scope: Scope): Promise<Sheet> {
 export async function staffSheet(scope: Scope, sees: Sees): Promise<Sheet> {
   const { restaurantId, window, profile, now } = scope;
   const [users, shifts, sales, requests, approvals, books] = await Promise.all([
-    prisma.user.findMany({ where: { restaurantId }, select: { id: true, name: true, role: true, isActive: true, joinedAt: true, createdAt: true, workProfile: true, customRole: { select: { name: true } } }, orderBy: { name: "asc" } }),
+    prisma.user.findMany({ where: { OR: [{ restaurantId }, { shifts: { some: { restaurantId } } }] }, select: { id: true, restaurantId: true, name: true, role: true, isActive: true, joinedAt: true, createdAt: true, workProfile: true, customRole: { select: { name: true } } }, orderBy: { name: "asc" } }),
     prisma.staffShift.findMany({ where: { restaurantId, clockInAt: { lt: window.end }, OR: [{ clockOutAt: null }, { clockOutAt: { gt: window.start } }] }, select: { userId: true, clockInAt: true, clockOutAt: true } }),
     salesRows(restaurantId, window, profile.timezone),
     prisma.$queryRaw<{ id: string; done: number; minutes: number | null }[]>`
@@ -208,7 +208,7 @@ export async function staffSheet(scope: Scope, sees: Sees): Promise<Sheet> {
       SELECT o."approvedById" AS id, COUNT(*)::int AS orders, COUNT(DISTINCT o."diningSessionId")::int AS tables FROM "Order" o WHERE o."restaurantId" = ${restaurantId} AND o."approvedById" IS NOT NULL AND ${IS_SOLD} AND ${SOLD_AT} >= ${window.start} AND ${SOLD_AT} < ${window.end} GROUP BY 1`,
     sees.salaries ? profitOf(restaurantId, window, profile.timezone) : null,
   ]);
-  const people = staffHours(users.map((u) => ({ id: u.id, since: u.joinedAt ?? u.createdAt, active: u.isActive, schedule: parseWorkProfile(u.workProfile).schedule })), shifts, { from: window.from, to: window.to, start: window.start, end: window.end }, profile.timezone, now);
+  const people = staffHours(users.map((u) => ({ id: u.id, since: u.joinedAt ?? u.createdAt, active: u.isActive, schedule: u.restaurantId === restaurantId ? parseWorkProfile(u.workProfile).schedule : null })), shifts, { from: window.from, to: window.to, start: window.start, end: window.end }, profile.timezone, now);
   const hours = people.reduce((s, p) => s + p.minutes, 0) / 60;
   const planned = people.reduce((s, p) => s + p.planned, 0), came = people.reduce((s, p) => s + p.attended, 0);
   const net = sumMoney(sales.map((r) => r.net));
@@ -221,7 +221,7 @@ export async function staffSheet(scope: Scope, sees: Sees): Promise<Sheet> {
   return sheet({
     notices: [{ tone: "info", text: "Compare people only within the same role and shift. Attendance uses the work schedule saved today, because earlier schedules are not kept. Nothing here leads to an automatic decision about anyone." }],
     cards: [
-      kpi("active", "Active staff", "NUMBER", users.filter((u) => u.isActive).length, "Accounts that can sign in today."),
+      kpi("active", "Active staff", "NUMBER", users.filter((u) => u.isActive && u.restaurantId === restaurantId).length, "Accounts that can sign in today."),
       kpi("hours", "Hours worked", "HOURS", roundMoney(hours), "Clocked time inside this period. Overlapping shifts of one person count once."),
       kpi("attendance", "Attendance", "PERCENT", percent(came, planned), "Scheduled days on which the person clocked in. People without a schedule are left out."),
       kpi("late", "Late arrivals", "NUMBER", planned ? people.reduce((s, p) => s + p.late, 0) : null, "Clocked in more than ten minutes after the scheduled start.", { lowerIsBetter: true }),

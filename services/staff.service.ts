@@ -10,6 +10,7 @@ import { forgetPerson } from "@/services/ai/conversations.service";
 import type { CreateEmployeeInput, UpdateEmployeeInput } from "@/lib/validations/employee";
 import { assertNotOwnPassword, credentialData, sendInvitation } from "@/services/credential.service";
 import { assertMayManage, type Actor } from "@/lib/staff-guard";
+import { staffOf } from "@/services/organization/access.service";
 import { deliveryReady } from "@/services/delivery/ready";
 
 const memberSelect = {
@@ -393,7 +394,7 @@ export async function setStaffActive(actor: Actor, targetUserId: string, isActiv
 export async function assignTables(actor: Actor, waiterId: string, tableIds: string[]) {
   const { restaurantId } = actor;
   const waiter = await prisma.user.findFirst({
-    where: { id: waiterId, restaurantId, isActive: true, role: "WAITER" },
+    where: { id: waiterId, isActive: true, role: "WAITER", ...(await staffOf(restaurantId)) },
     select: { name: true },
   });
   if (!waiter) throw new NotFoundError("Active waiter not found.");

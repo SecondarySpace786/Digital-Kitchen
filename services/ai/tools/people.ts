@@ -4,6 +4,7 @@ import type { Item } from "@/lib/ai/answer";
 import { label } from "@/lib/ai/phrases";
 import { prisma } from "@/lib/prisma";
 import { ROLE_LABELS } from "@/lib/rbac";
+import { staffOf } from "@/services/organization/access.service";
 import { listRiders } from "@/services/delivery/riders.service";
 import { allowed, amount, basisOf, clock, dayAndTime, plainCard, tell, type Tool } from "../context";
 import { named } from "./sheet";
@@ -29,7 +30,7 @@ export const onDuty: Tool = async (asking, { role }) => {
 export const team: Tool = async (asking, { role, subject }) => {
   const { actor } = asking;
   const say = tell(asking);
-  const all = await prisma.user.findMany({ where: { restaurantId: actor.restaurantId, isActive: true, ...(role && { role }) }, orderBy: { name: "asc" }, select: { id: true, name: true, role: true, assignedZone: true, assignedStation: { select: { name: true } }, assignedTables: { where: { isActive: true }, select: { number: true } }, shifts: { where: { clockOutAt: null }, take: 1, select: { id: true } } } });
+  const all = await prisma.user.findMany({ where: { ...(await staffOf(actor.restaurantId)), isActive: true, ...(role && { role }) }, orderBy: { name: "asc" }, select: { id: true, name: true, role: true, assignedZone: true, assignedStation: { select: { name: true } }, assignedTables: { where: { restaurantId: actor.restaurantId, isActive: true }, select: { number: true } }, shifts: { where: { restaurantId: actor.restaurantId, clockOutAt: null }, take: 1, select: { id: true } } } });
   const found = named(all, subject, (u) => u.name);
   const list = found.length ? found : all;
   const on = list.filter((u) => u.shifts.length).length;

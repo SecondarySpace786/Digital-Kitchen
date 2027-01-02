@@ -1,10 +1,16 @@
 import type { OrderStatus, TableStatus, UserRole } from "@prisma/client";
 import { ANALYTICS, PAGE_KEYS, pagePermissions } from "@/lib/analytics/pages";
-import type { DataVisibilityScope, PermissionKey, PermissionMap } from "@/lib/rbac";
+import type { OrgPermission } from "@/lib/organization/roles";
+import { getRoleLandingRoute, type DataVisibilityScope, type PermissionKey, type PermissionMap } from "@/lib/rbac";
 
 export interface AccessSubject {
   role: UserRole;
   permissions: PermissionMap;
+  /** What this person may do across branches. */
+  org?: OrgPermission[];
+  branchKind?: "BRANCH" | "WAREHOUSE";
+  /** First page of an organization role. */
+  landing?: string;
 }
 
 export const isOwner = (role: UserRole) => role === "OWNER" || role === "SUPER_ADMIN";
@@ -14,7 +20,10 @@ export function can(subject: AccessSubject, ...keys: PermissionKey[]): boolean {
   return isOwner(subject.role) || keys.some((key) => subject.permissions[key]);
 }
 
-type PageRule = { any: PermissionKey[] } | { roles: UserRole[] };
+/** True when the subject holds at least one of the organization permissions. Being an owner of one branch is not enough. */
+export const canOrg = (subject: AccessSubject, ...keys: OrgPermission[]) => keys.some((key) => subject.org?.includes(key));
+
+type PageRule = { any: PermissionKey[] } | { roles: UserRole[] } | { org: OrgPermission[] };
 
 const hub = (role: UserRole): PageRule => ({ roles: ["OWNER", "MANAGER", role] });
 
@@ -45,7 +54,7 @@ export const PAGE_RULES: Record<string, PageRule> = {
   "/dashboard/staff": { any: ["staff.view"] },
   "/dashboard/workforce": { roles: ["OWNER", "MANAGER", "ACCOUNTANT"] },
   "/dashboard/settings": { any: ["settings.manage"] },
-  "/dashboard/marketing": { roles: ["OWNER", "MANAGER"] },
+  "/dashboard/marketing": { any: ["marketing.manage"] },
   "/dashboard/marketing/campaigns": { any: ["campaigns.manage", "campaigns.approve"] },
   "/dashboard/finance": { any: ["finance.view"] },
   "/dashboard/finance/transactions": { any: ["finance.reports"] },
@@ -73,7 +82,31 @@ export const PAGE_RULES: Record<string, PageRule> = {
   "/dashboard/inventory/stocktaking": { any: ["inventory.stock"] },
   "/dashboard/inventory/reports": { any: ["inventory.reports"] },
   "/dashboard/inventory/settings": { any: ["settings.manage"] },
+  "/dashboard/organization": { org: ["org.view"] },
+  "/dashboard/organization/branches": { org: ["org.branches", "org.staff", "org.settings", "org.audit"] },
+  "/dashboard/organization/staff": { org: ["org.staff"] },
+  "/dashboard/organization/settings": { org: ["org.settings"] },
+  "/dashboard/organization/menu": { org: ["org.menu", "org.pricing"] },
+  "/dashboard/organization/history": { org: ["org.audit"] },
+  "/dashboard/organization/warehouse": { org: ["org.stock"] },
+  "/dashboard/organization/purchases": { org: ["purchases.request", "purchases.approve"] },
+  "/dashboard/organization/transfers": { org: ["transfers.request", "transfers.approve", "transfers.dispatch", "transfers.receive", "org.stock"] },
+  "/dashboard/organization/funds": { org: ["funds.request", "funds.approve", "org.profit"] },
+  "/dashboard/organization/comparison": { org: ["org.revenue"] },
+  "/dashboard/organization/finance": { org: ["org.profit"] },
+  "/dashboard/organization/customers": { org: ["org.customers"] },
+  "/dashboard/organization/campaigns": { org: ["org.campaigns"] },
+  "/dashboard/organization/health": { org: ["org.health"] },
+  "/dashboard/organization/backup": { org: ["org.backup"] },
 };
+
+/** Pages about guests and sales, which a warehouse does not have. */
+const SALES_PAGES = [
+  "/dashboard", "/dashboard/pos", "/dashboard/orders", "/dashboard/sync", "/dashboard/manager", "/dashboard/waiter", "/dashboard/cashier", "/dashboard/rider", "/dashboard/reception", "/dashboard/cleaning",
+  "/dashboard/floor-map", "/dashboard/kitchen", "/dashboard/delivery", "/dashboard/payments", "/dashboard/bookings", "/dashboard/menu", "/dashboard/tables", "/dashboard/customers", "/dashboard/reviews",
+  "/dashboard/loyalty", "/dashboard/marketing", "/dashboard/analytics",
+];
+const path = (href: string) => href.split("?")[0];
 
 /** A page's own rule, or its closest parent's. "/dashboard" is a page, not the parent of all. */
 function ruleFor(href: string): PageRule | undefined {
@@ -86,10 +119,15 @@ function ruleFor(href: string): PageRule | undefined {
 }
 
 export function canVisit(subject: AccessSubject, href: string): boolean {
+  if (subject.branchKind === "WAREHOUSE" && SALES_PAGES.some((page) => path(href) === page || (page !== "/dashboard" && path(href).startsWith(`${page}/`)))) return false;
   const rule = ruleFor(href);
   if (!rule) return true;
+  if ("org" in rule) return canOrg(subject, ...rule.org);
   return "roles" in rule ? rule.roles.includes(subject.role) : can(subject, ...rule.any);
 }
+
+/** Where somebody starts. Organization roles have their own first page. */
+export const landingOf = (subject: Pick<AccessSubject, "role" | "landing">) => subject.landing ?? getRoleLandingRoute(subject.role);
 
 const ORDER_STATUS_PERMISSIONS: Record<OrderStatus, PermissionKey[]> = {
   PENDING_APPROVAL: ["orders.approve"],

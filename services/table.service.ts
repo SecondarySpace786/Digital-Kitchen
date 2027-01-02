@@ -2,6 +2,7 @@ import "server-only";
 import crypto from "node:crypto";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { prisma } from "@/lib/prisma";
+import { staffOf } from "@/services/organization/access.service";
 import { endVisit, ensureSession } from "@/services/dining-session.service";
 import { AppError, ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
 import { canSetTableStatus } from "@/lib/access";
@@ -39,7 +40,7 @@ async function assertWaiterBelongsToTenant(
 ) {
   if (!waiterId) return;
   const waiter = await prisma.user.findFirst({
-    where: { id: waiterId, restaurantId, isActive: true },
+    where: { id: waiterId, isActive: true, ...(await staffOf(restaurantId)) },
     select: { id: true },
   });
   if (!waiter) {

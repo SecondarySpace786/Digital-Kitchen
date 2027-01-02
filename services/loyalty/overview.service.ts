@@ -37,7 +37,7 @@ async function periodNumbers(db: Tx, restaurantId: string, { start, end }: Perio
 }
 
 /** What one point is worth: the set value, or the average of what the Reward Store gives for it. */
-async function valueOfPoint(db: Tx, restaurantId: string, pointValue: number) {
+export async function valueOfPoint(db: Tx, restaurantId: string, pointValue: number) {
   if (pointValue > 0) return pointValue;
   const [rewards, average] = await Promise.all([
     db.loyaltyReward.findMany({ where: { restaurantId, isActive: true, points: { gt: 0 } } }), db.loyaltyPurchase.aggregate({ where: { restaurantId, counts: true }, _avg: { amount: true } }),

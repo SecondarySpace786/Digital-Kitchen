@@ -1,6 +1,6 @@
 /** Reporting periods follow the restaurant's own calendar, not the server's. */
 export const PERIODS = [
-  "today", "yesterday", "this_week", "last_week", "this_month", "last_month",
+  "today", "yesterday", "last_7_days", "last_30_days", "this_week", "last_week", "this_month", "last_month",
   "last_3_months", "last_6_months", "this_year", "last_year", "custom",
 ] as const;
 export type PeriodKey = (typeof PERIODS)[number];
@@ -50,6 +50,8 @@ export function resolvePeriod(key: PeriodKey, timeZone: string, custom: { from?:
   const ranges: Record<PeriodKey, [string, string]> = {
     today: [today, today],
     yesterday: [addDays(today, -1), addDays(today, -1)],
+    last_7_days: [addDays(today, -6), today],
+    last_30_days: [addDays(today, -29), today],
     this_week: [monday, today],
     last_week: [addDays(monday, -7), addDays(monday, -1)],
     this_month: [monthStart(today), today],

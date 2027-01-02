@@ -453,6 +453,9 @@ export const createDeliveryOrderSchema = placeInput.extend({
       z.object({
         menuItemId: z.string().min(1),
         quantity: z.coerce.number().int().min(1).max(50),
+        variantId: z.string().optional(),
+        modifierIds: z.array(z.string()).max(40).optional(),
+        notes: z.string().trim().max(300).optional(),
       })
     )
     .min(1, "Select at least one dish for the delivery order."),

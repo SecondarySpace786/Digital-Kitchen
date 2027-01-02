@@ -1,6 +1,7 @@
 import NextAuth from "next-auth";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { authConfig } from "@/lib/auth.config";
+import { BRANCH_HEADER, METHOD_HEADER, READ_METHODS as READS } from "@/lib/organization/branch";
 import { PREVIEW_COOKIE } from "@/lib/preview";
 import { readPublicPath, type PublicPath } from "@/lib/seo/addresses";
 
@@ -10,7 +11,17 @@ const pageGuard = auth as unknown as (
   event: NextFetchEvent
 ) => Promise<Response>;
 
-const READS = new Set(["GET", "HEAD", "OPTIONS"]);
+/**
+ * Tells the handlers how they were called, which Next.js does not do, and which branch a download link belongs to.
+ * Both values are set here, so a browser cannot choose the first one.
+ */
+function describe(request: NextRequest) {
+  const headers = new Headers(request.headers);
+  headers.set(METHOD_HEADER, request.method);
+  const branch = request.nextUrl.searchParams.get("branch");
+  if (branch && !headers.has(BRANCH_HEADER)) headers.set(BRANCH_HEADER, branch);
+  return NextResponse.next({ request: { headers } });
+}
 
 /** A role preview may look at everything its role sees, and change nothing. */
 function blockPreviewWrites(request: NextRequest) {
@@ -25,7 +36,7 @@ function blockPreviewWrites(request: NextRequest) {
         { error: { code: "PREVIEW_READ_ONLY", message: "Preview is read-only. Exit preview to make changes." } },
         { status: 403 }
       )
-    : NextResponse.next();
+    : describe(request);
 }
 
 const LOOKUP_LIMIT_MS = 2_000;
@@ -60,7 +71,7 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
   if (!path) return isApi ? blockPreviewWrites(request) : pageGuard(request, event);
   const blocked = isApi ? blockPreviewWrites(request) : null;
   if (blocked?.status === 403) return blocked;
-  return (await answerAddress(request, path)) ?? NextResponse.next();
+  return (await answerAddress(request, path)) ?? blocked ?? NextResponse.next();
 }
 
 /*
@@ -121,6 +132,14 @@ export const config = {
     },
     {
       source: "/restaurants/:path*",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "next-router-segment-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+    {
+      source: "/branches/:path*",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "next-router-segment-prefetch" },

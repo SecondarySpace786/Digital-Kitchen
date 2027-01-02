@@ -2,7 +2,7 @@ import { slugify } from "@/lib/utils";
 
 /** Words that mean something else in the site's own addresses. */
 const RESERVED = new Set([
-  "about", "account", "activate", "admin", "api", "app", "assets", "blog", "book", "contact", "dashboard", "delivery", "demo", "features",
+  "about", "account", "activate", "admin", "api", "app", "assets", "blog", "book", "branches", "contact", "dashboard", "delivery", "demo", "features",
   "forgot-password", "help", "home", "kds", "login", "menu", "null", "pos", "privacy", "r", "register", "reset-password", "restaurants",
   "reviews", "rider", "robots", "settings", "sitemap", "sitemaps", "staff", "static", "support", "table", "tableos", "terms", "track",
   "undefined", "unsubscribe", "workspace", "www",
@@ -40,7 +40,7 @@ export interface PublicPath {
   root: string;
 }
 
-const PAGE = /^(\/(?:restaurants|delivery|book|reviews|staff|r))\/([^/]+)(\/.*)?$/;
+const PAGE = /^(\/(?:restaurants|delivery|book|reviews|staff|branches|r))\/([^/]+)(\/.*)?$/;
 const API = /^(\/api\/public\/r)\/([^/]+)(\/.*)?$/;
 
 /** Finds the restaurant's name in the address of a public page or its data. */

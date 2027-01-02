@@ -31,7 +31,8 @@ test("suggestions fit the page", () => {
 
 test("every suggestion is understood as the answer it promises, in all three languages", () => {
   for (const [topic, ...lines] of ALL_SUGGESTIONS) for (const line of lines) {
-    assert.equal(understand(line, { now: new Date(), timeZone: "UTC" })?.topic, topic, line);
+    const places = topic === "branches" ? [{ id: "a", name: "Gujrat", city: "Gujrat" }, { id: "b", name: "Lahore", city: "Lahore" }] : [];
+    assert.equal(understand(line, { now: new Date(), timeZone: "UTC", places })?.topic, topic, line);
   }
 });
 

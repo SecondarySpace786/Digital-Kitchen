@@ -13,6 +13,7 @@ import { ConflictError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { orderScope, tableScope } from "@/lib/scope";
 import { CLOSED_ORDER_STATUSES } from "@/lib/settlement";
+import { careDays, linkedForCare, type Linked } from "@/services/organization/people.service";
 import type { TenantSession } from "@/types";
 import { endAlerts, raiseAlerts, type NewAlert } from "./alert.service";
 import { cxReady } from "./ready";
@@ -59,16 +60,30 @@ const COMPLAINT_FACTS = {
   customerId: true, followUps: { select: { completedAt: true } },
 } satisfies Prisma.ComplaintSelect;
 
+/** Complaints made here, and recent ones the same verified person made in another branch. */
+async function complaintsOf(restaurantId: string, customerIds: string[], linked: Map<string, Linked[]>, now = new Date()): Promise<Prisma.ComplaintWhereInput> {
+  const elsewhere = [...linked.values()].flat().map((l) => l.customerId);
+  const here = { restaurantId, customerId: { in: customerIds } };
+  if (!elsewhere.length) return { ...here, onHold: false };
+  const since = new Date(now.getTime() - (await careDays(restaurantId)) * 86_400_000);
+  return { onHold: false, OR: [here, { customerId: { in: elsewhere }, createdAt: { gte: since } }] };
+}
+
+const ownAndLinked = <T extends { customerId: string | null }>(rows: T[], id: string, linked: Map<string, Linked[]>): (T & { branch?: string })[] =>
+  rows.flatMap((row) => {
+    if (row.customerId === id) return [row];
+    const other = linked.get(id)?.find((l) => l.customerId === row.customerId);
+    return other ? [{ ...row, branch: other.branch }] : [];
+  });
+
 /** Current service state for each customer that has complaints. */
 export async function attentionForCustomers(restaurantId: string, customerIds: string[], settings: ComplaintSettings, now = new Date()) {
   const result = new Map<string, Attention>();
   if (!customerIds.length || !settings.enabled || !settings.recognitionEnabled) return result;
-  const complaints = await prisma.complaint.findMany({
-    where: { restaurantId, customerId: { in: customerIds }, onHold: false },
-    select: COMPLAINT_FACTS,
-  });
+  const linked = await linkedForCare(prisma, customerIds);
+  const complaints = await prisma.complaint.findMany({ where: await complaintsOf(restaurantId, customerIds, linked, now), select: COMPLAINT_FACTS });
   for (const id of new Set(customerIds)) {
-    const own = complaints.filter((c) => c.customerId === id);
+    const own = ownAndLinked(complaints, id, linked);
     if (own.length) result.set(id, attentionOf(own, settings.attentionDays, now));
   }
   return result;
@@ -100,23 +115,26 @@ export interface History {
   lastComplaintAt: Date;
   /** The complaint to act on first. */
   complaint: { id: string; reference: string; title: string; version: number };
+  /** Set when it happened in another branch, which then keeps the complaint. */
+  branch: string | null;
   followUpId: string | null;
 }
 
 /** What a manager is told about each returning customer. */
 async function historyOf(restaurantId: string, customerIds: string[], states: Map<string, Attention>) {
+  const linked = await linkedForCare(prisma, customerIds);
   const rows = customerIds.length
     ? await prisma.complaint.findMany({
-        where: { restaurantId, customerId: { in: customerIds }, onHold: false }, orderBy: { createdAt: "desc" },
-        select: { id: true, reference: true, title: true, version: true, createdAt: true, customerId: true, followUps: { where: { completedAt: null }, orderBy: { dueAt: "asc" }, take: 1, select: { id: true } } },
+        where: await complaintsOf(restaurantId, customerIds, linked), orderBy: { createdAt: "desc" },
+        select: { id: true, reference: true, title: true, category: true, version: true, createdAt: true, customerId: true, followUps: { where: { completedAt: null }, orderBy: { dueAt: "asc" }, take: 1, select: { id: true } } },
       })
     : [];
   return new Map(customerIds.flatMap((id): [string, History][] => {
-    const own = rows.filter((r) => r.customerId === id);
+    const own = ownAndLinked(rows, id, linked);
     if (!own.length) return [];
     const active = new Set(states.get(id)?.active.map((c) => c.id));
-    const { id: complaintId, reference, title, version, followUps } = own.find((r) => active.has(r.id)) ?? own[0];
-    return [[id, { previousComplaints: own.length, lastComplaintAt: own[0].createdAt, complaint: { id: complaintId, reference, title, version }, followUpId: followUps[0]?.id ?? null }]];
+    const { id: complaintId, reference, title, category, version, followUps, branch } = own.find((r) => active.has(r.id)) ?? own[0];
+    return [[id, { previousComplaints: own.length, lastComplaintAt: own[0].createdAt, complaint: { id: complaintId, reference, version, title: branch ? category : title }, branch: branch ?? null, followUpId: branch ? null : followUps[0]?.id ?? null }]];
   }));
 }
 
@@ -128,20 +146,25 @@ const daysAgo = (date: Date) => {
 const VISIT_PREFIX = "returning:";
 
 /** Ends the notices about a returning customer once nothing about them needs attention. */
-export async function endReturningAlerts(restaurantId: string, customerId: string, settings: ComplaintSettings) {
+export async function endReturningAlerts(restaurantId: string, customerId: string, settings: ComplaintSettings, elsewhere = true) {
   const attention = (await attentionForCustomers(restaurantId, [customerId], settings)).get(customerId);
   if (attention && needsAttention(attention.state)) return;
   await prisma.staffAlert.updateMany({ where: { restaurantId, endedAt: null, dedupeKey: { startsWith: `${VISIT_PREFIX}${customerId}:` } }, data: { endedAt: new Date() } });
+  // Other branches may have been told about the same complaint.
+  if (!elsewhere) return;
+  for (const other of (await linkedForCare(prisma, [customerId])).get(customerId) ?? []) {
+    await endReturningAlerts(other.restaurantId, other.customerId, (await readExperience(other.restaurantId)).complaints, false);
+  }
 }
 
 /** Raises each notice once per visit, however many orders, refreshes or channels are involved. */
 async function raiseForVisit(restaurantId: string, customerId: string, alerts: NewAlert[]) {
   const prefix = `${VISIT_PREFIX}${customerId}:`;
-  await prisma.$transaction(async (tx) => {
+  return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext(${prefix}))) AS locked`;
     const recent = await tx.staffAlert.findMany({ where: { restaurantId, dedupeKey: { startsWith: prefix }, createdAt: { gte: new Date(Date.now() - VISIT_MS) } }, select: { dedupeKey: true } });
     const told = new Set(recent.map((a) => a.dedupeKey.slice(prefix.length).split(":")[0]));
-    await raiseAlerts(restaurantId, alerts.filter((a) => !told.has(a.key)).map((a) => ({ ...a, key: `${prefix}${a.key}:${a.contextId}` })), tx);
+    return raiseAlerts(restaurantId, alerts.filter((a) => !told.has(a.key)).map((a) => ({ ...a, key: `${prefix}${a.key}:${a.contextId}` })), tx);
   });
 }
 
@@ -182,20 +205,34 @@ async function alertTeams(row: CustomerRecognition, settings: ComplaintSettings)
     }];
   });
   const steps = instructionsFor(attention.active, ["FLOOR", "KITCHEN", "DELIVERY", "RECEPTION", "BILLING"]);
-  await raiseForVisit(row.restaurantId, row.customerId, [
+  const raised = await raiseForVisit(row.restaurantId, row.customerId, [
     ...(!settings.returningAlertsEnabled ? [] : [{
       key: "MANAGER", audience: ["OWNER", "MANAGEMENT"] as Audience[], severity: severity as NewAlert["severity"], contextId: row.id,
-      href: `/dashboard/customers/complaints?open=${history.complaint.id}`,
-      title: "Returning customer: service attention",
+      href: history.branch ? RETURNING : `/dashboard/customers/complaints?open=${history.complaint.id}`,
+      title: history.branch ? "Returning guest: service attention required" : "Returning customer: service attention",
       message: [
         `${customer?.name || row.label || "Customer"} is back ${table ? `at table ${table.number}` : CHANNEL_LABEL[row.channel as Channel]}.`,
         `Previous complaints: ${history.previousComplaints}. Last: ${daysAgo(history.lastComplaintAt)}.`,
-        `Previous issue: ${history.complaint.title}.`,
+        history.branch ? `Previous concern: ${history.complaint.title}, at ${history.branch}.` : `Previous issue: ${history.complaint.title}.`,
         `Recommended: ${steps[0] ?? SERVICE_ATTENTION_META[attention.state].guidance}`,
       ].join(" "),
     }]),
     ...teams,
   ]);
+  if (raised) await noteElsewhere(row.restaurantId, attention.active, "The guest came to {branch}. The team there was told what to check.", "System");
+}
+
+/** Keeps the original complaint's history complete when another branch looks after the guest. */
+async function noteElsewhere(restaurantId: string, active: Attention["active"], message: string, actorName: string, actorId?: string) {
+  const ids = active.filter((c) => c.branch).map((c) => c.id);
+  if (!ids.length) return;
+  const [here, complaints] = await Promise.all([
+    prisma.restaurant.findUniqueOrThrow({ where: { id: restaurantId }, select: { name: true } }),
+    prisma.complaint.findMany({ where: { id: { in: ids } }, select: { id: true, restaurantId: true } }),
+  ]);
+  await prisma.complaintEvent.createMany({
+    data: complaints.map((c) => ({ restaurantId: c.restaurantId, complaintId: c.id, kind: "BRANCH", message: message.replace("{branch}", here.name), data: { branchId: restaurantId }, actorId, actorName })),
+  });
 }
 
 /**
@@ -277,7 +314,13 @@ export async function acknowledgeRecognition(viewer: Viewer, id: string) {
     where: { id, restaurantId: viewer.restaurantId, acknowledgedAt: null },
     data: { acknowledgedAt: new Date(), acknowledgedBy: viewer.name },
   });
-  if (count) await endAlerts(viewer.restaurantId, { contextId: id });
+  if (!count) return;
+  await endAlerts(viewer.restaurantId, { contextId: id });
+  const row = await prisma.customerRecognition.findUniqueOrThrow({ where: { id }, select: { customerId: true } });
+  if (!row.customerId) return;
+  const { complaints } = await readExperience(viewer.restaurantId);
+  const attention = (await attentionForCustomers(viewer.restaurantId, [row.customerId], complaints)).get(row.customerId);
+  await noteElsewhere(viewer.restaurantId, attention?.active ?? [], "{branch} looked after the guest on a later visit.", viewer.name ?? "Staff", viewer.userId);
 }
 
 export interface AttentionView {

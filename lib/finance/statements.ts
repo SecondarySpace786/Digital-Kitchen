@@ -94,7 +94,7 @@ export interface CashMove {
 }
 
 const INVESTING: string[] = [ACCOUNT.equipment, ACCOUNT.furniture];
-const FINANCING: string[] = [ACCOUNT.capital, ACCOUNT.drawings, ACCOUNT.loans, ACCOUNT.openingEquity];
+const FINANCING: string[] = [ACCOUNT.capital, ACCOUNT.drawings, ACCOUNT.loans, ACCOUNT.openingEquity, ACCOUNT.interbranch];
 
 export function cashFlow(opening: number, moves: CashMove[]) {
   const of = (codes: string[]) => (m: CashMove) => m.against.some((c) => codes.includes(c));

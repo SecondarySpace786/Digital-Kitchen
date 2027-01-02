@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Field, FIELD, Loading, Problem, Section, when } from "@/features/complaints/parts";
 import { call, useFetched } from "@/features/complaints/request";
 import { Check, flip, LINK, useAction } from "@/features/loyalty/shared";
+import { MoveOrder } from "@/features/organization/MoveOrder";
 import type { Ranking } from "@/lib/delivery/assignment";
 import { FAILURE_REASONS } from "@/lib/delivery/stages";
 import { TOPICS } from "@/lib/realtime/topics";
@@ -123,6 +124,7 @@ export function DeliveryPanel({ id, onClose, onMap, mayReport }: { id: string; o
             {d.proofs.length > 0 && <div className="flex flex-wrap gap-2">{d.proofs.map((p) => <a key={p.id} className={LINK} href={`/api/delivery/proof/${p.id}`} target="_blank">{p.kind === "PHOTO" ? "Photo" : "Signature"} · {when(p.createdAt)}</a>)}</div>}</Section>
           <Section title="Items"><ul className="space-y-1.5">{d.lines.map((l) => <li key={l.id} className="flex justify-between gap-3"><span className="min-w-0 break-words"><b>{l.quantity} ×</b> {l.name}{l.options && <span className="block text-[11px] text-zinc-500">{l.options}</span>}{l.notes && <span className="block text-[11px] text-amber-800">{l.notes}</span>}</span><span className="shrink-0 tabular-nums">{money(l.unitPrice * l.quantity)}</span></li>)}</ul>
             <div className="space-y-1 border-t border-zinc-100 pt-2">{line("Food", d.bill.subtotal)}{d.bill.discount > 0 && line("Discounts", -d.bill.discount)}{d.bill.tax > 0 && line("Tax", d.bill.tax)}{line("Delivery fee", d.bill.fee, d.bill.adjusted ? `Set by ${d.bill.adjusted.by}: ${d.bill.adjusted.reason}` : d.bill.originalFee > d.bill.fee ? `Usually ${money(d.bill.originalFee)}` : null)}{d.bill.tip > 0 && line("Tip", d.bill.tip)}<p className="flex justify-between text-sm font-bold"><span>Total</span><span>{money(d.bill.total)}</span></p>{d.bill.paid > 0 && line("Paid", d.bill.paid)}{d.bill.due > 0 && <p className="flex justify-between font-bold text-amber-800"><span>{d.payment === "CASH" ? "Collect in cash" : "Still open"}</span><span>{money(d.bill.due)}</span></p>}</div></Section>
+          {d.actions.includes("approve") && <MoveOrder deliveryId={d.id} currency={d.currency} onMoved={onClose} />}
           {!d.closed && <Section title="Before it leaves"><div>{d.checklist.items.map((item) => <Check key={item} label={item} checked={d.checklist.done.includes(item)} disabled={busy || !d.actions.includes("pack")} onChange={() => void send({ action: "pack", checks: flip(d.checklist.done, item) }, "Checklist saved")} />)}</div>{d.checklist.by && <p className="text-[11px] text-zinc-500">Checked by {d.checklist.by}</p>}</Section>}
           {d.complaints.length > 0 && <Section title="Complaints">{d.complaints.map((c) => <Link key={c.id} href={`/dashboard/customers/complaints?open=${c.id}`} className="block font-semibold underline">{c.reference} · {c.title}</Link>)}</Section>}
           {d.earnings.length > 0 && <Section title="Rider pay">{d.earnings.map((e, i) => <React.Fragment key={i}>{line(`${e.kind.toLowerCase()} (${e.status.toLowerCase()})`, e.amount)}</React.Fragment>)}</Section>}

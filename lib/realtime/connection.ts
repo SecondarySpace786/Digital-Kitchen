@@ -1,3 +1,4 @@
+import { withBranch } from "@/lib/organization/tab-branch";
 import type { Topic } from "@/lib/realtime/topics";
 
 export type ConnectionStatus =
@@ -68,7 +69,7 @@ export function createLiveConnection(url: string, { closeWhenHidden = false } = 
   function open() {
     close();
     if (!navigator.onLine) return setStatus("offline");
-    source = new EventSource(url);
+    source = new EventSource(withBranch(url));
     alive();
 
     source.addEventListener("ready", () => {

@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { RealtimeProvider } from "@/components/realtime/RealtimeProvider";
 import { getPublicBookingInfo } from "@/services/booking.service";
 import { PublicBookingPage } from "@/features/bookings/PublicBookingPage";
+import { BranchNotice } from "@/features/public-site/BranchNotice";
 import { ProfileLink } from "@/features/public-site/parts";
 import { NOT_LISTED, restaurantMetadata } from "@/lib/seo/metadata";
 import { searchablePages } from "@/lib/seo/visibility";
@@ -30,6 +31,7 @@ export default async function BookRestaurantPage({
 
   return (
     <>
+      <BranchNotice venue={venue} />
       <main>
         <RealtimeProvider url={`/api/realtime?${new URLSearchParams({ slug })}`} closeWhenHidden>
           <PublicBookingPage initialData={initialData} />

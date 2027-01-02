@@ -7,17 +7,19 @@ import { parseSeoSettings } from "@/lib/seo/settings";
 import { absoluteUrl } from "@/lib/seo/site";
 import type { SitemapEntry } from "@/lib/seo/sitemap-xml";
 import { dishIsWorthListing, searchablePages } from "@/lib/seo/visibility";
+import { forGuests } from "@/services/organization/guests";
+import { listedOrganizations } from "@/services/organization/public.service";
 import { prisma } from "@/lib/prisma";
 
 /** One file holds at most 50,000 addresses: 200 restaurants with four pages and up to 240 dishes each stay below that. */
 const RESTAURANTS_PER_FILE = 200;
 const DISHES_PER_RESTAURANT = 240;
 
-const MAY_BE_LISTED = { isActive: true, demoWorkspace: { is: null } } satisfies Prisma.RestaurantWhereInput;
+const mayBeListed = async () => ({ isActive: true, demoWorkspace: { is: null }, ...(await forGuests()) }) satisfies Prisma.RestaurantWhereInput;
 
 /** The list of files: one for the site itself, and as many as the restaurants need. */
 export async function sitemapFiles(): Promise<SitemapEntry[]> {
-  const files = Math.ceil((await prisma.restaurant.count({ where: MAY_BE_LISTED })) / RESTAURANTS_PER_FILE);
+  const files = Math.ceil((await prisma.restaurant.count({ where: await mayBeListed() })) / RESTAURANTS_PER_FILE);
   return [{ url: absoluteUrl("/sitemaps/site") }, ...Array.from({ length: files }, (_, i) => ({ url: absoluteUrl(`/sitemaps/restaurants-${i + 1}`) }))];
 }
 
@@ -26,10 +28,13 @@ export const sitePages = (): SitemapEntry[] =>
 
 const latest = (...dates: (Date | null | undefined)[]) => new Date(Math.max(...dates.map((date) => date?.getTime() ?? 0)));
 
+/** The branch pages of organizations with at least one branch that may be listed. */
+export const branchPages = async (): Promise<SitemapEntry[]> => (await listedOrganizations()).map((slug) => ({ url: absoluteUrl(`/branches/${slug}`) }));
+
 /** The public pages of one group of restaurants. Null when there is no such group. */
 export async function restaurantPages(file: number): Promise<SitemapEntry[] | null> {
   const restaurants = await prisma.restaurant.findMany({
-    where: MAY_BE_LISTED,
+    where: await mayBeListed(),
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     skip: (file - 1) * RESTAURANTS_PER_FILE,
     take: RESTAURANTS_PER_FILE,

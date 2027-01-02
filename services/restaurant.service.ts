@@ -2,6 +2,8 @@ import "server-only";
 import bcrypt from "bcryptjs";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { prisma } from "@/lib/prisma";
+import { createOrganization } from "@/services/organization/setup.service";
+import { guardSharedSettings } from "@/services/organization/settings.service";
 import { claimAddress, isAddressFree } from "@/services/seo/address.service";
 import { isReserved } from "@/lib/seo/addresses";
 import { ConflictError, NotFoundError } from "@/lib/errors";
@@ -84,6 +86,8 @@ export async function registerRestaurantTenant(input: RegisterRestaurantInput) {
       },
     });
 
+    await createOrganization(tx, restaurant, owner.id);
+
     await tx.kitchenStation.createMany({
       data: DEFAULT_KITCHEN_STATIONS.map((station) => ({
         ...station,
@@ -158,6 +162,7 @@ export async function updateRestaurantSettings(
   input: UpdateSettingsInput
 ) {
   const updated = await prisma.$transaction(async (tx) => {
+    await guardSharedSettings(tx, restaurantId, { taxRate: input.taxRate, serviceChargeRate: input.serviceChargeRate, openingTime: input.openingTime || null, closingTime: input.closingTime || null, openingDays: input.openingDays || null });
     const restaurant = await tx.restaurant.update({
       where: { id: restaurantId },
       data: {

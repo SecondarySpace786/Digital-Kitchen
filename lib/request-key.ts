@@ -1,3 +1,5 @@
+import { tabBranch } from "@/lib/organization/tab-branch";
+
 export const REQUEST_KEY_HEADER = "Idempotency-Key";
 const KEEP_MS = 10 * 60_000;
 const PREFIX = "request:";
@@ -35,7 +37,7 @@ function write(name: string, key: string | null) {
  * a clear answer, so a second click, a retry or a refresh after a lost reply repeats the key.
  */
 export async function fetchOnce(url: string, init: RequestInit & { body: string }) {
-  const name = fingerprint(`${init.method ?? "POST"} ${url} ${init.body}`);
+  const name = fingerprint(`${init.method ?? "POST"} ${url} ${tabBranch() ?? ""} ${init.body}`);
   const key = read(name) ?? crypto.randomUUID();
   write(name, key);
   const response = await fetch(url, { ...init, headers: { ...init.headers, [REQUEST_KEY_HEADER]: key } });

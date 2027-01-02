@@ -4,6 +4,8 @@ import { billTotals } from "@/lib/bill-totals";
 import { AppError, NotFoundError } from "@/lib/errors";
 import { sumMoney } from "@/lib/finance/money";
 import { lineTotal } from "@/lib/pos/totals";
+import { menuUpToDate } from "@/services/organization/menu.service";
+import { assertOpenForGuests } from "@/services/organization/guests";
 import { prisma } from "@/lib/prisma";
 import { benefitChoiceSchema, guestOrderItemSchema } from "@/lib/validations/guest";
 import { readGuestIdentity } from "@/services/cx/identity.service";
@@ -27,6 +29,7 @@ export const cartQuoteInput = benefitChoiceSchema.extend(placeInput.shape).exten
 /** The whole bill for this address right now, worked out like the order itself will be. */
 export async function quoteCart(slug: string, input: z.infer<typeof cartQuoteInput>, readCookie: CookieReader) {
   const restaurant = await venue(slug);
+  await Promise.all([assertOpenForGuests(restaurant.id), menuUpToDate()]);
   const customerId = (await readGuestIdentity(restaurant.id, readCookie))?.customerId ?? null;
   const choice = customerId ? input : { couponCode: input.couponCode };
   const { lines } = await priceCart(prisma, restaurant.id, customerId, customerId ? input.voucherIds : [], input.items);

@@ -3,6 +3,7 @@
 import { useEffect, useId } from "react";
 
 const dirtyForms = new Set<string>();
+export const hasUnsaved = () => dirtyForms.size > 0;
 const MESSAGE = "You have unsaved changes. Leave without saving?";
 
 /** Marks a form as holding unsaved edits while `dirty` is true. */

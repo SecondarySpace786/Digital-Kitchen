@@ -1,4 +1,5 @@
 import { METHODS, type Ask, SALES_CHANNELS, STAFF_ROLES } from "./ask";
+import { branchesIn, branchFocus, branchRank, isBranchFocus, type Place } from "./branches";
 import { detectLanguage, normalise, type Language } from "./language";
 import { mendDateWords, periodsIn, samePeriod, type PeriodSpec } from "./periods";
 import { topicOf } from "./topics";
@@ -97,15 +98,18 @@ const CONTACT = /([a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})|(?<![a-z\d])(\+?\d[\d\s
 const LEADS_ON = /^(and|also|what about|how about|aur|or|phir|then|to|اور|now)(?=\s)/u;
 const LIMIT = /(?:^|\s)(?:top|best|bottom|worst|first|sirf|only)\s+(\d{1,2})(?=\s|$)|(?:^|\s)(\d{1,2})\s+(?:best|top|worst|dishes|items|dish)/;
 
+/** Words without a meaning of their own that are no names either. */
+const NOT_A_NAME = /^(z-report|breakeven|jazzcash|easypaisa|banktransfer|applepay|googlepay|cards?|both|dono|donon|ek|chart|vs|دونوں|net|food|specific|details?|complete|poora|puri|full|form|mein|waise|kindly|restaurant|business|karobar|status|info|information|data|same|again|dobara|separately|ny|ne|yeh|ye|food|cost)$/u;
+
 const EARLIER: Partial<Record<PeriodSpec["key"], PeriodSpec["key"]>> = { yesterday: "today", last_week: "this_week", last_month: "this_month", last_year: "this_year" };
 const ORDERED: PeriodSpec["key"][] = ["last_year", "this_year", "last_6_months", "last_3_months", "last_month", "this_month", "last_week", "this_week", "yesterday", "today"];
 /** Which of two periods is the newer one: "yesterday against today" is about today. */
 const newer = (a: PeriodSpec, b: PeriodSpec) => (a.key === "custom" && b.key === "custom" ? a.to! > b.to! : ORDERED.indexOf(a.key) >= ORDERED.indexOf(b.key));
 
-export interface Context { previous?: Ask | null; now: Date; timeZone: string; language?: Language }
+export interface Context { previous?: Ask | null; now: Date; timeZone: string; language?: Language; /** The branches the person may ask about, when there is more than one. */ places?: readonly Place[] }
 
 /** Turns a question into an Ask by fixed rules, or returns null when it is not clear enough. Needs no network and no AI. */
-export function understand(question: string, { previous, now, timeZone, language }: Context): Ask | null {
+export function understand(question: string, { previous, now, timeZone, language, places = [] }: Context): Ask | null {
   const text = mendDateWords(normalise(question));
   const meaning = meaningOf(text);
   const spoken = language ?? detectLanguage(question);
@@ -117,6 +121,8 @@ export function understand(question: string, { previous, now, timeZone, language
   if (code) return ask({ topic: code[1].startsWith("cmp") ? "complaints" : "order", subject: code[1].toUpperCase() });
   const page = PAGE.exec(text);
   if (page) return ask({ topic: "page", subject: (page[1] ?? page[2]).trim() });
+  const about = aboutBranches(text, { previous, now, timeZone, places });
+  if (about) return ask(about);
   const contact = CONTACT.exec(text);
   const { periods, tomorrow } = periodsIn(meaning.text, now, timeZone);
   if (contact && !periods.length) return ask({ topic: "lookup", subject: (contact[1] ?? contact[2]).trim() });
@@ -131,7 +137,7 @@ export function understand(question: string, { previous, now, timeZone, language
   const other = periods.length === 2 ? (period === periods[0] ? periods[1] : periods[0]) : undefined;
   const view = meaning.has("chart") ? "chart" as const : meaning.has("list") ? "table" as const : undefined;
   const limit = LIMIT.exec(text);
-  const names = meaning.unknown.filter((w) => !/^(z-report|breakeven|jazzcash|easypaisa|banktransfer|applepay|googlepay|cards?|both|dono|donon|ek|chart|vs|دونوں|net|food|specific|details?|complete|poora|puri|full|form|mein|waise|kindly|restaurant|business|karobar|status|info|information|data|same|again|dobara|separately|ny|ne|yeh|ye|food|cost)$/u.test(w));
+  const names = meaning.unknown.filter((w) => !NOT_A_NAME.test(w));
   const named = names.length > 0;
 
   const found = RULES.reduce<Found | false>((hit, rule) => hit || rule(meaning, { period: periods.length > 0, method: methods.length > 0, named }), false);
@@ -153,6 +159,22 @@ export function understand(question: string, { previous, now, timeZone, language
   const chosen = comparing ? comparison(period ?? kept ?? { key: topic.period }, other) : { period: period ?? kept ?? { key: topic.period }, ...(other && { versus: other }) };
   const prior = previous?.period && !samePeriod(previous.period, chosen.period) && previous.topic === found.topic ? previous.period : undefined;
   return { ...result, ...chosen, ...(prior && { prior }) };
+}
+
+/** A question about other branches or all of them. "And Lahore?" keeps the figure and the days of the question before. */
+function aboutBranches(text: string, { previous, now, timeZone, places }: Required<Pick<Context, "now" | "timeZone" | "places">> & Pick<Context, "previous">): Found | null {
+  const before = previous?.topic === "branches" ? previous : undefined;
+  const found = branchesIn(text, places, !!before && LEADS_ON.test(text));
+  if (!found) return null;
+  const meaning = meaningOf(found.rest);
+  const { periods } = periodsIn(meaning.text, now, timeZone);
+  const names = meaning.unknown.filter((w) => !NOT_A_NAME.test(w) && !/^(generate\w*|made|make|suggest|between|across|running|short|transfers?|increas\w*|rising|performs?|performing|has|together|each|every|har|tamam|saari|sari|online|offline|time|labou?r|sync\w*|connected|network|hub)$/.test(w));
+  const own = meaning.count || !before ? branchFocus(meaning, names.length > 0) : undefined;
+  const focus = own ?? (isBranchFocus(before?.focus) && !meaning.count ? before.focus : undefined);
+  const period = (periods.length === 2 && newer(periods[1], periods[0]) ? periods[1] : periods[0]) ?? before?.period;
+  const rank = branchRank(text, focus);
+  const ids = found.ids.length ? found.ids : before && LEADS_ON.test(text) ? before.branchIds : undefined;
+  return { topic: "branches", ...(focus && { focus }), ...(period && { period }), ...(rank && { rank }), ...(ids?.length && { branchIds: ids }), ...(names.length && { subject: names.join(" ").slice(0, 80) }), ...(meaning.has("chart") ? { view: "chart" } : meaning.has("list") ? { view: "table" } : {}) };
 }
 
 /** "Compare with yesterday" puts today beside yesterday. */

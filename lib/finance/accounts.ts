@@ -9,7 +9,7 @@ export interface AccountSpec {
 
 export const ACCOUNT = {
   cash: "1000", drawer: "1010", pettyCash: "1020", bank: "1100", jazzcash: "1110", easypaisa: "1120", cardClearing: "1130",
-  receivable: "1200", riderCash: "1210", inventory: "1300", equipment: "1500", furniture: "1510", prepaid: "1600",
+  receivable: "1200", riderCash: "1210", interbranch: "1250", inventory: "1300", equipment: "1500", furniture: "1510", prepaid: "1600",
   payable: "2000", bills: "2050", salariesPayable: "2100", tax: "2200", riderPayable: "2110", tips: "2300", deposits: "2400", loans: "2500",
   capital: "3000", drawings: "3100", openingEquity: "3900",
   foodSales: "4000", deliveryIncome: "4100", serviceIncome: "4200", otherIncome: "4900", discounts: "4950", salesReturns: "4960",
@@ -39,7 +39,7 @@ export const CHART_OF_ACCOUNTS: AccountSpec[] = [
   asset(ACCOUNT.cash, "Cash in Hand", true), asset(ACCOUNT.drawer, "Cash Drawer", true), asset(ACCOUNT.pettyCash, "Petty Cash", true),
   asset(ACCOUNT.bank, "Bank Account", true), asset(ACCOUNT.jazzcash, "JazzCash", true), asset(ACCOUNT.easypaisa, "Easypaisa", true),
   asset(ACCOUNT.cardClearing, "Card Settlements", true),
-  asset(ACCOUNT.receivable, "Accounts Receivable"), asset(ACCOUNT.riderCash, "Cash with Riders"), asset(ACCOUNT.inventory, "Inventory"), asset(ACCOUNT.equipment, "Equipment"),
+  asset(ACCOUNT.receivable, "Accounts Receivable"), asset(ACCOUNT.riderCash, "Cash with Riders"), asset(ACCOUNT.interbranch, "Owed by Other Branches"), asset(ACCOUNT.inventory, "Inventory"), asset(ACCOUNT.equipment, "Equipment"),
   asset(ACCOUNT.furniture, "Furniture"), asset(ACCOUNT.prepaid, "Prepaid Expenses"),
   liability(ACCOUNT.payable, "Supplier Payables"), liability(ACCOUNT.bills, "Bills Payable"),
   liability(ACCOUNT.salariesPayable, "Salaries Payable"), liability(ACCOUNT.riderPayable, "Rider Earnings Payable"), liability(ACCOUNT.tax, "Tax Payable"), liability(ACCOUNT.tips, "Tips Payable"),

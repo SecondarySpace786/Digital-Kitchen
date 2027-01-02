@@ -2,6 +2,7 @@ import { connection, NextResponse } from "next/server";
 import { contactEmail, parseWorkProfile } from "@/lib/employee";
 import { handleApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { staffOf } from "@/services/organization/access.service";
 import { requireApiPermission } from "@/lib/tenant";
 
 export async function GET() {
@@ -11,7 +12,7 @@ export async function GET() {
 
     const [users, activeShifts, assignedTables] = await Promise.all([
       prisma.user.findMany({
-        where: { restaurantId: session.restaurantId },
+        where: await staffOf(session.restaurantId),
         orderBy: [{ isActive: "desc" }, { role: "asc" }, { name: "asc" }],
         select: {
           id: true,

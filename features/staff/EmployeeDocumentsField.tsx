@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
+import { withBranch } from "@/lib/organization/tab-branch";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
@@ -263,7 +264,7 @@ export function EmployeeDocumentsField({
     formData.append("label", label || EMPLOYEE_DOCUMENT_CATEGORIES[category]);
 
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/staff/documents/upload");
+    xhr.open("POST", withBranch("/api/staff/documents/upload"));
     setProgress(5);
 
     xhr.upload.onprogress = (event) => {

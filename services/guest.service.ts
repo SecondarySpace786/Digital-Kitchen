@@ -10,6 +10,7 @@ import { parseCxSettings } from "@/lib/cx/settings";
 import { roundMoney, sumMoney } from "@/lib/finance/money";
 import { isOpenNow } from "@/lib/restaurant-hours";
 import { lineTotal } from "@/lib/pos/totals";
+import { assertOpenForGuests } from "@/services/organization/guests";
 import { prisma } from "@/lib/prisma";
 import { sendWhatsAppAlert } from "@/lib/whatsapp";
 import { AppError, ConflictError, NotFoundError } from "@/lib/errors";
@@ -723,6 +724,7 @@ export async function placeGuestOrder(
   if (earlier) return earlier;
   await refuseIfEarlierArrived(restaurant.id, input.unconfirmedIds.map((id) => orderIdFor("qr", table.id, id)));
   await assertReachableForGuests(restaurant.id);
+  await assertOpenForGuests(restaurant.id);
 
   assertGuestAccess(access);
   if (!cx.guestOrderingEnabled) {

@@ -116,6 +116,7 @@ export const ENTRY_TYPES = {
   REFERRAL_BONUS: "Referral bonus",
   BIRTHDAY_BONUS: "Birthday bonus",
   CAMPAIGN_BONUS: "Bonus",
+  MOVED: "Moved between branches",
   ADJUSTMENT: "Manual adjustment",
 } as const;
 export type EntryType = keyof typeof ENTRY_TYPES;

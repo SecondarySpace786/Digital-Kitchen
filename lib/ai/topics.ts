@@ -111,6 +111,7 @@ export const TOPICS = {
   kitchen: live(say("Kitchen right now", "Is waqt ka kitchen", "اس وقت کا کچن"), "kitchen stations and how many tickets each has now", "kitchen.view"),
   offers: live(say("Offers and vouchers", "Offers aur vouchers", "آفرز اور واؤچرز"), "active promotions, coupons and vouchers", "campaigns.manage", "loyalty.manage", "customers.view"),
   lookup: live(say("Search", "Talash", "تلاش"), "find a customer, order or booking by name, phone or email", "customers.view"),
+  branches: live(say("Branches", "Branches", "برانچیں"), "comparing branches, or a question about another branch or all branches together", "ai.use"),
   hours: live(say("Opening hours", "Khulne ke auqat", "کھلنے کے اوقات"), "opening hours", "ai.use"),
   briefing: live(say("Briefing", "Briefing", "بریفنگ"), "morning, afternoon, evening, weekly or monthly briefing", "reports.view"),
   myWork: live(say("Your work", "Aap ka kaam", "آپ کا کام"), "the person's own open tasks", "ai.use"),

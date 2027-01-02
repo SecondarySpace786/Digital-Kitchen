@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Download, FlaskConical, LogIn, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
+import { Building2, Download, FlaskConical, LogIn, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/ToastProvider";
-import { demoAction, generate, loadDemo, switchSession, type DemoOverview } from "@/features/demo/api";
+import { demoAction, generate, generateBranches, loadDemo, switchSession, type DemoOverview } from "@/features/demo/api";
 import { GeneratorCard, type GenerateOptions } from "@/features/demo/GeneratorCard";
 import { SimulationCard } from "@/features/demo/SimulationCard";
 import { saveBlob, type ProgressState } from "@/features/settings/backup/api";
@@ -183,6 +183,23 @@ export function DemoTestingPanel() {
                 ))}
               </ul>
             )}
+          </Section>
+
+          <Section title="Demo branches">
+            <p className="text-xs text-zinc-600">
+              {status.branches.length > 1
+                ? status.branches.map((b) => `${b.restaurant.name} (${b.code})`).join(", ")
+                : "Turns the demo into an organization: Gujrat, Lahore, Islamabad, Gujranwala and Sialkot, with a central warehouse, transfers and shared guests."}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" disabled={busy} leftIcon={<Building2 className="h-3.5 w-3.5" />} onClick={() => setConfirm({ title: "Create the demo branches?", body: "Older demo branches are replaced. The main demo restaurant keeps its records.", label: "Create branches", run: async () => {
+                const result = await generateBranches(setProgress);
+                toast({ title: `${result.branches} branches ready in ${(result.ms / 1000).toFixed(0)}s`, variant: "success" });
+              } })}>
+                {status.branches.length > 1 ? "Build the branches again" : "Create demo branches"}
+              </Button>
+              {status.branches.length > 1 && data.inDemo && <Link href="/dashboard/organization" className="inline-flex h-8 items-center text-xs font-semibold text-amber-700 hover:underline">Open head office</Link>}
+            </div>
           </Section>
 
           <Section title="Live simulation">

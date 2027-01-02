@@ -25,16 +25,16 @@ export function DashboardCard({
   return (
     <div
       className={cn(
-        "motion-card rounded-2xl border border-zinc-200/90 bg-white p-5 shadow-xs hover:border-zinc-300",
+        "motion-card rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs sm:p-5 hover:border-zinc-300",
         className
       )}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+        <div className="@container min-w-0 flex-1">
+          <p className="text-xs font-semibold uppercase tracking-wider break-words text-zinc-500">
             {title}
           </p>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-zinc-900 tabular-nums">
+          <p className="mt-2 text-[clamp(0.875rem,11cqw,1.5rem)] leading-8 font-bold tracking-tight wrap-anywhere text-zinc-900 tabular-nums">
             <AnimatedCounter value={value} />
           </p>
         </div>

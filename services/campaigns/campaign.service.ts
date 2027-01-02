@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { getZonedParts, parseZonedDateTime } from "@/lib/timezone";
 import type { Staff } from "@/services/loyalty/catalog.service";
 import { blockedReason, findAudience } from "./audience.service";
+import { alreadyReached, siblingCampaigns } from "./group.service";
 import { queueMessages, retryFailed, wordingFor, type NewMessage } from "./message.service";
 
 const TX = { timeout: 60_000, maxWait: 10_000 };
@@ -103,15 +104,18 @@ async function start(campaign: Campaign, now: Date) {
     prisma.restaurant.findUniqueOrThrow({ where: { id: restaurantId }, select: { slug: true } }),
   ]);
   if (campaign.offerId && (!offer?.isActive || (offer.endsAt && offer.endsAt <= now))) throw new ConflictError("Its coupon is not active any more.");
-  const fill = await wordingFor(prisma, restaurantId);
+  const [fill, group] = await Promise.all([wordingFor(prisma, restaurantId), siblingCampaigns(campaign.id)]);
   const round = campaign.round + 1;
-  const messages: NewMessage[] = people.flatMap((person) => (campaign.channels as MessageChannel[]).filter((c) => !blockedReason(person, c, "MARKETING")).map((channel) => ({
+  const all: NewMessage[] = people.flatMap((person) => (campaign.channels as MessageChannel[]).filter((c) => !blockedReason(person, c, "MARKETING")).map((channel) => ({
     restaurantId, customerId: person.id, key: `campaign:${campaign.id}:${round}:${channel}:${person.id}`, channel, purpose: "MARKETING" as const, campaignId: campaign.id, offerId: offer?.id ?? null,
     subject: fill(content.subject, person, { coupon: offer?.code ?? "", expiry: offer?.endsAt }), body: fill(content.body, person, { coupon: offer?.code ?? "", expiry: offer?.endsAt }),
     ctaLabel: content.ctaLabel || null, ctaUrl: content.ctaUrl || (content.ctaLabel ? `/delivery/${restaurant.slug}` : null), imageUrl: design?.imageUrl ?? null,
   })));
   await prisma.$transaction(async (tx) => {
-    const { count } = await tx.campaign.updateMany({ where: { id: campaign.id, status: "SCHEDULED", round: campaign.round }, data: { status: "PROCESSING", round, startedAt: now, finishedAt: null, statusNote: messages.length ? null : "Nobody could receive it: no permission or no contact details." } });
+    const reached = group ? await alreadyReached(tx, group, round, people.map((p) => p.id)) : null;
+    const byId = new Map(people.map((p) => [p.id, p]));
+    const messages = reached ? all.filter((m) => !reached(byId.get(m.customerId)!, m.channel)) : all;
+    const { count } = await tx.campaign.updateMany({ where: { id: campaign.id, status: "SCHEDULED", round: campaign.round }, data: { status: "PROCESSING", round, startedAt: now, finishedAt: null, statusNote: messages.length ? null : all.length ? "Everybody already got it from another branch." : "Nobody could receive it: no permission or no contact details." } });
     if (count) for (let i = 0; i < messages.length; i += 500) await queueMessages(tx, messages.slice(i, i + 500));
   }, TX);
 }

@@ -1,6 +1,7 @@
 import "server-only";
 import net from "node:net";
 import { cache } from "react";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import type { UserRole } from "@prisma/client";
@@ -9,8 +10,10 @@ import { isPinAuthMode, PIN_DEV_USER_ID } from "@/lib/auth-mode";
 import { isLoginActive } from "@/services/login-session.service";
 import { AppError, ForbiddenError, UnauthorizedError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
-import { canVisit, can } from "@/lib/access";
-import { getRoleLandingRoute, type PermissionKey } from "@/lib/rbac";
+import { canVisit, can, landingOf } from "@/lib/access";
+import { BRANCH_COOKIE, BRANCH_HEADER, METHOD_HEADER, READ_METHODS, readChoice } from "@/lib/organization/branch";
+import type { PermissionKey } from "@/lib/rbac";
+import { resolveSeat } from "@/services/organization/access.service";
 import { loadPreview, loadStaff, roleAccess } from "@/lib/viewer";
 import type { TenantSession } from "@/types";
 
@@ -93,11 +96,18 @@ function getOpenAccessSession(): TenantSession {
   };
 }
 
+/** The branch this request is for. A browser tab names the branch it was drawn for; a page opened fresh uses the last choice. */
+async function wantedBranch(userId: string) {
+  const named = (await headers()).get(BRANCH_HEADER);
+  if (named) return { id: named, named: true };
+  return { id: readChoice((await cookies()).get(BRANCH_COOKIE)?.value, userId), named: false };
+}
+
 /**
  * The signed-in user with access read from the database.
- * Null when signed out, or when the account has since been removed or disabled.
+ * Null when signed out, "revoked" when the account was removed or disabled, "elsewhere" when this tab's branch is closed to them now.
  */
-const resolveViewer = cache(async (): Promise<TenantSession | null | "revoked"> => {
+const resolveViewer = cache(async (): Promise<TenantSession | null | "revoked" | "elsewhere"> => {
   const session = await auth();
   const user = session?.user;
   if (!user?.id) return null;
@@ -125,21 +135,32 @@ const resolveViewer = cache(async (): Promise<TenantSession | null | "revoked"> 
   const [staff, loginActive] = await Promise.all([loadStaff(user.id), user.loginId ? isLoginActive(user.loginId) : true]);
   if (!staff) return "revoked";
 
-  const { access, restaurant, mustChangeCredential, sessionsRevokedAt } = staff;
+  const { mustChangeCredential, sessionsRevokedAt } = staff;
   if (sessionsRevokedAt && (user.authAt ?? 0) < sessionsRevokedAt.getTime()) return "revoked";
   if (!loginActive) return "revoked";
+  if (staff.access.role === "SUPER_ADMIN") {
+    return { ...staff.access, ...identity, mustChangeCredential, restaurantId: staff.restaurant?.id ?? null, restaurantSlug: staff.restaurant?.slug ?? null, restaurantName: staff.restaurant?.name ?? null };
+  }
+
+  const wanted = await wantedBranch(user.id);
+  const { seat, refused } = await resolveSeat(staff, wanted.id);
+  // Carrying on in another branch would write this tab's work to the wrong place.
+  if (refused && wanted.named) return "elsewhere";
+  if (!seat) return "revoked";
+  const { restaurant, access, ...place } = seat;
   const viewer: TenantSession = {
     ...access,
     ...identity,
+    ...place,
     mustChangeCredential,
-    restaurantId: restaurant?.id ?? null,
-    restaurantSlug: restaurant?.slug ?? null,
-    restaurantName: restaurant?.name ?? null,
+    restaurantId: restaurant.id,
+    restaurantSlug: restaurant.slug,
+    restaurantName: restaurant.name,
   };
 
-  const preview = restaurant && (await loadPreview(viewer, restaurant.id));
+  const preview = await loadPreview(viewer, restaurant.id);
   return preview
-    ? { ...viewer, ...preview.access, userId: preview.userId, previewLabel: preview.label }
+    ? { ...viewer, ...preview.access, userId: preview.userId, previewLabel: preview.label, org: [], landing: undefined, roleLabel: undefined }
     : viewer;
 });
 
@@ -153,6 +174,7 @@ export async function requireSessionForPage(): Promise<TenantSession> {
   const viewer = await resolveViewer();
   // Signing out first stops a stale cookie bouncing between /login and /dashboard.
   if (viewer === "revoked") redirect("/api/session/end");
+  if (viewer === "elsewhere") redirect("/api/branches/home");
   if (viewer?.mustChangeCredential) redirect("/account/credential");
   if (viewer) return viewer;
   if (isPinAuthMode()) return getOpenAccessSession();
@@ -193,7 +215,7 @@ export async function requireTenantPageSession(): Promise<TenantSession> {
 export async function requirePageAccess(href: string): Promise<TenantSession> {
   const session = await requireTenantPageSession();
   if (!canVisit(session, href)) {
-    const landing = getRoleLandingRoute(session.role);
+    const landing = landingOf(session);
     // "/dashboard" is where sign-in sends everyone, so reaching it is not an error.
     redirect(href === "/dashboard" ? landing : `${landing}?error=forbidden`);
   }
@@ -219,6 +241,9 @@ export async function requireTenantApiSession(
 ): Promise<TenantSession & { restaurantId: string }> {
   const viewer = await resolveViewer();
   const pinMode = isPinAuthMode();
+  if (viewer === "elsewhere") {
+    throw new AppError("You no longer have access to this branch. Reload the page to go on in your own branch.", 403, "BRANCH_CLOSED_TO_YOU");
+  }
 
   if (viewer === "revoked" || (!viewer && !pinMode)) {
     throw new UnauthorizedError();
@@ -230,6 +255,10 @@ export async function requireTenantApiSession(
 
   if (allowedRoles && !allowedRoles.includes(session.role)) {
     throw new ForbiddenError();
+  }
+  // A request whose method is unknown counts as a change.
+  if (session.readOnly && !READ_METHODS.has((await headers()).get(METHOD_HEADER) ?? "")) {
+    throw new ForbiddenError("Your role can look at everything here, but not change it.");
   }
 
   let { restaurantId, restaurantSlug, restaurantName } = session;
@@ -269,7 +298,7 @@ export async function requireApiPermission(...keys: PermissionKey[]) {
 /** Only somebody who was told to replace a temporary secret, on a login that is still valid. */
 export async function requireCredentialChange() {
   const viewer = await resolveViewer();
-  if (!viewer || viewer === "revoked") throw new UnauthorizedError();
+  if (!viewer || viewer === "revoked" || viewer === "elsewhere") throw new UnauthorizedError();
   if (!viewer.mustChangeCredential) throw new ForbiddenError("Change your password under Account security.");
   return { userId: viewer.userId, loginId: viewer.loginId };
 }

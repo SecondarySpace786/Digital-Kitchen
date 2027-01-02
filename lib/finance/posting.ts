@@ -193,3 +193,21 @@ export function expensePayment(payment: { id: string; date: Date; amount: Amount
 }
 
 export const reverse = (entryLines: Line[]): Line[] => entryLines.map((l) => ({ account: l.account, debit: l.credit, credit: l.debit }));
+
+export interface BranchValueSource { id: string; kind: string; date: Date; value: Amount; refNumber: string; accountCode: string | null }
+
+/** Stock or money moving between branches of one organization. It is never a sale or a purchase. */
+export function branchValue(entry: BranchValueSource): Posting | null {
+  const value = fromMinor(toMinor(entry.value));
+  const money = entry.accountCode ?? ACCOUNT.bank;
+  const sides: Record<string, [text: string, debit: string, credit: string]> = {
+    STOCK_OUT: ["Stock sent to another branch", ACCOUNT.interbranch, ACCOUNT.inventory],
+    STOCK_IN: ["Stock from another branch", ACCOUNT.inventory, ACCOUNT.interbranch],
+    STOCK_LOSS: ["Stock lost between branches", ACCOUNT.wastage, ACCOUNT.interbranch],
+    MONEY_OUT: ["Money sent to another branch", ACCOUNT.interbranch, money],
+    MONEY_IN: ["Money from another branch", money, ACCOUNT.interbranch],
+    MONEY_LOSS: ["Money lost between branches", ACCOUNT.cashShortage, ACCOUNT.interbranch],
+  };
+  const side = sides[entry.kind];
+  return side && value ? posting("BRANCH", entry.id, entry.date, `${side[0]}: ${entry.refNumber}`, lines([side[1], value], [side[2], -value])) : null;
+}

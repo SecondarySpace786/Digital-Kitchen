@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { matchBalances } from "@/services/loyalty/ledger.service";
+import { organizationReadyIn } from "@/services/organization/ready";
 import { loyaltyReadyIn } from "@/services/loyalty/ready";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { LIMITS, parseBackup, type AssetEntry, type BackupData, type BackupDocument } from "@/lib/backup/archive";
@@ -20,7 +21,7 @@ import {
   type Progress,
 } from "@/lib/backup/database";
 import { planRestore, type RestorePlan } from "@/lib/backup/plan";
-import { CONTACT_FIELDS, MODULES, PAYMENT_DESTINATION_FIELDS, type ModuleId } from "@/lib/backup/registry";
+import { CONTACT_FIELDS, MODULES, PAYMENT_DESTINATION_FIELDS, type ModuleId, type Row } from "@/lib/backup/registry";
 import { getBackupStorage } from "@/lib/backup/storage";
 import { containsDemoData } from "@/lib/demo/detect";
 import { isDemoRestaurant } from "@/lib/demo/sandbox";
@@ -167,11 +168,31 @@ interface PlanContext {
   tx: Parameters<typeof findOccupied>[0];
 }
 
+/** Clearing customers also unlinks them from the same people in other branches, so the links are put back afterwards. */
+async function rememberLinks(tx: PlanContext["tx"], restaurantId: string) {
+  if (!(await organizationReadyIn(tx))) return null;
+  const links = await tx.organizationCustomerLink.findMany({ where: { restaurantId } });
+  return async () => {
+    const back = new Set((await tx.customer.findMany({ where: { id: { in: links.map((l) => l.customerId) }, restaurantId }, select: { id: true } })).map((c) => c.id));
+    await tx.organizationCustomerLink.createMany({ data: links.filter((l) => back.has(l.customerId)), skipDuplicates: true });
+  };
+}
+
+/** People of the other branches who are named in the file but left no record here any more. */
+async function colleagues(tx: PlanContext["tx"], restaurantId: string, data: BackupData, current: BackupData): Promise<Row[]> {
+  if (!(await organizationReadyIn(tx))) return [];
+  const here = new Set(current.User?.map((u) => u.id));
+  const wanted = (data.User ?? []).map((u) => String(u.id)).filter((userId) => !here.has(userId));
+  if (!wanted.length) return [];
+  return tx.user.findMany({ where: { id: { in: wanted }, restaurant: { branch: { is: { organization: { branches: { some: { restaurantId } } } } } } }, select: { id: true, restaurantId: true, email: true, role: true } });
+}
+
 async function buildPlan({ actor, request, data, current, foreign, resolveImage, tx }: PlanContext) {
   const complete = request.mode === "complete";
   // Complete restore replaces business records but never accounts or the workspace itself.
   const replaced: BackupData = complete ? { ...current, Restaurant: [], User: [] } : {};
-  const remaining: BackupData = complete ? { Restaurant: current.Restaurant, User: current.User } : current;
+  const people = [...(current.User ?? []), ...(await colleagues(tx, actor.restaurantId, data, current))];
+  const remaining: BackupData = { ...(complete ? { Restaurant: current.Restaurant } : current), User: people };
   return planRestore({
     incoming: data,
     current: remaining,
@@ -322,8 +343,10 @@ export async function runRestore(actor: Actor, request: RestoreRequest, onProgre
         if (request.mode === "complete") await assertNoNewOrders(tx, actor.restaurantId, startedAt);
         const current = await readWorkspace(tx, actor.restaurantId);
         const finalPlan = await buildPlan({ ...context, current, resolveImage, tx });
+        const keepLinks = request.mode === "complete" ? await rememberLinks(tx, actor.restaurantId) : null;
         if (request.mode === "complete") await clearWorkspace(tx, actor.restaurantId);
         await applySteps(tx, finalPlan.steps, (model, done, total) => onProgress(`Restoring ${model}`, done, total));
+        await keepLinks?.();
         onProgress("Verifying restored data", 0, 1);
         await verifySteps(tx, actor.restaurantId, finalPlan.steps);
         if (await loyaltyReadyIn(tx)) await matchBalances(tx, actor.restaurantId, "Balance kept when a backup was restored");

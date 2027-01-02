@@ -47,6 +47,8 @@ export const TOPICS = {
   complaints: ["Complaint", "ComplaintEvent", "ComplaintFollowUp", "ServiceRecovery", "CustomerRecognition", "ComplaintCategory", "ReviewScreening"],
   attention: ["CustomerRecognition", "Complaint", "ServiceRecovery", "ComplaintFollowUp", "Order", "Table", "TableBooking"],
   settings: ["Restaurant"],
+  /** Signals reach a screen from its own branch only, so head office pages also look again every minute. */
+  organization: ["Branch", "BranchEntry", "PurchaseRequest", "Restaurant", "StaffAlert"],
   /** Records that change a figure. The ledger is left out: it is written from these and would only load everything twice. */
   analytics: ["Order", "Payment", "PaymentRefund", "Expense", "StockMovement", "Delivery", "DeliveryJob", "LoyaltyTransaction", "Complaint", "ServiceRecovery", "Review", "StaffShift", "MenuItem", "Recipe", "AnalyticsSettings"],
   businessAlerts: ["BusinessAlert"],

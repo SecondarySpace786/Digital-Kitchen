@@ -229,7 +229,7 @@ describe("installing and updating on Windows", { skip: process.platform !== "win
     seal();
   });
 
-  test("the installed Hub works, and an update keeps what has not reached the cloud", async () => {
+  test("the installed Hub works, and an update keeps what has not reached the cloud", async (t) => {
     // The setup talks to the Hub of its own folder, never to another one on this computer.
     mkdirSync(path.join(target, "data"), { recursive: true });
     writeFileSync(path.join(target, "data", "config.json"), JSON.stringify({ name: "Installed", port: await freePort(), consolePort: await freePort(), backupFolder: null }));
@@ -242,6 +242,8 @@ describe("installing and updating on Windows", { skip: process.platform !== "win
     await installed.start();
     await installed.pair(cloud, a.owner);
     const device = await new TestDevice(installed, cloud.url, a.owner.userId).join("Office", "MANAGER");
+    // An open device keeps the whole run alive when this test fails.
+    t.after(() => device.close());
     await device.ready();
     cloud.online = false;
     const s = makeSale(a, menu, device.key.deviceId, [{ dish: "burger", quantity: 1 }], { pay: 500 });
@@ -259,7 +261,6 @@ describe("installing and updating on Windows", { skip: process.platform !== "win
     cloud.online = true;
     await until(async () => { const state = await installed!.sync(); return state.state === "ONLINE" && !state.pending; }, "the sale from before the update");
     assert.deepEqual(await counts(), { orders: before.orders + 1, payments: before.payments + 1 });
-    device.close();
   });
 
   test("removing the program keeps the data", async () => {

@@ -13,6 +13,8 @@ export interface AttentionComplaint {
   satisfaction: string | null;
   resolvedAt: Date | null;
   followUps: { completedAt: Date | null }[];
+  /** The branch it happened in, when that is not this one. */
+  branch?: string;
 }
 
 export interface Attention {

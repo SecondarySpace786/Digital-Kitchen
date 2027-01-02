@@ -90,7 +90,7 @@ const LOADERS: Record<DataSetKey, Loader> = {
 
   workforce: async ({ restaurantId, window, profile, now }) => {
     const [users, shifts] = await Promise.all([
-      prisma.user.findMany({ where: { restaurantId }, select: { id: true, name: true, role: true, customRole: { select: { name: true } } } }),
+      prisma.user.findMany({ where: { OR: [{ restaurantId }, { shifts: { some: { restaurantId } } }] }, select: { id: true, name: true, role: true, customRole: { select: { name: true } } } }),
       prisma.staffShift.findMany({ where: { restaurantId, clockInAt: { gte: window.start, lt: window.end } }, select: { userId: true, clockInAt: true, clockOutAt: true } }),
     ]);
     return users.flatMap((u): FactRow[] => {

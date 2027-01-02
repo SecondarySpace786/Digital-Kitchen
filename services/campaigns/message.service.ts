@@ -7,6 +7,7 @@ import { formatDate } from "@/lib/loyalty/dates";
 import { CONSENT_CHANNELS, personalize, permissionsFor, type MessageChannel } from "@/lib/loyalty/campaigns";
 import { prisma } from "@/lib/prisma";
 import { sendWhatsAppAlert } from "@/lib/whatsapp";
+import { organizationReadyIn } from "@/services/organization/ready";
 import { readProgram, type Tx } from "@/services/loyalty/ledger.service";
 import { readConsents, unsubscribeLink } from "./consent.service";
 
@@ -41,12 +42,14 @@ export async function queueMessages(tx: Tx, messages: NewMessage[]) {
 export interface Extra { coupon?: string; reward?: string; expiry?: Date | null }
 /** Fills the customer's own details into a text. */
 export async function wordingFor(tx: Tx, restaurantId: string) {
-  const [restaurant, levels] = await Promise.all([
-    tx.restaurant.findUniqueOrThrow({ where: { id: restaurantId }, select: { name: true, timezone: true } }), tx.membershipLevel.findMany({ where: { restaurantId }, select: { id: true, name: true } }),
+  const [restaurant, levels, branch] = await Promise.all([
+    tx.restaurant.findUniqueOrThrow({ where: { id: restaurantId }, select: { name: true, timezone: true, address: true, phone: true, slug: true } }), tx.membershipLevel.findMany({ where: { restaurantId }, select: { id: true, name: true } }),
+    organizationReadyIn(tx).then((ready) => (ready ? tx.branch.findUnique({ where: { restaurantId }, select: { city: true } }) : null)),
   ]);
   return (text: string, customer: { name: string | null; points: number; levelId: string | null }, extra: Extra = {}) => personalize(text, {
     name: customer.name ?? "there", restaurant: restaurant.name, points: String(customer.points), level: levels.find((l) => l.id === customer.levelId)?.name ?? "",
     coupon: extra.coupon ?? "", reward: extra.reward ?? "", expiry: extra.expiry ? formatDate(extra.expiry, restaurant.timezone) : "",
+    address: restaurant.address ?? "", phone: restaurant.phone ?? "", city: branch?.city ?? "", link: absolute(`/delivery/${restaurant.slug}`) ?? "", menu: absolute(`/restaurants/${restaurant.slug}`) ?? "",
   });
 }
 

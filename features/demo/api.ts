@@ -37,6 +37,12 @@ export async function generate(options: object, onProgress: (progress: ProgressS
   return readProgress<{ records: number; ms: number }>(response, onProgress);
 }
 
+/** Adds four branches and a warehouse to the demo. */
+export async function generateBranches(onProgress: (progress: ProgressState) => void) {
+  const response = await fetch("/api/demo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "branches" }) });
+  return readProgress<{ branches: number; ms: number }>(response, onProgress);
+}
+
 /** A full page load, so no cached data, subscription or permission survives the switch. */
 export async function switchSession(body: { action: "enter"; role?: string } | { action: "return" }) {
   const { redirectTo } = (await (await send("/api/demo/session", body)).json()) as { redirectTo: string };

@@ -1,4 +1,5 @@
 import "server-only";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 export interface OutboundMessage {
@@ -21,6 +22,15 @@ export async function isDemoRestaurant(restaurantId: string | null | undefined):
     if (tableMissing(error)) return false;
     throw error;
   }
+}
+
+/** A demo branch belongs to the workspace of its owner. The key names both, because an owner has one main workspace. */
+export const branchOwnerKey = (ownerId: string, branchId: string) => `${ownerId}/${branchId}`;
+
+/** A branch of a practice restaurant is practice too, so its messages are held back from its first moment. */
+export async function inheritDemo(tx: Prisma.TransactionClient, mainId: string, branchId: string) {
+  const main = await tx.demoWorkspace.findUnique({ where: { restaurantId: mainId }, select: { ownerId: true, seed: true } });
+  if (main) await tx.demoWorkspace.create({ data: { restaurantId: branchId, ownerId: branchOwnerKey(main.ownerId, branchId), seed: main.seed } });
 }
 
 /**

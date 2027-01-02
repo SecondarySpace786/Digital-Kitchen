@@ -19,6 +19,7 @@ export const NAV_SECTION_LABELS = {
   workforce: "Team & Workforce",
   marketing: "Marketing",
   reports: "Reports & Analytics",
+  organization: "Head Office",
   settings: "Settings",
   help: "Help & Support",
   platform: "Platform",
@@ -28,7 +29,7 @@ export type NavSection = keyof typeof NAV_SECTION_LABELS;
 
 /** Groups in the scrolling part of the sidebar. "help" is a group too, but sits at the bottom. */
 export const MAIN_GROUPS: NavSection[] = [
-  "service", "menu", "customers", "inventory", "finance", "workforce", "marketing", "reports",
+  "organization", "service", "menu", "customers", "inventory", "finance", "workforce", "marketing", "reports",
 ];
 
 export const isAccordionGroup = (section: NavSection) => section === "help" || MAIN_GROUPS.includes(section);
@@ -65,6 +66,27 @@ const FINANCE = "/dashboard/finance";
 const WORKFORCE = "/dashboard/workforce";
 const MARKETING = "/dashboard/marketing";
 const STAFF = "/dashboard/staff";
+const OFFICE = "/dashboard/organization";
+const BRANCHES = `${OFFICE}/branches`;
+
+const HEAD_OFFICE: NavEntry[] = [
+  { label: "Organization Overview", href: OFFICE, section: "organization", icon: "building", loader: "sequence", keywords: "head office all branches consolidated revenue dashboard", tab: "Overview" },
+  { label: "Consolidated Finance", href: `${OFFICE}/finance`, parent: OFFICE, section: "organization", icon: "wallet", keywords: "profit loss balance sheet cash flow all branches", tab: "Finance" },
+  { label: "Customers of All Branches", href: `${OFFICE}/customers`, parent: OFFICE, section: "organization", icon: "customer", keywords: "crm loyalty points complaints organization", tab: "Customers" },
+  { label: "Branch Campaigns", href: `${OFFICE}/campaigns`, parent: OFFICE, section: "organization", icon: "sparkles", keywords: "marketing several branches", tab: "Campaigns" },
+  { label: "Branches", href: BRANCHES, section: "organization", icon: "globe", loader: "sequence", keywords: "add open close archive branch warehouse location" },
+  { label: "Branch Staff", href: `${OFFICE}/staff`, parent: BRANCHES, section: "organization", icon: "users", keywords: "assign transfer regional manager auditor roles", tab: "Staff" },
+  { label: "Shared Menu", href: `${OFFICE}/menu`, parent: BRANCHES, section: "organization", icon: "utensils", keywords: "publish menu prices branches percentage" },
+  { label: "Shared Settings", href: `${OFFICE}/settings`, parent: BRANCHES, section: "organization", icon: "sliders", keywords: "inherit lock override organization rules", tab: "Settings" },
+  { label: "Head Office History", href: `${OFFICE}/history`, parent: BRANCHES, section: "organization", icon: "checklist", keywords: "audit log changes", tab: "History" },
+  { label: "Organization Backup", href: `${OFFICE}/backup`, parent: BRANCHES, section: "organization", icon: "archive", keywords: "backup restore all branches", tab: "Backup" },
+  { label: "Central Warehouse", href: `${OFFICE}/warehouse`, section: "organization", icon: "warehouse", loader: "unfold", keywords: "stock all branches expiry dead stock valuation", tab: "Stock" },
+  { label: "Purchase Requests", href: `${OFFICE}/purchases`, parent: `${OFFICE}/warehouse`, section: "organization", icon: "clipboardCheck", keywords: "central purchasing combined order suppliers" },
+  { label: "Stock Transfers", href: `${OFFICE}/transfers`, section: "organization", icon: "truck", loader: "drive", keywords: "send receive goods branches dispatch", tab: "Stock" },
+  { label: "Money Transfers", href: `${OFFICE}/funds`, parent: `${OFFICE}/transfers`, section: "organization", icon: "arrows", keywords: "funds between branches cash", tab: "Money" },
+  { label: "Branch Comparison", href: `${OFFICE}/comparison`, section: "organization", icon: "chart", loader: "breathe", keywords: "ranking best branch year over year" },
+  { label: "Branch Health", href: `${OFFICE}/health`, section: "organization", icon: "wifi", loader: "pulse", keywords: "offline online local hub connection alerts" },
+];
 
 const SERVICE: NavEntry[] = [
   { label: "Overview", href: "/dashboard", section: "quick", icon: "dashboard", loader: "sequence", keywords: "home dashboard today revenue" },
@@ -222,6 +244,7 @@ const HELP: NavEntry[] = [
 ];
 
 export const RESTAURANT_NAV: NavEntry[] = [
+  ...HEAD_OFFICE,
   ...SERVICE, ...STOCK, ...MONEY, ...BOOKS, ...PEOPLE, ...PROMOTION, ...REPORTS, ...CONFIGURATION, ...HELP,
 ];
 

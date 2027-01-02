@@ -5,6 +5,7 @@ import { localDay } from "@/lib/finance/period";
 import { profitAndLoss, type Balance } from "@/lib/finance/statements";
 import { prisma } from "@/lib/prisma";
 import { balances, dailyTotals, settingsOf, syncLedger } from "@/services/finance/ledger.service";
+import { organizationReady } from "@/services/organization/ready";
 import { IS_SOLD, salesRows, SOLD_AT, unbookedRows, type BookRow, type Range } from "./facts.service";
 
 export type Pnl = ReturnType<typeof profitAndLoss>;
@@ -129,11 +130,17 @@ export async function reconcile(restaurantId: string, range: Range, timeZone: st
   }
   checks.push(
     check("Ingredients used", facts.costRows.find((r) => r.code === ACCOUNT.ingredients)?.amount ?? 0, stock.used, "Inventory movements"),
-    check("Wastage", facts.expenseRows.find((r) => r.code === ACCOUNT.wastage)?.amount ?? 0, stock.waste, "Inventory movements"),
+    check("Wastage", facts.expenseRows.find((r) => r.code === ACCOUNT.wastage)?.amount ?? 0, stock.waste + (await lostBetweenBranches(restaurantId, range)), "Inventory movements"),
     check("Approved expenses", sumMoney(unbooked.filter((r) => r.code.startsWith("6") && ![ACCOUNT.wastage, ACCOUNT.cashShortage].includes(r.code as never)).flatMap((r) => [r.debit, -r.credit])) - await riderCost(restaurantId, range), Number(expenses._sum.amount ?? 0), "Expenses"),
   );
   const billed = sumMoney(rows.map((r) => roundMoney(r.net + r.tax + r.refund)));
   return { opened: !!book, checks: checks.concat([{ ...check("Billed to customers against money received", billed, money.taken, "Payments", "These differ when a bill is paid on another day, is still unpaid, or was paid in advance."), ok: true }]) };
+}
+
+async function lostBetweenBranches(restaurantId: string, range: Range) {
+  if (!(await organizationReady())) return 0;
+  const { _sum } = await prisma.branchEntry.aggregate({ where: { restaurantId, kind: "STOCK_LOSS", createdAt: { gte: range.start, lt: range.end } }, _sum: { value: true } });
+  return Number(_sum.value ?? 0);
 }
 
 export async function riderCost(restaurantId: string, range: Range) {

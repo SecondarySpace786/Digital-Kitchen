@@ -41,6 +41,7 @@ interface HeaderProps {
   userName: string;
   userEmail: string;
   viewer: AccessSubject;
+  roleLabel?: string;
   variant?: "restaurant" | "admin";
   onOpenMobileSidebar: () => void;
 }
@@ -61,6 +62,7 @@ export function Header({
   userName,
   userEmail,
   viewer,
+  roleLabel,
   variant = "restaurant",
   onOpenMobileSidebar,
 }: HeaderProps) {
@@ -196,7 +198,7 @@ export function Header({
                 <p className="truncate text-sm font-semibold text-zinc-900">{userName}</p>
                 <p className="truncate text-xs text-zinc-500">{userEmail}</p>
                 <Badge variant="neutral" className="mt-1.5 font-mono">
-                  {isGuestMode ? `Guest · ${ROLE_LABELS[viewer.role]}` : ROLE_LABELS[viewer.role]}
+                  {isGuestMode ? `Guest · ${ROLE_LABELS[viewer.role]}` : roleLabel ?? ROLE_LABELS[viewer.role]}
                 </Badge>
               </div>
             }

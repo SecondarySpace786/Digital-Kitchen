@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { type SoldLine, priceItems, type CartLine, type PricedLine } from "@/services/pricing.service";
 import { holdPoints, lockCustomer, readProgram, type Tx } from "./ledger.service";
 import { loyaltyReadyIn } from "./ready";
+import { gather, usableVouchers, walletOf } from "./wallet.service";
 
 export interface BenefitChoice {
   couponCode?: string | null;
@@ -96,6 +97,9 @@ export async function priceBenefits(tx: Tx, input: CheckoutInput, options: { loc
   const code = cleanCode(choice.couponCode);
   const voucherIds = [...new Set(choice.voucherIds ?? [])];
   const settings = await readProgram(tx, restaurantId);
+  const spends = !!customerId && (voucherIds.length > 0 || !!choice.points);
+  if (spends && options.lock) await gather(tx, restaurantId, customerId, { points: choice.points, voucherIds });
+  const wallet = spends ? await walletOf(tx, customerId) : null;
   const customer = customerId
     ? options.lock ? await lockCustomer(tx, restaurantId, customerId) : await tx.customer.findFirst({ where: { id: customerId, restaurantId }, select: { loyaltyPoints: true } })
     : null;
@@ -109,13 +113,13 @@ export async function priceBenefits(tx: Tx, input: CheckoutInput, options: { loc
   const shopper = await shopperFor(tx, restaurantId, customerId, input.timezone, now);
   if (!shopper.active && customerId && (voucherIds.length || choice.points)) throw new AppError("This membership is paused. Please ask our staff.", 403, "MEMBERSHIP_SUSPENDED");
 
-  const vouchers = voucherIds.length ? await tx.voucher.findMany({ where: { restaurantId, customerId: customerId!, id: { in: voucherIds }, status: "ACTIVE" }, orderBy: { createdAt: "asc" } }) : [];
+  const vouchers = voucherIds.length ? await tx.voucher.findMany({ where: { ...usableVouchers(customerId!, wallet!), id: { in: voucherIds }, status: "ACTIVE" }, orderBy: { createdAt: "asc" } }) : [];
   const coupon = offers.find((o) => o.kind === "COUPON") ?? null;
   const result = applyBenefits({
     lines: await describeLines(tx, restaurantId, input.lines), channel: input.channel, clock: clockAt(now, input.timezone), shopper,
     happyHours: offers.filter((o) => o.kind === "HAPPY_HOUR"), coupon,
     vouchers: vouchers.map((v): VoucherRule => ({ id: v.id, name: v.name, source: v.source, type: v.type as BenefitType, config: v.config as BenefitConfig, minOrder: Number(v.minOrder), channels: v.channels, expiresAt: v.expiresAt })),
-    points: choice.points ?? 0, balance: customer?.loyaltyPoints ?? 0, deliveryFee: input.deliveryFee, settings,
+    points: choice.points ?? 0, balance: (customer?.loyaltyPoints ?? 0) + (wallet?.elsewhere ?? 0), deliveryFee: input.deliveryFee, settings,
   });
   if (code && !coupon) result.problems.push({ kind: "COUPON", refId: "", message: "This coupon code is not valid." });
   for (const id of voucherIds.filter((v) => !vouchers.some((known) => known.id === v))) result.problems.push({ kind: "VOUCHER", refId: id, message: "This reward was already used or has expired." });
@@ -125,7 +129,7 @@ export async function priceBenefits(tx: Tx, input: CheckoutInput, options: { loc
 /** Adds the free dish of each chosen reward that is not in the cart yet, so the kitchen cooks it and stock is used. */
 export async function withFreeDishes(tx: Tx, restaurantId: string, customerId: string | null, voucherIds: string[] | undefined, items: CartLine[]): Promise<{ added: CartLine[] }> {
   if (!customerId || !voucherIds?.length || !(await loyaltyReadyIn(tx))) return { added: [] };
-  const vouchers = await tx.voucher.findMany({ where: { restaurantId, customerId, id: { in: voucherIds }, status: "ACTIVE", type: { in: FREE_ITEM_TYPES } } });
+  const vouchers = await tx.voucher.findMany({ where: { ...usableVouchers(customerId, await walletOf(tx, customerId)), id: { in: voucherIds }, status: "ACTIVE", type: { in: FREE_ITEM_TYPES } } });
   const added: CartLine[] = [];
   const have = new Map<string, number>();
   for (const line of items) {

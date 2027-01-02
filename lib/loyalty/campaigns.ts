@@ -95,7 +95,7 @@ export const campaignSchema = z.object({
 });
 export type CampaignInput = z.infer<typeof campaignSchema>;
 
-export const PLACEHOLDERS = ["name", "restaurant", "points", "level", "coupon", "reward", "expiry"] as const;
+export const PLACEHOLDERS = ["name", "restaurant", "points", "level", "coupon", "reward", "expiry", "address", "phone", "city", "link", "menu"] as const;
 
 /** Unknown placeholders become empty, so a customer never reads {{something}}. */
 export const personalize = (source: string, values: Partial<Record<(typeof PLACEHOLDERS)[number], string>>) =>

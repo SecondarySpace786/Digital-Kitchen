@@ -171,6 +171,7 @@ model DemoMessage {
 }
 
 model Restaurant {
+  branch                 Branch?
   analyticsSettings      AnalyticsSettings?
   aiSettings             AiSettings?
   aiConversations        AiConversation[]
@@ -426,6 +427,8 @@ model User {
   aiConversations AiConversation[]
   aiActions       AiAction[]
   riderProfile    RiderProfile?
+
+  organizationGrants OrganizationGrant[]
 
   @@unique([restaurantId, employeeCode])
   @@index([restaurantId])
@@ -889,6 +892,8 @@ model Customer {
   messages         MarketingMessage[]
 
   addresses CustomerAddress[]
+
+  organizationLink OrganizationCustomerLink?
 
   @@unique([restaurantId, email])
   @@index([restaurantId])
@@ -3620,4 +3625,461 @@ model LocalHubSettings {
   updatedAt     DateTime @updatedAt
 
   restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+}
+
+/// A restaurant business. Each of its branches and warehouses is one Restaurant row with a Branch beside it.
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  logoUrl   String?
+  /// Every figure of the organization is shown in this currency.
+  currency  String
+  timezone  String
+  /// Shared rules: loyalty scope, complaint alerts, health limits and locked settings.
+  settings  Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  branches         Branch[]
+  grants           OrganizationGrant[]
+  events           OrganizationEvent[]
+  alerts           OrganizationAlert[]
+  sharedRecords    SharedRecord[]
+  menuUpdates      MenuUpdate[]
+  transfers        StockTransfer[]
+  purchaseRequests PurchaseRequest[]
+  fundsTransfers   BranchFundsTransfer[]
+  entries          BranchEntry[]
+  customers        OrganizationCustomer[]
+  staffMoves       StaffMove[]
+}
+
+/// Places a restaurant inside an organization. The restaurant keeps its id, so no order, payment or QR code moves.
+model Branch {
+  restaurantId   String    @id
+  organizationId String
+  /// Short name used in reports and documents, such as GJT-01.
+  code           String
+  /// BRANCH or WAREHOUSE.
+  kind           String    @default("BRANCH")
+  /// ACTIVE, CLOSED, SUSPENDED, SCHEDULED or ARCHIVED.
+  status         String    @default("ACTIVE")
+  statusNote     String?
+  isMain         Boolean   @default(false)
+  city           String?
+  province       String?
+  country        String?
+  region         String?
+  latitude       Float?
+  longitude      Float?
+  mapUrl         String?
+  opensOn        DateTime?
+  managerId      String?
+  whatsapp       String?
+  ntn            String?
+  /// [{"date": "2027-03-20", "name": "Eid"}]
+  holidays       Json      @default("[]")
+  /// Which head office settings this branch replaced with its own.
+  settings       Json      @default("{}")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  restaurant       Restaurant                 @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  organization     Organization               @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  entries          BranchEntry[]              @relation("BranchEntries")
+  counterEntries   BranchEntry[]              @relation("CounterEntries")
+  transfersOut     StockTransfer[]            @relation("TransfersOut")
+  transfersIn      StockTransfer[]            @relation("TransfersIn")
+  fundsOut         BranchFundsTransfer[]      @relation("FundsOut")
+  fundsIn          BranchFundsTransfer[]      @relation("FundsIn")
+  purchaseRequests PurchaseRequest[]
+  sharedRecords    SharedRecord[]
+  customerLinks    OrganizationCustomerLink[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId, status])
+}
+
+/// What one person may do in an organization, and in which of its branches.
+model OrganizationGrant {
+  id             String    @id @default(cuid())
+  organizationId String
+  userId         String
+  /// A role from lib/organization/roles.ts.
+  role           String
+  /// ALL, BRANCHES or REGION.
+  scope          String    @default("BRANCHES")
+  branchIds      String[]  @default([])
+  region         String?
+  /// Organization permissions added to or taken from the role.
+  permissions    Json      @default("{}")
+  /// Set for a temporary assignment.
+  endsAt         DateTime?
+  startsAt       DateTime  @default(now())
+  revokedAt      DateTime?
+  revokedBy      String?
+  createdBy      String    @default("System")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([organizationId, revokedAt])
+}
+
+/// Who changed what across the organization. Rows are only added.
+model OrganizationEvent {
+  id             String   @id @default(cuid())
+  organizationId String
+  /// The branch it concerns. Kept as text, so history outlives the branch.
+  branchId       String?
+  kind           String
+  action         String
+  refId          String?
+  details        Json?
+  actorId        String?
+  actorName      String   @default("System")
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@index([organizationId, branchId, createdAt])
+}
+
+/// Something head office should look at, such as a branch that lost its connection.
+model OrganizationAlert {
+  id             String    @id @default(cuid())
+  organizationId String
+  branchId       String?
+  kind           String
+  /// The situation it stands for, so the same one is never raised twice.
+  dedupeKey      String
+  severity       String    @default("warning")
+  title          String
+  message        String
+  href           String?
+  details        Json?
+  seenBy         String?
+  seenAt         DateTime?
+  endedAt        DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, dedupeKey])
+  @@index([organizationId, endedAt, createdAt])
+}
+
+/// Joins a master record to its copy in one branch.
+model SharedRecord {
+  id             String   @id @default(cuid())
+  organizationId String
+  /// CATEGORY, DISH, SUPPLIER or INGREDIENT.
+  kind           String
+  sourceId       String
+  restaurantId   String
+  targetId       String
+  /// The values last published here. A branch value that differs from them was changed by the branch.
+  published      Json     @default("{}")
+  publishedAt    DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  branch       Branch       @relation(fields: [restaurantId], references: [restaurantId], onDelete: Cascade)
+
+  @@unique([kind, sourceId, restaurantId])
+  @@unique([kind, targetId])
+  @@index([organizationId, kind])
+}
+
+/// A menu publication or price change for several branches, kept with the values it replaced.
+model MenuUpdate {
+  id             String    @id @default(cuid())
+  organizationId String
+  title          String
+  /// PUBLISH, PRICE or RESTORE.
+  kind           String
+  /// SCHEDULED, APPLIED, FAILED or CANCELLED.
+  status         String
+  branchIds      String[]
+  /// What was asked for.
+  input          Json
+  /// One line per changed value: branch, dish, field, before and after.
+  changes        Json      @default("[]")
+  applyAt        DateTime?
+  appliedAt      DateTime?
+  error          String?
+  createdById    String?
+  createdBy      String    @default("System")
+  createdAt      DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@index([status, applyAt])
+}
+
+/// Goods sent from one branch or warehouse to another.
+model StockTransfer {
+  id             String    @id @default(cuid())
+  organizationId String
+  number         String
+  fromId         String
+  toId           String
+  /// See lib/organization/transfers.ts for the allowed steps.
+  status         String    @default("REQUESTED")
+  reason         String?
+  notes          String?
+  neededBy       DateTime?
+  expectedAt     DateTime?
+  driver         String?
+  vehicle        String?
+  transportCost  Decimal   @default(0) @db.Decimal(12, 2)
+  requestedById  String?
+  requestedBy    String    @default("System")
+  approvedById   String?
+  approvedBy     String?
+  approvedAt     DateTime?
+  dispatchedById String?
+  dispatchedBy   String?
+  dispatchedAt   DateTime?
+  receivedBy     String?
+  receivedAt     DateTime?
+  completedBy    String?
+  completedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  from         Branch               @relation("TransfersOut", fields: [fromId], references: [restaurantId], onDelete: Cascade)
+  to           Branch               @relation("TransfersIn", fields: [toId], references: [restaurantId], onDelete: Cascade)
+  items        StockTransferItem[]
+  events       StockTransferEvent[]
+
+  @@unique([organizationId, number])
+  @@index([organizationId, status, createdAt])
+  @@index([fromId, status])
+  @@index([toId, status])
+}
+
+/// Quantities are in the ingredient's base unit. Dispatched = received + damaged + missing + returned + still open.
+model StockTransferItem {
+  id               String  @id @default(cuid())
+  transferId       String
+  fromIngredientId String
+  toIngredientId   String?
+  name             String
+  sku              String?
+  unit             String
+  requested        Decimal @db.Decimal(14, 3)
+  approved         Decimal @default(0) @db.Decimal(14, 3)
+  dispatched       Decimal @default(0) @db.Decimal(14, 3)
+  received         Decimal @default(0) @db.Decimal(14, 3)
+  damaged          Decimal @default(0) @db.Decimal(14, 3)
+  missing          Decimal @default(0) @db.Decimal(14, 3)
+  returned         Decimal @default(0) @db.Decimal(14, 3)
+  unitCost         Decimal @default(0) @db.Decimal(14, 6)
+  /// The lots that left: [{"batchNumber", "expiresAt", "manufacturedAt", "quantity"}]
+  lots             Json    @default("[]")
+  note             String?
+
+  transfer StockTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+
+  @@index([transferId])
+  @@index([fromIngredientId])
+}
+
+model StockTransferEvent {
+  id         String   @id @default(cuid())
+  transferId String
+  /// Sent by the screen, so pressing a button twice changes nothing the second time.
+  requestKey String?
+  action     String
+  status     String
+  note       String?
+  details    Json?
+  actorId    String?
+  actorName  String   @default("System")
+  createdAt  DateTime @default(now())
+
+  transfer StockTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+
+  @@unique([transferId, requestKey])
+  @@index([transferId, createdAt])
+}
+
+/// A branch asks head office to buy something.
+model PurchaseRequest {
+  id              String    @id @default(cuid())
+  organizationId  String
+  number          String
+  restaurantId    String
+  /// PENDING, APPROVED, REJECTED, ORDERED, FULFILLED or CANCELLED.
+  status          String    @default("PENDING")
+  neededBy        DateTime?
+  note            String?
+  requestedById   String?
+  requestedBy     String    @default("System")
+  decidedBy       String?
+  decidedAt       DateTime?
+  decisionNote    String?
+  /// The combined purchase order, and the branch or warehouse that placed it.
+  purchaseOrderId String?
+  buyerId         String?
+  /// The transfer that brought the goods.
+  transferId      String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  branch       Branch                @relation(fields: [restaurantId], references: [restaurantId], onDelete: Cascade)
+  items        PurchaseRequestItem[]
+
+  @@unique([organizationId, number])
+  @@index([organizationId, status, createdAt])
+  @@index([restaurantId, createdAt])
+  @@index([purchaseOrderId])
+}
+
+model PurchaseRequestItem {
+  id                  String  @id @default(cuid())
+  requestId           String
+  ingredientId        String
+  name                String
+  sku                 String?
+  unit                String
+  quantity            Decimal @db.Decimal(14, 3)
+  approved            Decimal @default(0) @db.Decimal(14, 3)
+  /// The line of the combined order that covers it.
+  purchaseOrderItemId String?
+
+  request PurchaseRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId])
+  @@index([purchaseOrderItemId])
+}
+
+/// Money moved between branches. It is never a sale and never an expense.
+model BranchFundsTransfer {
+  id             String    @id @default(cuid())
+  organizationId String
+  number         String
+  fromId         String
+  toId           String
+  amount         Decimal   @db.Decimal(14, 2)
+  /// Less than the amount only while a difference is being looked into.
+  received       Decimal   @default(0) @db.Decimal(14, 2)
+  fromAccount    String
+  toAccount      String
+  /// REQUESTED, SENT, RECEIVED, DISPUTED, REJECTED or CANCELLED.
+  status         String    @default("REQUESTED")
+  purpose        String
+  reference      String?
+  note           String?
+  requestedById  String?
+  requestedBy    String    @default("System")
+  approvedBy     String?
+  sentAt         DateTime?
+  receivedBy     String?
+  receivedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  from         Branch       @relation("FundsOut", fields: [fromId], references: [restaurantId], onDelete: Cascade)
+  to           Branch       @relation("FundsIn", fields: [toId], references: [restaurantId], onDelete: Cascade)
+
+  @@unique([organizationId, number])
+  @@index([organizationId, status, createdAt])
+}
+
+/// Value that left or reached a branch. The ledger posts each row against the inter-branch account,
+/// so over the whole organization only what is still on its way remains.
+model BranchEntry {
+  id             String   @id @default(cuid())
+  organizationId String
+  restaurantId   String
+  counterpartId  String
+  /// STOCK_OUT, STOCK_IN, STOCK_LOSS, MONEY_OUT or MONEY_IN.
+  kind           String
+  /// The step that caused it, so it can never be booked twice.
+  key            String   @unique
+  refId          String
+  refNumber      String
+  value          Decimal  @db.Decimal(14, 2)
+  /// The cash or bank account, for money.
+  accountCode    String?
+  createdBy      String   @default("System")
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  branch       Branch       @relation("BranchEntries", fields: [restaurantId], references: [restaurantId], onDelete: Cascade)
+  counterpart  Branch       @relation("CounterEntries", fields: [counterpartId], references: [restaurantId], onDelete: Cascade)
+
+  @@index([restaurantId, createdAt])
+  @@index([organizationId, createdAt])
+  @@index([refId])
+}
+
+/// One customer of the whole organization, known by a phone number or email address they proved is theirs.
+model OrganizationCustomer {
+  id             String   @id @default(cuid())
+  organizationId String
+  phone          String?
+  email          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization               @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  links        OrganizationCustomerLink[]
+
+  @@unique([organizationId, phone])
+  @@unique([organizationId, email])
+}
+
+/// The customer's own record in one branch.
+model OrganizationCustomerLink {
+  customerId             String   @id
+  organizationCustomerId String
+  restaurantId           String
+  /// PHONE or EMAIL: what was proved.
+  provedBy               String
+  createdAt              DateTime @default(now())
+
+  person   OrganizationCustomer @relation(fields: [organizationCustomerId], references: [id], onDelete: Cascade)
+  customer Customer             @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  branch   Branch               @relation(fields: [restaurantId], references: [restaurantId], onDelete: Cascade)
+
+  @@unique([organizationCustomerId, restaurantId])
+  @@index([restaurantId])
+}
+
+/// An employee's permanent move from one branch to another.
+model StaffMove {
+  id             String    @id @default(cuid())
+  organizationId String
+  userId         String
+  userName       String
+  fromId         String
+  fromName       String
+  toId           String
+  toName         String
+  /// PENDING until the day comes, then DONE, or CANCELLED.
+  status         String    @default("DONE")
+  effectiveOn    DateTime
+  role           String
+  note           String?
+  createdBy      String    @default("System")
+  createdAt      DateTime  @default(now())
+  doneAt         DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@index([status, effectiveOn])
+  @@index([userId])
 }

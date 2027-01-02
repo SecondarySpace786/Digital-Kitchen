@@ -7,6 +7,7 @@ import { requireTenantApiSession } from "@/lib/tenant";
 import { guestTableAudience, includes, venueAudience, type Audience } from "@/lib/realtime/guest-audience";
 import { TOPICS, type Topic } from "@/lib/realtime/topics";
 import { deliveryReady } from "@/services/delivery/ready";
+import { mayEnter } from "@/services/organization/access.service";
 import type { CookieReader } from "@/services/guest.service";
 
 export type { Audience };
@@ -27,7 +28,7 @@ async function staffAudience(): Promise<Audience> {
     });
     if (!user?.isActive) return false;
     if (user.sessionsRevokedAt && (session?.user?.authAt ?? 0) < user.sessionsRevokedAt.getTime()) return false;
-    return isSuperAdmin ? user.role === "SUPER_ADMIN" : user.restaurantId === restaurantId;
+    return isSuperAdmin ? user.role === "SUPER_ADMIN" : !!restaurantId && mayEnter({ id: userId, restaurantId: user.restaurantId }, restaurantId);
   };
   if (!(await stillAllowed())) throw new ForbiddenError();
 

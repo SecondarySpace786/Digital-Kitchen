@@ -4,6 +4,7 @@ import { can } from "@/lib/access";
 import { recordStaffActivitySafe } from "@/lib/activity";
 import { AppError, handleApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { mayEnter } from "@/services/organization/access.service";
 import { requireTenantApiSession } from "@/lib/tenant";
 import { assertShiftMayEnd, shiftEnded, shiftStarted } from "@/services/delivery/rider-status.service";
 
@@ -130,7 +131,7 @@ export async function POST(request: NextRequest) {
       where: { id: session.userId },
       select: { id: true, restaurantId: true },
     });
-    if (!userExists || userExists.restaurantId !== session.restaurantId) {
+    if (!userExists || !(await mayEnter(userExists, session.restaurantId))) {
       throw new AppError(
         "Shift clock-in requires a registered staff account (not PIN preview mode).",
         400,
@@ -151,6 +152,8 @@ export async function POST(request: NextRequest) {
     });
 
     if (action === "CLOCK_IN") {
+      const elsewhere = openShift ? null : await prisma.staffShift.findFirst({ where: { userId: session.userId, clockOutAt: null, restaurantId: { not: session.restaurantId } }, select: { restaurant: { select: { name: true } } } });
+      if (elsewhere) throw new AppError(`You are still clocked in at ${elsewhere.restaurant.name}. Clock out there first.`, 409, "CLOCKED_IN_ELSEWHERE");
       if (openShift) {
         return NextResponse.json({
           shift: {

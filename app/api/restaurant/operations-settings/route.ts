@@ -6,6 +6,7 @@ import { recordStaffActivitySafe } from "@/lib/activity";
 import { ForbiddenError, handleApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { requireApiPermission } from "@/lib/tenant";
+import { guardSharedSettings } from "@/services/organization/settings.service";
 
 const operationsSettingsSchema = z.object({
   // 1. Receipt & 80mm Thermal Printer
@@ -112,6 +113,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     const updated = await prisma.$transaction(async (tx) => {
+      await guardSharedSettings(tx, session.restaurantId, { ...input, ...(input.taxLabel === "" ? { taxLabel: "Tax" } : {}) });
       const restaurant = await tx.restaurant.update({
         where: { id: session.restaurantId },
         data: {

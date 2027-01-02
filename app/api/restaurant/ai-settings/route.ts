@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { aiSettingsSchema } from "@/lib/ai/settings";
 import { prisma } from "@/lib/prisma";
+import { guardSharedSettings } from "@/services/organization/settings.service";
 import { query, route } from "@/lib/route";
 import { requireApiPermission, requireTenantApiSession } from "@/lib/tenant";
 import { deleteAllForRestaurant, keepsHistory } from "@/services/ai/conversations.service";
@@ -29,7 +30,10 @@ export const PATCH = route(async (request) => {
   const body = await request.json();
   const switches = changes.parse(body), assistant = choices.parse(body);
   const settings = Object.keys(assistant).length ? await saveSettings(session, assistant) : await settingsOf(session.restaurantId);
-  const saved = await prisma.restaurant.update({ where: { id: session.restaurantId }, data: switches, select: SWITCHES });
+  const saved = await prisma.$transaction(async (tx) => {
+    await guardSharedSettings(tx, session.restaurantId, switches);
+    return tx.restaurant.update({ where: { id: session.restaurantId }, data: switches, select: SWITCHES });
+  });
   return { ...saved, settings };
 });
 

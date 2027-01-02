@@ -5,10 +5,11 @@ import type { BenefitConfig, BenefitType } from "@/lib/loyalty/benefits";
 import { prisma } from "@/lib/prisma";
 import { holdPoints, lockCustomer, returnHold, SYSTEM, type Actor, type Tx } from "./ledger.service";
 import { enroll } from "./membership.service";
+import { gather } from "./wallet.service";
 
 const DAY = 86_400_000;
 export const VOUCHER_SOURCES = {
-  REWARD: "Reward Store", STAMP: "Stamp card", BIRTHDAY: "Birthday", ANNIVERSARY: "Anniversary", REFERRAL: "Referral", AUTOMATION: "Automation", STAFF: "From our team", RECOVERY: "With our apologies",
+  REWARD: "Reward Store", STAMP: "Stamp card", BIRTHDAY: "Birthday", ANNIVERSARY: "Anniversary", REFERRAL: "Referral", AUTOMATION: "Automation", STAFF: "From our team", RECOVERY: "With our apologies", ORGANIZATION: "From head office",
 } as const;
 export type VoucherSource = keyof typeof VOUCHER_SOURCES;
 
@@ -63,6 +64,9 @@ const COUNTED = { status: { in: ["ACTIVE", "HELD", "USED"] } };
 export async function claimReward(tx: Tx, input: { restaurantId: string; customerId: string; rewardId: string; requestId: string; actor?: Actor; free?: boolean }) {
   const { restaurantId, customerId, rewardId } = input;
   const key = `claim:${customerId}:${input.requestId}`;
+  const wanted = input.free ? null : await tx.loyaltyReward.findFirst({ where: { id: rewardId, restaurantId }, select: { points: true } });
+  // A repeated request finds its voucher below and must not move points again.
+  if (wanted?.points && !(await tx.voucher.count({ where: { restaurantId, key } }))) await gather(tx, restaurantId, customerId, { points: wanted.points });
   const member = await enroll(tx, restaurantId, customerId, "REWARD");
   const customer = await lockCustomer(tx, restaurantId, customerId);
   const repeated = await tx.voucher.findUnique({ where: { restaurantId_key: { restaurantId, key } } });

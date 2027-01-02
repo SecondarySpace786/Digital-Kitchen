@@ -1,4 +1,5 @@
 import "server-only";
+import { reachableBranches } from "@/services/organization/access.service";
 import bcrypt from "bcryptjs";
 import { CredentialsSignin } from "next-auth";
 import { recordStaffActivitySafe } from "@/lib/activity";
@@ -77,7 +78,8 @@ async function verify(
   { headers, otp }: LoginContext
 ) {
   if (!user?.isActive || isLocked(user.lockedUntil)) return null;
-  if (user.role !== "SUPER_ADMIN" && !user.restaurant?.isActive) return null;
+  // Somebody whose own branch is suspended may still work in another one.
+  if (user.role !== "SUPER_ADMIN" && !user.restaurant?.isActive && !(await reachableBranches(user.id, null)).length) return null;
 
   // The attempt is counted before the secret is compared, so parallel guesses cannot share a count.
   const { failedLoginCount } = await prisma.user.update({

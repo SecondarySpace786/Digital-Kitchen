@@ -13,6 +13,7 @@ import { customerCode } from "@/lib/cx/customer-code";
 import { matchCustomer, normalizeEmail, normalizePhone } from "@/lib/cx/recognition";
 import { AppError, ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { staffOf } from "@/services/organization/access.service";
 import { parseStructuredReviewComment } from "@/lib/review-comment";
 import type { TenantSession } from "@/types";
 import { endAlerts, raiseAlerts } from "./alert.service";
@@ -159,7 +160,7 @@ const staffActor = (viewer: Viewer): Actor => ({ id: viewer.userId, name: viewer
 
 async function assertStaff(db: Db, restaurantId: string, ...userIds: (string | null | undefined)[]) {
   const ids = [...new Set(userIds.filter((v): v is string => !!v))];
-  if (ids.length && (await db.user.count({ where: { id: { in: ids }, restaurantId, isActive: true } })) !== ids.length) {
+  if (ids.length && (await db.user.count({ where: { id: { in: ids }, isActive: true, ...(await staffOf(restaurantId, { floor: false })) } })) !== ids.length) {
     throw new NotFoundError("That employee was not found.");
   }
 }
@@ -414,7 +415,7 @@ export async function listComplaints(viewer: Viewer, filters: ComplaintFilters) 
   const [total, rows, staff] = await Promise.all([
     prisma.complaint.count({ where }),
     prisma.complaint.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "asc" }], skip: (filters.page - 1) * filters.size, take: filters.size, select: LIST_FIELDS }),
-    prisma.user.findMany({ where: { restaurantId, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, role: true } }),
+    prisma.user.findMany({ where: { ...(await staffOf(restaurantId, { floor: false })), isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, role: true } }),
   ]);
   return { total, rows, staff, categories: await categoriesOf(restaurantId), settings: { limit: settings.compensationApprovalLimit, enabled: settings.enabled } };
 }

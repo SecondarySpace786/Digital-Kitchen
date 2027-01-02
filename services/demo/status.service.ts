@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { organizationOf } from "./workspace.service";
 
 export async function demoStatus(restaurantId: string) {
   const where = { restaurantId };
@@ -24,7 +25,9 @@ export async function demoStatus(restaurantId: string) {
   const labels = ["Tables", "Dishes", "Combos", "Staff", "Customers", "Orders", "Payments", "Bookings", "Deliveries", "Reviews", "Ingredients", "Suppliers", "Purchases"];
   const counts = Object.fromEntries(labels.map((label, i) => [label, totals[i]]));
   const messages = await prisma.demoMessage.findMany({ where, orderBy: { createdAt: "desc" }, take: 30 });
+  const organizationId = await organizationOf(restaurantId);
   return {
+    branches: organizationId ? await prisma.branch.findMany({ where: { organizationId }, orderBy: [{ isMain: "desc" }, { code: "asc" }], select: { code: true, kind: true, city: true, restaurant: { select: { name: true } } } }) : [],
     name: restaurant.name,
     slug: restaurant.slug,
     counts,

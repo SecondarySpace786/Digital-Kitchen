@@ -5,7 +5,8 @@ import { ACCOUNT, CHART_OF_ACCOUNTS } from "@/lib/finance/accounts";
 import { roundMoney } from "@/lib/finance/money";
 import {
   cancelledRefund, expenseBill, expensePayment, POSTABLE_MOVEMENTS, receipt, refund, reverse, sale, stockMovement, supplierOpening,
-  supplierPayment, type Line, type Posting, lateDiscount, partRefund, riderCash, riderEarning, riderPayout } from "@/lib/finance/posting";
+  supplierPayment, type Line, type Posting, lateDiscount, partRefund, riderCash, riderEarning, riderPayout, branchValue } from "@/lib/finance/posting";
+import { organizationReady, organizationReadyIn, organizationReadyNow } from "@/services/organization/ready";
 import { cxReady, cxReadyNow } from "@/services/cx/ready";
 import { deliveryReadyIn } from "@/services/delivery/ready";
 import type { Balance, CashMove } from "@/lib/finance/statements";
@@ -109,10 +110,15 @@ export async function pendingPostings(db: Db, restaurantId: string, since: Date)
     : [];
   const discounted = await db.order.findMany({ where: { id: { in: lateDiscounts.flatMap((r) => r.orderId ?? []) } }, select: { id: true, orderNumber: true } });
 
+  const between = (await organizationReadyIn(db))
+    ? await db.branchEntry.findMany({ where: await find("BRANCH", "BranchEntry", Prisma.sql`s."createdAt" >= ${since}`) })
+    : [];
+
   const riders = await riderPostings(db, find, payments.map((p) => p.id), since);
 
   return [
     ...riders.postings,
+    ...between.flatMap((e) => branchValue({ ...e, date: e.createdAt }) ?? []),
     ...(await cancelledRefunds(db, restaurantId)).map(cancelledRefund),
     ...orders.map((o) => sale({ ...o, date: o.servedAt ?? o.completedAt ?? o.updatedAt })),
     ...payments.map((p) => receipt({ ...p, date: p.createdAt, orderNumber: p.order.orderNumber, withRider: riders.held.has(p.id) })),
@@ -203,8 +209,10 @@ export async function reversalOf(db: Db, restaurantId: string, ids: string[], da
 export async function syncLedger(restaurantId: string) {
   const settings = await settingsOf(restaurantId);
   if (!settings?.activatedAt) return false;
-  await cxReady();
+  await Promise.all([cxReady(), organizationReady()]);
   await inLedger(restaurantId, async (db) => {
+    // Books opened before branches existed get the account for them on first use.
+    if (organizationReadyNow() && (await db.branchEntry.findFirst({ where: { restaurantId }, select: { id: true } }))) await ensureChart(db, restaurantId);
     const pending = await pendingPostings(db, restaurantId, settings.startDate ?? new Date(0));
     await insertEntries(db, restaurantId, pending.map((p) => ({ ...p, date: openDate(p.date, settings.lockedThrough) })));
     const stale = (await voided(db, restaurantId)).map((r) => r.id);
@@ -231,16 +239,16 @@ export async function balances(restaurantId: string, range: { start?: Date; end?
 }
 
 /** Per local day and account, for trend charts. */
-export async function dailyTotals(restaurantId: string, start: Date, end: Date, timeZone: string, byHandOnly = false) {
-  const rows = await prisma.$queryRaw<{ day: string; code: string; type: Balance["type"]; debit: Prisma.Decimal; credit: Prisma.Decimal }[]>`
-    SELECT to_char((e.date AT TIME ZONE 'UTC') AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS day,
+export async function dailyTotals(restaurants: string | readonly string[], start: Date, end: Date, timeZone: string, byHandOnly = false) {
+  const rows = await prisma.$queryRaw<{ restaurantId: string; day: string; code: string; type: Balance["type"]; debit: Prisma.Decimal; credit: Prisma.Decimal }[]>`
+    SELECT e."restaurantId", to_char((e.date AT TIME ZONE 'UTC') AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS day,
            a.code, a.type::text AS type, SUM(l.debit) AS debit, SUM(l.credit) AS credit
     FROM "JournalLine" l
     JOIN "JournalEntry" e ON e.id = l."entryId"
     JOIN "FinanceAccount" a ON a.id = l."accountId"
-    WHERE e."restaurantId" = ${restaurantId} AND e.date >= ${start} AND e.date < ${end}
+    WHERE e."restaurantId" = ANY(${typeof restaurants === "string" ? [restaurants] : [...restaurants]}::text[]) AND e.date >= ${start} AND e.date < ${end}
       ${byHandOnly ? Prisma.sql`AND (e."sourceType" IN ('MANUAL', 'DRAWER', 'DRAWER_COUNT') OR (e."sourceType" = 'REVERSAL' AND EXISTS (SELECT 1 FROM "JournalEntry" m WHERE m."sourceType" IN ('MANUAL', 'DRAWER', 'DRAWER_COUNT') AND e."sourceKey" = 'REVERSAL:' || m.id)))` : Prisma.empty}
-    GROUP BY 1, 2, 3 ORDER BY 1`;
+    GROUP BY 1, 2, 3, 4 ORDER BY 2`;
   return rows.map((r) => ({ ...r, debit: Number(r.debit), credit: Number(r.credit) }));
 }
 

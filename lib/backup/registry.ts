@@ -83,7 +83,8 @@ export const ENTITIES: EntitySpec[] = [
   {
     model: "User",
     module: "staff",
-    scope: tenant,
+    // People from other branches who worked here are needed by the records they left.
+    scope: (restaurantId) => ({ OR: [{ restaurantId }, { shifts: { some: { restaurantId } } }, { activityLogs: { some: { restaurantId } } }] }),
     refs: { assignedStationId: "KitchenStation", customRoleId: "CustomRole" },
     naturalKey: keyOf("email"),
     omit: [
@@ -439,6 +440,9 @@ export const EXCLUDED_MODELS: ModelName[] = [
   "IssuedOrderNumber", "OfflineSale",
   // A Local Hub and its devices hold keys that fit only this restaurant, so they are connected again.
   "LocalHub", "LocalHubPairing", "LocalHubDevice", "LocalHubOperation", "LocalHubEvent", "LocalHubSettings",
+  // They belong to the organization and have a backup of their own.
+  "Organization", "Branch", "OrganizationGrant", "OrganizationEvent", "OrganizationAlert", "SharedRecord", "MenuUpdate", "StockTransfer", "StockTransferItem", "StockTransferEvent",
+  "PurchaseRequest", "PurchaseRequestItem", "BranchFundsTransfer", "BranchEntry", "OrganizationCustomer", "OrganizationCustomerLink", "StaffMove",
   "RequestKey", "RateLimit"];
 
 /** Settings travel in settings.json, everything else in database.json. */

@@ -6,6 +6,7 @@ import type { Prisma, TableAccessMode } from "@prisma/client";
 import { AppError, ConflictError, NotFoundError } from "@/lib/errors";
 import { cxReadyNow } from "@/services/cx/ready";
 import { REAL_REQUEST } from "@/lib/cx/service-requests";
+import { staffOf } from "@/services/organization/access.service";
 import { syncRecoveryOrder } from "@/services/cx/recovery-order";
 import { CLOSED_ORDER_STATUSES, isVisitFinished, statusAfterPayment } from "@/lib/settlement";
 
@@ -284,7 +285,7 @@ export async function splitVisit(
 export async function assignVisitWaiter(tx: Tx, restaurantId: string, tableId: string, waiterId: string | null) {
   const { session } = await requireSeatedTable(tx, restaurantId, tableId);
   if (waiterId) {
-    const waiter = await tx.user.count({ where: { id: waiterId, restaurantId, isActive: true } });
+    const waiter = await tx.user.count({ where: { id: waiterId, isActive: true, ...(await staffOf(restaurantId)) } });
     if (!waiter) throw new NotFoundError("Waiter not found.");
   }
   await tx.table.updateMany({ where: { activeSessionId: session.id }, data: { assignedWaiterId: waiterId } });

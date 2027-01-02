@@ -33,6 +33,11 @@ export async function presentEntities(tx: Prisma.TransactionClient) {
   return ENTITIES.filter((spec) => names.has(spec.model));
 }
 
+/** An employee of another branch: enough to name them in this branch's records, and nothing private. */
+const visitor = (row: Row): Row => ({
+  ...row, phone: null, address: null, avatarUrl: null, assignedStationId: null, customRoleId: null, assignedZone: null, permissionOverrides: {}, workProfile: {},
+});
+
 /** Every record owned by one restaurant, as JSON values. */
 export async function readWorkspace(
   tx: Prisma.TransactionClient,
@@ -52,7 +57,7 @@ export async function readWorkspace(
         take: BATCH * 4,
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       });
-      rows.push(...page.map((row) => toJsonRow(spec.model, row)));
+      rows.push(...page.map((row) => toJsonRow(spec.model, spec.model === "User" && row.restaurantId !== restaurantId ? visitor(row) : row)));
       cursor = page.length === BATCH * 4 ? page[page.length - 1].id : undefined;
     } while (cursor);
     data[spec.model] = rows;

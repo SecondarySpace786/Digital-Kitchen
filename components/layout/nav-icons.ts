@@ -25,6 +25,7 @@ export const navIcon = (name: string): NavIcon => ICONS[name] ?? Bell;
 /** Icons that stand for a whole group on the collapsed rail. */
 export const GROUP_ICONS: Partial<Record<NavSection | "favourites", NavIcon>> = {
   favourites: Star,
+  organization: Building2,
   service: ConciergeBell,
   menu: UtensilsCrossed,
   customers: UserCheck,

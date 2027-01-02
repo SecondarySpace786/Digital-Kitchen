@@ -11,6 +11,7 @@ import { isValidPhoneNumber, parsePhoneNumber } from "libphonenumber-js";
 import { z } from "zod";
 import { AppError, ConflictError, NotFoundError } from "@/lib/errors";
 import { createToken, readToken } from "@/lib/signed-token";
+import { assertOpenForGuests } from "@/services/organization/guests";
 import { prisma } from "@/lib/prisma";
 import { sendReservationConfirmationEmail } from "@/lib/email";
 import { sendWhatsAppAlert } from "@/lib/whatsapp";
@@ -293,6 +294,8 @@ export async function createPublicBooking(
   if (!restaurant) {
     throw new NotFoundError("Restaurant not found.");
   }
+
+  await assertOpenForGuests(restaurant.id);
 
   const verified = await readGuestIdentity(restaurant.id, readCookie);
 

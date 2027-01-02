@@ -16,6 +16,7 @@ import { DELIVERY_SCENARIOS, everyRiderOffline } from "./delivery-scenarios";
 import { FINANCE_SCENARIOS } from "./finance-scenarios";
 import { LOYALTY_SCENARIOS } from "./loyalty-scenarios";
 import { MARKETING_SCENARIOS } from "./marketing-scenarios";
+import { NETWORK_SCENARIOS } from "./network-scenarios";
 import { POS_SCENARIOS } from "./pos-scenarios";
 import { withLease } from "./lease";
 import { appendLog } from "./simulation.service";
@@ -213,6 +214,7 @@ export const SCENARIOS: Scenario[] = [
   ...MARKETING_SCENARIOS,
   ...CARE_SCENARIOS,
   ...LOYALTY_SCENARIOS,
+  ...NETWORK_SCENARIOS,
 ];
 SCENARIOS.push(...analyticsScenarios({ drain, scenario: (id) => SCENARIOS.find((s) => s.id === id)!.run }));
 

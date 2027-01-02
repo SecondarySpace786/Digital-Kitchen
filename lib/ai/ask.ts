@@ -28,6 +28,8 @@ export const askSchema = z.object({
   rank: z.enum(["top", "bottom"]).optional(),
   limit: z.number().int().min(1).max(50).optional(),
   view: z.enum(["chart", "table"]).optional(),
+  /** Branches that were named. None means every branch the person may see. */
+  branchIds: z.array(z.string().max(60)).max(100).optional(),
   tomorrow: z.boolean().optional(),
   late: z.boolean().optional(),
   /** A name or code to look up: a dish, a person, a table, an order. */

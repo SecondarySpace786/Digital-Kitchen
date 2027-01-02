@@ -42,7 +42,7 @@ async function withBackup<T>(model: string, call: (model: string) => Promise<T>)
 export async function interpret(asking: Asking, settings: AiSettingsData, question: string, signal?: AbortSignal): Promise<{ ask: Ask | null; simulated: boolean }> {
   await underLimit(asking, settings);
   const { actor, now, profile, language } = asking;
-  const topics = TOPIC_IDS.filter((t) => can(actor, ...topicOf(t).any));
+  const topics = TOPIC_IDS.filter((t) => can(actor, ...topicOf(t).any) && (t !== "branches" || asking.organization));
   const prompt = interpretPrompt(question, topics, localDay(now, profile.timezone));
   const { value, simulated } = await tracked(actor, randomUUID(), "assistant", async (provider: GeminiGateway, model) => {
     const reply = await withBackup(model, (m) => provider.generateText({ model: m, prompt, schema: interpretSchema(topics), timeoutMs: 9_000, signal, maxOutputTokens: 1_000 }));

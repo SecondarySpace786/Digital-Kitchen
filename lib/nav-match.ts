@@ -38,6 +38,7 @@ const EXACT_ONLY_ROOTS = new Set([
   "/dashboard/workforce",
   "/dashboard/finance",
   "/dashboard/inventory",
+  "/dashboard/organization",
 ]);
 
 /**

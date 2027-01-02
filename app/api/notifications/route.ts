@@ -8,6 +8,7 @@ import { kindOfType, REAL_REQUEST, REQUEST_KIND_META, type RequestKind } from "@
 import { listAlerts } from "@/services/cx/alert.service";
 import { runReportsSoon } from "@/services/analytics/schedules.service";
 import { runLoyaltySoon } from "@/services/campaigns/scheduler.service";
+import { runOrganizationSoon } from "@/services/organization/due.service";
 import { runEscalationsSoon } from "@/services/cx/escalation.service";
 import { cxReady } from "@/services/cx/ready";
 import { orderScope, tableScope } from "@/lib/scope";
@@ -52,6 +53,7 @@ export async function GET() {
     if (cxTables) inBackground("ESCALATIONS", () => runEscalationsSoon(session.restaurantId));
     runLoyaltySoon(session.restaurantId);
     runReportsSoon(session.restaurantId);
+    runOrganizationSoon();
     const alerts = cxTables ? await listAlerts(session) : [];
     const approvals = can(session, "finance.approve") ? await pendingExpenses(session.restaurantId) : [];
 

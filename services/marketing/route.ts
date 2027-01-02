@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { connection, NextResponse } from "next/server";
 import { AppError, handleApiError } from "@/lib/errors";
 import { GeminiError } from "@/lib/marketing/gemini/errors";
-import { requireTenantApiSession } from "@/lib/tenant";
+import { requireApiPermission } from "@/lib/tenant";
 import type { MarketingActor } from "./context";
 
 const missingTable = (error: unknown) => error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2021";
@@ -12,7 +12,7 @@ const missingTable = (error: unknown) => error instanceof Prisma.PrismaClientKno
 export async function marketingRoute(handler: (actor: MarketingActor) => Promise<unknown>) {
   await connection();
   try {
-    const session = await requireTenantApiSession(["OWNER", "MANAGER"]);
+    const session = await requireApiPermission("marketing.manage");
     const body = await handler({ restaurantId: session.restaurantId, name: session.name });
     return NextResponse.json(body);
   } catch (error) {

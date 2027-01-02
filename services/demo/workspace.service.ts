@@ -12,6 +12,8 @@ import type { TenantSession } from "@/types";
 import { cxReady } from "@/services/cx/ready";
 import { deliveryReady } from "@/services/delivery/ready";
 import { loyaltyReady } from "@/services/loyalty/ready";
+import { organizationReadyIn } from "@/services/organization/ready";
+import { createOrganization } from "@/services/organization/setup.service";
 
 export const DEMO_ROLES: UserRole[] = ["OWNER", "MANAGER", "WAITER", "KITCHEN", "CASHIER", "RECEPTIONIST", "RIDER", "CLEANING", "ACCOUNTANT"];
 
@@ -24,9 +26,16 @@ export function assertDemoEnabled() {
   if (isPinAuthMode()) throw new ForbiddenError("Demo mode needs account sign-in, not the development PIN.");
 }
 
-/** Null for every ordinary restaurant, including before the demo tables are applied. */
-export const workspaceOf = async (restaurantId: string) =>
-  (await isDemoRestaurant(restaurantId)) ? prisma.demoWorkspace.findUnique({ where: { restaurantId } }) : null;
+/** Null for every ordinary restaurant, including before the demo tables are applied. A demo branch answers with the main workspace. */
+export async function workspaceOf(restaurantId: string) {
+  const own = (await isDemoRestaurant(restaurantId)) ? await prisma.demoWorkspace.findUnique({ where: { restaurantId } }) : null;
+  return own?.ownerId.includes("/") ? prisma.demoWorkspace.findUnique({ where: { ownerId: own.ownerId.split("/")[0] } }) : own;
+}
+
+export async function organizationOf(restaurantId: string, db: Prisma.TransactionClient = prisma) {
+  if (!(await organizationReadyIn(db))) return null;
+  return (await db.branch.findUnique({ where: { restaurantId }, select: { organizationId: true } }))?.organizationId ?? null;
+}
 
 /**
  * Which demo workspace the signed-in owner may control. The restaurant id always
@@ -45,11 +54,11 @@ export async function demoScope(session: TenantSession & { restaurantId: string 
 const DEMO_SEO = { cuisines: ["Pakistani", "BBQ", "Fast Food"], city: "Gujrat", area: "Demo Town" };
 
 /** Restaurant profile and module settings, restored on every reset. */
-async function applyProfile(tx: Prisma.TransactionClient, restaurantId: string) {
+export async function applyProfile(tx: Prisma.TransactionClient, restaurantId: string, name = DEMO_RESTAURANT_NAME) {
   await tx.restaurant.update({
     where: { id: restaurantId },
     data: {
-      name: DEMO_RESTAURANT_NAME,
+      name,
       description: "A fictional Pakistani restaurant for testing TableOS. No real customers, staff or money.",
       logoUrl: "/demo/logo.svg",
       coverImageUrl: "/demo/cover.svg",
@@ -84,10 +93,10 @@ async function applyProfile(tx: Prisma.TransactionClient, restaurantId: string) 
 }
 
 /** One sign-in per role. They have no password: entry is only through the owner's switch. */
-async function ensureAccounts(tx: Prisma.TransactionClient, restaurantId: string) {
+export async function ensureAccounts(tx: Prisma.TransactionClient, restaurantId: string, place?: string) {
   for (const [index, role] of DEMO_ROLES.entries()) {
     const data = {
-      name: roleName(role),
+      name: place ? `${roleName(role)}, ${place}` : roleName(role),
       role,
       isActive: true,
       passwordHash: "disabled",
@@ -120,10 +129,27 @@ export async function createWorkspace(ownerId: string) {
       });
       await applyProfile(tx, id);
       await ensureAccounts(tx, id);
+      const restaurant = await tx.restaurant.findUniqueOrThrow({ where: { id } });
+      await createOrganization(tx, restaurant, accountId(id, "OWNER"));
       return workspace;
     },
     { timeout: 60_000, maxWait: 15_000 }
   );
+}
+
+/** Removes the demo branches, and everything that only exists between branches. The main branch stays alone, as before. */
+export async function clearNetwork(tx: Prisma.TransactionClient, mainId: string) {
+  const organizationId = await organizationOf(mainId, tx);
+  if (!organizationId) return;
+  const where = { organizationId };
+  for (const table of [tx.stockTransfer, tx.purchaseRequest, tx.branchFundsTransfer, tx.branchEntry, tx.sharedRecord, tx.menuUpdate, tx.organizationCustomer, tx.organizationAlert, tx.staffMove, tx.organizationEvent] as { deleteMany(args: object): Promise<unknown> }[]) await table.deleteMany({ where });
+  const branches = await tx.branch.findMany({ where: { organizationId, isMain: false }, select: { restaurantId: true } });
+  for (const { restaurantId } of branches) {
+    await wipeWorkspace(tx, restaurantId);
+    await tx.user.deleteMany({ where: { restaurantId } });
+    await tx.restaurant.delete({ where: { id: restaurantId } });
+  }
+  await tx.organization.update({ where: { id: organizationId }, data: { settings: {} } });
 }
 
 /**
@@ -133,9 +159,10 @@ export async function createWorkspace(ownerId: string) {
  */
 export async function wipeWorkspace(tx: Prisma.TransactionClient, restaurantId: string) {
   // Checked inside the transaction: nothing without a workspace row is ever wiped.
-  if (!(await tx.demoWorkspace.findUnique({ where: { restaurantId } }))) {
-    throw new NotFoundError("Demo workspace not found.");
-  }
+  const workspace = await tx.demoWorkspace.findUnique({ where: { restaurantId } });
+  if (!workspace) throw new NotFoundError("Demo workspace not found.");
+  // Branches trade with the main one, so they cannot outlive its records.
+  if (!workspace.ownerId.includes("/")) await clearNetwork(tx, restaurantId);
   const accounts = DEMO_ROLES.map((role) => accountId(restaurantId, role));
   for (const spec of (await presentEntities(tx)).reverse()) {
     if (spec.model === "Restaurant") continue;

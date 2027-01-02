@@ -8,6 +8,7 @@ import { can } from "@/lib/access";
 import type { Asking, Tool } from "../context";
 import { briefing } from "./briefing";
 import { help, hours, myWork, page } from "./general";
+import { branches } from "./branches";
 import { complaints, lookup, offers, reviews } from "./guests";
 import { kitchen, liveOrders, oneOrder, requests } from "./orders";
 import { deliveries, onDuty, riders, team } from "./people";
@@ -17,7 +18,7 @@ import { bookings, links, tables } from "./tables";
 
 /** Answers that come from the live state instead of a report. */
 const LIVE: Partial<Record<TopicId, Tool>> = {
-  liveOrders, order: oneOrder, tables, links, onDuty, team, riders, deliveries, complaints, reviews, bookings, requests, lowStock, expiring, reorder, servings, ingredient, cheapest, supplierBalances: balances, availability, kitchen, offers, lookup, hours, briefing, myWork, page, help,
+  liveOrders, order: oneOrder, tables, links, onDuty, team, riders, deliveries, complaints, reviews, bookings, requests, lowStock, expiring, reorder, servings, ingredient, cheapest, supplierBalances: balances, availability, kitchen, offers, lookup, hours, briefing, branches, myWork, page, help,
 };
 
 /** "Biryani sales" is about one dish. When no dish has that name, the answer says that it covers everything. */

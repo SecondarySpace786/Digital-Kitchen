@@ -14,11 +14,14 @@ const Q = {
   complaints: ["complaints", "Pending complaints", "Pending shikayat", "زیر التوا شکایات"], reviews: ["reviews", "Guest reviews", "Guest reviews", "مہمانوں کے ریویو"], newCustomers: ["customers", "New customers this month", "Is mahine naye customers", "اس مہینے نئے گاہک"], best: ["bestCustomers", "Top customers this month", "Is mahine ke top customers", "اس مہینے کے بہترین گاہک"],
   duty: ["onDuty", "Who is on duty?", "Kon duty par hai", "کون ڈیوٹی پر ہے"], absent: ["attendance", "Who is absent today?", "Aaj kon ghair hazir hai", "آج کون غیر حاضر ہے"], tables: ["tables", "Free tables now", "Kitni tables khali hain", "کتنی ٹیبلز خالی ہیں"], bookings: ["bookings", "Bookings today", "Aaj ki bookings", "آج کی بکنگ"],
   briefing: ["briefing", "Daily briefing", "Aaj ki briefing", "آج کی بریفنگ"], advice: ["recommendations", "What needs attention?", "Kis cheez par tawajjo chahiye", "کن باتوں پر توجہ چاہیے"], work: ["myWork", "What is my work?", "Mera kaam kya hai", "میرا کام کیا ہے"],
+  branches: ["branches", "Compare all branches this month", "Is mahine tamam branches ka muqabla karo", "اس مہینے تمام برانچوں کا موازنہ کرو"], branchProfit: ["branches", "Which branch has the highest profit this month?", "Is mahine kis branch ka munafa sab se zyada hai?", "اس مہینے کس برانچ کا منافع سب سے زیادہ ہے؟"],
+  branchStock: ["branches", "Which branches are low on stock?", "Kis branch ka stock kam hai?", "کس برانچ کا اسٹاک کم ہے؟"], branchMoves: ["branches", "Suggest stock transfers between branches", "Branches ke darmiyan stock transfer suggest karo", "برانچوں کے درمیان اسٹاک ٹرانسفر تجویز کرو"],
 } satisfies Record<string, Line>;
 type Key = keyof typeof Q;
 
 /** The first match wins, so longer paths come first. */
 const PAGES: [string, Key[]][] = [
+  ["/dashboard/organization", ["branches", "branchProfit", "branchStock", "branchMoves"]],
   ["/dashboard/inventory", ["low", "expiring", "reorder", "waste"]], ["/dashboard/orders", ["pending", "orders", "cancelled", "sales"]], ["/dashboard/pos", ["pending", "sales", "payments", "tables"]], ["/dashboard/kitchen", ["kitchen", "pending", "late", "work"]],
   ["/dashboard/finance", ["profit", "expenses", "payments", "outstanding"]], ["/dashboard/payments", ["payments", "sales", "outstanding"]], ["/dashboard/customers/complaints", ["complaints", "reviews", "best"]], ["/dashboard/customers", ["newCustomers", "best", "reviews", "complaints"]], ["/dashboard/loyalty", ["best", "newCustomers", "reviews"]],
   ["/dashboard/delivery", ["deliveries", "delayed", "riders", "riderCash"]], ["/dashboard/analytics", ["compare", "dishes", "advice", "briefing"]], ["/dashboard/staff", ["duty", "absent", "tables"]], ["/dashboard/tables", ["tables", "bookings", "duty"]], ["/dashboard/reservations", ["bookings", "tables"]], ["/dashboard/menu", ["dishes", "earners", "low"]],

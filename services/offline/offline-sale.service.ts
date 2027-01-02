@@ -5,6 +5,7 @@ import { AppError, ConflictError, ForbiddenError } from "@/lib/errors";
 import { sumMoney, toMinor } from "@/lib/finance/money";
 import { prisma } from "@/lib/prisma";
 import type { OfflineAction, OfflineDecision, OfflineSaleInput, SyncReply } from "@/lib/validations/offline";
+import { staffOf } from "@/services/organization/access.service";
 import { orderNumberUsage } from "@/services/orders/order-number.service";
 import { assertCan, isSupervisor, type PosActor } from "@/services/pos/context";
 import { findSale, lockSale, submitSale } from "@/services/pos/sale.service";
@@ -31,7 +32,7 @@ async function cashierOf(actor: PosActor, operation: Identity) {
   if (operation.restaurantId !== actor.restaurantId) throw new AppError("This sale belongs to another restaurant. Sign in there to send it.", 403, "OTHER_RESTAURANT");
   if (operation.takenById === actor.userId) return actor.name ?? operation.takenByName;
   if (!isSupervisor(actor)) throw new AppError("This sale was taken by someone else. They, or a supervisor, must send it.", 403, "OTHER_PERSON");
-  const person = await prisma.user.findFirst({ where: { id: operation.takenById, restaurantId: actor.restaurantId }, select: { name: true } });
+  const person = await prisma.user.findFirst({ where: { id: operation.takenById, ...(await staffOf(actor.restaurantId, { floor: false })) }, select: { name: true } });
   return person?.name ?? `${operation.takenByName || "Unknown"} (no longer here)`;
 }
 

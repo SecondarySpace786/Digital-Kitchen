@@ -22,10 +22,10 @@ import { useAccordion } from "@/components/layout/useAccordion";
 import { MobileDrawer } from "@/components/layout/MobileDrawer";
 import { useConnectionStatus } from "@/components/realtime/hooks";
 import { connectionLabel, LiveStatusDot } from "@/components/ui/LiveStatusDot";
-import type { AccessSubject } from "@/lib/access";
+import { landingOf, type AccessSubject } from "@/lib/access";
 import { cn } from "@/lib/utils";
 import { NAV_SECTION_LABELS } from "@/lib/navigation/items";
-import { getRoleLandingRoute } from "@/lib/rbac";
+import { BranchSwitcher, type Place } from "@/features/organization/BranchSwitcher";
 
 interface SidebarProps {
   restaurantName: string | null;
@@ -36,6 +36,8 @@ interface SidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
   variant?: "restaurant" | "admin";
+  place?: Place | null;
+  userId?: string;
 }
 
 function WorkspaceCard({
@@ -134,6 +136,8 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
   variant = "restaurant",
+  place,
+  userId = "",
 }: SidebarProps) {
   const { activeRoot } = useNavigation();
   const [expandedGroup, onToggleGroup] = useAccordion();
@@ -146,7 +150,7 @@ export function Sidebar({
   const desktopScroll = useRef<HTMLDivElement>(null);
   const mobileScroll = useRef<HTMLDivElement>(null);
   // A link to a page the viewer cannot open makes the router prefetch redirects forever.
-  const homeHref = viewer ? getRoleLandingRoute(viewer.role) : "/dashboard";
+  const homeHref = viewer ? landingOf(viewer) : "/dashboard";
 
   const revealBoth = (selector: string) =>
     [desktopScroll, mobileScroll].forEach((ref) => reveal(ref.current, selector));
@@ -225,7 +229,7 @@ export function Sidebar({
         )}
       >
         <div className="overflow-hidden">
-          <WorkspaceCard restaurantName={restaurantName} variant={variant} />
+          {place ? <BranchSwitcher place={place} userId={userId} watch={!isMobile} /> : <WorkspaceCard restaurantName={restaurantName} variant={variant} />}
           {variant === "restaurant" && (
             <button
               type="button"
@@ -258,7 +262,7 @@ export function Sidebar({
         {rail ? <RailNavigation /> : <Navigation {...accordion} />}
       </div>
 
-      {variant === "restaurant" && <Utilities {...accordion} slug={restaurantSlug} collapsed={rail} />}
+      {variant === "restaurant" && <Utilities {...accordion} slug={viewer.branchKind === "WAREHOUSE" ? null : restaurantSlug} collapsed={rail} />}
     </div>
     );
   };

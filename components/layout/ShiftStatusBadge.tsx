@@ -43,7 +43,7 @@ function Badge({ startedAt, visible }: { startedAt: string; visible: boolean }) 
       )}
     >
       <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-      <span className="tabular-nums">
+      <span className="tabular-nums max-[374px]:sr-only">
         <span className="sr-only sm:not-sr-only">On shift · </span>
         {formatShiftDuration(minutes)}
       </span>

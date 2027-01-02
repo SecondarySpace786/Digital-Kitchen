@@ -22,7 +22,7 @@ export function choicesInWords(query: URLSearchParams) {
   return Object.entries(names).flatMap(([key, label]) => (query.get(key) ? [`${label}: ${query.get(key) === "1" ? "yes" : query.get(key) === "0" ? "no" : query.get(key)!.replaceAll("_", " ")}`] : []));
 }
 
-const download = (name: string, file: ReturnType<typeof fileOf>) => new Response(file.body as BodyInit, { headers: { "Content-Type": file.type, "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "private, no-store" } });
+export const download = (name: string, file: ReturnType<typeof fileOf>) => new Response(file.body as BodyInit, { headers: { "Content-Type": file.type, "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "private, no-store" } });
 
 async function remember(actor: Actor, title: string, format: Format, view: Opened, rows: number) {
   if (!(await analyticsReady())) return;

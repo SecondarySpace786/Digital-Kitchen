@@ -8,9 +8,10 @@ import { show, type Card, type Unit } from "@/lib/analytics/sheet";
 import type { PermissionKey } from "@/lib/rbac";
 import type { Profile } from "@/services/analytics/context";
 import type { Actor } from "@/services/inventory/context";
+import type { OrgActor } from "@/services/organization/context";
 
 /** Who is asking, about which restaurant, at what moment and in which language. */
-export interface Asking { actor: Actor; profile: Profile; now: Date; language: Language; origin: string }
+export interface Asking { actor: Actor; profile: Profile; now: Date; language: Language; origin: string; /** Set when the person may see more than one branch. */ organization?: OrgActor }
 export type Tool = (asking: Asking, ask: Ask) => Promise<AnswerPart>;
 
 export const tell = (asking: Asking) => (en: string, roman: string, ur: string) => pick(asking.language, en, roman, ur);

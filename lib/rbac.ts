@@ -36,6 +36,7 @@ export type PermissionKey =
   | "customers.manage"
   | "customers.loyalty"
   | "loyalty.manage"
+  | "marketing.manage"
   | "campaigns.manage"
   | "campaigns.approve"
   | "complaints.view"
@@ -119,6 +120,7 @@ export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
   { key: "customers.manage", label: "Manage Customers", category: "Customers", description: "Edit profiles and send re-engagement messages" },
   { key: "customers.loyalty", label: "Manage Loyalty", category: "Customers", description: "Adjust loyalty points and rewards" },
   { key: "loyalty.manage", label: "Set Up Loyalty", category: "Customers", description: "Edit levels, rewards, coupons, stamp cards and program rules" },
+  { key: "marketing.manage", label: "Use Marketing Studio", category: "Customers", description: "Design posters and captions" },
   { key: "campaigns.manage", label: "Create Campaigns", category: "Customers", description: "Prepare campaigns, segments, templates and automations" },
   { key: "campaigns.approve", label: "Approve Campaigns", category: "Customers", description: "Approve a campaign so it is sent, and switch automations on" },
   { key: "complaints.view", label: "View Complaints", category: "Customers", description: "See every complaint, internal notes and analytics" },
@@ -194,6 +196,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionMap> = {
     "customers.manage": true,
     "customers.loyalty": true,
     "loyalty.manage": true,
+    "marketing.manage": true,
     "campaigns.manage": true,
     "campaigns.approve": true,
     "complaints.view": true,

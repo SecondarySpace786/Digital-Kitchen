@@ -143,7 +143,7 @@ export const suppliersResource: Resource = {
   },
 };
 
-const purchaseSchema = z.object({
+export const purchaseSchema = z.object({
   id: optionalId,
   supplierId: id,
   orderDate: optionalDate,
@@ -160,52 +160,57 @@ const purchaseSchema = z.object({
   receiveNow: z.boolean().default(false),
 });
 
+type Buyer = Pick<Actor, "restaurantId" | "userId" | "name">;
+
 async function savePurchase(actor: Actor, input: z.infer<typeof purchaseSchema>) {
-  const { restaurantId } = actor;
   if (input.receiveNow) assertCan(actor, "inventory.approve");
-  const { id: rowId, items, receiveNow, ...fields } = input;
-  const saved = await inTransaction(async (tx) => {
-    const supplier = await tx.supplier.findFirst({ where: { id: input.supplierId, restaurantId } });
-    if (!supplier) throw new NotFoundError("Supplier not found.");
-    const ingredients = await lockIngredients(tx, restaurantId, items.map((i) => i.ingredientId));
-    const lines = items.map((line) => {
-      const item = ingredients.get(line.ingredientId)!;
-      return { ...line, unitFactor: unitFactor(line.unit, item.baseUnit, item.packSizes as unknown as PackSize[]) };
-    });
-    const subtotal = lines.reduce((s, l) => s + l.quantity * l.unitPrice, 0);
-    const orderDate = fields.orderDate ?? new Date();
-    const data = {
-      ...fields,
-      orderDate,
-      dueAt: new Date(orderDate.getTime() + supplier.paymentTermDays * 86_400_000),
-      total: round(subtotal + fields.tax + fields.transport + fields.otherCharges - fields.discount, 2),
-      status: receiveNow ? ("APPROVED" as const) : ("DRAFT" as const),
-      ...(receiveNow ? { approvedBy: actor.name } : {}),
-    };
-    if (rowId) {
-      const changed = await tx.purchaseOrder.updateMany({ where: { id: rowId, restaurantId, status: "DRAFT" }, data });
-      if (!changed.count) throw new ConflictError("Only a draft can be edited.");
-      await tx.purchaseOrderItem.deleteMany({ where: { purchaseOrderId: rowId } });
-      await tx.purchaseOrderItem.createMany({ data: lines.map((l) => ({ ...l, purchaseOrderId: rowId })) });
-      if (receiveNow) await receiveAll(tx, actor, rowId);
-      return { id: rowId };
-    }
-    // Counting under a restaurant lock keeps order numbers unique.
-    await tx.$queryRaw`SELECT "id" FROM "Restaurant" WHERE "id" = ${restaurantId} FOR UPDATE`;
-    const count = await tx.purchaseOrder.count({ where: { restaurantId } });
-    const created = await tx.purchaseOrder.create({
-      data: { ...data, restaurantId, number: `PO-${String(count + 1).padStart(5, "0")}`, createdBy: actor.name, items: { create: lines } },
-      select: { id: true },
-    });
-    // In the same transaction, so a purchase is never saved without its goods.
-    if (receiveNow) await receiveAll(tx, actor, created.id);
-    return created;
-  });
-  if (receiveNow) await refreshAvailability(restaurantId);
+  const saved = await inTransaction((tx) => writePurchase(tx, actor, input));
+  if (input.receiveNow) await refreshAvailability(actor.restaurantId);
   return saved;
 }
 
-async function receiveAll(tx: Db, actor: Actor, purchaseId: string) {
+/** Saves one purchase. An order that somebody with the right to approve puts together does not wait for approval again. */
+export async function writePurchase(tx: Db, actor: Buyer, input: z.infer<typeof purchaseSchema>, approved = false) {
+  const { restaurantId } = actor;
+  const { id: rowId, items, receiveNow, ...fields } = input;
+  const supplier = await tx.supplier.findFirst({ where: { id: input.supplierId, restaurantId } });
+  if (!supplier) throw new NotFoundError("Supplier not found.");
+  const ingredients = await lockIngredients(tx, restaurantId, items.map((i) => i.ingredientId));
+  const lines = items.map((line) => {
+    const item = ingredients.get(line.ingredientId)!;
+    return { ...line, unitFactor: unitFactor(line.unit, item.baseUnit, item.packSizes as unknown as PackSize[]) };
+  });
+  const subtotal = lines.reduce((s, l) => s + l.quantity * l.unitPrice, 0);
+  const orderDate = fields.orderDate ?? new Date();
+  const data = {
+    ...fields,
+    orderDate,
+    dueAt: new Date(orderDate.getTime() + supplier.paymentTermDays * 86_400_000),
+    total: round(subtotal + fields.tax + fields.transport + fields.otherCharges - fields.discount, 2),
+    status: receiveNow || approved ? ("APPROVED" as const) : ("DRAFT" as const),
+    ...(receiveNow || approved ? { approvedBy: actor.name } : {}),
+  };
+  if (rowId) {
+    const changed = await tx.purchaseOrder.updateMany({ where: { id: rowId, restaurantId, status: "DRAFT" }, data });
+    if (!changed.count) throw new ConflictError("Only a draft can be edited.");
+    await tx.purchaseOrderItem.deleteMany({ where: { purchaseOrderId: rowId } });
+    await tx.purchaseOrderItem.createMany({ data: lines.map((l) => ({ ...l, purchaseOrderId: rowId })) });
+    if (receiveNow) await receiveAll(tx, actor, rowId);
+    return { id: rowId };
+  }
+  // Counting under a restaurant lock keeps order numbers unique.
+  await tx.$queryRaw`SELECT "id" FROM "Restaurant" WHERE "id" = ${restaurantId} FOR UPDATE`;
+  const count = await tx.purchaseOrder.count({ where: { restaurantId } });
+  const created = await tx.purchaseOrder.create({
+    data: { ...data, restaurantId, number: `PO-${String(count + 1).padStart(5, "0")}`, createdBy: actor.name, items: { create: lines } },
+    select: { id: true },
+  });
+  // In the same transaction, so a purchase is never saved without its goods.
+  if (receiveNow) await receiveAll(tx, actor, created.id);
+  return created;
+}
+
+async function receiveAll(tx: Db, actor: Buyer, purchaseId: string) {
   const rows = await tx.purchaseOrderItem.findMany({ where: { purchaseOrderId: purchaseId } });
   await receiveIn(tx, actor, { id: purchaseId, invoiceNumber: null, invoiceUrl: null, items: rows.map((r) => ({ itemId: r.id, received: Number(r.quantity), rejected: 0, batchNumber: null, manufacturedAt: null, expiresAt: null, locationId: null })) });
 }
@@ -232,7 +237,7 @@ async function receiveGoods(actor: Actor, input: z.infer<typeof receiveSchema>) 
   await refreshAvailability(actor.restaurantId);
 }
 
-async function receiveIn(tx: Db, actor: Actor, input: z.infer<typeof receiveSchema>) {
+async function receiveIn(tx: Db, actor: Buyer, input: z.infer<typeof receiveSchema>) {
   const { restaurantId } = actor;
   const purchase = await findPurchase(tx, restaurantId, input.id);
   if (!RECEIVABLE.includes(purchase.status)) throw new ConflictError("This purchase is not waiting for goods.");

@@ -22,6 +22,7 @@ import { ensureOpen, lockCustomer, openLedger, readProgram, type Tx } from "./le
 import { enroll, memberProgress } from "./membership.service";
 import { cardRules } from "./order-loyalty.service";
 import { requireLoyalty } from "./ready";
+import { usableVouchers, walletOf } from "./wallet.service";
 import { claimReward, closeVoucher, issueVoucher, rewardProblem } from "./voucher.service";
 
 const TX = { timeout: 20_000, maxWait: 10_000 };
@@ -76,16 +77,18 @@ export async function getRewards(request: NextRequest, slug: string) {
   if (!customerId) return { program, happyHours, me: null, rewards: rewards.map((r) => ({ ...visible(r), problem: null })) };
 
   const customer = await prisma.customer.findUniqueOrThrow({ where: { id: customerId }, select: { name: true, loyaltyPoints: true } });
+  const wallet = await walletOf(prisma, customerId);
+  const points = customer.loyaltyPoints + wallet.elsewhere;
   const member = await prisma.membership.findUnique({ where: { customerId } });
   const consents = await readConsents(prisma, customerId);
-  if (!member) return { program, happyHours, me: { member: null, name: customer.name, points: customer.loyaltyPoints, consents }, rewards: rewards.map((r) => ({ ...visible(r), problem: null })) };
+  if (!member) return { program, happyHours, me: { member: null, name: customer.name, points, consents }, rewards: rewards.map((r) => ({ ...visible(r), problem: null })) };
 
   const [progress, vouchers, entries, held, lots, cards, events, invited, messages, coupons, taken] = await Promise.all([
     memberProgress(prisma, restaurant.id, member, settings),
-    prisma.voucher.findMany({ where: { customerId }, orderBy: { createdAt: "desc" }, take: 60 }),
-    prisma.loyaltyEntry.findMany({ where: { customerId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 60, include: { transaction: { select: { pointsDelta: true, reason: true } } } }),
+    prisma.voucher.findMany({ where: usableVouchers(customerId, wallet), orderBy: { createdAt: "desc" }, take: 60 }),
+    prisma.loyaltyEntry.findMany({ where: { customerId: { in: wallet.ids }, type: { not: "MOVED" } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 60, include: { transaction: { select: { pointsDelta: true, reason: true } } } }),
     prisma.voucher.aggregate({ where: { customerId, status: { in: ["ACTIVE", "HELD"] } }, _sum: { points: true } }),
-    prisma.loyaltyEntry.findMany({ where: { customerId, remaining: { gt: 0 }, expiresAt: { not: null } }, orderBy: { expiresAt: "asc" }, take: 5, select: { remaining: true, expiresAt: true } }),
+    prisma.loyaltyEntry.findMany({ where: { customerId: { in: wallet.ids }, remaining: { gt: 0 }, expiresAt: { not: null } }, orderBy: { expiresAt: "asc" }, take: 5, select: { remaining: true, expiresAt: true } }),
     prisma.stampCard.findMany({ where: { restaurantId: restaurant.id, isActive: true, OR: [{ endsAt: null }, { endsAt: { gt: now } }] }, orderBy: { createdAt: "asc" } }),
     prisma.stampEvent.findMany({ where: { customerId }, select: { cardId: true, stamps: true, createdAt: true } }),
     prisma.referral.groupBy({ by: ["status"], where: { referrerId: customerId }, _count: true }),
@@ -98,7 +101,7 @@ export async function getRewards(request: NextRequest, slug: string) {
     program,
     happyHours,
     me: {
-      name: customer.name, points: customer.loyaltyPoints, heldPoints: held._sum.points ?? 0, consents,
+      name: customer.name, points, heldPoints: held._sum.points ?? 0, consents,
       member: {
         number: member.number, status: member.status, joinedAt: member.joinedAt, levelId: member.levelId, levelUntil: member.levelUntil, referralCode: member.referralCode, cardToken: member.cardToken,
         birthday: member.birthMonth ? { month: member.birthMonth, day: member.birthDay! } : null, anniversary: member.anniversaryMonth ? { month: member.anniversaryMonth, day: member.anniversaryDay! } : null,
@@ -106,13 +109,13 @@ export async function getRewards(request: NextRequest, slug: string) {
       nextLevel,
       vouchers: vouchers.map((v) => ({ id: v.id, name: v.name, source: v.source, type: v.type, config: v.config as BenefitConfig, points: v.points, minOrder: Number(v.minOrder), channels: v.channels, status: v.status, expiresAt: v.expiresAt, usedAt: v.usedAt, createdAt: v.createdAt })),
       coupons,
-      history: entries.filter((e) => !hiddenStep(e.type, e.key)).map((e) => ({ id: e.id, type: e.type as EntryType, points: e.type === "OPENING" ? e.balanceAfter : e.transaction.pointsDelta, reason: e.transaction.reason, balance: e.balanceAfter, at: e.createdAt, expiresAt: e.expiresAt })),
+      history: entries.filter((e) => !hiddenStep(e.type, e.key)).map((e) => ({ id: e.id, type: e.type as EntryType, points: e.type === "OPENING" ? e.balanceAfter : e.transaction.pointsDelta, reason: e.transaction.reason, branch: wallet.others.find((o) => o.customerId === e.customerId)?.branch ?? null, at: e.createdAt, expiresAt: e.expiresAt })),
       expiring: lots.map((l) => ({ points: l.remaining, at: l.expiresAt! })),
       cards: cards.map((card) => ({ id: card.id, name: card.name, description: card.description, mode: card.mode, reward: (card.reward as { name: string }).name, ...cardProgress(cardRules(card), events.filter((e) => e.cardId === card.id).map((e) => ({ stamps: e.stamps, at: e.createdAt })), now) })),
       invited: { joined: invited.reduce((sum, r) => sum + r._count, 0), rewarded: invited.find((r) => r.status === "QUALIFIED")?._count ?? 0 },
       messages,
     },
-    rewards: rewards.map((r) => ({ ...visible(r), problem: rewardProblem(r, { levelId: member.levelId, balance: customer.loyaltyPoints, taken: taken.find((t) => t.sourceId === r.id)?._count ?? 0, now }) })),
+    rewards: rewards.map((r) => ({ ...visible(r), problem: rewardProblem(r, { levelId: member.levelId, balance: points, taken: taken.find((t) => t.sourceId === r.id)?._count ?? 0, now }) })),
   };
 }
 export type RewardsView = Awaited<ReturnType<typeof getRewards>>;
@@ -194,7 +197,8 @@ async function saveDates(tx: Tx, restaurantId: string, customerId: string, input
 export async function acceptInvitation(tx: Tx, restaurantId: string, customerId: string, code: string, ownCode?: string) {
   const { referral } = await readProgram(tx, restaurantId);
   if (!referral.enabled) throw new AppError("Invitations are not running at the moment.", 409, "REFERRALS_OFF");
-  const existing = await tx.referral.findUnique({ where: { refereeId: customerId } });
+  // One welcome per person, whichever branch they join first.
+  const existing = await tx.referral.findFirst({ where: { refereeId: { in: (await walletOf(tx, customerId)).ids } } });
   if (existing) throw new ConflictError("You have already used an invitation.");
   const friend = await tx.membership.findUnique({ where: { restaurantId_referralCode: { restaurantId, referralCode: code } }, include: { customer: true } });
   if (!friend || friend.status !== "ACTIVE") throw new NotFoundError("This invitation code is not valid.");

@@ -6,6 +6,7 @@ import { publicPagePath } from "@/lib/seo/metadata";
 import { languageOf } from "@/lib/seo/language";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { combosOnOffer, getPublicMenu, getPublicRating, PublicVenue } from "@/services/seo/public-profile.service";
+import { BranchNotice } from "./BranchNotice";
 import { CARD, DishPicture, PRIMARY, SECONDARY, Words } from "./parts";
 
 interface Props {
@@ -50,6 +51,7 @@ export function RestaurantProfile({ venue, sections, combos, rating }: Props) {
   const { slug, name, currency, facts, seo } = venue;
   return (
     <div className="min-h-screen bg-[#f8f7f4] text-zinc-900">
+      <BranchNotice venue={venue} />
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
         <header className={cn(CARD, "overflow-hidden")}>
           {venue.coverImageUrl && <DishPicture url={venue.coverImageUrl} name={`${name} cover`} width={1200} eager className="mb-5 aspect-[16/6] w-full rounded-2xl" />}

@@ -3,7 +3,8 @@ import type { Answer, AnswerPart } from "@/lib/ai/answer";
 import type { Ask } from "@/lib/ai/ask";
 import { commandIn } from "@/lib/ai/commands";
 import { factsOf } from "@/lib/ai/gemini";
-import { detectLanguage, type Language } from "@/lib/ai/language";
+import { branchesIn } from "@/lib/ai/branches";
+import { detectLanguage, normalise, type Language } from "@/lib/ai/language";
 import { pick, SAY } from "@/lib/ai/phrases";
 import { containsPromptInjection, unverifiedNumbers } from "@/lib/ai/safety";
 import type { AiSettingsData } from "@/lib/ai/settings";
@@ -13,6 +14,7 @@ import { understand } from "@/lib/ai/understand";
 import { AppError, ForbiddenError } from "@/lib/errors";
 import { GeminiError } from "@/lib/marketing/gemini/errors";
 
+import { organizationActor } from "@/services/organization/context";
 import { profileOf } from "@/services/analytics/context";
 import type { Actor } from "@/services/inventory/context";
 import { prepare } from "./actions.service";
@@ -22,8 +24,17 @@ import { runTool } from "./tools";
 
 export interface Question { question: string; previous?: Ask | null; path: string }
 
+/** The organization, for somebody who may see more than one branch of it. */
+async function organizationOf(actor: Actor) {
+  if (!actor.org?.length || !actor.organizationId || actor.previewLabel) return undefined;
+  const organization = await organizationActor(actor);
+  return placesOf(organization).length > 1 ? organization : undefined;
+}
+const placesOf = (organization?: Asking["organization"]) => organization?.branches.filter((b) => organization.permissionsAt(b.id).length).map(({ id, name, city }) => ({ id, name, city })) ?? [];
+
 async function askingOf(actor: Actor, settings: AiSettingsData, language: Language, origin: string): Promise<Asking> {
-  return { actor, profile: await profileOf(actor.restaurantId), now: new Date(), language: settings.language === "auto" ? language : settings.language, origin };
+  const [profile, organization] = await Promise.all([profileOf(actor.restaurantId), organizationOf(actor)]);
+  return { actor, profile, now: new Date(), language: settings.language === "auto" ? language : settings.language, origin, organization };
 }
 
 const finish = ({ language }: Asking, part: AnswerPart, ask?: Ask): Answer => ({ ...part, language, origin: part.origin ?? "records", ...(ask && { ask: { ...ask, language } }) });
@@ -50,7 +61,7 @@ export async function answerQuestion(actor: Actor, settings: AiSettingsData, { q
     return finish(asking, await prepare(asking, command).then((draft) => ({ text: say("I prepared this. Check it, change what you need, then confirm. Nothing is saved until you do.", "Maine yeh tayyar kiya hai. Dekh lein, zaroorat ho to badal lein, phir confirm karein. Is se pehle kuch save nahi hoga.", "میں نے یہ تیار کیا ہے۔ دیکھ لیں، ضرورت ہو تو بدل لیں، پھر کنفرم کریں۔ اس سے پہلے کچھ محفوظ نہیں ہوگا۔"), origin: "app" as const, draft }), calmly));
   }
 
-  const ask = understand(question, { previous, now, timeZone: profile.timezone, language });
+  const ask = understand(question, { previous, now, timeZone: profile.timezone, language, places: placesOf(asking.organization) });
   if (ask) {
     if (ask.topic === "briefing" && !settings.briefings) return finish(asking, { text: say("Briefings are switched off in the assistant settings.", "Assistant ki settings mein briefing band hai.", "اسسٹنٹ کی سیٹنگز میں بریفنگ بند ہے۔"), origin: "app" });
     return finish(asking, await runTool(asking, ask).catch(calmly), ask);
@@ -61,6 +72,7 @@ export async function answerQuestion(actor: Actor, settings: AiSettingsData, { q
   try {
     const { ask: guessed, simulated } = await interpret(asking, settings, question, signal);
     if (!guessed) return finish(asking, unclear);
+    if (guessed.topic === "branches") guessed.branchIds = branchesIn(normalise(question), placesOf(asking.organization), true)?.ids;
     const part = await runTool(asking, guessed).catch(calmly);
     const note = { tone: "info" as const, text: say(`Gemini understood this as: ${topicOf(guessed.topic).name.en}. The figures come from your records.`, `Gemini ne ise yun samjha: ${topicOf(guessed.topic).name.roman}. Figures aap ke record se hain.`, `جیمنائی نے اسے یوں سمجھا: ${topicOf(guessed.topic).name.ur}۔ اعداد آپ کے ریکارڈ سے ہیں۔`) };
     return finish(asking, { ...part, origin: simulated ? "sample" : "records", notices: [...(part.notices ?? []), note] }, guessed);

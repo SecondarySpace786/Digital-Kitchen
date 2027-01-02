@@ -140,7 +140,9 @@ export async function updateOrderStatus(
   nextStatus: OrderStatus,
   reason?: string,
   /** When it happened, if this is recorded later. */
-  at?: Date
+  at?: Date,
+  /** Refuses when the order is not in this status any more. */
+  expected?: OrderStatus
 ) {
   if (!canSetOrderStatus(viewer, nextStatus)) {
     throw new ForbiddenError(`Your role cannot mark orders as ${nextStatus.toLowerCase()}.`);
@@ -159,6 +161,8 @@ export async function updateOrderStatus(
   if (!existing) {
     throw new NotFoundError("Order not found.");
   }
+
+  if (expected && existing.status !== expected) throw new ConflictError("Someone else just changed this order. Look at it again before you continue.");
 
   // Idempotent duplicate check: if already in the target status, return existing order safely
   if (existing.status === nextStatus) {

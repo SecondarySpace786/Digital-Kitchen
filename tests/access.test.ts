@@ -47,8 +47,13 @@ describe("page access", () => {
 
   it("lets the owner open everything", () => {
     for (const href of Object.keys(PAGE_RULES)) {
-      assert.ok(canVisit(viewer("OWNER"), href), href);
+      const rule = PAGE_RULES[href], needed = "org" in rule ? rule.org : undefined;
+      assert.ok(canVisit({ ...viewer("OWNER"), ...(needed && { org: [...needed] }) }, href), href);
     }
+  });
+
+  it("keeps head office closed to the owner of one restaurant", () => {
+    for (const [href, rule] of Object.entries(PAGE_RULES)) if ("org" in rule) assert.equal(canVisit(viewer("OWNER"), href), false, href);
   });
 });
 

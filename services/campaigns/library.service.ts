@@ -88,7 +88,7 @@ export async function previewMessage(restaurantId: string, input: z.infer<typeof
     input.designId ? prisma.marketingDesign.findFirst({ where: { id: input.designId, restaurantId }, select: { imageUrl: true } }) : null,
     input.offerId ? prisma.loyaltyOffer.findFirst({ where: { id: input.offerId, restaurantId }, select: { code: true } }) : null,
   ]);
-  const sample = { name: "Ayesha", restaurant: restaurant.name, points: "120", level: "Gold", coupon: offer?.code ?? "WELCOME20", reward: "Free dessert", expiry: "31 Dec 2026" };
+  const sample = { name: "Ayesha", restaurant: restaurant.name, points: "120", level: "Gold", coupon: offer?.code ?? "WELCOME20", reward: "Free dessert", expiry: "31 Dec 2026", address: "12 Mall Road", phone: "0300 1234567", city: "Lahore", link: "https://example.com/order", menu: "https://example.com/menu" };
   const subject = personalize(input.subject, sample);
   const body = personalize(input.body, sample);
   const email = renderMarketingEmail({ restaurantName: restaurant.name, subject, body, imageUrl: design?.imageUrl, cta: input.ctaLabel ? { label: input.ctaLabel, url: input.ctaUrl || "https://example.com" } : null, unsubscribeUrl: "https://example.com/unsubscribe" });
